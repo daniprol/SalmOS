@@ -13,12 +13,14 @@ use std::time::Duration;
 use os_core::online::{
     Arrived, Envelope, Found, GITHUB, GitHubWish, Got, KEPT_DAYS, OpenBox, Problem, Publish, Signed,
 };
+use os_core::package::Address;
 use os_core::{
     Card, GitHubState, GitHubStep, Listing, Online, OnlineSettings, OsError, Outgoing, Person,
     Search, tr, tr_with,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use ureq::Agent;
 use ureq::http::{Request, Response};
 use ureq::{AsSendBody, Body};
@@ -104,14 +106,17 @@ impl Way {
     fn find_apps(&self, search: &Search) -> Result<Vec<Listing>, OsError> {
         let mut address = self.address(&["api", "apps"]);
         // Every field has a simple value, so that JSON says how each is written.
-        if let serde_json::Value::Object(fields) = serde_json::to_value(search)? {
+        let search = Search { folders: true, ..search.clone() };
+        if let Value::Object(fields) = serde_json::to_value(search)? {
             let mut query = address.query_pairs_mut();
             for (name, value) in &fields {
                 let value = value.as_str().map_or_else(|| value.to_string(), String::from);
                 query.append_pair(name, &value);
             }
         }
-        self.get(address)?.ok_or_else(|| OsError::Web(self.no_server()))
+        let apps: Vec<Value> = self.get(address)?.ok_or_else(|| OsError::Web(self.no_server()))?;
+        // An app for a newer SalmOS can want something that this one doesn't know. The others are still there.
+        Ok(apps.into_iter().filter_map(|app| serde_json::from_value(app).ok()).collect())
     }
 
     fn publish(&self, repo: String) -> Result<Listing, OsError> {
@@ -121,7 +126,9 @@ impl Way {
     }
 
     fn got(&self, repo: String) -> Result<(), OsError> {
-        let who = self.identity()?.name_for(&repo.to_lowercase());
+        // Whoever has two versions of an app is still one person.
+        let app = Address::read(&repo).map_or_else(|| repo.to_lowercase(), |it| it.id());
+        let who = self.identity()?.name_for(&app);
         self.post(self.address(&["api", "apps", "got"]), &Got { repo, who }, PATIENCE)
     }
 

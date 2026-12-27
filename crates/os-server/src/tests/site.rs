@@ -39,14 +39,14 @@ impl World {
 }
 
 #[test]
-fn an_empty_marketplace_invites() {
+fn an_empty_agora_invites() {
     let world = World::new();
     let (status, front) = world.page("/");
     assert_eq!(status, 200);
     assert!(front.contains("install.sh") && front.contains("install.ps1"));
     assert!(front.contains("no real house was booked"));
     assert!(front.contains("has just opened") && !front.contains("class=\"categories\""));
-    let (status, market) = world.page("/apps");
+    let (status, market) = world.page("/agora");
     assert_eq!(status, 200);
     assert!(market.contains("Publish the first app") && !market.contains("role=\"search\""));
 }
@@ -57,24 +57,24 @@ fn people_search_and_look_into_a_category() {
     let has = |path: &str, trips: bool, dark: bool| {
         let (status, page) = world.page(path);
         assert_eq!(status, 200, "{path}");
-        let found = (page.contains("/apps/Ana/trips"), page.contains("/apps/bob/dark"));
+        let found = (page.contains("/agora/Ana/trips"), page.contains("/agora/bob/dark"));
         assert_eq!(found, (trips, dark), "{path}");
         page
     };
-    assert!(has("/", true, true).contains("/apps?tag=travel"));
-    has("/apps", true, true);
-    has("/apps?words=costs", true, false);
-    has("/apps?tag=travel", true, false);
-    has("/apps?tag=with+friends", true, false);
-    has("/apps?kind=theme", false, true);
-    has("/makers/ana", true, false);
-    assert!(has("/apps?words=%22%3E%3Cb%3E", false, false).contains("No app has these words"));
+    assert!(has("/", true, true).contains("/agora?tag=travel"));
+    has("/agora", true, true);
+    has("/agora?words=costs", true, false);
+    has("/agora?tag=travel", true, false);
+    has("/agora?tag=with+friends", true, false);
+    has("/agora?kind=theme", false, true);
+    has("/agora/ana", true, false);
+    assert!(has("/agora?words=%22%3E%3Cb%3E", false, false).contains("No app has these words"));
 }
 
 #[test]
 fn the_page_of_an_app_says_what_it_may_do() {
     let world = World::with_apps();
-    let (status, page) = world.page("/apps/ana/trips");
+    let (status, page) = world.page("/agora/ana/trips");
     assert_eq!(status, 200);
     assert!(page.contains("Write files") && page.contains("Only in trips"));
     let (repo, commit) = ("Ana/trips", "a".repeat(40));
@@ -86,10 +86,56 @@ fn the_page_of_an_app_says_what_it_may_do() {
 #[test]
 fn a_wrong_address_is_a_page_for_people() {
     let world = World::new();
-    for path in ["/x", "/apps/ana/nothing", "/apps/ana/..%2f", "/makers/nobody", "/static/x.css"] {
+    for path in ["/x", "/agora/ana/nothing", "/agora/ana/..%2f", "/agora/nobody", "/static/x.css"] {
         let (status, page) = world.page(path);
         assert_eq!(status, 404, "{path}");
         assert!(page.starts_with("<!doctype html>"), "{path}");
     }
     assert_eq!(world.page("/static/site.css").0, 200);
+}
+
+#[test]
+fn an_app_in_a_folder_has_a_page() {
+    let world = World::new();
+    let app = json!({ "id": "x", "name": "Tea", "version": "1", "about": "Time for tea" });
+    world.push("ana/apps/tea", 'a', app.clone());
+    world.push("ana/apps/water@v1", 'b', app.clone());
+    world.push("ana/apps/one.salmos@beta", 'c', app);
+    for place in ["ana/apps/tea", "ana/apps/water@v1", "ana/apps/one.salmos@beta"] {
+        assert_eq!(world.publish(place).0, 200);
+    }
+    let page = |path: &str| {
+        let (status, page) = world.page(path);
+        assert_eq!(status, 200, "{path}");
+        page
+    };
+    let tea = page("/agora/ana/apps/tea");
+    let (a, b, c) = ("a".repeat(40), "b".repeat(40), "c".repeat(40));
+    assert!(tea.contains(&format!("https://github.com/ana/apps/tree/{a}/tea")));
+    assert!(tea.contains(&format!("githubusercontent.com/ana/apps/{a}/tea/picture.png")));
+    assert!(!tea.contains("<dt>Updates") && tea.contains("href=\"/agora/ana/apps/water\""));
+    let water = page("/agora/ana/apps/water");
+    assert!(water.contains("ana/apps/water@v1</code>") && water.contains("It stays at v1"));
+    assert!(water.contains(&format!("https://github.com/ana/apps/tree/{b}/water")));
+    let one = page("/agora/Ana/apps/one.salmos");
+    assert!(one.contains("From the branch beta") && !one.contains("data-picture"));
+    assert!(one.contains(&format!("https://github.com/ana/apps/blob/{c}/one.salmos")));
+    assert_eq!(page("/agora/ana").matches("<b>Tea</b>").count(), 3);
+}
+
+#[test]
+fn old_links_lead_to_the_new_pages() {
+    let world = World::with_apps();
+    for (old, new) in [
+        ("/apps", "/agora"),
+        ("/apps?tag=travel&newest=true", "/agora?tag=travel&newest=true"),
+        ("/apps/ana/trips", "/agora/ana/trips"),
+        ("/makers/ana", "/agora/ana"),
+    ] {
+        let request = Request::builder().uri(old).body(Body::empty()).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let answer = runtime.block_on(world.server.clone().oneshot(request)).unwrap();
+        assert_eq!((answer.status().as_u16(), answer.headers()["location"] == new), (308, true));
+        assert_eq!(world.page(new).0, 200);
+    }
 }

@@ -1,7 +1,8 @@
 //! The one format in which something of SalmOS goes from one computer to another: an app, a theme, a
 //! workspace with its files, or the settings of a person.
 //!
-//! - In a repository it is a file `salmos.json`, with the other files beside it.
+//! - In a repository it is a file `salmos.json`, with the other files beside it. One repository can have many of
+//!   them, see [`Address`].
 //! - On its own it is one file such as `trips.salmos`: the same JSON, with the text of the other files in
 //!   `files`. So a link, a letter or a message to a friend can carry it, and any editor can show it.
 //! - A plain Lua file or a plain theme is a package too, one without a version, see [`Package::of_file`].
@@ -13,6 +14,7 @@
 //! }
 //! ```
 
+mod address;
 mod may;
 
 use std::collections::BTreeMap;
@@ -25,6 +27,7 @@ use serde_json::Value;
 use crate::error::OsError;
 use crate::mode::Source;
 use crate::ui::IconName;
+pub use address::{Address, Moment};
 pub use may::May;
 
 /// The name of the file in a repository.
@@ -122,12 +125,26 @@ pub struct Installed {
     pub skipped: String,
 }
 
+impl Installed {
+    /// Whether a package from there takes its place: it is another version of the same app. When somebody changed
+    /// this one, it stays beside the other.
+    pub fn gives_way_to(&self, source: &PackageSource) -> bool {
+        !self.is_changed && self.source.is_same_app(source)
+    }
+}
+
 /// Where a package is from. Its updates come from there too.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "from", rename_all = "snake_case")]
 pub enum PackageSource {
-    /// A repository on GitHub, such as `ana/trips`, and the commit that the person saw.
-    Repo { repo: String, commit: String },
+    /// A repository on GitHub: its [`Address`], and the commit that the person saw.
+    Repo {
+        repo: String,
+        commit: String,
+        /// The address names a tag or a commit, so there are no updates.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        is_fixed: bool,
+    },
     Link {
         address: String,
         /// Where it really is, such as `a.example`. A link can look like another one, or lead on.
@@ -143,7 +160,10 @@ impl PackageSource {
     /// The mark for everything that comes from there.
     pub fn mark(&self) -> Source {
         match self {
-            PackageSource::Repo { repo, .. } => Source::Page { site: format!("github.com/{repo}") },
+            PackageSource::Repo { repo, .. } => {
+                let place = Address::read(repo).map_or_else(|| repo.clone(), |it| it.place());
+                Source::Page { site: format!("github.com/{place}") }
+            }
             PackageSource::Link { site, .. } => Source::Page { site: site.clone() },
             PackageSource::File { path } => Source::File { path: path.clone() },
             PackageSource::Person { handle } => Source::Guest { name: format!("@{handle}") },
@@ -153,19 +173,36 @@ impl PackageSource {
     /// A web page about it, for the Browser.
     pub fn page(&self) -> Option<String> {
         match self {
-            PackageSource::Repo { repo, .. } => Some(format!("https://github.com/{repo}")),
+            PackageSource::Repo { repo, commit, .. } => Some(Address::read(repo)?.page(commit)),
             PackageSource::Link { address, .. } if address.contains("://") => Some(address.clone()),
             PackageSource::Link { address, .. } => Some(format!("https://{address}")),
             PackageSource::File { .. } | PackageSource::Person { .. } => None,
         }
     }
 
-    /// What a [`PackageReader`] takes to look there again. Files and friends don't have news by themselves.
+    /// What a [`PackageReader`] takes to look there again. Files, friends and a fixed version don't have news by
+    /// themselves.
     pub fn address(&self) -> Option<&str> {
         match self {
+            PackageSource::Repo { is_fixed: true, .. } => None,
             PackageSource::Repo { repo, .. } => Some(repo),
             PackageSource::Link { address, .. } => Some(address),
             PackageSource::File { .. } | PackageSource::Person { .. } => None,
+        }
+    }
+
+    /// Whether both lead to the same app, also when it is another version of it.
+    pub fn is_same_app(&self, other: &PackageSource) -> bool {
+        match (self, other) {
+            (PackageSource::Repo { repo: one, .. }, PackageSource::Repo { repo: other, .. }) => {
+                let id = |repo: &str| Address::read(repo).map(|it| it.id());
+                id(one).is_some() && id(one) == id(other)
+            }
+            (
+                PackageSource::Link { address: one, .. },
+                PackageSource::Link { address: other, .. },
+            ) => one == other,
+            _ => false,
         }
     }
 }
@@ -187,23 +224,7 @@ fn known_icon<'de, D: Deserializer<'de>>(icon: D) -> Result<Option<IconName>, D:
     Ok(serde_json::from_value(Value::deserialize(icon)?).ok())
 }
 
-/// `ana/trips` for the ways in which people write the address of a repository on GitHub.
-pub fn repo_of(words: &str) -> Option<String> {
-    let words = words.trim();
-    let path = words.strip_prefix("https://").unwrap_or(words);
-    let path = path.strip_prefix("www.").unwrap_or(path);
-    let path = path.strip_prefix("github.com/").unwrap_or(path).trim_end_matches('/');
-    let (owner, name) = path.split_once('/')?;
-    let name = name.strip_suffix(".git").unwrap_or(name);
-    let is_name = |name: &str| {
-        let is_letter = |it: char| it.is_ascii_alphanumeric() || "-_.".contains(it);
-        !name.is_empty() && !name.starts_with('.') && name.chars().all(is_letter)
-    };
-    // `a.example/water.lua` is a website. The name of an owner has no dot.
-    (is_name(owner) && is_name(name) && !owner.contains('.')).then(|| format!("{owner}/{name}"))
-}
-
-/// Gets a package from `owner/repo` or from a link, with all of its files. May take as long as it needs.
+/// Gets a package from an [`Address`] or from a link, with all of its files. May take as long as it needs.
 /// What comes back is somebody else's, and nothing in it ran.
 pub type PackageReader =
     Arc<dyn Fn(&str) -> Result<(Package, PackageSource), OsError> + Send + Sync>;
@@ -335,29 +356,6 @@ mod tests {
         assert!(Package::of_file("x.salmos", package).unwrap().has_manifest());
         for wrong in ["{", "{}", r#"{ "id": "trips", "name": "Trips", "version": "" }"#] {
             assert!(Package::of_file("x.salmos", wrong).is_err(), "{wrong}");
-        }
-    }
-
-    #[test]
-    fn people_write_a_repository_in_several_ways() {
-        for words in [
-            " ana/trips ",
-            "github.com/ana/trips/",
-            "https://github.com/ana/trips",
-            "https://www.github.com/ana/trips.git",
-        ] {
-            assert_eq!(repo_of(words).as_deref(), Some("ana/trips"), "{words}");
-        }
-        for words in [
-            "trips",
-            "a.example/water.lua",
-            "https://a.example/b",
-            "https://github.com/ana/trips/blob/main/app.lua",
-            "ana/..",
-            "ana/trips?x",
-            "/trips",
-        ] {
-            assert_eq!(repo_of(words), None, "{words}");
         }
     }
 

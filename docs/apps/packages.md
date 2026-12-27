@@ -5,7 +5,8 @@ version it is and what it may do. Themes can be packages too.
 
 There are two ways to have one, and both have the same content:
 
-- a repository on GitHub, with a file `salmos.json`. People install it as `ana/trips`.
+- a repository on GitHub, or a folder in one, with a file `salmos.json`. People install it as `ana/trips` or
+  `ana/apps/trips`. See [addresses](#addresses).
 - one file such as `trips.salmos`, for a mail, a chat or a website.
 
 A plain Lua file works too. It has no version, so nobody can see that there is a newer one.
@@ -28,7 +29,8 @@ Ready to publish.
 says where the app and `salmos.json` don't agree. Files in the folder `samples` are there when it is tested. It can't check
 an app with the capabilities `desktop` or `web`.
 
-Then push the folder to a public repository on GitHub, or make one file of it with `salmos app pack`. An app that you
+Then push the folder to a public repository on GitHub, or make one file of it with `salmos app pack`. Many apps can share
+one repository: `salmos app check` at its top checks all the folders in it that have a `salmos.json`. An app that you
 have in the [app drawer](drawer.md#share-an-app) already can become such a folder with one click.
 
 ## A package in a repository
@@ -62,14 +64,41 @@ trips/
 | `tags` | For the shelves of the drawer, such as `["travel"]` |
 | `news` | What is new in this version. Without it, SalmOS reads the first part of `CHANGES.md`, below the first line that begins with `## ` |
 | `data` | What the app [remembers](rules.md) at first: some fields of its model |
-| `files` | The text of other files. In a repository you don't need it |
+| `files` | The text of other files. In a repository you don't need it. The file of `entry` is beside `salmos.json` |
 
 The app gets only what is in its own `app` table **and** in `may`. So a mistake in the code can't give it more.
 
 To publish an update, change `version` and push. Everybody who has the app sees it under
 [Updates](drawer.md#updates).
 
-SalmOS reads the newest commit of the main branch. The repository must be public.
+The repository must be public.
+
+## Addresses
+
+An address is `owner/repo`, then the folder, then `@` and a version:
+
+| Address | What people get |
+| :-- | :-- |
+| `ana/trips` | The app at the top of the repository, from its main branch |
+| `ana/apps/trips` | The app in the folder `trips` of the repository `ana/apps`. A folder in a folder works too |
+| `ana/apps/trips@beta` | The same from the branch `beta`. Its updates come from there |
+| `ana/apps/trips@trips-1.2` | From a tag. It stays at exactly that version and never has updates |
+| `ana/apps/trips@1f3c5d7` | From a commit, with at least 7 letters. It stays there too |
+| `ana/apps/trips.salmos` | One file instead of a folder: `.salmos`, `.json` or `.lua` |
+
+The link to the page of a folder on GitHub is an address as well, such as `https://github.com/ana/apps/tree/main/trips`.
+
+- **Two folders are two apps.** Each has its own data, its own updates and its own place in
+  [Agora](drawer.md#agora).
+- **Two versions of one folder are one app.** When you get another version, it takes the place of the one that you have.
+- A branch, a tag or a folder can have letters from `a` to `z`, large or small, digits, `-`, `_` and dots, but not begin with a
+  dot. Branches and tags can also have `/`, `+` and `@`. A branch with a `/` has to stand behind the `@`, because in a
+  link nobody can tell it from a folder.
+- A commit has to be in the main branch, or be the last one of another branch or a tag. GitHub shows the commits of
+  [copies of a repository](../how-it-works/decisions.md#an-address-on-github-says-everything) under the name of the
+  original, so SalmOS checks this.
+
+`salmos app check ana/apps/trips` checks an app at its address, as others get it.
 
 ## A package in one file
 

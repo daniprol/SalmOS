@@ -34,7 +34,8 @@ fn desk_with_water() -> (Desk, Arc<Mutex<Package>>) {
     let newest = published.clone();
     desk.os.package_reader = Some(Arc::new(move |address| {
         assert_eq!(address, REPO);
-        let source = PackageSource::Repo { repo: REPO.into(), commit: "01".into() };
+        let source =
+            PackageSource::Repo { repo: REPO.into(), commit: "01".into(), is_fixed: false };
         Ok((newest.lock().unwrap().clone(), source))
     }));
     desk.open("drawer");
@@ -145,13 +146,14 @@ fn only_the_person_updates_and_only_from_the_same_place() {
     let package = water("9", &["shell"], "cups");
     let mut payload = json!({
         "app": "water", "package": package, "version": "9",
-        "source": PackageSource::Repo { repo: REPO.into(), commit: "02".into() },
+        "source": PackageSource::Repo { repo: REPO.into(), commit: "02".into(), is_fixed: false },
     });
     for name in ["os.update_app", "os.skip_update", "os.look_for_updates", "os.limit_app"] {
         let message = Message::new(agent(), "desktop", name, payload.clone());
         assert!(matches!(desk.os.dispatch(message), Err(OsError::Denied(_))), "{name}");
     }
-    let elsewhere = PackageSource::Repo { repo: "eve/water".into(), commit: "02".into() };
+    let elsewhere =
+        PackageSource::Repo { repo: "eve/water".into(), commit: "02".into(), is_fixed: false };
     payload["source"] = json!(elsewhere);
     let message = Message::new(Actor::Human, "desktop", "os.update_app", payload);
     let error = desk.os.dispatch(message).unwrap_err();

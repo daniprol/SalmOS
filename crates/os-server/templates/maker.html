@@ -2,7 +2,7 @@
 {% block page %}market{% endblock %}
 {% block main %}
 <section class="shelf">
-  <p class="trail"><a href="/apps">All apps</a></p>
+  <p class="trail"><a href="/agora">All apps</a></p>
   <h1>{{ owner }}</h1>
   <p class="lead">Made {% if cards.len() == 1 %}one thing{% else %}{{ cards.len() }} things{% endif %} for SalmOS. <a href="https://github.com/{{ owner }}">{{ owner }} on GitHub</a></p>
   <ol class="list">{% for card in cards %}{% include "row.html" %}{% endfor %}</ol>

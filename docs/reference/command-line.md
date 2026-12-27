@@ -23,8 +23,8 @@ For people who write [an app that others can install](../apps/packages.md#make-o
 | Command | |
 | :-- | :-- |
 | `salmos app new coffee-list` | Make a folder with a small app, its tests and its `salmos.json` |
-| `salmos app check` | Run the app and its tests, and compare what it may do with its `salmos.json`. Without a folder it is the current one. It ends with code 1 when something is wrong, so it works in a GitHub action too |
-| `salmos app pack` | Write the package to one file here, such as `coffee-list.salmos` |
+| `salmos app check` | Run the app and its tests, and compare what it may do with its `salmos.json`. Without a folder it is the current one. A folder with many apps works too, and so does an [address](../apps/packages.md#addresses) such as `ana/apps/trips@v1`. It ends with code 1 when something is wrong, so it works in a GitHub action too |
+| `salmos app pack` | Write the package to one file here, such as `coffee-list.salmos`. It takes a folder or an address too |
 
 ## The desktop
 

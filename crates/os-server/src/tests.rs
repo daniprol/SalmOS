@@ -19,6 +19,7 @@ use base64::engine::general_purpose::STANDARD;
 use ed25519_dalek::{Signer, SigningKey};
 use os_core::Card;
 use os_core::online::Signed;
+use os_core::package::Address;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -58,18 +59,25 @@ impl World {
         self.clock.fetch_add(ms, Ordering::Relaxed);
     }
 
-    /// A repository with one app, whose newest commit is `commit` 40 times.
-    fn push(&self, repo: &str, commit: char, manifest: Value) {
+    /// Puts an app at its address. The newest commit there is `commit` 40 times. A version that begins with `v` is
+    /// a tag, and any other one is a branch.
+    fn push(&self, address: &str, commit: char, manifest: Value) {
+        let address = Address::read(address).unwrap();
         let commit = commit.to_string().repeat(40);
+        let version = &address.version;
+        let name = match version.is_empty() {
+            true => "HEAD\0ofs-delta".into(),
+            false if version.starts_with('v') => format!("refs/tags/{version}"),
+            false => format!("refs/heads/{version}"),
+        };
         let mut pages = self.pages.lock().unwrap();
-        let refs = format!("https://github.com/{repo}.git/info/refs?service=git-upload-pack");
-        pages.insert(
-            refs,
-            format!("001e# service=git-upload-pack\n00000155{commit} HEAD\0ofs-delta\n"),
-        );
-        let folder = format!("https://raw.githubusercontent.com/{repo}/{commit}");
-        pages.insert(format!("{folder}/salmos.json"), manifest.to_string());
-        pages.insert(format!("{folder}/app.lua"), "app = {}".into());
+        let refs = pages.entry(format!("https://github.com/{}", address.refs())).or_default();
+        let others = refs.lines().filter(|line| !line.ends_with(&name));
+        *refs = others.map(|line| format!("{line}\n")).collect();
+        *refs += &format!("003f{commit} {name}\n");
+        let folder = format!("https://raw.githubusercontent.com/{}/{commit}", address.repo);
+        pages.insert(format!("{folder}/{}", address.manifest()), manifest.to_string());
+        pages.insert(format!("{folder}/{}", address.beside("app.lua")), "app = {}".into());
     }
 
     fn ask(&self, method: &str, path: &str, body: Value) -> (StatusCode, Value) {

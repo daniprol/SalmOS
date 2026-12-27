@@ -64,9 +64,9 @@ impl Identity {
         public(&self.opens).map(|key| STANDARD.encode(key)).unwrap_or_default()
     }
 
-    /// A name that is always the same for one repository, and says nothing about any other.
-    pub fn name_for(&self, repo: &str) -> String {
-        let name = derive(&self.counts, &[repo.as_bytes()]).unwrap_or_default();
+    /// A name that is always the same for one app, and says nothing about any other.
+    pub fn name_for(&self, app: &str) -> String {
+        let name = derive(&self.counts, &[app.as_bytes()]).unwrap_or_default();
         name.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 

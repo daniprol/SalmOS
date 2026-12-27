@@ -3,7 +3,7 @@
 use os_core::ui::{Stage, StepItem};
 use os_core::{ButtonKind, Circle, IconName, Listing, Package, TextStyle, UiNode, tr, tr_with};
 
-use super::super::discover::{TAGS, card};
+use super::super::agora::{TAGS, card};
 use super::{Doing, Publish};
 use crate::apps::app_words::abilities;
 use crate::apps::people::github;
@@ -13,7 +13,7 @@ use crate::drawer::package_folder;
 impl Publish {
     /// The button for the next step.
     fn next(&self, circle: &Circle) -> UiNode {
-        let has_repo = self.repo().is_some();
+        let has_repo = self.address().is_some();
         let publish = tr_with("Publish {version}", &[("version", &self.version.trim())]);
         let (id, label, is_ready) = match (self.is_written, self.is_there) {
             (false, _) => ("publish_write", tr("Write its files"), self.is_complete()),
@@ -25,9 +25,9 @@ impl Publish {
 
     /// Whether the repository belongs to the account on GitHub that the person showed. The server looks too.
     fn is_theirs(&self, circle: &Circle) -> bool {
-        let repo = self.repo().unwrap_or_default();
-        let owner = repo.split('/').next().unwrap_or_default();
-        circle.github.as_ref().is_some_and(|login| login.eq_ignore_ascii_case(owner))
+        let address = self.address();
+        let login = circle.github.as_ref();
+        address.zip(login).is_some_and(|(it, login)| login.eq_ignore_ascii_case(it.owner()))
     }
 
     pub fn view(&self, circle: &Circle) -> UiNode {
@@ -36,7 +36,7 @@ impl Publish {
             2,
             vec![
                 text(tr_with("Publish {title}", &[("title", &self.title)]), TextStyle::Heading),
-                dim(tr("In Discover, for everybody")),
+                dim(tr("In Agora, for everybody")),
             ],
         );
         scroll(
@@ -54,7 +54,7 @@ impl Publish {
             *rows = 2;
         }
         let tags = TAGS.iter().map(|(name, _)| tr(name).to_string());
-        let can_ask = self.is_written && !self.is_there && self.repo().is_some();
+        let can_ask = self.is_written && !self.is_there && self.folder().is_some();
         let mut fields = vec![
             field(
                 tr("One line about it"),
@@ -74,7 +74,7 @@ impl Publish {
             field(tr("What is new in this version"), news),
             field(
                 tr("Where the code is on GitHub"),
-                input("publish_repo", &self.repo, tr("your-name/repository")),
+                input("publish_repo", &self.repo, tr("your-name/repository/folder")),
             ),
             row(vec![
                 self.next(circle),
@@ -84,14 +84,14 @@ impl Publish {
         fields.extend(self.problem.as_ref().map(|problem| text(problem, TextStyle::Error)));
         if self.is_gone {
             let is_theirs = self.is_theirs(circle);
-            fields.push(row(vec![button("publish_go", tr("Take it out of Discover"), is_theirs)]));
+            fields.push(row(vec![button("publish_go", tr("Take it out of Agora"), is_theirs)]));
         }
         match &circle.github {
             None => {
                 let why = tr("Publishing needs it, so that everybody knows whose app it is.");
                 fields.push(github::view(circle, why));
             }
-            Some(login) if self.repo().is_some() && !self.is_theirs(circle) => {
+            Some(login) if self.address().is_some() && !self.is_theirs(circle) => {
                 let whose = tr("You are {login} on GitHub, so the repository has to be {login}/…");
                 fields.push(text(whose.replace("{login}", login), TextStyle::Error));
             }
@@ -108,8 +108,10 @@ impl Publish {
             tags: vec![TAGS[self.tag].1.into()],
             ..Package::default()
         };
-        let repo = self.repo().unwrap_or_else(|| tr("your-name/repository").into());
-        let listing = Listing { repo, package, commit: String::new(), at_ms: 0, used: 0 };
+        let repo = self.address().map(|it| it.to_string());
+        let repo = repo.unwrap_or_else(|| tr("your-name/repository/folder").into());
+        let listing =
+            Listing { repo, package, commit: String::new(), is_fixed: false, at_ms: 0, used: 0 };
         vec![
             dim(tr("How others will see it")),
             card(&listing),
@@ -150,9 +152,11 @@ impl Publish {
 
     pub fn status(&self) -> String {
         match self.doing {
-            Doing::Done => tr("It is in Discover now").into(),
-            _ => tr("To take it out again, remove salmos.json from the repository and check it")
-                .into(),
+            Doing::Done => tr("It is in Agora now").into(),
+            _ => {
+                tr("To take it out again, remove its salmos.json from the repository and check it")
+                    .into()
+            }
         }
     }
 }

@@ -7,12 +7,12 @@
 //! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
 //! - `updates`: new versions of the apps.
 //! - `sharing`: the ways in which an app leaves this computer.
-//! - `market`, `discover` and `publish`: the marketplace.
+//! - `market`, `agora` and `publish`: Agora, the marketplace.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
+mod agora;
 mod choosing;
-mod discover;
 mod importing;
 mod market;
 mod mine;
@@ -22,7 +22,7 @@ mod sharing;
 mod updates;
 mod view;
 
-use os_core::package::repo_of;
+use os_core::package::Address;
 use os_core::{
     App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr, tr_with,
 };
@@ -32,8 +32,8 @@ use serde_json::{Value, json};
 use super::widgets::{send, send_to};
 use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
+use agora::Agora;
 use choosing::{Item, Shelf};
-use discover::Discover;
 use importing::{Importing, is_answer};
 use publish::Publish;
 use sharing::Sharing;
@@ -65,9 +65,9 @@ struct Model {
     importing: Option<Importing>,
     /// The person chooses how the selected app goes to somebody else.
     sharing: Option<Sharing>,
-    /// The person puts the selected app into the marketplace.
+    /// The person puts the selected app into Agora.
     publishing: Option<Publish>,
-    discover: Discover,
+    agora: Agora,
     /// The new version that the person looks at.
     update: Option<Updating>,
 }
@@ -171,8 +171,8 @@ impl Drawer {
                 self.model.close_pages();
                 self.model.shelf = index.and_then(|index| self.shelves().into_iter().nth(index));
                 self.model.selected = None;
-                if self.shelf() == Shelf::Discover {
-                    return self.model.discover.open();
+                if self.shelf() == Shelf::Agora {
+                    return self.model.agora.open();
                 }
                 if self.shelf() == Shelf::Updates {
                     let mut commands = vec![send("os.look_for_updates", json!({}))];
@@ -274,5 +274,7 @@ impl Model {
 /// Whether somebody wrote where an app is, and not the name of one.
 fn is_address(words: &str) -> bool {
     let words = words.trim();
-    repo_of(words).is_some() || words.contains("://") || words.contains('.') && words.contains('/')
+    Address::read(words).is_some()
+        || words.contains("://")
+        || words.contains('.') && words.contains('/')
 }

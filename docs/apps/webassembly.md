@@ -93,7 +93,7 @@ Positions count from 0 here, and from 1 in Lua.
 ## Share it
 
 A compiled app is a [package](packages.md) like every other one, and its `entry` is the program. Put both files into a
-public repository on GitHub:
+public repository on GitHub, at the top or in a folder:
 
 ```text
 counter/
@@ -105,7 +105,7 @@ counter/
 { "id": "counter", "name": "Counter", "version": "1.0", "about": "Counts", "entry": "counter.wasm" }
 ```
 
-Others write `owner/repo` into the [app drawer](drawer.md#get-an-app-from-somebody-else). They see what the app may do, and can
+Others write its [address](packages.md#addresses) into the [app drawer](drawer.md#get-an-app-from-somebody-else). They see what the app may do, and can
 try it first. From the drawer, everybody can share it again, also as one `.salmos` file. A new version comes to them as an
 [update](drawer.md#updates) like any other, but nobody can see what changed in the program.
 

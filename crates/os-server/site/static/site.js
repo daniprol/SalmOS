@@ -65,7 +65,7 @@
     const look = async () => {
       const mine = ++turn;
       const words = input.value.trim();
-      const address = words ? `/apps?words=${encodeURIComponent(words)}` : "/apps";
+      const address = words ? `/agora?words=${encodeURIComponent(words)}` : "/agora";
       let html = first;
       if (words || first === null) {
         const answer = await fetch(address).catch(() => null);

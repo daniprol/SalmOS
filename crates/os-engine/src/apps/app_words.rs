@@ -1,6 +1,7 @@
 //! How the person learns what an agent's app may do and what is in its code, before they keep it.
 
-use os_core::{Capability, IconName, May, ServiceInfo, tr, tr_with, translation};
+use os_core::package::Address;
+use os_core::{Capability, IconName, May, PackageSource, ServiceInfo, tr, tr_with, translation};
 
 /// What an app may do, in words that go on after "It can".
 pub fn abilities(may: &May) -> String {
@@ -23,6 +24,14 @@ pub fn abilities(may: &May) -> String {
         words.push(tr_with("get data from {site}", &[("site", &may.sites.join(", "))]));
     }
     if words.is_empty() { tr("only show things").into() } else { words.join(", ") }
+}
+
+/// The branch, tag or commit in the address of an app, short enough for a line. `None` for the main branch.
+pub fn version_in(source: &PackageSource) -> Option<String> {
+    let PackageSource::Repo { repo, .. } = source else { return None };
+    let address = Address::read(repo).filter(|it| !it.version.is_empty())?;
+    let letters = if address.has_whole_commit() { 7 } else { address.version.len() };
+    Some(address.version.chars().take(letters).collect())
 }
 
 /// One line of the table "What it may do | Where".

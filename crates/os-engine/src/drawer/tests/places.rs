@@ -39,7 +39,11 @@ impl TestDesk {
             "may": ["fs_read", "fs_write", "fs_delete", "shell", "folder:Trips", "site:a.example"],
         });
         let package = Package::read(&package.to_string()).unwrap();
-        let source = PackageSource::Repo { repo: "ana/weather".into(), commit: "01".into() };
+        let source = PackageSource::Repo {
+            repo: "ana/weather".into(),
+            commit: "01".into(),
+            is_fixed: false,
+        };
         let payload = json!({ "package": package, "source": source });
         self.person("desktop", "os.import_app", payload);
         self.open("weather");
