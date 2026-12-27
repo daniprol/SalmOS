@@ -211,7 +211,12 @@ pub type PackageReader =
 impl Package {
     /// Reads `salmos.json` or a `.salmos` file, and refuses what could do harm by its name alone.
     pub fn read(text: &str) -> Result<Package, OsError> {
-        let mut package: Package = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
+        serde_json::from_str::<Package>(text.trim_start_matches('\u{feff}'))?.checked()
+    }
+
+    /// The same for a package that did not come as a file.
+    pub fn checked(self) -> Result<Package, OsError> {
+        let mut package = self;
         let is_id = |id: &str| id.chars().all(|it| it.is_ascii_alphanumeric() || "-_".contains(it));
         if package.name.trim().is_empty() || package.version.trim().is_empty() {
             return Err(OsError::Invalid("a package needs a `name` and a `version`".into()));

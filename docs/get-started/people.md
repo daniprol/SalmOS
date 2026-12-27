@@ -22,6 +22,12 @@ whom and when. It can't read it: only the computer of the receiver can.
 Type their @name into the field at the top and press ++enter++. When you add somebody, they are asked. Until they say
 yes, nothing that you write reaches them, and nothing that a stranger writes reaches you.
 
+## Send somebody an app
+
+Open the [App drawer](../apps/drawer.md#share-an-app), press the share button of an app, choose who gets it, and press **Send**.
+When somebody sends you one, it is on their page. **Look at it** shows what the app may do. You have it only after **Get
+it**.
+
 ## Let your agent ask theirs
 
 Open the agent box with ++ctrl+k++ and name them in your request. While you type `@`, SalmOS shows whom you know.

@@ -5,8 +5,8 @@
 use std::fmt::Display;
 
 use os_core::{
-    App, AppState, ButtonKind, Capability, Command, Contact, IconName, Message, OsError, Role,
-    Scope, SystemInfo, UiNode, tr, tr_with,
+    App, AppState, ButtonKind, Capability, Command, IconName, Message, OsError, Role, Scope,
+    SystemInfo, UiNode, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -74,7 +74,7 @@ impl App for Share {
             }
             "who" => {
                 let place = msg.index("index").and_then(|index| index.checked_sub(1));
-                let contact = place.and_then(|place| contacts(&self.system).nth(place));
+                let contact = place.and_then(|place| self.system.circle.friends().nth(place));
                 model.who = contact.map(|it| it.card.key.clone());
                 model.is_done = false;
             }
@@ -179,15 +179,15 @@ impl Share {
         };
         let title = tr_with("Share {name}", &[("name", title)]);
         let mut parts = vec![section(tr("They may"), vec![may]), dim(how), row(buttons)];
-        if contacts(&self.system).next().is_some() {
+        if self.system.circle.friends().next().is_some() {
             parts.insert(0, self.whom());
         }
         window(title, W, H, parts)
     }
 
     fn whom(&self) -> UiNode {
-        let place = |key: &String| contacts(&self.system).position(|it| it.card.key == *key);
-        let names = contacts(&self.system).map(|it| it.card.name.clone());
+        let place = |key: &String| self.system.circle.friends().position(|it| it.card.key == *key);
+        let names = self.system.circle.friends().map(|it| it.card.name.clone());
         let select = UiNode::Select {
             id: "who".into(),
             options: std::iter::once(tr("Whoever has the link").into()).chain(names).collect(),
@@ -195,9 +195,4 @@ impl Share {
         };
         section(tr("With whom"), vec![select])
     }
-}
-
-/// Everybody who can get a letter from the person.
-fn contacts(system: &SystemInfo) -> impl Iterator<Item = &Contact> {
-    system.circle.contacts.iter().filter(|it| it.agreed)
 }

@@ -115,6 +115,11 @@ impl Circle {
         self.contacts.iter().find(|it| it.card.key == key)
     }
 
+    /// The contacts who said yes. Only they get something from the person.
+    pub fn friends(&self) -> impl Iterator<Item = &Contact> {
+        self.contacts.iter().filter(|it| it.agreed)
+    }
+
     /// The contacts whom `@name` means: one person, or everybody in a group.
     pub fn named(&self, name: &str) -> Vec<&Contact> {
         let name = name.trim_start_matches('@').to_lowercase();

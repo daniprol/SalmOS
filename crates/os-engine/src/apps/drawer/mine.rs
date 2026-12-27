@@ -135,7 +135,12 @@ fn origin(app: &SavedApp) -> String {
     words.join(" · ")
 }
 
+/// An app is from `@ana`, and not from their words.
 pub fn names_of(sources: &[Source]) -> String {
-    let names: Vec<String> = sources.iter().map(Source::to_string).collect();
+    let name = |source: &Source| match source {
+        Source::Guest { name } => name.clone(),
+        other => other.to_string(),
+    };
+    let names: Vec<String> = sources.iter().map(name).collect();
     names.join(", ")
 }

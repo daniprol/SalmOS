@@ -91,6 +91,8 @@
 //! | `os.change_person` | `person`, `answers?`: an [`os_core::AnswerRule`], `folders?` | What their agent hears from this one, and from which folders |
 //! | `os.remove_person` | `person` or `arg` | Forgets a contact, and what they and the person said |
 //! | `os.read_person` | `person` or `arg` | The person has seen what is new from them |
+//! | `os.send_app` | `app`, `person`, `with_data` | Sends a saved app to a contact, with what it remembers if they say so |
+//! | `os.look_at_gift` | `talk` | Shows an app that a contact sent in the drawer, where the person can get it |
 //! | `os.say` | `person`, `value` | Writes to somebody. Here `person` can also be `@handle` |
 //! | `os.ask_person` | `person`, `value` | Asks their agent, or those of a whole group |
 //! | `os.answer_person`, `os.refuse_answer` | `talk` or `arg`, `value` | Answers a question of somebody's agent, or gives no answer |
@@ -286,6 +288,8 @@ impl Runtime {
             "os.skip_update" => self.skip_update(message)?,
             "os.limit_app" => self.limit_app(message)?,
             "os.export_app" => self.export_app(message)?,
+            "os.send_app" => self.send_app(message)?,
+            "os.look_at_gift" => self.look_at_gift(message, by)?,
             "os.remove_app" => self.remove_app(message)?,
             "os.import_theme" => self.import_theme(message)?,
             "os.remove_theme" => self.remove_theme(text(message, "id")?)?,

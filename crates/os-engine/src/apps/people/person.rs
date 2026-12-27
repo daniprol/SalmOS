@@ -69,6 +69,9 @@ impl Model {
                 let invitation = json!({ "link": link, "title": title });
                 vec![send_to(DESKTOP_ID, "os.join", invitation)]
             }
+            "person_look" => {
+                vec![send("os.look_at_gift", json!({ "talk": about }))]
+            }
             _ => Vec::new(),
         }
     }

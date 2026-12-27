@@ -8,18 +8,18 @@ use crate::apps::PEOPLE_ID;
 
 impl Someone {
     /// The person sees the page first, and clicks then.
-    fn acts(&mut self, msg_type: &str, payload: serde_json::Value) {
+    pub fn acts(&mut self, msg_type: &str, payload: serde_json::Value) {
         self.page();
         self.desk.person(PEOPLE_ID, msg_type, payload);
         self.rest();
     }
 
-    fn page(&mut self) -> String {
+    pub fn page(&mut self) -> String {
         json!(self.desk.window(PEOPLE_ID)).to_string()
     }
 }
 
-fn ana_and_ben() -> (Hub, Someone, Someone) {
+pub fn ana_and_ben() -> (Hub, Someone, Someone) {
     let hub = Hub::default();
     let (mut ana, mut ben) = (Someone::new(&hub, "ana", vec![]), Someone::new(&hub, "ben", vec![]));
     ana.desk.open(PEOPLE_ID);

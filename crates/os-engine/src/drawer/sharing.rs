@@ -4,17 +4,20 @@ use std::collections::BTreeMap;
 
 use os_core::package::{ENDING, MANIFEST};
 use os_core::{
-    Capability, Command, Installed, May, Message, OsError, Package, PackageKind, PackageSource,
-    PackedFile, Source, tr, tr_with,
+    Actor, Capability, Command, Installed, May, Message, OsError, Package, PackageKind,
+    PackageSource, PackedFile, PeerMessage, Source, TalkKind, tr, tr_with,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::shelf::{Head, read, read_tags};
+use crate::apps::DRAWER_ID;
+use crate::desktop::text;
 use crate::effects::Request;
+use crate::history::Author;
 use crate::lua::pin::{pin, unpin};
 use crate::origin::add_all;
-use crate::runtime::Runtime;
+use crate::runtime::{Origin, Runtime};
 use crate::wasm::packages::{COMPILED_ENTRY, packed, program_in};
 
 /// Where exported apps go in the workspace.
@@ -136,6 +139,52 @@ impl Runtime {
     /// With `with_data`, what the app remembers goes with it. With `as_folder`, it is a folder for a
     /// repository, and never has data.
     pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let id = self.saved_app(message)?.0;
+        let mut package = self.package_of(message)?;
+        if message.payload["as_folder"] == true {
+            describe(&mut package, message);
+            let folder = package_folder(&id);
+            // Only text can be a file of its own. A program stays in the manifest.
+            if let Some(PackedFile::Text(code)) = package.files.get(&package.entry).cloned() {
+                package.files.clear();
+                self.write_export(message, &id, format!("{folder}/{}", package.entry), code)?;
+            }
+            let manifest = format!("{folder}/{MANIFEST}");
+            return self.write_export(message, &id, manifest, package.to_file()?);
+        }
+        self.write_export(message, &id, format!("{EXPORTS}/{id}{ENDING}"), package.to_file()?)
+    }
+
+    /// `os.send_app`: sends a saved app to a contact, see [`crate::people`]. With `with_data`, what the app
+    /// remembers goes with it.
+    pub(crate) fn send_app(&mut self, message: &Message) -> Result<(), OsError> {
+        let package = Box::new(self.package_of(message)?);
+        self.tell_person(text(message, "person")?, PeerMessage::Package { package })
+    }
+
+    /// `os.look_at_gift`: shows what a contact sent in the drawer. The message has only its number, so nothing
+    /// else can look as if it were from them.
+    pub(crate) fn look_at_gift(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
+        let talk = self.circle.talk(text(message, "talk")?).filter(|it| !it.from_me);
+        let gift = talk.and_then(|talk| match &talk.what {
+            TalkKind::Gave { package } => {
+                let handle = self.circle.contact(&talk.with)?.card.handle.clone();
+                Some(json!({ "package": package, "source": PackageSource::Person { handle } }))
+            }
+            _ => None,
+        });
+        let gift = gift.ok_or_else(|| OsError::Invalid(tr("it is not there any more").into()))?;
+        let payload = json!({ "app": DRAWER_ID, "reuse": true });
+        self.open(&Message { payload, ..message.clone() }, by)?;
+        if let Some(window) = self.windows.front().map(|it| it.id.clone()) {
+            let given = Message::new(Actor::System, window, "package_given", gift);
+            self.enqueue(given, Origin::Action(by.run.clone()));
+        }
+        Ok(())
+    }
+
+    /// The saved app that a message names, ready for somebody else.
+    fn package_of(&mut self, message: &Message) -> Result<Package, OsError> {
         let (id, title) = self.saved_app(message)?;
         let (head, code) = read(self.drawer.text(&id).unwrap_or_default());
         let checked = self.check_app(&id, code);
@@ -147,7 +196,7 @@ impl Runtime {
         let program = self.drawer.programs().read(&code).transpose()?;
         let (entry, file) = match &program {
             Some(program) => (COMPILED_ENTRY, packed(program)),
-            None => (PackageKind::App.usual_entry(), PackedFile::Text(code.clone())),
+            None => (PackageKind::App.usual_entry(), PackedFile::Text(code)),
         };
         let known = head.installed;
         let mut package = Package {
@@ -162,24 +211,13 @@ impl Runtime {
             entry: entry.into(),
             ..Package::default()
         };
-        if message.payload["as_folder"] == true {
-            describe(&mut package, message);
-            let folder = package_folder(&id);
-            // Only text can be a file of its own. A program stays in the manifest.
-            if program.is_none() {
-                package.files.clear();
-                self.write_export(message, &id, format!("{folder}/{entry}"), code)?;
-            }
-            let manifest = format!("{folder}/{MANIFEST}");
-            return self.write_export(message, &id, manifest, package.to_file()?);
-        }
-        if message.payload["with_data"] == true {
+        if message.payload["with_data"] == true && message.payload["as_folder"] != true {
             if let Some(window) = self.window_with_memory(&id) {
                 self.save_memory(&window)?;
             }
             package.data = self.memory.read(&id)?;
         }
-        self.write_export(message, &id, format!("{EXPORTS}/{id}{ENDING}"), package.to_file()?)
+        Ok(package)
     }
 
     fn write_export(
