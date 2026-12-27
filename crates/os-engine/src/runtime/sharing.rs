@@ -1,7 +1,7 @@
 //! The invitations to this desktop. The engine knows who may see which part. The network, with its links
 //! and tokens, is up to the program around it, which asks for [`Runtime::invites`] again and again.
 
-use os_core::{Desktop, Invite, Message, OsError, Role, Scope, tr_with};
+use os_core::{Desktop, Invite, Message, OsError, People, Role, Scope, tr, tr_with};
 
 use super::Runtime;
 use crate::desktop::DESKTOP_ID;
@@ -14,6 +14,29 @@ impl Runtime {
     /// The desktop as somebody sees it who gets only this part.
     pub fn desktop_for(&mut self, scope: &Scope) -> Desktop {
         scope.part_of(self.desktop(), &[])
+    }
+
+    /// How others see the person, such as `Dani`.
+    pub fn person_name(&self) -> String {
+        let names = [self.settings.online.name.trim(), self.person.trim()];
+        let name = names.into_iter().find(|name| !name.is_empty());
+        name.map_or_else(|| tr("Somebody").into(), String::from)
+    }
+
+    /// The name of a part of the desktop. Empty for all of it.
+    pub fn title_of_part(&self, scope: &Scope) -> String {
+        match scope {
+            Scope::Desktop => String::new(),
+            Scope::Space { id } | Scope::Window { id } => self.title_of(id),
+        }
+    }
+
+    /// Who is here from other computers, and which window they look at.
+    pub fn set_guests(&mut self, guests: &People) {
+        if self.guests != *guests {
+            self.guests = guests.clone();
+            self.version += 1;
+        }
     }
 
     /// Invites others to a part of the desktop, and returns the id of the invitation. The same invitation

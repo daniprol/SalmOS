@@ -24,6 +24,7 @@ mod start;
 pub(crate) mod test_app;
 #[cfg(test)]
 mod tests;
+mod typing;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -31,8 +32,8 @@ use std::time::{Duration, Instant};
 
 use os_core::{
     Actor, App, Browser, Circle, CopiedFiles, Display, EventRecord, EventStore, FitCheck, Gauge,
-    Invite, Language, LinkReader, Mail, Message, Online, OsError, PictureReader, Reading, Secrets,
-    Settings, ThemeShelf, ToolResult,
+    Invite, Language, LinkReader, Mail, Message, Online, OsError, People, PictureReader, Reading,
+    Secrets, Settings, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -111,6 +112,9 @@ pub struct Runtime {
     pub(crate) schedule: Schedule,
     /// The open invitations to this desktop.
     pub(crate) invites: Vec<Invite>,
+    pub(crate) guests: People,
+    /// The name of the person on this computer.
+    person: String,
     pub(crate) marks: Marks,
     /// The private files that the person opened, with the window. Its app may read them again.
     pub(crate) opened_private: BTreeSet<(String, String)>,
@@ -311,6 +315,7 @@ impl Runtime {
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }
+        self.merge_typing(&mut message);
         let picture = take_pixels(&mut message);
         let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
         let is_private = self.is_private_window(&message.window_id);

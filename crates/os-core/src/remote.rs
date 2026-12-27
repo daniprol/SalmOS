@@ -1,0 +1,175 @@
+//! The viewer's side of a shared desktop: a copy of somebody else's desktop that follows the original.
+//!
+//! The host sends its desktop once and then what changed. How the packets travel is up to the
+//! [`Transport`]. What the host shares, and who may do what there, is in [`crate::share`].
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::error::OsError;
+use crate::event::Message;
+use crate::ports::{NetPacket, PatchOp, Transport};
+use crate::share::Role;
+use crate::ui::Desktop;
+
+/// The name of each person, and the id of the window they are looking at.
+pub type People = BTreeMap<String, Option<String>>;
+
+/// The first words of a host to somebody who may come in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Welcome {
+    /// Whose computer it is, such as `Dani`.
+    pub host: String,
+    /// The name of the window or workspace that is shared. Empty for the whole desktop.
+    pub title: String,
+    /// What the guest may do.
+    pub role: Role,
+}
+
+/// A copy of somebody else's desktop that stays up to date.
+pub struct RemoteDesktop {
+    transport: Box<dyn Transport>,
+    /// The version of `state`. `None` while waiting for a snapshot.
+    version: Option<u64>,
+    state: Value,
+    desktop: Desktop,
+    people: People,
+    welcome: Option<Welcome>,
+}
+
+impl RemoteDesktop {
+    /// Asks the host for its desktop. The first `poll` that returns `true` has it.
+    pub fn new(mut transport: Box<dyn Transport>) -> Result<Self, OsError> {
+        transport.send(&NetPacket::Subscribe)?;
+        Ok(RemoteDesktop {
+            transport,
+            version: None,
+            state: Value::Null,
+            desktop: Desktop::default(),
+            people: People::new(),
+            welcome: None,
+        })
+    }
+
+    pub fn desktop(&self) -> &Desktop {
+        &self.desktop
+    }
+
+    /// Whose desktop it is. `None` until the host has said it.
+    pub fn welcome(&self) -> Option<&Welcome> {
+        self.welcome.as_ref()
+    }
+
+    /// The other remote people who are looking at a window.
+    pub fn people(&self) -> &People {
+        &self.people
+    }
+
+    /// Handles what arrived. Returns true when the desktop or the people changed, and an error
+    /// when the connection closed.
+    pub fn poll(&mut self) -> Result<bool, OsError> {
+        let mut desktop_changed = false;
+        let mut people_changed = false;
+        let connection = loop {
+            match self.transport.try_recv() {
+                Ok(Some(NetPacket::Snapshot { version, desktop })) => {
+                    self.state = serde_json::to_value(desktop)?;
+                    self.version = Some(version);
+                    // The host sends everybody's place again after a snapshot.
+                    self.people.clear();
+                    desktop_changed = true;
+                }
+                Ok(Some(NetPacket::Patch { version, ops })) => {
+                    // While waiting for a snapshot, patches are of no use.
+                    let Some(current) = self.version else { continue };
+                    if version <= current {
+                        continue;
+                    }
+                    if version == current + 1 && apply(&mut self.state, &ops).is_ok() {
+                        self.version = Some(version);
+                        desktop_changed = true;
+                    } else {
+                        self.version = None;
+                        self.transport.send(&NetPacket::Subscribe)?;
+                    }
+                }
+                Ok(Some(NetPacket::Presence { name, window_id })) => {
+                    match window_id {
+                        Some(_) => self.people.insert(name, window_id),
+                        None => self.people.remove(&name),
+                    };
+                    people_changed = true;
+                }
+                Ok(Some(NetPacket::Welcome(welcome))) => self.welcome = Some(welcome),
+                Ok(Some(_)) => {}
+                Ok(None) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+        };
+        // `state` may be half patched while waiting for a snapshot. Then the old desktop stays.
+        if desktop_changed && self.version.is_some() {
+            self.desktop = Desktop::deserialize(&self.state)?;
+        }
+        connection.map(|()| desktop_changed || people_changed)
+    }
+
+    /// Asks the host to do something. The host puts our name on it, and ignores it when we are
+    /// not allowed to do that.
+    pub fn send(&mut self, message: Message) -> Result<(), OsError> {
+        self.transport.send(&NetPacket::Dispatch { message })
+    }
+
+    /// Tells the others which window we are looking at. The host fills in our name.
+    pub fn look_at(&mut self, window_id: Option<String>) -> Result<(), OsError> {
+        self.transport.send(&NetPacket::Presence { name: String::new(), window_id })
+    }
+}
+
+/// Applies changes in order. When it fails, `value` may be half changed: ask for a new copy.
+pub fn apply(value: &mut Value, ops: &[PatchOp]) -> Result<(), OsError> {
+    for op in ops {
+        let (PatchOp::Set { path, .. } | PatchOp::Remove { path }) = op;
+        apply_one(value, op)
+            .ok_or_else(|| OsError::Invalid(format!("the change doesn't fit at `{path}`")))?;
+    }
+    Ok(())
+}
+
+/// `None` when the path leads nowhere.
+fn apply_one(root: &mut Value, op: &PatchOp) -> Option<()> {
+    match op {
+        PatchOp::Set { path, value } if path.is_empty() => *root = value.clone(),
+        PatchOp::Set { path, value } => match parent_and_key(root, path)? {
+            (Value::Object(map), key) => {
+                map.insert(key, value.clone());
+            }
+            (Value::Array(items), key) => {
+                let index: usize = key.parse().ok()?;
+                if index == items.len() {
+                    items.push(value.clone());
+                } else {
+                    *items.get_mut(index)? = value.clone();
+                }
+            }
+            _ => return None,
+        },
+        PatchOp::Remove { path } => match parent_and_key(root, path)? {
+            (Value::Object(map), key) => {
+                map.remove(&key)?;
+            }
+            (Value::Array(items), key) => {
+                let index = key.parse().ok().filter(|index| *index < items.len())?;
+                items.remove(index);
+            }
+            _ => return None,
+        },
+    }
+    Some(())
+}
+
+fn parent_and_key<'a>(root: &'a mut Value, path: &str) -> Option<(&'a mut Value, String)> {
+    let (parent, key) = path.rsplit_once('/')?;
+    Some((root.pointer_mut(parent)?, key.replace("~1", "/").replace("~0", "~")))
+}
