@@ -252,8 +252,25 @@ impl Candidate {
                 }
                 Err(error) => Err(error.to_string()),
             },
+            (PackageKind::Settings, None) => Err(tr(
+                "these are settings from another computer. Open Settings, page About, to use them",
+            )
+            .into()),
             _ => Err(tr("this SalmOS can't add this kind of package").into()),
         };
         Candidate { code, icon, package, source, about }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_with_settings_says_where_to_use_it() {
+        let package = Package { kind: PackageKind::Settings, ..Package::default() };
+        let source = PackageSource::File { path: "settings.salmos".into() };
+        let problem = Candidate::new(Ok(package), source).about.err().unwrap();
+        assert!(problem.contains("Open Settings, page About"), "{problem}");
     }
 }
