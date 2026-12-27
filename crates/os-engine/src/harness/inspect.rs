@@ -1,7 +1,7 @@
 //! Describes windows to a model in as few words as possible: without defaults, without the
 //! parts that the OS adds, and without endless lists and texts.
 
-use os_core::{App, OsError, Outcome, UiNode, WindowInfo};
+use os_core::{App, MessageFields, OsError, Outcome, UiNode, WindowInfo};
 use serde_json::{Map, Value, json};
 
 use super::cut;
@@ -49,10 +49,12 @@ const DESKTOP_MESSAGES: [&str; 15] = [
 const LEFT_OUT: &str = "It has something that is not from the person. To read it, use inspect_ui";
 
 /// A window, or the whole desktop, as a model sees it.
+#[derive(Default)]
 pub(super) struct Look {
     pub state: Value,
     pub widgets: Value,
     pub messages: Vec<String>,
+    pub fields: MessageFields,
 }
 
 impl Runtime {
@@ -60,11 +62,11 @@ impl Runtime {
         self.observe();
         if let Some(build) = build_of(window_id) {
             let (state, widgets) = self.look_at_build(build)?;
-            return Ok(Look { state, widgets, messages: Vec::new() });
+            return Ok(Look { state, widgets, ..Look::default() });
         }
         if let Some(talk) = answer_of(window_id) {
             let state = self.look_at_question(talk)?;
-            return Ok(Look { state, widgets: json!([]), messages: Vec::new() });
+            return Ok(Look { state, widgets: json!([]), ..Look::default() });
         }
         if window_id == DESKTOP_ID {
             return Ok(Look {
@@ -81,6 +83,7 @@ impl Runtime {
                     })
                     .collect(),
                 messages: DESKTOP_MESSAGES.map(String::from).to_vec(),
+                ..Look::default()
             });
         }
         let app = self.app(window_id).ok_or_else(|| OsError::UnknownWindow(window_id.into()))?;
@@ -89,12 +92,14 @@ impl Runtime {
                 state: json!({ "left_out": private_note(private) }),
                 widgets: json!([]),
                 messages: app.available_messages(),
+                fields: app.message_fields(),
             });
         }
         Ok(Look {
             state: shorten(&app.state_json(), STATE),
             widgets: widgets(app),
             messages: app.available_messages(),
+            fields: app.message_fields(),
         })
     }
 
@@ -107,6 +112,9 @@ impl Runtime {
             "widgets": look.widgets,
             "messages": look.messages,
         });
+        if !look.fields.is_empty() {
+            description["fields"] = brief(&json!(look.fields));
+        }
         if let Some(error) = error {
             description["error"] = json!(error);
         }

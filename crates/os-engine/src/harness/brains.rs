@@ -259,6 +259,7 @@ mod tests {
             services: Vec::new(),
             people: Vec::new(),
             messages: vec![],
+            fields: Default::default(),
             earlier: vec![],
             history: vec![],
         }

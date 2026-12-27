@@ -1,6 +1,9 @@
 //! Tests of Lua apps as the runtime sees them: loading, updating, patching and undo.
 
-use os_core::{Actor, App, Capability, Command, IconName, Message, UiNode};
+use os_core::language::speak;
+use os_core::{
+    Actor, App, Capability, Command, IconName, Language, Message, UiNode, message_fields,
+};
 use serde_json::{Value, json};
 
 use super::app::{LuaApp, load};
@@ -261,4 +264,94 @@ end"#;
     assert_eq!(app.state_json()["dropped"], 1);
     send(&mut app, "clear", json!({}));
     assert_eq!(rows(&app), Some(Vec::new()));
+}
+
+/// `drawn` is a global, so it shows how often the code of `view` really ran.
+const DRAWN: &str = r#"
+app = { title = "Drawn", views = { "Other" } }
+drawn, seen = 0, 0
+function init() return { count = 0 } end
+function update(m, msg)
+  if msg.type == "add" then m.count = m.count + 1 end
+  if msg.type == "look" then seen = seen + 1 end
+  if msg.type == "clock" then m.clock = true end
+  if msg.type == "at" then m.clock, m.at = false, true end
+end
+function view(m, name)
+  drawn = drawn + 1
+  local time = m.clock and os.date("%Y") or m.at and os.date("!%Y", 0) or ""
+  return Window("Drawn", { Text((name or "") .. m.count .. tr("Save") .. seen .. time), Text(drawn) })
+end
+"#;
+
+fn drawn(app: &LuaApp) -> (String, String) {
+    let view = app.view();
+    match view.children()[..] {
+        [UiNode::Text { content, .. }, UiNode::Text { content: drawn, .. }] => {
+            (content.clone(), drawn.clone())
+        }
+        _ => panic!("expected two texts"),
+    }
+}
+
+#[test]
+fn a_view_is_only_made_again_when_something_changed() {
+    let mut app = load("drawn", DRAWN).unwrap();
+    let first = drawn(&app);
+    assert_eq!(first.0, "0Save0");
+    assert_eq!(drawn(&app), first);
+
+    let before = app.snapshot();
+    send(&mut app, "add", json!({}));
+    let added = drawn(&app);
+    assert_eq!(added.0, "1Save0");
+    assert_eq!(drawn(&app), added);
+    // The model is the same as before, but the code knows something new.
+    send(&mut app, "look", json!({}));
+    assert_eq!(drawn(&app).0, "1Save1");
+
+    app.restore(&before).unwrap();
+    assert_eq!(drawn(&app).0, "0Save1");
+    app.view_as("Other").unwrap();
+    assert_eq!(drawn(&app).0, "Other0Save1");
+    app.apply_lua_patch("local old = view function view(m, n) m.count = 7 return old(m, n) end")
+        .unwrap();
+    assert_eq!(drawn(&app).0, "Other7Save0");
+}
+
+#[test]
+fn a_kept_view_is_in_the_language_of_the_person() {
+    let app = load("drawn", DRAWN).unwrap();
+    assert_eq!(drawn(&app).0, "0Save0");
+    speak(Language::Spanish);
+    assert_eq!(drawn(&app).0, "0Guardar0");
+    speak(Language::English);
+    assert_eq!(drawn(&app).0, "0Save0");
+}
+
+#[test]
+fn a_view_with_the_time_is_never_kept() {
+    let mut app = load("drawn", DRAWN).unwrap();
+    send(&mut app, "clock", json!({}));
+    assert_ne!(drawn(&app).1, drawn(&app).1);
+    // A certain day is always the same.
+    send(&mut app, "at", json!({}));
+    assert_eq!(drawn(&app).0, "0Save01970");
+    assert_eq!(drawn(&app).1, drawn(&app).1);
+}
+
+#[test]
+fn an_app_says_what_belongs_into_its_messages() {
+    let with = |fields: &str| {
+        let source =
+            COUNTER.replace("messages = { \"reset\" }", &format!("fields = {{ {fields} }}"));
+        load("counter", &source)
+    };
+    let app = with("add = { value = 'how much' }, reset = {}").unwrap();
+    let expected = message_fields(&[("add", &[("value", "how much")]), ("reset", &[])]);
+    assert_eq!(app.message_fields(), expected);
+    assert!(with("").unwrap().message_fields().is_empty());
+    assert!(counter().message_fields().is_empty());
+    let error = with("add = 'how much'").map(drop).unwrap_err().to_string();
+    assert!(error.contains("the `app` table: `fields`"), "{error}");
 }

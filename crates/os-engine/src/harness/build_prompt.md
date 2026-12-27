@@ -29,6 +29,7 @@ All files with code become one app. Functions that another file uses are global,
 - `views` is an optional list of names, such as `{ "Table", "Board" }`, if it helps to see the same data in different ways. The person can open each in a second window. Then `view(m, name)` gets the name, or nil in the main window. The view `"Card"` is special: a few widgets that people use together between the messages of a talk. There, `msg.actor` says who did it, such as `human` or `remote:Marta`, and an `Input` needs `own = true`.
 - `capabilities` says what the app may do. The person reads it before they install the app, so ask for as little as possible, and for nothing if `remember` is enough: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`. `desktop` and `web` are not possible. Without the capability a command fails. Files are for what the person wants to use elsewhere, such as an export. Never save data in them by yourself: each time that an app replaces a file, the person has to allow it.
 - `messages` lists messages that no widget sends, such as `files_changed`: the OS sends it when the window opens and when a file changes.
+- `fields` says what belongs into messages of yours that no widget sends, so that agents can use the app later: `fields = { add_trip = { name = "where to", days = "a number" } }`. Give the app such a message for the one or two things that people will ask an agent to do with it.
 
 ## When the app is made from a finished task
 

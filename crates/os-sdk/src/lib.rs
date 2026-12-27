@@ -43,6 +43,7 @@ pub mod ui;
 use std::io::{self, Read, Write};
 use std::process::exit;
 
+use os_core::message_fields;
 pub use os_core::{
     Around, ButtonKind, Capability, Command, IconName, May, Message, PictureFit, ProgramAsk,
     ProgramCall, ProgramStart, ProgramUpdate, TextStyle, UiNode,
@@ -61,6 +62,8 @@ pub struct About<'a> {
     /// Messages that it understands but no widget sends, such as `opened`, which comes when its window
     /// opens and after each start of SalmOS.
     pub messages: &'a [&'a str],
+    /// What belongs into them, for agents: `&[("add", &[("value", "the text of the task")])]`.
+    pub fields: &'a [(&'a str, &'a [(&'a str, &'a str)])],
     /// The fields of the model that the next window starts with.
     pub remember: &'a [&'a str],
 }
@@ -102,6 +105,7 @@ pub fn answer<Model: Serialize + DeserializeOwned>(
             icon: about.icon,
             may: May::try_from(owned(about.may))?,
             messages: owned(about.messages),
+            fields: message_fields(about.fields),
             remember: owned(about.remember),
             model: init(&around),
         }),
@@ -131,7 +135,13 @@ mod tests {
     }
 
     fn ask(ask: Value, may: &[&str]) -> Result<Value, String> {
-        let about = About { title: "Words", may, messages: &["opened"], ..About::default() };
+        let about = About {
+            title: "Words",
+            may,
+            messages: &["opened"],
+            fields: &[("opened", &[("at", "the time")])],
+            ..About::default()
+        };
         let call = json!({ "ask": ask, "now_ms": 5, "utc_offset": 60, "language": "es" });
         let answer = answer(
             call.to_string().as_bytes(),

@@ -48,7 +48,12 @@ impl Sandbox {
         })?;
         // Only errors of `table.sort` in this file ever show its name.
         let setup = self.lua.load(include_str!("sandbox.lua")).set_name("=table.sort");
-        setup.call::<()>(after_pcall)?;
+        let meter = self.meter.clone();
+        let ask_time = self.lua.create_function(move |_, ()| {
+            meter.ask_time();
+            Ok(())
+        })?;
+        setup.call::<()>((after_pcall, ask_time))?;
 
         // The time is also checked at every call, because library functions that work on huge
         // texts are the slowest thing that one instruction can do.

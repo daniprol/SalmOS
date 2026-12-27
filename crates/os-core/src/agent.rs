@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::app::MessageFields;
 use crate::language::Language;
 use crate::mode::Mode;
 use crate::run::{Outcome, PlanItem};
@@ -68,6 +69,9 @@ pub struct AgentRequest {
     pub ui_tree: Value,
     /// The message types the window understands.
     pub messages: Vec<String>,
+    /// What belongs into those that no widget sends, see [`crate::App::message_fields`].
+    #[serde(default, skip_serializing_if = "MessageFields::is_empty")]
+    pub fields: MessageFields,
     /// The tools of outside services that are on, one line for each: `github.get_me() Who you are`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<String>,

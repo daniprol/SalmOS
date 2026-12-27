@@ -117,6 +117,7 @@ fn render_as_json(request: &AgentRequest) -> String {
         "state": request.state,
         "ui_tree": request.ui_tree,
         "messages": request.messages,
+        "fields": request.fields,
     })
     .to_string()
 }

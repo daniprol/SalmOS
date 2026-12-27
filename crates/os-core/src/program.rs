@@ -16,6 +16,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::app::MessageFields;
 use crate::event::{Command, Message};
 use crate::language::Language;
 use crate::package::May;
@@ -59,6 +60,9 @@ pub struct ProgramStart<Model = Value> {
     /// Messages that it understands but no widget sends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<String>,
+    /// See [`crate::App::message_fields`].
+    #[serde(default, skip_serializing_if = "MessageFields::is_empty")]
+    pub fields: MessageFields,
     /// See [`crate::App::remembers`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub remember: Vec<String>,

@@ -40,6 +40,10 @@ pub trait App {
     fn state_json(&self) -> Value;
     /// The message types that `update` understands, so an agent knows what it can send.
     fn available_messages(&self) -> Vec<String>;
+    /// What belongs into those messages that no widget sends. The others have the fields of their widget.
+    fn message_fields(&self) -> MessageFields {
+        MessageFields::new()
+    }
 
     fn update(&mut self, msg: Message) -> Vec<Command>;
     /// The window's content. The root must be a [`UiNode::Window`].
@@ -137,6 +141,18 @@ pub trait App {
 
     /// Called before `view` when the desktop changed. Only system apps need it.
     fn observe(&mut self, _system: &SystemInfo) {}
+}
+
+/// For a message the names of its fields, each with a few words about what goes there:
+/// `{ "add": { "value": "the text of the task" } }`.
+pub type MessageFields = BTreeMap<String, BTreeMap<String, String>>;
+
+/// The same from a table in code.
+pub fn message_fields(messages: &[(&str, &[(&str, &str)])]) -> MessageFields {
+    let of_one = |fields: &[(&str, &str)]| {
+        fields.iter().map(|(name, about)| (name.to_string(), about.to_string())).collect()
+    };
+    messages.iter().map(|(message, fields)| (message.to_string(), of_one(fields))).collect()
 }
 
 /// A saved app: its model plus the Lua patches applied so far, in order.

@@ -49,6 +49,7 @@ pub const ABOUT: About = About {
     icon: Some(IconName::Globe),
     may: &[],
     messages: &["opened", "minute"],
+    fields: &[],
     remember: &["cities", "latitude", "longitude"],
 };
 
