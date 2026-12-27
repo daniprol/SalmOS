@@ -111,6 +111,11 @@ impl Running {
                 self.notified = Some((title, text));
                 Ok(Outcome::default())
             }
+            Command::OpenPath { path, .. } => {
+                self.room.workspace().existing(path)?;
+                self.opened = Some(path.clone());
+                Ok(Outcome::default())
+            }
             Command::RunShell { command, .. } => {
                 let payload = self.shell_answers.get(command).cloned().ok_or_else(|| {
                     OsError::Invalid(format!(

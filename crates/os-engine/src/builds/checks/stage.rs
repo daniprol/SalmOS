@@ -62,6 +62,7 @@ impl Stage<'_> {
             service_answers: BTreeMap::new(),
             fetch_answers: BTreeMap::new(),
             notified: None,
+            opened: None,
             troubles: Vec::new(),
             view,
             views: Vec::new(),
