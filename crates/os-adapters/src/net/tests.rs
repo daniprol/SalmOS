@@ -23,7 +23,7 @@ const VIEWER: &str = "viewer-token";
 const EDITOR: &str = "editor-token";
 
 fn access(token: &str, role: Role, scope: Scope) -> Access {
-    Access { token: token.into(), role, scope, title: String::new(), name: None }
+    Access { token: token.into(), role, scope, title: String::new(), name: None, screen: None }
 }
 
 /// Everybody may see the whole desktop.
@@ -89,7 +89,7 @@ impl Host {
     }
 
     fn publish(&mut self, desktop: &Desktop) -> Result<(), OsError> {
-        self.server.publish(|scope| scope.part_of(desktop.clone(), &[]))
+        self.server.publish(|part| part.scope.part_of(desktop.clone(), &[]))
     }
 
     fn link(&self, token: &str) -> Link {

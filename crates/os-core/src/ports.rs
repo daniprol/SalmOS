@@ -11,8 +11,10 @@ use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::language::tr;
+use crate::package::Package;
 use crate::remote::Welcome;
 use crate::run::Run;
+use crate::share::Baggage;
 use crate::ui::Desktop;
 use crate::usage::{LlmCall, Usage};
 
@@ -128,7 +130,7 @@ pub trait Transport: Send {
     fn try_recv(&mut self) -> Result<Option<NetPacket>, OsError>;
 }
 
-/// The seven packets. The host owns the state. Viewers send messages and receive differences.
+/// The packets. The host owns the state. Viewers send messages and receive differences.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "packet", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum NetPacket {
@@ -146,6 +148,10 @@ pub enum NetPacket {
     Patch { version: u64, ops: Vec<PatchOp> },
     /// Both ways: where somebody is looking.
     Presence { name: String, window_id: Option<String> },
+    /// Viewer to host: I am another computer of the same person and take this along.
+    Fetch { what: Baggage },
+    /// Host to viewer: here it is.
+    Package { package: Box<Package> },
 }
 
 /// Sets or removes one value of the desktop's JSON, by JSON pointer.

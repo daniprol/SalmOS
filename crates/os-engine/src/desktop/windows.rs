@@ -58,6 +58,10 @@ pub struct Window {
     /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
     /// same.
     pub memory: Option<String>,
+    /// The id of the device that shows it, see [`crate::runtime`]. `None` for this computer.
+    pub screen: Option<String>,
+    /// Where it was here before it went to another screen.
+    pub home: Option<Place>,
 }
 
 impl Window {
@@ -83,6 +87,8 @@ pub fn was_patched(app: &dyn App) -> bool {
 /// All windows, back to front.
 pub struct Windows {
     list: Vec<Window>,
+    /// The ids of the devices that are second screens now.
+    pub screens: Vec<String>,
     /// The screen without the taskbar.
     area: Rect,
     /// How large the person wants texts and more. New windows are larger too.
@@ -91,7 +97,12 @@ pub struct Windows {
 
 impl Default for Windows {
     fn default() -> Self {
-        Windows { list: Vec::new(), area: DEFAULT_AREA, sizes: Sizes::default() }
+        Windows {
+            list: Vec::new(),
+            screens: Vec::new(),
+            area: DEFAULT_AREA,
+            sizes: Sizes::default(),
+        }
     }
 }
 
@@ -119,7 +130,13 @@ impl Windows {
 
     /// The window that gets the keyboard: the one in front that can be seen.
     pub fn front(&self) -> Option<&Window> {
-        self.list.iter().rfind(|window| !window.place.minimized)
+        self.front_on(None)
+    }
+
+    /// The same on the screen of a device.
+    pub fn front_on(&self, screen: Option<&str>) -> Option<&Window> {
+        let is_shown = |it: &&Window| !it.place.minimized && it.screen.as_deref() == screen;
+        self.list.iter().rfind(is_shown)
     }
 
     /// The window of an app that was in front last. A saved app has a `source`.
@@ -170,6 +187,8 @@ impl Windows {
             closes_for: None,
             history_seen: 0,
             memory: None,
+            screen: None,
+            home: None,
         })
     }
 

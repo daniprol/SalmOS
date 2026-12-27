@@ -13,6 +13,7 @@ use os_core::{
 
 use super::Runtime;
 use super::bus::KEPT_EVENTS;
+use super::devices::Devices;
 use super::schedule::Schedule;
 use crate::branches::Branches;
 use crate::builds::Projects;
@@ -178,6 +179,7 @@ impl Runtime {
             to_copy: None,
             schedule: Schedule::default(),
             invites: Vec::new(),
+            devices: Devices::default(),
             guests: People::new(),
             person: config.person,
             join: config.join,
@@ -212,6 +214,7 @@ impl Runtime {
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
+        runtime.load_devices()?;
         runtime.load_schedule()?;
         runtime.load_marks()?;
         runtime.load_opened()?;
