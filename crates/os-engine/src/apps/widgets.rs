@@ -4,7 +4,9 @@ use os_core::{
     ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
     UiNode, WidgetMenu, tr, tr_with,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use super::BROWSER_ID;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
@@ -174,6 +176,12 @@ pub fn send(msg_type: &str, payload: Value) -> Command {
 
 pub fn send_to(window_id: &str, msg_type: &str, payload: Value) -> Command {
     Command::Send { window_id: Some(window_id.into()), msg_type: msg_type.into(), payload }
+}
+
+/// Opens a web page in the Browser, where its address stands at the top.
+pub fn browse(url: &str) -> Command {
+    let go = json!({ "msg_type": "go", "payload": { "value": url } });
+    send("os.open", json!({ "app": BROWSER_ID, "message": go }))
 }
 
 /// How to reach the agent, such as `Press Ctrl+K`.

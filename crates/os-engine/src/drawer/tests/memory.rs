@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::harness::agent;
-use crate::runtime::test_app::TestDesk;
+use crate::runtime::test_app::{TestDesk, lua_file};
 
 /// Remembers its trips, and not which one is open.
 pub(super) const TRIPS: &str = r#"
@@ -101,7 +101,7 @@ fn the_memory_of_a_removed_app_waits_for_it_and_for_nobody_else() {
     desk.close("trips");
     desk.person("desktop", "os.remove_app", json!({ "app": "trips" }));
     let other = TRIPS.replace("Trips", "Other trips");
-    desk.person("desktop", "os.import_app", json!({ "name": "Trips", "source": other }));
+    desk.person("desktop", "os.import_app", lua_file("Trips", &other));
     assert_eq!(desk.os.app_ids().last().unwrap(), "trips-2");
     desk.person("desktop", "os.undo", json!({}));
     desk.person("desktop", "os.undo", json!({}));

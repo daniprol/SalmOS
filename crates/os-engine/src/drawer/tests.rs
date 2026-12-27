@@ -1,14 +1,16 @@
 //! The drawer from the outside, with apps that an agent made.
 
 mod memory;
+mod moved;
 mod one_memory;
+mod packages;
 mod shared;
 
-use os_core::{Actor, OsError, SystemInfo};
+use os_core::{Actor, OsError, Package, SystemInfo};
 use serde_json::{Value, json};
 
 use crate::harness::agent;
-use crate::runtime::test_app::TestDesk;
+use crate::runtime::test_app::{TestDesk, lua_file};
 
 const TIMER: &str = r#"
 app = { title = "Egg timer", icon = "clock", capabilities = { "fs_write", "shell" } }
@@ -111,11 +113,19 @@ fn an_exported_app_can_be_imported_with_its_tags() {
     desk.person(&window, "os.save_app", json!({}));
     desk.person("desktop", "os.tag_app", json!({ "app": "egg-timer", "tags": "kitchen" }));
     desk.person("one", "os.export_app", json!({ "app": "egg-timer" }));
-    let text = desk.read("apps/egg-timer.lua").unwrap();
-    assert_eq!(text, format!("-- tags: kitchen\n-- may: fs_write, shell\n{TIMER}"));
+    let text = desk.read("apps/egg-timer.salmos").unwrap();
+    let package = Package::read(&text).unwrap();
+    assert_eq!((package.code(), &package.version[..]), (Some(TIMER), "1.0"));
+    assert_eq!(
+        (package.may.words(), &package.data),
+        (vec!["fs_write".into(), "shell".into()], &None)
+    );
     assert_eq!(desk.result("one").0, "file_written");
 
-    let import = |name: &str| json!({ "name": name, "source": text });
+    let import = |id: &str| {
+        let package = Package { id: id.into(), ..package.clone() };
+        json!({ "package": package, "source": { "from": "file", "path": "got/x.salmos" } })
+    };
     let error = desk.refuses(Actor::Human, "os.import_app", import("again"));
     assert!(error.to_string().contains("already, as `egg-timer`"), "{error}");
     desk.person("desktop", "os.remove_app", json!({ "app": "egg-timer" }));
@@ -137,7 +147,7 @@ fn only_the_person_here_changes_the_drawer_and_only_apps_get_in() {
     desk.open("one");
     assert!(desk.send(Actor::Human, "one", "os.save_app", json!({})).is_err());
     for source in ["function (", "app = {}", "os.exit()"] {
-        desk.refuses(Actor::Human, "os.import_app", json!({ "name": "x", "source": source }));
+        desk.refuses(Actor::Human, "os.import_app", lua_file("x", source));
     }
     assert_eq!(desk.saved(), []);
     assert!(!desk.folder.path().join("drawer").exists());
@@ -162,7 +172,7 @@ fn every_saved_app_is_there_after_a_restart_and_none_is_written_over() {
     let names = ["abcdefghijklmnopqrstuvwxyz-abcdefghijkl-end", &"a".repeat(60), &"a".repeat(50)];
     for (number, name) in names.iter().enumerate() {
         let source = format!("{TIMER}-- {number}");
-        desk.person("desktop", "os.import_app", json!({ "name": name, "source": source }));
+        desk.person("desktop", "os.import_app", lua_file(name, &source));
     }
     let before = desk.saved();
     assert_eq!(before.len(), 3);
@@ -173,7 +183,7 @@ fn every_saved_app_is_there_after_a_restart_and_none_is_written_over() {
 
     // A file that nobody can read as an app is still somebody's file.
     std::fs::write(desk.folder.path().join("drawer/odd.lua"), [0xff]).unwrap();
-    desk.person("desktop", "os.import_app", json!({ "name": "odd", "source": TIMER }));
+    desk.person("desktop", "os.import_app", lua_file("odd", TIMER));
     assert!(desk.saved().iter().any(|(id, _)| id == "odd-2"));
     // Somebody else removed the file already.
     std::fs::remove_file(desk.folder.path().join("drawer/odd-2.lua")).unwrap();
@@ -189,13 +199,13 @@ fn a_patch_adds_no_capabilities_by_being_saved() {
     let more = "app.capabilities = { 'fs_read', 'fs_delete', 'desktop' }";
     desk.os.patch_app(agent(), &window, more).unwrap();
     desk.person(&window, "os.save_app", json!({}));
-    assert_eq!(json!(desk.info().saved_apps[0].capabilities), json!(before));
+    assert_eq!(json!(desk.info().saved_apps[0].may.capabilities), json!(before));
 
     let trick = format!("{more}; app = setmetatable({{}}, {{ __index = app, __newindex = init }})");
     if desk.os.patch_app(agent(), &window, &trick).is_ok() {
         let _ = desk.send(Actor::Human, &window, "os.save_app", json!({}));
     }
-    assert_eq!(json!(desk.info().saved_apps[0].capabilities), json!(before));
+    assert_eq!(json!(desk.info().saved_apps[0].may.capabilities), json!(before));
 }
 
 #[test]

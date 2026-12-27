@@ -11,6 +11,7 @@ use crate::error::OsError;
 use crate::event::{Actor, Command, EventRecord, Message};
 use crate::language::Language;
 use crate::mode::Source;
+use crate::package::{Installed, May};
 use crate::people::Circle;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
@@ -252,15 +253,18 @@ pub struct AppInfo {
     pub icon: IconName,
 }
 
-/// An app that an agent made and that the person kept.
+/// An app in the drawer: an agent made it and the person kept it, or it is from somebody else.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedApp {
     pub info: AppInfo,
     pub tags: Vec<String>,
-    pub capabilities: Vec<Capability>,
-    /// The tools of outside services that it may use.
+    pub may: May,
+    /// Set when it came as a package.
     #[serde(default)]
-    pub services: Vec<String>,
+    pub installed: Option<Installed>,
+    /// How much it remembers, such as `trips: 3, 12 KB`. Empty when that is nothing.
+    #[serde(default)]
+    pub holds: String,
     /// Where it has something from that is not from the person or their agent, such as the website
     /// that it was imported from.
     #[serde(default)]

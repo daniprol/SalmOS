@@ -241,11 +241,11 @@ pub enum Command {
         #[serde(default)]
         ask_first: bool,
     },
-    /// Reads a text from a web address, such as an app that somebody shares. Lua has no word for it: only
-    /// the app drawer uses it.
+    /// Reads a package that somebody shares, from `owner/repo` on GitHub or from a link. Lua has no word for
+    /// it: only the app drawer uses it.
     ///
-    /// `=> link_read { address, site, content }`
-    ReadLink { address: String },
+    /// `=> package_read { address, package, source }`, see [`crate::PackageReader`]
+    ReadPackage { address: String },
     /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
     ///
     /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or

@@ -12,7 +12,7 @@ const OCEAN: &str = r#"{ "id": "win95", "name": "Ocean",
 /// Has the file `ocean.json`, and a shelf that takes every theme with the word `Ocean`.
 fn desk_with_themes() -> Desk {
     let mut desk =
-        desk(&[("got/ocean.json", OCEAN), ("other.json", "{}"), ("bad.json", "{\"like\": 1")]);
+        desk(&[("got/ocean.json", OCEAN), ("other.json", "{}"), ("bad.json", "{\"like\": 1}")]);
     let known = |id: &'static str| {
         move |source: &str| match source.contains("Ocean") {
             true => Ok((id.to_string(), "Ocean".to_string())),
@@ -37,14 +37,15 @@ fn a_theme_is_seen_before_it_is_added_and_can_be_removed() {
     assert_eq!(desk.items("drawer", "file"), ["bad.json", "got/ocean.json"]);
     desk.act("drawer", "file", Interaction::Pick(0));
     assert!(desk.text("drawer").contains("this is no theme to add"));
+    desk.click("drawer", "back");
     desk.act("drawer", "file", Interaction::Pick(1));
     let shown = desk.window("drawer");
     let Some(UiNode::Preview { theme, .. }) = shown.find("preview") else { panic!("{shown:?}") };
     assert_eq!(theme, "seen:1");
-    assert!(desk.text("drawer").contains("From got/ocean.json"));
+    assert!(desk.text("drawer").contains("from got/ocean.json"));
     assert_ne!(desk.os.theme(), "ocean", "only looked at");
 
-    desk.click("drawer", "add");
+    desk.click("drawer", "get");
     assert_eq!(desk.os.theme(), "ocean");
     desk.click("settings", "os.remove_theme:ocean");
     assert_eq!(desk.os.theme(), "upstream");

@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 
 use super::Runtime;
 use super::sizes::check_sizes;
-use crate::drawer::{is_safe, read, with_tags};
+use crate::drawer::{Head, is_safe, read};
 use crate::effects::{Request, are_ordinary};
 use crate::lua::pin::pin;
 use crate::permissions::paths::is_private;
@@ -188,17 +188,22 @@ impl Runtime {
         foreign: &[Source],
         is_limited: bool,
     ) -> Result<bool, OsError> {
-        let (tags, code) = read(text);
+        let (mut head, code) = read(text);
         if self.drawer.with_shared_code(code).is_some() {
             return Ok(false);
         }
         let new_id = self.free_app_id(id);
         let (title, may) = self.check_app(&new_id, code)?;
-        let code = if is_limited { pin(code, &may) } else { code.to_string() };
+        let mut code = code.to_string();
+        if is_limited {
+            code = pin(&code, &may);
+            // Anybody can write there that updates come from somebody else.
+            head = Head { tags: head.tags, ..Head::default() };
+        }
         // It comes from the person, in this window or at the other device.
         let message = Message::new(Actor::Human, "", "os.import_app", Value::Null);
         let label = tr_with("Imported {title}", &[("title", &title)]);
-        self.put_in_drawer(&message, &new_id, Some(with_tags(&tags, &code)), label)?;
+        self.put_in_drawer(&message, &new_id, Some(head.above(&code)), label)?;
         self.mark_app(&new_id, foreign);
         if let Some(memory) = memory.and_then(|text| serde_json::from_str(text).ok()) {
             self.memory.write(&new_id, memory)?;
@@ -222,7 +227,7 @@ impl Runtime {
     /// `os.save_settings`: writes the look and the apps to the workspace, as if the window had done it.
     pub(crate) fn save_settings_file(&mut self, message: &Message) -> Result<(), OsError> {
         let package = self.pack(Baggage { look: true, apps: true, files: false });
-        let content = serde_json::to_string_pretty(&package)?;
+        let content = package.to_file()?;
         let command = Command::WriteFile { path: SETTINGS_FILE.into(), content };
         self.submit(
             Request {

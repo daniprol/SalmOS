@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use os_core::{App, AppState, OsError};
 use serde_json::{Map, Value};
 
+use crate::apps::size_text;
 use crate::desktop::Window;
 use crate::effects::safe_write;
 use crate::runtime::Runtime;
@@ -28,9 +29,32 @@ pub struct Memory {
 }
 
 impl Memory {
-    /// The memory of the apps in this drawer.
+    /// The memory of the apps in this drawer. What can't be read now is an error when an app needs it.
     pub fn open(drawer: &std::path::Path) -> Memory {
-        Memory { folder: drawer.join(FOLDER), known: BTreeMap::new() }
+        let mut memory = Memory { folder: drawer.join(FOLDER), known: BTreeMap::new() };
+        for file in fs::read_dir(&memory.folder).into_iter().flatten().flatten() {
+            if let Some(app) = file.file_name().to_str().and_then(|it| it.strip_suffix(".json")) {
+                let _ = memory.read(app);
+            }
+        }
+        memory
+    }
+
+    /// How much an app remembers, for a person: `trips: 3, 12 KB`. The names are those in its code.
+    pub fn in_words(&self, app: &str) -> String {
+        let Some(Value::Object(fields)) = self.known.get(app) else { return String::new() };
+        let count = |value: &Value| match value {
+            Value::Array(items) => items.len(),
+            Value::Object(items) => items.len(),
+            _ => 0,
+        };
+        let counts = fields.iter().map(|(name, value)| (name.replace('_', " "), count(value)));
+        let mut words: Vec<String> = counts
+            .filter(|(_, count)| *count > 0)
+            .map(|(name, count)| format!("{name}: {count}"))
+            .collect();
+        words.push(size_text(self.known[app].to_string().len() as u64));
+        words.join(", ")
     }
 
     fn path(&self, app: &str) -> PathBuf {

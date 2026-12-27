@@ -1,14 +1,25 @@
-//! The app drawer: the apps that an agent made and that the person kept. They can be opened, get
-//! tags, be written to a file for somebody else, and come from such a file or from a link to one.
+//! The app drawer: the apps that an agent made and that the person kept, and those of other people. They
+//! can be opened, get tags, and go to somebody else.
+//!
+//! - `choosing`: the shelves at the side, and which app is selected.
+//! - `view`: the frame of the window, with the field for words and addresses.
+//! - `mine`: the apps on a shelf, and everything about the selected one.
+//! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
+//! - `sharing`: the ways in which an app leaves this computer.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
 mod choosing;
 mod importing;
+mod mine;
+mod page;
+mod sharing;
 mod view;
 
+use os_core::package::repo_of;
 use os_core::{
-    App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr, tr_with,
+    Actor, App, AppState, Capability, Command, Message, OsError, SavedApp, SystemInfo, UiNode, tr,
+    tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -18,6 +29,7 @@ use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
 use choosing::{Item, Shelf};
 use importing::{Importing, is_answer};
+use sharing::Sharing;
 
 #[derive(Default)]
 pub struct Drawer {
@@ -41,8 +53,10 @@ struct Model {
     /// The next app that is new in the drawer gets selected.
     #[serde(skip)]
     expects_app: bool,
-    /// While the person chooses a file, it is shown instead of the apps.
+    /// While the person looks at something from somebody else, it is shown instead of the apps.
     importing: Option<Importing>,
+    /// The person chooses how the selected app goes to somebody else.
+    sharing: Option<Sharing>,
 }
 
 impl App for Drawer {
@@ -60,8 +74,24 @@ impl App for Drawer {
 
     fn available_messages(&self) -> Vec<String> {
         let names = [
-            "shelf", "find", "pick", "open", "tags", "pin", "export", "remove", "show", "save",
-            "import", "file", "link", "add",
+            "shelf",
+            "find",
+            "pick",
+            "open",
+            "tags",
+            "pin",
+            "share",
+            "remove",
+            "show",
+            "save",
+            "import",
+            "look_at_file",
+            "file",
+            "back",
+            "get",
+            "try",
+            "code",
+            "source",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -117,11 +147,23 @@ impl Drawer {
         match msg.msg_type.as_str() {
             "shelf" => {
                 self.model.new_tags = None;
+                (self.model.importing, self.model.sharing) = (None, None);
                 self.model.shelf = index.and_then(|index| self.shelves().into_iter().nth(index));
                 self.model.selected = None;
             }
-            "find" if msg.payload.get("submit").is_some() => return self.open(),
-            "find" => self.model.words = msg.text("value").unwrap_or_default().into(),
+            "find" => {
+                let words = msg.text("value").unwrap_or_default();
+                self.model.words = words.into();
+                if msg.payload.get("submit").is_none() {
+                    // What is found is on the shelves.
+                    (self.model.importing, self.model.sharing) = (None, None);
+                } else if !is_address(words) {
+                    return self.open();
+                } else if msg.actor == Actor::Human {
+                    let address = std::mem::take(&mut self.model.words);
+                    return self.model.look_at(address.trim());
+                }
+            }
             "pick" => {
                 let item = index.and_then(|index| self.shown().into_iter().nth(index));
                 (self.model.selected, self.model.new_tags) = (item.map(|it| it.id().into()), None);
@@ -152,14 +194,13 @@ impl Drawer {
                 self.model.news = tr("It is on the desktop now").into();
                 return vec![pin];
             }
-            "export" => return self.about_app("os.export_app", json!({})),
+            "share" => self.model.sharing = Some(Sharing::default()),
+            "back" if self.model.sharing.is_some() => self.model.sharing = None,
+            "with_data" | "export" | "export_folder" => return self.share(msg),
             "remove" => return self.about_app("os.remove_app", json!({})),
             "file_written" => {
                 let path = msg.text("path").unwrap_or_default();
-                self.model.news = tr_with(
-                    "Written to {path}. Send that file, or put it on a website and send the link",
-                    &[("path", &path)],
-                );
+                self.model.news = tr_with("Written to {path}", &[("path", &path)]);
             }
             _ => return self.model.import(msg),
         }
@@ -180,4 +221,10 @@ impl Drawer {
         payload["app"] = json!(app.info.id);
         vec![send(msg_type, payload)]
     }
+}
+
+/// Whether somebody wrote where an app is, and not the name of one.
+fn is_address(words: &str) -> bool {
+    let words = words.trim();
+    repo_of(words).is_some() || words.contains("://") || words.contains('.') && words.contains('/')
 }
