@@ -140,6 +140,7 @@ impl Shelf {
                 may,
                 asks,
                 installed,
+                update: String::new(),
                 holds: String::new(),
                 foreign: Vec::new(),
             },

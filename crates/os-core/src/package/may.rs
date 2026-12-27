@@ -86,6 +86,11 @@ impl May {
         Ok(self)
     }
 
+    /// Whether it has this word.
+    pub fn is_word(&self, word: &str) -> bool {
+        self.words().iter().any(|it| it == word)
+    }
+
     /// Whether it says where the app keeps to, and not only what it can do.
     pub fn has_places(&self) -> bool {
         !self.folders.is_empty() || !self.sites.is_empty()

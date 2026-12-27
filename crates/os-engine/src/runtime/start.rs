@@ -17,6 +17,7 @@ use super::schedule::Schedule;
 use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
+use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
 use crate::effects::{Chats, Hands, Workspace, confine};
 use crate::harness::Harness;
@@ -156,6 +157,7 @@ impl Runtime {
             browser: config.browser,
             package_reader: config.package_reader,
             fetcher: config.fetcher,
+            updates: Updates::default(),
             pictures: config.pictures,
             secrets: config.secrets,
             links: Links::new(config.services),
@@ -212,6 +214,7 @@ impl Runtime {
         runtime.load_settings()?;
         runtime.load_schedule()?;
         runtime.load_marks()?;
+        runtime.load_updates()?;
         runtime.load_opened()?;
         runtime.load_pause()?;
         runtime.connect_agent();

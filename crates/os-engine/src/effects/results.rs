@@ -158,6 +158,11 @@ impl Runtime {
                     self.enqueue(news, Origin::PartOf(None));
                 }
             }
+            JobResult::Versions(found) => {
+                if let Err(error) = self.keep_versions(found) {
+                    self.show_error("", error.to_string());
+                }
+            }
             JobResult::Files(files) => self.take_files(files),
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }

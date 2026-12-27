@@ -13,6 +13,7 @@ mod sharing;
 mod shelf;
 #[cfg(test)]
 mod tests;
+pub(crate) mod updates;
 
 use os_core::{ChangeKind, May, Message, OsError, SavedApp, tr, tr_with};
 
@@ -105,6 +106,7 @@ impl Runtime {
         let apps = self.drawer.apps().cloned();
         let complete = |app: SavedApp| SavedApp {
             foreign: self.marks.of_app(&app.info.id),
+            update: self.updates.of(&app),
             holds: self.memory.in_words(&app.info.id),
             ..app
         };

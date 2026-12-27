@@ -42,6 +42,9 @@
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for |
+//! | `os.look_for_updates` | | Finds out which saved apps have a new version. SalmOS does it once a day too |
+//! | `os.update_app` | `app`, `package`, `source` | Puts the version that the person has looked at in the place of a saved app |
+//! | `os.skip_update` | `app`, `version` | Doesn't offer this version any more |
 //! | `os.try_app` | `package`, `source` | Opens an app that the drawer doesn't have, with practice files |
 //! | `os.export_app` | `app`, `with_data`, `as_folder` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
@@ -224,6 +227,9 @@ impl Runtime {
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,
             "os.tag_app" => self.tag_app(message)?,
+            "os.look_for_updates" => self.look_for_updates(),
+            "os.update_app" => self.update_app(message)?,
+            "os.skip_update" => self.skip_update(message)?,
             "os.limit_app" => self.limit_app(message)?,
             "os.export_app" => self.export_app(message)?,
             "os.remove_app" => self.remove_app(message)?,

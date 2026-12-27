@@ -39,6 +39,7 @@ use os_core::{
 use crate::branches::Branches;
 use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows, was_patched};
+use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
 use crate::effects::{Chats, Hands, Program, Request, UNLOGGED, Workspace};
 use crate::harness::Harness;
@@ -83,6 +84,7 @@ pub struct Runtime {
     pub(crate) theme_shelf: Option<ThemeShelf>,
     pub(crate) package_reader: Option<PackageReader>,
     pub(crate) fetcher: Option<Fetcher>,
+    pub(crate) updates: Updates,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,
@@ -223,6 +225,7 @@ impl Runtime {
             self.settle_and_show_errors();
         }
         self.run_due_tasks();
+        self.look_for_updates_daily();
         self.announce_history();
         self.take_reading();
         self.show_time();

@@ -251,6 +251,10 @@ pub enum Command {
     ///
     /// `=> package_read { address, package, source }`, see [`crate::PackageReader`]
     ReadPackage { address: String },
+    /// Reads the newest version of a saved app from where it came from, for the drawer.
+    ///
+    /// `=> update_read { app, package, source, lines }`, with `lines` as in [`crate::UiNode::Diff`]
+    ReadUpdate { app: String },
     /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
     ///
     /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or

@@ -246,6 +246,8 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        // It goes only where the person got the app from.
+        Command::ReadUpdate { .. } if code_was_patched => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
@@ -347,6 +349,9 @@ fn changes_drawer(msg_type: &str) -> bool {
         "os.save_app"
             | "os.tag_app"
             | "os.limit_app"
+            | "os.update_app"
+            | "os.skip_update"
+            | "os.look_for_updates"
             | "os.export_app"
             | "os.import_app"
             | "os.try_app"
@@ -399,7 +404,9 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
         Command::RunShell { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
-        Command::Browse { .. } | Command::ReadPackage { .. } => Some(Capability::Web),
+        Command::Browse { .. } | Command::ReadPackage { .. } | Command::ReadUpdate { .. } => {
+            Some(Capability::Web)
+        }
         Command::Chat { .. } => Some(Capability::Chat),
         Command::Send { window_id, msg_type, .. } => {
             let elsewhere = window_id.as_deref().is_some_and(|id| id != attempt.window_id);

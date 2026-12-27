@@ -35,6 +35,7 @@ use serde_json::json;
 use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
 use crate::compare::compare_changes;
+use crate::drawer::updates::UPDATE_READ;
 use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
 use crate::jobs::JobResult;
@@ -66,7 +67,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 14] = [
+pub(crate) const UNLOGGED: [&str; 15] = [
     SHELL_OUTPUT,
     CHANGES_READ,
     HISTORY_CHANGED,
@@ -75,6 +76,7 @@ pub(crate) const UNLOGGED: [&str; 14] = [
     ANSWERED,
     PACKAGE_READ,
     FETCHED,
+    UPDATE_READ,
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,
@@ -217,6 +219,10 @@ impl Runtime {
                 let address = address.clone();
                 return self.read_package(request, address);
             }
+            Command::ReadUpdate { app } => {
+                let app = app.clone();
+                return self.read_update(request, &app);
+            }
             Command::Mail { action } => {
                 let action = action.clone();
                 return self.use_mail(request, action);
@@ -316,7 +322,7 @@ impl Runtime {
     }
 
     /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
-    fn run_in_background(
+    pub(crate) fn run_in_background(
         &mut self,
         request: Request,
         work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,
