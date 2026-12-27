@@ -156,6 +156,12 @@ pub enum ToolCall {
     Plan { steps: Vec<PlanItem> },
     /// Lets helpers work at the same time, each on a part of the job. The result has their replies.
     StartAgents { agents: Vec<Helper> },
+    /// From now on this request works on a copy of the files, and the person keeps or discards it at the
+    /// end. When the person wants more than one attempt, helpers make them side by side.
+    WorkOnCopy {
+        #[serde(default = "one")]
+        attempts: usize,
+    },
     /// Says something to the person. As the last call of an answer it ends the request.
     Reply { text: String },
     /// Hands the work on a whole app to an agent in the background. See [`crate::Build`].
@@ -172,6 +178,10 @@ pub enum ToolCall {
     },
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
+}
+
+fn one() -> usize {
+    1
 }
 
 /// An agent that does a part of the job of another one.

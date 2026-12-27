@@ -19,15 +19,17 @@
 //! 16. [`run`]: what the agents work on, step by step.
 //! 17. [`service`]: outside services such as GitHub, and their tools.
 //! 18. [`build`]: an app that an agent is making.
-//! 19. [`language`]: the words in the language of the person.
-//! 20. [`chat`]: chat with other people over IRC.
-//! 21. [`mail`]: letters, accounts, and what can be done with them.
-//! 22. [`display`]: how large everything is on the screen.
-//! 23. [`ports`]: the traits that connect the engine to the outside world.
+//! 19. [`branch`]: a copy of the files that an agent works on.
+//! 20. [`language`]: the words in the language of the person.
+//! 21. [`chat`]: chat with other people over IRC.
+//! 22. [`mail`]: letters, accounts, and what can be done with them.
+//! 23. [`display`]: how large everything is on the screen.
+//! 24. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
 pub mod app;
+pub mod branch;
 pub mod build;
 pub mod chat;
 pub mod diff;
@@ -57,6 +59,7 @@ pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{
     App, AppInfo, AppState, Capability, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo,
 };
+pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,

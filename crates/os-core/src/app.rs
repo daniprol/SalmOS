@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::activity::{Reading, Work};
+use crate::branch::Branch;
 use crate::build::Build;
 use crate::display::Display;
 use crate::error::OsError;
@@ -145,6 +146,9 @@ pub struct SystemInfo {
     /// The apps that agents make or made, the latest first.
     #[serde(default)]
     pub builds: Vec<Build>,
+    /// The copies of the files that agents work or worked on, the latest first.
+    #[serde(default)]
+    pub branches: Vec<Branch>,
     pub windows: Vec<WindowInfo>,
     /// The latest events, oldest first.
     pub events: Vec<EventRecord>,

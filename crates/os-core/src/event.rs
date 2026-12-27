@@ -203,6 +203,21 @@ pub enum Command {
     /// `=> build_read { build, version, files: [{ name, text }], lines }`, where `lines` compare the
     /// code with the app that it replaces, for a [`crate::UiNode::Diff`]
     ReadBuild { build: String },
+    /// Compares a copy that an agent worked on with the files of now. Lua has no word for it.
+    ///
+    /// `=> branch_read { branch, files, more }`, with a [`crate::BranchFile`] for each, and `more` files that
+    /// are not listed
+    ReadBranch { branch: String },
+    /// Puts what is different in a copy into the person's files. It keeps nothing when they changed one
+    /// of these files too, unless it is in `leave` or `replace`. A folder stands for everything in it. Only
+    /// `os.keep_branch` makes this command.
+    KeepBranch {
+        branch: String,
+        /// What stays as it is.
+        leave: Vec<String>,
+        /// Files of the person that the ones in the copy may replace.
+        replace: Vec<String>,
+    },
     /// Does something with the web page of this window. Lua has no word for it: only the Browser
     /// app uses the web.
     ///
