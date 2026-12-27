@@ -22,6 +22,7 @@ os-bin ──► os-engine ──► os-core
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-bin` | The wiring: the `salmos` program and its flags | everything |
 | `os-sdk` | The kit for apps in Rust that become a WebAssembly program, such as `examples/earth` | `os-core` |
+| `os-server` | The small server between people: the marketplace, handles and sealed letters. A program of its own | `os-core`, axum, and SQLite outside of Cloudflare |
 | `os-web` | The same wiring for a web page: the demo with recorded answers | `os-core`, `os-engine`, and `ui` of `os-adapters` |
 
 `os-engine` and `os-adapters` never depend on each other. The five traits are `App`, `Renderer`,
@@ -118,6 +119,11 @@ person, agent, remote viewer, timer
   marketplace. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
 - **The online server only makes things findable.** It keeps apps, cards of people and sealed letters
   (`os-core/src/online.rs`). It never runs an app, never sees a desktop and never calls a model. SalmOS works without it.
+- **The server has one program and two homes.** All of it is in `crates/os-server`, which gets SQL, web pages and the
+  time from outside. `os-server/src/local.rs` gives it those of a computer, and `server/cloudflare`, a small workspace of
+  its own, those of Cloudflare.
+- **A signature is the only proof.** There are no accounts. The keys of the person are in `os-adapters/src/online/identity.rs`
+  and nowhere else. What the server gives back counts only with the right signature.
 - **Work can be undone.** Each change to an app's model or code, each file write, each delete and
   each closed window is one entry in the history. So is what an agent arranges: new windows, their
   places and the theme (`desktop/arranging.rs`). A person's own arranging is not. A timer right after a change of its window
