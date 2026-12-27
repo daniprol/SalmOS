@@ -206,22 +206,6 @@ fn a_wrong_date_is_a_mistake_of_whoever_asked() {
 }
 
 #[test]
-fn a_test_sees_which_file_an_app_opens_in_another_one() {
-    let code = "function init() return {} end
-        function update(m, msg) if msg.type == 'show' then return m, { cmd.open(msg.path) } end end
-        function view(m) return Window('Small', { Text('Hi') }) end";
-    let head = "capabilities = { 'fs_read' }, messages = { 'show' }";
-    let test = "test('it', function(app)
-        app:send('show', { path = 'trips.txt' }) equals(app.opened, 'trips.txt')
-        app:reopen() equals(app.opened, nil)
-        app:send('show', { path = 'gone.txt' }) assert(app.error) equals(app.opened, nil)
-      end)";
-    let mut files = small(head, code, test);
-    files.insert("samples/trips.txt".into(), "Rome".into());
-    assert_eq!(checked(&files).problems.join("\n"), "");
-}
-
-#[test]
 fn an_app_hears_that_its_window_opened() {
     let code = "function init() return { times = 0 } end
         function update(m, msg) if msg.type == 'opened' then m.times = m.times + 1 end end

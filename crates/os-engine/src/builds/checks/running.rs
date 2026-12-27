@@ -54,8 +54,8 @@ pub struct Running {
     pub fetch_answers: BTreeMap<String, Value>,
     /// The title and the text of what the app told the person last.
     pub notified: Option<(String, String)>,
-    /// What it opened last in the app for it.
-    pub opened: Option<String>,
+    /// What it opened last in another app, and at which line.
+    pub opened: Option<(String, Option<usize>)>,
     pub troubles: Vec<Trouble>,
     pub view: UiNode,
     /// All views since the caller took them.
