@@ -1,6 +1,7 @@
 //! The server of SalmOS on Cloudflare: `crates/os-server` with D1 as its storage.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
@@ -10,9 +11,14 @@ use tower_service::Service;
 use worker::send::{IntoSendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
 use worker::{
-    Context, D1Database, Date, Env, Fetch, Headers, HttpRequest, Method, Request, RequestInit,
-    Result, console_error, event,
+    Context, D1Database, Date, Delay, Env, Fetch, Headers, HttpRequest, Method, Request,
+    RequestInit, Result, console_error, event,
 };
+
+/// GitHub sometimes refuses a request with 429, because it counts all programs on Cloudflare that share an address.
+/// The next try often gets through. It is safe, because GitHub did nothing with the refused one.
+const TRIES: u32 = 5;
+const PAUSE: Duration = Duration::from_millis(300);
 
 #[event(fetch)]
 async fn fetch(request: HttpRequest, env: Env, _context: Context) -> Result<Response<Body>> {
@@ -60,6 +66,18 @@ async fn run(database: &D1Database, statement: &str, values: Vec<Value>) -> Resu
 }
 
 async fn get(ask: &Ask) -> Result<Option<String>> {
+    for _ in 1..TRIES {
+        let answer = send(ask).await?;
+        if answer.status_code() != 429 {
+            return text(ask, answer).await;
+        }
+        console_error!("{}: 429, trying again", ask.address);
+        Delay::from(PAUSE).await;
+    }
+    text(ask, send(ask).await?).await
+}
+
+async fn send(ask: &Ask) -> Result<worker::Response> {
     let address = &ask.address;
     let headers = Headers::new();
     headers.set("user-agent", Ask::NAME)?;
@@ -73,11 +91,14 @@ async fn get(ask: &Ask) -> Result<Option<String>> {
         headers.set("authorization", &format!("Bearer {token}"))?;
     }
     init.with_headers(headers);
-    let mut answer = Fetch::Request(Request::new_with_init(address, &init)?).send().await?;
+    Fetch::Request(Request::new_with_init(address, &init)?).send().await
+}
+
+async fn text(ask: &Ask, mut answer: worker::Response) -> Result<Option<String>> {
     match answer.status_code() {
         200 => answer.text().await.map(Some),
         // GitHub answers 401 to git when a repository isn't there or isn't public.
         401 | 404 => Ok(None),
-        status => Err(format!("{address}: {status}").into()),
+        status => Err(format!("{}: {status}", ask.address).into()),
     }
 }
