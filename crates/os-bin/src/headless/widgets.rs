@@ -16,6 +16,10 @@ pub(super) fn find_widget<'a>(
     if places.is_empty() {
         return Err(format!("no window called `{window_id}` on the screen"));
     }
+    let mut links = desktop.signs.get(window_id).into_iter().flat_map(|sign| &sign.links);
+    if let Some(link) = links.find(|link| link.id() == Some(widget_id)) {
+        return Ok(link);
+    }
     // A widget can have the name of its window.
     let widget = places.into_iter().find_map(|place| match place {
         UiNode::Window { .. } => place.children().into_iter().find_map(|part| part.find(widget_id)),

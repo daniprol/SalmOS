@@ -107,6 +107,12 @@ local icons = {
   "users",
   "chat",
   "hash",
+  "share",
+  "laptop",
+  "person",
+  "store",
+  "link",
+  "cast",
 }
 
 -- Containers

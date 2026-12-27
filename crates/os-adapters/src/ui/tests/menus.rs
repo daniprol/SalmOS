@@ -163,3 +163,19 @@ fn a_file_in_the_dock_stays_beside_the_window_of_its_app() {
     let ids: Vec<_> = layout.dock.iter().filter(is_docked).filter_map(Placed::id).collect();
     assert_eq!(ids, ["os.open_path:notes/plan.md", "window:notes"]);
 }
+
+#[test]
+fn a_choice_stands_between_the_menu_and_the_windows() {
+    let bar = node(json!({ "type": "row", "children": [
+        { "type": "menu", "id": "salmos", "label": "SalmOS", "items": ["Files"] },
+        { "type": "select", "id": "space", "options": ["My desktop", "Trip"], "selected_index": 1 },
+        { "type": "button", "id": "window:notes", "label": "Notes", "icon": "notes" },
+        { "type": "button", "id": "undo", "label": "", "icon": "undo", "tip": "Undo" }
+    ] }));
+    let desktop = Desktop { bar: Some(bar), ..Desktop::default() };
+    let layout = layout_desktop(&desktop, &theme("upstream"), &ViewState::default(), 1280, 720);
+    let place = |id| layout.find("", id).unwrap().rect;
+    assert!(place("salmos").right() <= place("space").x);
+    assert!(place("space").right() <= place("window:notes").x);
+    assert!(place("window:notes").right() <= place("undo").x);
+}

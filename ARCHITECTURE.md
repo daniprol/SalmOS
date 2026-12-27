@@ -141,6 +141,8 @@ person, agent, remote viewer, timer
   Whoever draws makes the `Display` and tells the OS with `Runtime::set_display`; the wish is in `Settings.scale`.
 - **Sizes are a theme.** `Theme::sized` (`os-look/src/theme/sized.rs`) makes a theme with larger letters, icons or
   buttons from `Settings.sizes`. Layout and painters ask it, such as `theme.tall(32.)`, and have no lengths of their own.
+- **What the person must know about a window is a sign.** `Desktop.signs` has a strip for it below the title, such as who
+  else uses the window. The OS draws it and not the app, so that no app can leave it out or fake it.
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer.
   They are not in the tree and never go over the network. The same goes for what a person types in the
   agent box and what it finds: `Runtime::search` is called directly, and no event says so.

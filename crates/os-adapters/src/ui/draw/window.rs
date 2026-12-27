@@ -1,6 +1,6 @@
 //! Windows: the frame, the title, and what the agent does with them.
 
-use os_core::{IconName, UiNode, to_translate, tr};
+use os_core::{IconName, UiNode};
 use os_look::icons::APPS;
 use os_look::skin::Fill;
 use os_look::widgets::Title;
@@ -8,8 +8,6 @@ use os_look::widgets::Title;
 use super::Painter;
 use crate::ui::icons::app_picture;
 use crate::ui::layout::{Parts, Placed, ScreenLayout, ScrollArea};
-
-const TRIAL: &str = to_translate("Trial with practice files. Yours are out of reach");
 
 impl Painter<'_> {
     /// The first box is the frame. The others are cut at the round corners of the window.
@@ -28,10 +26,10 @@ impl Painter<'_> {
             hovered: hovered.filter(|(window, _)| window == frame.window).map(|(_, act)| *act),
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
-        if let Some(sign) = part.trial {
-            self.ui.trial(sign.into(), tr(TRIAL));
+        if let Some(sign) = &part.sign {
+            self.ui.window_sign(sign.place.into(), sign.picture, &sign.text, sign.text_w as f32);
         }
-        self.ui.inside(part.content.into());
+        self.ui.inside(part.below_title().into());
         self.boxes(content);
         if let Some(area) = &part.scroll {
             self.scrollbar(area);

@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::diff::DiffLine;
 use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
-pub use desktop::{AgentStatus, Desktop};
+pub use desktop::{AgentStatus, Desktop, WindowSign};
 pub use interaction::{Interaction, RECORD_KEYS};
 pub use menu::{MenuItem, WidgetMenu};
 pub use steps::{Stage, StepItem};

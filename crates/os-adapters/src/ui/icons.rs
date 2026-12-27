@@ -74,6 +74,12 @@ pub fn icon_name(name: IconName) -> &'static str {
         IconName::Users => "users",
         IconName::Chat => "chat",
         IconName::Hash => "hash",
+        IconName::Share => "share",
+        IconName::Laptop => "laptop",
+        IconName::Person => "person",
+        IconName::Store => "store",
+        IconName::Link => "link",
+        IconName::Cast => "cast",
     }
 }
 
@@ -149,6 +155,12 @@ pub fn sign(name: IconName) -> &'static str {
         IconName::Users => "users",
         IconName::Chat => "messages-square",
         IconName::Hash => "hash",
+        IconName::Share => "share-2",
+        IconName::Laptop => "laptop",
+        IconName::Person => "user",
+        IconName::Store => "store",
+        IconName::Link => "link",
+        IconName::Cast => "cast",
     }
 }
 
