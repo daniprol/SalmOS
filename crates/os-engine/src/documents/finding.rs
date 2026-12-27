@@ -45,10 +45,11 @@ impl Runtime {
         Ok(Outcome { msg_type: "document_found", payload, ..Outcome::default() })
     }
 
-    /// Makes the steps of a command that replaces words or takes changes back. It happens before the gate, so that a question shows the
-    /// lines, and nothing else is changed than what somebody agreed to.
+    /// Makes the steps of a command that replaces words, changes a table or takes changes back. It happens before the
+    /// gate, so that a question shows the lines, and nothing else is changed than what somebody agreed to.
     pub(crate) fn with_steps(&self, request: &mut Request) -> Result<(), OsError> {
-        let Command::EditDocument { path, steps, replace, take_back, .. } = &mut request.command
+        let Command::EditDocument { path, steps, replace, table, take_back, .. } =
+            &mut request.command
         else {
             return Ok(());
         };
@@ -58,8 +59,14 @@ impl Runtime {
             *steps = steps_back(other.lines(), document.lines(), at);
             return Ok(());
         }
-        let Some(replace) = replace.take() else { return Ok(()) };
+        if replace.is_none() && table.is_empty() {
+            return Ok(());
+        }
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
+        if !table.is_empty() {
+            *steps = document.steps_for(&std::mem::take(table))?;
+        }
+        let Some(replace) = replace.take() else { return Ok(()) };
         *steps = replace.steps(document.lines());
         if steps.is_empty() {
             let words: [(&str, &dyn std::fmt::Display); 2] =

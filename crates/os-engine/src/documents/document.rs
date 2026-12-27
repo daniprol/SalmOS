@@ -8,6 +8,7 @@ use std::ops::Range;
 use os_core::document::{lines_of, text_of};
 use os_core::{Actor, Line, LineKind, Mark, OsError, Step, tr};
 
+use super::calculating::Calculated;
 use super::colors::Colors;
 use super::formats::Original;
 use crate::effects::Stamp;
@@ -34,6 +35,8 @@ pub struct Document {
     /// Only for a file that is no text.
     pub original: Option<Original>,
     colors: RefCell<Colors>,
+    /// Only for tables.
+    pub(super) calculated: Calculated,
 }
 
 impl Document {
@@ -49,6 +52,7 @@ impl Document {
             is_reading: false,
             original: None,
             colors: RefCell::new(Colors::for_file(path)),
+            calculated: Calculated::default(),
         }
     }
 
@@ -143,6 +147,13 @@ impl Document {
         self.steps.range(from..).filter(|(who, _)| who != by).map(|(_, it)| it.clone()).collect()
     }
 
+    /// What everybody did since a version.
+    pub(super) fn steps_since(&self, version: u64) -> Vec<Step> {
+        let missed = usize::try_from(self.version.saturating_sub(version)).unwrap_or(usize::MAX);
+        let from = self.steps.len().saturating_sub(missed);
+        self.steps.range(from..).map(|(_, step)| step.clone()).collect()
+    }
+
     /// The step where its old lines are now.
     fn place(&self, step: Step, can_merge: bool) -> Result<Step, OsError> {
         let step = match &self.original {
@@ -189,6 +200,7 @@ impl Document {
         let Step::Lines { at, .. } = &step;
         self.colors.borrow_mut().forget_from(*at);
         self.version += 1;
+        self.move_results(&step);
         if !self.unsaved.last_mut().is_some_and(|last| last.join(&step)) {
             self.unsaved.push(step.clone());
         }

@@ -3,11 +3,12 @@
 //! Only the rows on the screen are taken apart into cells, so a long file is as fast as a short one.
 
 use os_core::document::cells::{cells_of, rows_of};
+use os_core::document::results::ShownKind;
 use os_core::document::text_of;
-use os_core::{Block, Seen, TextStyle};
+use os_core::{Block, DocumentLook, Seen, TextStyle};
 use os_look::Theme;
 
-use super::{DocumentPlace, DocumentRow, DocumentState};
+use super::{DocumentPart, DocumentPlace, DocumentRow, DocumentState};
 use crate::ui::font::text_width;
 use crate::ui::layout::size::text_font;
 use crate::ui::layout::text_area::{Lettering, TextArea};
@@ -18,8 +19,17 @@ pub const CELL_MARGIN: i32 = 8;
 /// The narrowest column, and one that has nothing in it yet, in pixels.
 const NARROWEST: f32 = 56.0;
 const EMPTY_W: f32 = 96.0;
-/// Empty columns after the last one, to write in.
-const SPARE: usize = 10;
+/// Empty columns and rows after the last ones, to write in.
+const SPARE_COLUMNS: usize = 10;
+const SPARE_ROWS: usize = 100;
+/// A small table has as many columns as the alphabet has letters.
+const FEWEST: usize = 26;
+/// The square at the corner of what is selected, which goes on with it in other cells.
+pub const HANDLE: i32 = 7;
+/// So close to the edge of a column, the mouse changes how wide it is.
+const EDGE: i32 = 5;
+/// A column never gets narrower by hand.
+pub const LEAST_W: i32 = 24;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sheet {
@@ -27,16 +37,31 @@ pub struct Sheet {
     pub heads: Rect,
     /// The left edge and the width of each column.
     pub columns: Vec<(i32, i32)>,
-    /// What the cells of each row say. `None` for rows that are not here yet.
-    pub cells: Vec<Option<Vec<String>>>,
+    /// The number of each row, from 1.
+    pub numbers: Vec<usize>,
+    /// What the cells of each row show. `None` for rows that are not here yet.
+    pub cells: Vec<Option<Vec<CellText>>>,
     pub block: Block,
     /// The cell in which the person types.
     pub typed: Option<TextArea>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CellText {
+    pub text: String,
+    /// Only for the result of a formula.
+    pub kind: Option<ShownKind>,
+}
+
 /// How many columns somebody can go to.
 pub fn column_count(seen: &Seen) -> usize {
-    seen.table.as_ref().map_or(1, |table| table.widths.len() + SPARE)
+    seen.table.as_ref().map_or(1, |table| (table.widths.len() + SPARE_COLUMNS).max(FEWEST))
+}
+
+/// How many lines somebody can go to. A table has room below its last row.
+pub fn line_count(seen: &Seen, look: DocumentLook) -> usize {
+    let has_room = look == DocumentLook::Table && seen.total > 0;
+    seen.total + if has_room { SPARE_ROWS } else { 0 }
 }
 
 impl Sheet {
@@ -53,12 +78,14 @@ impl Sheet {
         let widths = widths.map(|letters| {
             (*letters as i32 * letter + CELL_MARGIN * 2 + 2).max(px(theme.space(NARROWEST)))
         });
-        let spare = std::iter::repeat_n(px(theme.space(EMPTY_W)), SPARE);
+        let spare = std::iter::repeat(px(theme.space(EMPTY_W)));
         let mut x = 0;
-        let columns = widths.chain(spare).map(|w| {
-            x += w;
-            (x - w, w)
-        });
+        let columns =
+            widths.chain(spare).take(column_count(seen)).enumerate().map(|(column, w)| {
+                let w = state.widths.and_then(|widths| widths.get(&column)).copied().unwrap_or(w);
+                x += w;
+                (x - w, w)
+            });
         let mut columns: Vec<(i32, i32)> = columns.collect();
         let mut across = place.across.min(x - view.w).max(0);
         if state.view.shows_caret
@@ -69,7 +96,7 @@ impl Sheet {
         place.across = across;
         columns.iter_mut().for_each(|(x, _)| *x += view.x - across);
         let block = state.view.selection.block();
-        Sheet { heads, columns, cells: Vec::new(), block, typed: None }
+        Sheet { heads, columns, numbers: Vec::new(), cells: Vec::new(), block, typed: None }
     }
 
     /// The rows that show, and one above and one below them.
@@ -83,7 +110,7 @@ impl Sheet {
     ) -> Vec<DocumentRow> {
         let first = place.line.saturating_sub(1);
         let shown = (view.h / row_h.max(1)) as usize + 4;
-        let end = (place.line + shown).min(seen.total);
+        let end = (place.line + shown).min(line_count(seen, DocumentLook::Table));
         let known_end = seen.first + seen.lines.len();
         let separator = seen.table.as_ref().map_or(',', |table| table.separator);
         let row = |line: usize, count: usize| DocumentRow {
@@ -101,17 +128,32 @@ impl Sheet {
         let mut rows: Vec<DocumentRow> =
             (first..end.min(seen.first)).map(|line| row(line, 1)).collect();
         self.cells = vec![None; rows.len()];
+        let mut number = seen.table.as_ref().map_or(0, |table| table.first_row) + 1;
+        self.numbers =
+            rows.iter().map(|row| number.saturating_sub(seen.first - row.line).max(1)).collect();
         for lines in rows_of(&seen.lines, separator) {
             let line = seen.first + lines.start;
+            number += 1;
             if line >= end || line + lines.len() <= first {
                 continue;
             }
             rows.push(row(line, lines.len()));
-            self.cells.push(Some(cells_of(&text_of(&seen.lines[lines]), separator)));
+            self.numbers.push(number - 1);
+            let results = seen.results.get(lines.start);
+            let cells = cells_of(&text_of(&seen.lines[lines]), separator).into_iter();
+            let mut cells: Vec<CellText> =
+                cells.map(|text| CellText { text, kind: None }).collect();
+            for shown in results.into_iter().flatten() {
+                cells.resize(cells.len().max(shown.column + 1), CellText::default());
+                cells[shown.column] = CellText { text: shown.text.clone(), kind: Some(shown.kind) };
+            }
+            self.cells.push(Some(cells));
         }
         for line in first.max(known_end)..end {
             rows.push(row(line, 1));
-            self.cells.push(None);
+            self.numbers.push(number + line - known_end);
+            // Below the last row there is only room.
+            self.cells.push((line >= seen.total).then(Vec::new));
         }
         rows
     }
@@ -125,6 +167,12 @@ impl Sheet {
     /// The column at a place, or the closest one.
     pub(super) fn column_at(&self, x: i32) -> usize {
         self.columns.partition_point(|(left, _)| *left <= x).saturating_sub(1)
+    }
+
+    /// The column whose right edge is at a place in the heads.
+    pub fn edge_at(&self, x: i32) -> Option<usize> {
+        // The one on the left first, so that a column without any width can be found again.
+        self.columns.iter().position(|(left, w)| (left + w - x).abs() <= EDGE)
     }
 
     /// Whether a row is in the selected block.
@@ -152,5 +200,28 @@ impl Sheet {
         let inside = Rect { x: field.x + 2, w: field.w - 4, ..field };
         let caret = state.is_focused.then_some(caret);
         self.typed = Some(TextArea::with_one_line(&text, field, inside, caret, look));
+    }
+}
+
+impl DocumentPart {
+    /// The box around the selected cells, as far as their rows are on the screen.
+    pub fn chosen_cells(&self) -> Option<Rect> {
+        let sheet = self.sheet.as_ref()?;
+        let mut rows = self.rows.iter().filter(|row| sheet.has_row(row, self.row_h));
+        let first = rows.next()?;
+        let last = rows.next_back().unwrap_or(first);
+        let right = sheet.block.right.min(sheet.columns.len().checked_sub(1)?);
+        Some(sheet.cell(first, sheet.block.left)?.union(sheet.cell(last, right)?))
+    }
+
+    /// The square at the corner of the selected cells, when this corner is on the screen.
+    pub fn handle(&self) -> Option<Rect> {
+        let sheet = self.sheet.as_ref().filter(|sheet| sheet.typed.is_none())?;
+        let last = self.rows.iter().rfind(|row| sheet.has_row(row, self.row_h))?;
+        let end = last.line + (last.rect.h / self.row_h.max(1)).max(1) as usize;
+        let is_here = sheet.block.bottom < end && sheet.block.right < sheet.columns.len();
+        let chosen = self.chosen_cells().filter(|_| is_here && self.caret.is_some())?;
+        let (x, y) = (chosen.right() - HANDLE / 2 - 1, chosen.bottom() - HANDLE / 2 - 1);
+        Some(Rect::new(x, y, HANDLE, HANDLE))
     }
 }

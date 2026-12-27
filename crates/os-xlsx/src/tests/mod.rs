@@ -3,7 +3,10 @@
 mod cells;
 mod formulas;
 mod hostile;
+mod live;
+mod looks;
 mod moving;
+mod open;
 mod results;
 
 use std::io::{Cursor, Write};

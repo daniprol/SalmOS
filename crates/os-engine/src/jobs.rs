@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::Duration;
 
+use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
 use os_core::{BouncerDecision, Heard, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
@@ -72,6 +73,8 @@ pub enum JobResult {
     DocumentWritten(Box<WrittenFile>),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
+    /// What the formulas in a version of a document show.
+    Calculated { path: String, version: u64, result: Result<Results, OsError> },
     /// The texts that the search with this number found.
     Lines { number: u64, lines: Vec<FileHit> },
 }

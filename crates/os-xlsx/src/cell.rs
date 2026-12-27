@@ -90,6 +90,10 @@ impl<'a> Cell<'a> {
 
     /// The cell after `edit`.
     pub fn write(mut self, edit: &CellEdit, styles: &mut Styles) -> Result<String, Refused> {
+        if let Some(look) = &edit.look {
+            let old = self.tag.get("s").and_then(|style| style.parse().ok()).unwrap_or(0);
+            self.tag.set("s", styles.with_look(old, look)?);
+        }
         if let Some(code) = &edit.format {
             let old = self.tag.get("s").and_then(|style| style.parse().ok()).unwrap_or(0);
             self.tag.set("s", styles.with_format(old, code)?);

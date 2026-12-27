@@ -7,6 +7,7 @@ mod look;
 mod paper;
 mod sheet;
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use os_core::{DocumentLook, LineKind, Seen, Selection, UiNode};
@@ -16,7 +17,7 @@ use self::caret::row_of;
 pub use self::letters::Letters;
 use self::look::{LineLook, page_width};
 use self::paper::Paper;
-pub use self::sheet::{CELL_MARGIN, Sheet, column_count};
+pub use self::sheet::{CELL_MARGIN, CellText, HANDLE, LEAST_W, Sheet, column_count, line_count};
 use super::flush::{page_top, text_margin};
 use super::rows::list_edge;
 use super::scroll::ScrollArea;
@@ -62,6 +63,8 @@ pub struct DocumentState<'v> {
     pub is_focused: bool,
     /// What the person types into a cell of a table.
     pub typed: Option<(&'v str, Caret)>,
+    /// The columns of a table that the person made wider or narrower, in pixels.
+    pub widths: Option<&'v BTreeMap<usize, i32>>,
 }
 
 /// A row on the screen. A line has several when it is wrapped.
@@ -120,6 +123,7 @@ impl DocumentPart {
             UiNode::Document { look, seen, .. } => (*look, seen.as_deref().unwrap_or(&empty)),
             _ => (DocumentLook::Code, &empty),
         };
+        let total = line_count(seen, look);
         let edge = if is_on_page { 0 } else { list_edge(theme) };
         let inside = field.inset(edge);
         let bar = ScrollArea::bar_at_edge(field, edge.min(2), theme);
@@ -127,7 +131,7 @@ impl DocumentPart {
         let row_h = LineLook::of(LineKind::Plain, look, theme).row_h;
         let (numbers, text, wrap_w, pad) = match look {
             DocumentLook::Code => {
-                let digits = seen.total.max(100).to_string();
+                let digits = total.max(100).to_string();
                 let w = text_width(theme.mono, &digits) + px(AROUND_NUMBER * 2.0);
                 let numbers = Rect { w: w.min(room.w / 3), ..room };
                 let text = Rect::new(numbers.right(), room.y, room.w - numbers.w, room.h);
@@ -140,7 +144,7 @@ impl DocumentPart {
                 (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)
             }
             DocumentLook::Table => {
-                let digits = seen.total.max(100).to_string();
+                let digits = total.max(100).to_string();
                 let w = text_width(theme.small, &digits) + px(AROUND_NUMBER);
                 let numbers = Rect { w: w.min(room.w / 3), ..room };
                 let below = Rect { y: room.y + row_h, h: (room.h - row_h).max(0), ..numbers };
@@ -149,12 +153,12 @@ impl DocumentPart {
             }
         };
         let written = state.is_focused.then_some(view.selection.to.line);
-        let paper = Paper { seen, look, theme, written, wrap_w, pad };
+        let paper = Paper { seen, total, look, theme, written, wrap_w, pad };
         let mut place = DocumentPlace::default();
         let (mut rows, mut gone) = (Vec::new(), Vec::new());
         let mut is_at_end = true;
-        if seen.total > 0 && text.h > 0 {
-            let end = paper.ending_with(seen.total - 1, text.h, 0);
+        if total > 0 && text.h > 0 {
+            let end = paper.ending_with(total - 1, text.h, 0);
             place = paper.settled(view.place);
             if view.shows_caret {
                 place = paper.showing(place, view.selection.to, text.h, view.is_jump);
@@ -170,7 +174,7 @@ impl DocumentPart {
             let mut it = Sheet::new(seen, &mut place, &state, (heads, text), theme);
             rows = it.rows(seen, place, text, row_h, theme);
             sheet = Some(Box::new(it));
-        } else if seen.total > 0 && text.h > 0 {
+        } else if total > 0 && text.h > 0 {
             (rows, gone) = paper.rows_from(place, text);
         }
         let clip = if look == DocumentLook::Page { room } else { text };
@@ -185,7 +189,7 @@ impl DocumentPart {
             place,
             scroll: None,
             row_h,
-            total: seen.total,
+            total,
             known: seen.first..seen.first + seen.lines.len(),
             sheet,
         };

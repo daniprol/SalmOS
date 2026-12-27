@@ -1,6 +1,7 @@
 //! What a key does to the lines of a document. The screen uses it to show a letter at once, and the OS when
 //! only it has all lines that are selected.
 
+use super::results::{ShownCell, follow, shown_in};
 use super::{Line, LineKind, Mark, Rows, Seen, Selection, Spot, Step, text_of};
 use crate::typing::Edit;
 
@@ -117,6 +118,11 @@ impl Seen {
         self.lines.get(index.checked_sub(self.first)?)
     }
 
+    /// What a cell in one of these lines shows, when it isn't what it says.
+    pub fn result(&self, line: usize, column: usize) -> Option<&ShownCell> {
+        shown_in(self.results.get(line.checked_sub(self.first)?)?, column)
+    }
+
     /// What a line is on a page.
     pub fn kind(&self, index: usize) -> LineKind {
         let read = index.checked_sub(self.first).and_then(|at| self.kinds.get(at)).copied();
@@ -150,6 +156,9 @@ impl Seen {
             let before = self.kinds[range.clone()].to_vec();
             let kinds = (0..new.len()).map(|at| before.get(at).copied().unwrap_or_default());
             self.kinds.splice(range.clone(), kinds);
+        }
+        if let Some(table) = self.table.as_ref().filter(|_| !self.results.is_empty()) {
+            follow(&mut self.results, range.start, old, new, table.separator);
         }
         for change in self.changes.iter_mut().filter(|it| it.at >= at + old.len().max(1)) {
             change.at = change.at - old.len() + new.len();

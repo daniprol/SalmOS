@@ -337,7 +337,8 @@ impl Runtime {
             | Command::ReportError { .. } => self.pass_on(&request),
             Command::OpenDocument { .. }
             | Command::EditDocument { .. }
-            | Command::FindInDocument { .. } => self.use_document(&request),
+            | Command::FindInDocument { .. }
+            | Command::ReadCells { .. } => self.use_document(&request),
             Command::ListDir { .. }
             | Command::ReadFile { .. }
             | Command::WriteFile { .. }

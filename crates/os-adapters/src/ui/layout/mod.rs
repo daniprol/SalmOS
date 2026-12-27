@@ -61,7 +61,8 @@ pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
 pub use document::{
-    DocumentPart, DocumentPlace, DocumentRow, DocumentState, DocumentView, Sheet, column_count,
+    DocumentPart, DocumentPlace, DocumentRow, DocumentState, DocumentView, HANDLE, LEAST_W, Sheet,
+    column_count, line_count,
 };
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;

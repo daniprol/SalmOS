@@ -177,6 +177,9 @@ impl Runtime {
             JobResult::DocumentRead(read) => self.document_read(*read),
             JobResult::DocumentWritten(written) => self.document_written(*written),
             JobResult::Files(files) => self.take_files(files),
+            JobResult::Calculated { path, version, result } => {
+                self.show_results(&path, version, result);
+            }
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
         }
     }

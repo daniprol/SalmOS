@@ -9,23 +9,31 @@
 //! - [`package`]: the parts of the file, which is a zip archive.
 //! - [`xml`]: reads a part and changes only some of its elements.
 //! - [`book`]: the sheets, and which part belongs to which.
+//! - [`open`]: reads a file for a screen.
 //! - [`cells`]: puts values, formulas and formats into cells, and [`cell`] is one of them.
+//! - [`columns`]: how wide the columns are.
 //! - [`shared`]: formulas that many cells share.
 //! - [`formula`]: finds and changes the references in a formula, and [`reference`] is one of them.
 //! - [`typed`]: makes a formula that a person typed ready for a file.
 //! - [`sheets`]: adds and renames sheets, merges cells.
 //! - [`tables`]: areas with a name and columns, which have to fit their cells.
-//! - [`styles`]: number formats.
+//! - [`styles`]: gives cells another look, and [`looks`] says what they look like.
 //! - [`moving`]: takes everything along when rows or columns come and go, or a sheet has a new name.
 //! - [`results`]: the saved results of the formulas, so that none is out of date.
 //! - [`calc`]: asks IronCalc for them.
+//! - [`live`]: asks it for the results of cells that are on a screen and in no file yet.
 
 mod book;
 mod calc;
 mod cell;
 mod cells;
+mod columns;
 mod formula;
+#[cfg(feature = "calculator")]
+pub mod live;
+mod looks;
 mod moving;
+mod open;
 mod package;
 mod place;
 mod reference;
@@ -34,7 +42,7 @@ mod shared;
 mod sheets;
 mod styles;
 mod tables;
-#[cfg(test)]
+#[cfg(all(test, feature = "calculator"))]
 mod tests;
 mod typed;
 mod xml;
@@ -45,8 +53,14 @@ use thiserror::Error;
 
 use book::Book;
 use cells::{CellEdit, New};
-use moving::Change;
-pub use place::{Area, Axis, Place, Shift};
+pub use columns::Columns;
+pub use formula::translate;
+pub use looks::{Look, Side};
+pub use moving::{Change, formula_after};
+pub use open::{Name, OpenCell, OpenSheet, Opened, open};
+pub use place::{Area, Axis, Place, Shift, column_name, parse_column, parse_row};
+pub use reference::{quoted, same_sheet};
+pub use sheets::is_good_name;
 
 /// What a cell has.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +88,19 @@ pub enum Step {
         sheet: String,
         area: Area,
         code: String,
+    },
+    /// Gives a cell exactly this look. What a [`Look`] doesn't know, such as borders, stays.
+    Look {
+        sheet: String,
+        at: Place,
+        look: Look,
+    },
+    /// Makes columns wider or narrower, in letters of the usual size.
+    Width {
+        sheet: String,
+        first: u32,
+        last: u32,
+        width: f64,
     },
     /// Rows or columns come or go.
     Shift {
@@ -176,7 +203,10 @@ pub fn save(original: &[u8], steps: &[Step], calculator: Calculator) -> Result<S
             continue;
         }
         match step {
-            Step::Set { .. } | Step::Format { .. } => {}
+            Step::Set { .. } | Step::Format { .. } | Step::Look { .. } => {}
+            Step::Width { sheet, first, last, width } => {
+                columns::set_width(&mut book, sheet, *first..=*last, *width)?
+            }
             Step::Shift { sheet, shift } => {
                 moving::apply(&mut book, &Change::Shift { sheet: sheet.clone(), shift: *shift })?
             }
@@ -193,7 +223,9 @@ pub fn save(original: &[u8], steps: &[Step], calculator: Calculator) -> Result<S
 /// How many steps at the start only change cells of one sheet. They are done together, because a sheet can be large.
 fn edits_at_the_start(steps: &[Step]) -> usize {
     let sheet_of = |step: &Step| match step {
-        Step::Set { sheet, .. } | Step::Format { sheet, .. } => Some(sheet.clone()),
+        Step::Set { sheet, .. } | Step::Format { sheet, .. } | Step::Look { sheet, .. } => {
+            Some(sheet.clone())
+        }
         _ => None,
     };
     let first = steps.first().and_then(sheet_of);
@@ -208,6 +240,11 @@ fn edit(book: &mut Book, steps: &[Step]) -> Result<(), Refused> {
             Step::Set { sheet, at, content } => {
                 name = sheet;
                 edits.entry(*at).or_default().new = Some(New::Content(content.clone()));
+            }
+            Step::Look { sheet, at, look } => {
+                name = sheet;
+                let edit = edits.entry(*at).or_default();
+                (edit.look, edit.format) = (Some(look.clone()), None);
             }
             Step::Format { sheet, area, code } => {
                 name = sheet;

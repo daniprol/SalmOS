@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::book::{Book, Sheet};
-use crate::cells::{self, CellEdit, New};
+use crate::cells::{self, New};
 use crate::moving::{self, Change};
 use crate::package::broken;
 use crate::place::Area;
@@ -93,18 +93,21 @@ pub fn rename(book: &mut Book, from: &str, to: &str) -> Result<(), Refused> {
     Ok(())
 }
 
-/// The rules of Excel, which doesn't open a file that breaks them.
 fn check_name(book: &Book, name: &str, itself: Option<&Sheet>) -> Result<(), Refused> {
     let is_taken = |sheet: &Sheet| Some(sheet) != itself && same_sheet(&sheet.name, name);
-    let is_good = !name.trim().is_empty()
+    let is_good = is_good_name(name) && !book.sheets.iter().any(is_taken);
+    is_good.then_some(()).ok_or_else(|| Refused::SheetName(name.into()))
+}
+
+/// The rules of Excel for the name of a sheet. It doesn't open a file that breaks them.
+pub fn is_good_name(name: &str) -> bool {
+    !name.trim().is_empty()
         && name.encode_utf16().count() <= 31
         && !name.contains(['\\', '/', '?', '*', '[', ']', ':'])
         && !name.contains(char::is_control)
         && !name.starts_with('\'')
         && !name.ends_with('\'')
         && !same_sheet(name, "History")
-        && !book.sheets.iter().any(is_taken);
-    is_good.then_some(()).ok_or_else(|| Refused::SheetName(name.into()))
 }
 
 pub fn merge(book: &mut Book, name: &str, area: Area) -> Result<(), Refused> {
@@ -123,8 +126,7 @@ pub fn merge(book: &mut Book, name: &str, area: Area) -> Result<(), Refused> {
     let mut edits = BTreeMap::new();
     crate::cell::each(&xml, |cell| {
         if area.has(cell.at) && cell.at != area.first && !cell.inner.is_empty() {
-            let new = Some(New::Content(Content::Empty));
-            edits.insert(cell.at, CellEdit { new, format: None });
+            edits.insert(cell.at, New::Content(Content::Empty).into());
         }
         Ok(())
     })?;

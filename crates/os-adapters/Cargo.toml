@@ -12,6 +12,7 @@ gui = ["dep:winit", "dep:softbuffer", "dep:arboard", "dep:notify-rust", "os-look
 [dependencies]
 os-core.workspace = true
 os-look.workspace = true
+os-xlsx.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 png.workspace = true
@@ -21,6 +22,7 @@ image.workspace = true
 # Everything but `ui`, which also runs in a web browser.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rusqlite.workspace = true
+os-xlsx = { workspace = true, features = ["calculator"] }
 tokio.workspace = true
 tokio-tungstenite.workspace = true
 tokio-rustls.workspace = true

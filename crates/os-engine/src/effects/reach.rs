@@ -42,6 +42,7 @@ impl Workspace {
             | Command::ReadFile { path, .. }
             | Command::OpenDocument { path }
             | Command::FindInDocument { path, .. }
+            | Command::ReadCells { path, .. }
             | Command::EditDocument { path, .. }
             | Command::FindFiles { path, .. }
             | Command::OpenPicture { path, .. }
@@ -171,6 +172,7 @@ fn private_read<'a>(workspace: &Workspace, command: &'a Command) -> Option<&'a s
         | Command::ReadFile { path, .. }
         | Command::OpenDocument { path }
         | Command::FindInDocument { path, .. }
+        | Command::ReadCells { path, .. }
         | Command::OpenPicture { path, .. }
         | Command::FindFiles { path, .. } => {
             workspace.reach(command).is_private.then_some(path.as_str())

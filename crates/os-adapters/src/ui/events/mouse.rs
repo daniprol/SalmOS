@@ -1,6 +1,6 @@
 //! Clicks and drags: on widgets, menus, windows and text.
 
-use os_core::{Interaction, Message, Spot, UiNode};
+use os_core::{Block, Interaction, Message, Spot, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
@@ -50,6 +50,17 @@ pub enum Grab {
     ChatLog(WidgetKey),
     /// Selecting in a document.
     Document(WidgetKey),
+    /// The right edge of a column, which is `offset` pixels wider than the mouse is far from the left.
+    ColumnEdge {
+        key: WidgetKey,
+        column: usize,
+        offset: i32,
+    },
+    /// The corner of the cells `from`, which goes on with them in others.
+    Handle {
+        key: WidgetKey,
+        from: Block,
+    },
     /// The picture of a web page.
     Picture(WidgetKey),
     Menu {
@@ -249,6 +260,10 @@ impl Controller {
                 return self.drag_on_picture(&key, scene).into_iter().collect();
             }
             Some((Grab::Document(key), _, true)) => self.drag_in_document(&key, (x, y), scene),
+            Some((Grab::ColumnEdge { key, column, offset }, _, true)) => {
+                self.drag_edge(&key, column, x + offset);
+            }
+            Some((Grab::Handle { key, from }, _, true)) => self.drag_handle(&key, from, scene),
             Some((Grab::ChatLog(key), _, true)) => {
                 let part = super::chat_log::part_of(scene, &key);
                 if let (Some(part), Some(selected)) = (part, &mut self.view.selected) {
@@ -302,6 +317,7 @@ impl Controller {
                 self.slide_to_mouse(&key, scene);
                 self.let_slider_go(&key, scene)
             }
+            Grab::Handle { key, from } => self.drop_handle(&key, from, scene),
             Grab::Picture(key) => self.release_picture(&key, scene),
             Grab::ChatLog(key) if !press.moved => self.click_in_chat_log(&key, scene),
             Grab::Menu { just_opened } => {

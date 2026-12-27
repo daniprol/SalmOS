@@ -149,6 +149,7 @@ fn an_app_changes_only_what_it_has_open() {
         path: "a.txt".into(),
         steps: steps.clone(),
         replace: None,
+        table: Vec::new(),
         take_back: None,
         seen: None,
     };
@@ -173,6 +174,7 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
             path: "a.txt".into(),
             steps,
             replace: None,
+            table: Vec::new(),
             take_back: None,
             seen: None,
         },
@@ -348,6 +350,7 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
             path,
             steps: Vec::new(),
             replace: Some(replace),
+            table: Vec::new(),
             take_back: None,
             seen: None,
         }
@@ -378,7 +381,14 @@ fn a_question_about_replaced_words_shows_the_lines() {
     let steps = Vec::new();
     desk.run(
         "one",
-        Command::EditDocument { path, steps, replace: Some(replace), take_back: None, seen: None },
+        Command::EditDocument {
+            path,
+            steps,
+            replace: Some(replace),
+            table: Vec::new(),
+            take_back: None,
+            seen: None,
+        },
     );
     let questions = serde_json::to_string(&desk.os.desktop().questions).unwrap();
     assert!(questions.contains("change a.txt"), "{questions}");
