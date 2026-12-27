@@ -98,7 +98,7 @@ pub struct Runtime {
     pub(crate) links: Links,
     pub(crate) mail: Option<Mail>,
     pub(crate) chats: Chats,
-    go_online: Option<GoOnline>,
+    pub(crate) go_online: Option<GoOnline>,
     /// The way to the server, if the settings name one.
     pub(crate) online: Option<Online>,
     pub(crate) circle: Circle,

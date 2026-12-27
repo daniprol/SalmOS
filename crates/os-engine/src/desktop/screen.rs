@@ -3,7 +3,7 @@
 
 use os_core::ui::{LineStyle, TerminalLine};
 use os_core::{
-    Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, SystemInfo,
+    Actor, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, Settings, SystemInfo,
     TextStyle, UiNode, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
@@ -111,7 +111,7 @@ impl Runtime {
             events: self.events.iter().cloned().collect(),
             changes: self.history.infos(),
             position: self.history.position(),
-            settings: self.settings.clone(),
+            settings: self.shown_settings(),
             display: self.display,
             copied_files: self.copied_files.clone(),
             computer_language: self.computer_language,
@@ -125,6 +125,15 @@ impl Runtime {
             services: self.service_infos(),
             readings: self.readings.iter().copied().collect(),
         }
+    }
+
+    /// Without a server when this SalmOS has no way to one, such as the demo in a web page.
+    fn shown_settings(&self) -> Settings {
+        let mut settings = self.settings.clone();
+        if self.go_online.is_none() {
+            settings.online.server.clear();
+        }
+        settings
     }
 
     pub(crate) fn icon_of(&self, window: &Window) -> IconName {

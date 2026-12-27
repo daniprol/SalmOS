@@ -50,15 +50,30 @@ pub struct Settings {
 }
 
 /// How the person meets others who use SalmOS, see [`crate::online`].
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OnlineSettings {
-    /// The address of the server, such as `https://salmos.example`. Without one, SalmOS talks to none.
+    /// The address of the server, at first [`OnlineSettings::SERVER`]. Without one, SalmOS talks to none.
     pub server: String,
     /// The person's own handle, without the `@`. Empty until they choose one.
     pub handle: String,
     /// How others see the person, such as `Dani`. Empty for their name on this computer.
     pub name: String,
+}
+
+impl OnlineSettings {
+    /// The public server of SalmOS. `.github/workflows/server.yml` puts it online.
+    pub const SERVER: &str = "https://salmos.daniprol.workers.dev";
+}
+
+impl Default for OnlineSettings {
+    fn default() -> Self {
+        OnlineSettings {
+            server: OnlineSettings::SERVER.into(),
+            handle: String::new(),
+            name: String::new(),
+        }
+    }
 }
 
 /// The icons on the desktop, by the ids of their widgets: `os.open:files` for an app, and

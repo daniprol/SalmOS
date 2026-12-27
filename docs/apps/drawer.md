@@ -97,8 +97,8 @@ A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes i
 
 ## Discover
 
-Discover is a list of apps, themes and workspaces that people published. It is at the left of the drawer when SalmOS knows
-an [online server](../reference/server.md). There is no public one yet, but you can run one on your own computer.
+Discover is a list of apps, themes and workspaces that people published. It is at the left of the drawer, and
+comes from the [online server](../reference/server.md) of SalmOS.
 
 ![Discover: one large card, the kinds of apps, and a card for each app](../images/discover.png)
 
