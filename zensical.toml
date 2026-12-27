@@ -72,6 +72,8 @@ nav = [
 [project.theme]
 # The fonts of the reader's computer. Without this, every page loads fonts from Google.
 font = false
+logo = "images/logo.svg"
+favicon = "images/favicon.svg"
 features = [
   "content.code.copy",
   "navigation.footer",
@@ -80,9 +82,6 @@ features = [
   "navigation.top",
   "search.highlight",
 ]
-
-[project.theme.icon]
-logo = "lucide/fish"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
