@@ -6,17 +6,40 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use clap::Subcommand;
 use os_adapters::ui::fit_check;
 use os_core::package::{CHANGES, ENDING, MANIFEST};
 use os_core::{May, OsError, Package, PackageKind, PackedFile};
 use os_engine::checks::{Files, MAIN, Report, SAMPLES, TESTS, check_app};
 
-use crate::options::AppJob;
 
 const NEW_APP: &str = include_str!("packages/app.lua");
 const NEW_TESTS: &str = include_str!("packages/tests.lua");
 /// For an app without tests. Then it only has to open, and to survive a click on everything.
 const NO_TESTS: &str = "test('it opens', function(app) end)";
+
+#[derive(Debug, Clone, PartialEq, Subcommand)]
+pub enum AppJob {
+    /// Make a folder with a small app, its tests and its salmos.json
+    New {
+        /// Its last part becomes the id of the package, such as coffee-list
+        folder: PathBuf,
+    },
+
+    /// Run the app and its tests, and compare what it may do with salmos.json
+    Check {
+        /// The folder with salmos.json
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
+
+    /// Write the package to one file here, such as coffee-list.salmos
+    Pack {
+        /// The folder with salmos.json
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+    },
+}
 
 pub fn run(job: &AppJob) -> Result<ExitCode, OsError> {
     match job {
