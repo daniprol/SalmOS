@@ -3,6 +3,7 @@
 
 use std::fmt::Write;
 
+use os_core::document::cells::CELL;
 use os_core::{Seen, UiNode};
 
 use super::{MAX_ROWS, one_line};
@@ -22,7 +23,8 @@ pub(super) fn describe_document(id: &str, path: &str, seen: Option<&Seen>) -> St
 pub(super) fn write_document(out: &mut String, indent: &str, seen: &Seen) {
     for (line, number) in seen.lines.iter().take(MAX_ROWS).zip(seen.first + 1..) {
         // Writing to a String can't fail.
-        let _ = writeln!(out, "{indent}  {number:>4} {}", one_line(&line.text));
+        let text = line.text.replace(CELL, " | ");
+        let _ = writeln!(out, "{indent}  {number:>4} {}", one_line(&text));
     }
 }
 

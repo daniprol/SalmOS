@@ -4,6 +4,7 @@ use os_core::{DocumentLook, UiNode};
 use serde_json::{Value, json};
 
 use super::Document;
+use super::table::sheet_in;
 use crate::runtime::test_app::TestDesk;
 
 fn csv(rows: usize) -> String {
@@ -17,14 +18,16 @@ fn csv(rows: usize) -> String {
 
 #[test]
 fn columns_are_as_wide_as_their_longest_line() {
-    let shape = Document::new("a.csv", &csv(5000), None).table_shape(0);
+    let document = Document::new("a.csv", &csv(5000), None);
+    let shape = document.table_shape(&sheet_in(document.lines(), "").unwrap(), 0);
     assert_eq!((shape.separator, shape.widths), (';', vec![8, 5, 6]));
 }
 
 #[test]
 fn a_part_of_a_table_begins_with_a_whole_row() {
     let document = Document::new("a.csv", &csv(2000), None);
-    assert_eq!([2, 3, 4, 5].map(|line| document.start_of_row(line).0), [2, 3, 3, 5]);
+    let table = document.table("").unwrap();
+    assert_eq!([2, 3, 4, 5].map(|line| table.start_of_row(line).0), [2, 3, 3, 5]);
 }
 
 /// A window with a table in it.

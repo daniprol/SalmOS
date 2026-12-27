@@ -388,6 +388,9 @@ pub enum UiNode {
         path: String,
         #[serde(default)]
         look: DocumentLook,
+        /// Which sheet of a book, by its name. Without one it is the first.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        sheet: String,
         /// Goes there and selects this, whenever it changes.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         show: Option<Selection>,

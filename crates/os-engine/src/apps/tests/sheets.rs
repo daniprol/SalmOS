@@ -117,9 +117,9 @@ fn a_new_table_never_replaces_a_file() {
     wait(&mut desk);
     desk.click("sheets", "new");
     let name = "name:1";
-    desk.act("sheets", name, Interaction::Submit("Money/Budget".into()));
+    desk.act("sheets", name, Interaction::Submit("Money/Budget.csv".into()));
     assert!(desk.text("sheets").contains("There is already something with this name"));
-    desk.act("sheets", name, Interaction::Submit("trip".into()));
+    desk.act("sheets", name, Interaction::Submit("trip.csv".into()));
     assert_eq!(table(&mut desk), "");
     desk.act("sheets", "formula", Interaction::Submit("5".into()));
     assert_eq!(table(&mut desk), "5\n");

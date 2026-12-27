@@ -182,13 +182,14 @@ end
 - The file has to be open: [`cmd.open_document`](commands.md#documents) asks for it. Without `fs_write` nobody can type in it.
 - When an agent wrote or changed the code of the app, SalmOS asks before the first letter. With **Always for this file** it asks only
   once, and otherwise before each letter.
-- `look` is `"code"`, with numbers and colors, `"page"`, for prose, or `"table"`, for the cells of a CSV file. `"code"` without it.
+- `look` is `"code"`, with numbers and colors, `"page"`, for prose, or `"table"`, for the cells of a CSV or Excel file. `"code"` without it.
 - A page shows a Markdown file as it is meant: titles, lists, quotes, code, bold, italics and links. The signs, such as `**`, show only in
   the line where the person writes. Ctrl+B and Ctrl+I style the selected words, Enter goes on with a list, and Tab moves a line of
   a list in. The file stays plain Markdown.
 - In a table, `letter` means the column: `show = { from = { line = 3, letter = 2 } }` goes to B3. A row has the number of its line in the
   file. A cell that changes is written into its line, and all others stay as they were. A cell that starts with `=` shows the
   result of its formula, and the person clicks on cells to put their names into one.
+- `sheet = "Prices"` shows this sheet of an Excel file, and without it the first one. The lines of `show` are the rows of this sheet then.
 - `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }` goes there and selects four letters, once each time that it
   changes. Without `to` it only places the caret. Lines and letters count from 1.
 - `against = "old.txt"` shows what is different from this other file: new lines are green, and those that are gone stand in red where

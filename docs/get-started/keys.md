@@ -132,6 +132,7 @@ line, ++ctrl+n++ makes a file and ++alt+w++ closes one.
 | ++ctrl+d++, ++ctrl+r++ | Fill the selected cells down, or to the right |
 | ++delete++ | Empty the selected cells |
 | ++ctrl+c++, ++ctrl+x++, ++ctrl+v++ | Also work with cells of other spreadsheets. Formulas move along |
+| ++ctrl+b++, ++ctrl+i++, ++ctrl+u++ | Bold, italic and underlined, in an Excel file |
 | ++alt+equal++ | In [Sheets](sheets.md): the sum of what is selected |
 
 ## In the terminal

@@ -1,6 +1,5 @@
 //! How documents change: by the person's keys, by commands, and by undo.
 
-use os_core::document::text_of;
 use os_core::{
     ChangeKind, Command, DocumentLook, Message, OsError, Selection, Step, TableChange, UiNode,
     document, tr, tr_with,
@@ -8,8 +7,10 @@ use os_core::{
 use serde::Deserialize;
 use serde_json::json;
 
+use super::as_text::readable;
 use super::finding::Wanted;
 use super::showing::WHOLE;
+use super::table::{check_large_cells, sheet_in};
 use super::tracing::turned;
 use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::effects::{Outcome, Request};
@@ -68,21 +69,35 @@ impl Runtime {
         let Typed { id, version, mut steps, selection, put, table } =
             Typed::deserialize(&message.payload)?;
         let window_id = message.window_id.clone();
-        let path = self.path_in_widget(&window_id, &id)?;
+        let (path, sheet, look) = self.shown_in(&window_id, &id)?;
+        let document = self.document_of(&window_id, &path)?;
+        // The widget counts from the first row of its sheet.
+        let start = match look {
+            DocumentLook::Table => sheet_in(document.lines(), &sheet)?.rows.start,
+            _ => 0,
+        };
+        let seen_start = document.start_seen(start, version, &message.actor);
+        steps = steps.into_iter().map(|step| step.moved_by(seen_start)).collect();
         if let Some(Put { selection, text, look }) = put {
-            let document = self.document_of(&window_id, &path)?;
             // The screen has not seen these lines, so nobody can say where they are now.
             if document.version != version {
                 let text = tr("somebody else has changed these lines. Look at them again");
                 return Err(OsError::File(text.into()));
             }
             steps.extend(match look {
-                DocumentLook::Table => document.rows().put(selection, &text).map(|(step, _)| step),
+                DocumentLook::Table => {
+                    let rows = document.rows(&sheet)?;
+                    let step = rows.put(selection, &text).map(|(step, _)| step);
+                    step.iter().try_for_each(|step| check_large_cells(rows.lines, step))?;
+                    step.map(|step| step.moved_by(start))
+                }
                 _ => document::put(document.lines(), 0, selection, &text).map(|(step, _)| step),
             });
         }
+        let mut seen = version;
         if !table.is_empty() {
-            steps.extend(self.document_of(&window_id, &path)?.steps_for(&table)?);
+            steps.extend(document.steps_for(&sheet, &table)?);
+            seen = document.version;
         }
         if let Some(selection) = selection {
             let place =
@@ -90,11 +105,12 @@ impl Runtime {
             let whole_path = plain(&self.whole_path(&window_id, &path));
             let look = self.documents.looks.entry(place).or_insert_with(|| Look {
                 path: whole_path,
+                sheet: sheet.clone(),
                 first: 0,
                 count: WHOLE,
                 selection,
             });
-            look.selection = selection;
+            (look.selection, look.sheet) = (selection, sheet);
         }
         let step = crate::history::Step {
             seq: self.last_seq(),
@@ -113,7 +129,7 @@ impl Runtime {
                 replace: None,
                 table: Vec::new(),
                 take_back: None,
-                seen: Some(version),
+                seen: Some(seen),
             },
             window_id,
             step: Some(step),
@@ -129,14 +145,14 @@ impl Runtime {
     pub(crate) fn look_at_document(&mut self, message: &Message) -> Result<(), OsError> {
         let Looked { id, first, count, selection } = Looked::deserialize(&message.payload)?;
         let window = message.window_id.clone();
-        let path = self.path_in_widget(&window, &id)?;
+        let (path, sheet, _) = self.shown_in(&window, &id)?;
         let path = plain(&self.whole_path(&window, &path));
         let place = Place { window, widget: id, who: message.actor.to_string() };
         let count = count.min(MOST_LINES);
-        let look = Look { path: path.clone(), first, count, selection };
+        let look = Look { path: path.clone(), sheet: sheet.clone(), first, count, selection };
         let old = self.documents.looks.insert(place, look);
         self.version += 1;
-        if old.is_none_or(|old| old.selection != selection) {
+        if old.is_none_or(|old| (old.selection, old.sheet) != (selection, sheet)) {
             self.tell_about_document(&message.window_id, &path);
         }
         Ok(())
@@ -145,9 +161,9 @@ impl Runtime {
     /// `os.copy_lines`: puts lines on the clipboard that the screen doesn't have.
     pub(crate) fn copy_lines(&mut self, message: &Message) -> Result<(), OsError> {
         let Copied { id, selection, look } = Copied::deserialize(&message.payload)?;
-        let path = self.path_in_widget(&message.window_id, &id)?;
+        let (path, sheet, _) = self.shown_in(&message.window_id, &id)?;
         let document = self.document_of(&message.window_id, &path)?;
-        self.to_copy = document.selected(selection, look);
+        self.to_copy = document.copied(&sheet, selection, look);
         Ok(())
     }
 
@@ -156,12 +172,18 @@ impl Runtime {
         self.documents.opened_by(window_id, &plain(&self.whole_path(window_id, path)))
     }
 
-    /// The document that a widget shows, as its app calls it.
-    fn path_in_widget(&self, window_id: &str, widget: &str) -> Result<String, OsError> {
+    /// The document that a widget shows, as its app calls it, the sheet of a book, and how it shows it.
+    fn shown_in(
+        &self,
+        window_id: &str,
+        widget: &str,
+    ) -> Result<(String, String, DocumentLook), OsError> {
         let view = self.app(window_id).map(|app| app.view());
         let Some(view) = view else { return Err(OsError::UnknownWindow(window_id.into())) };
         match view.find(widget) {
-            Some(UiNode::Document { path, .. }) => Ok(path.clone()),
+            Some(UiNode::Document { path, sheet, look, .. }) => {
+                Ok((path.clone(), sheet.clone(), *look))
+            }
             _ => Err(OsError::Invalid(format!("`{window_id}` has no document `{widget}`"))),
         }
     }
@@ -222,7 +244,7 @@ impl Runtime {
         for step in steps {
             step.clone().filled_in(&new).apply(&mut new).ok()?;
         }
-        Some((text_of(&old), text_of(&new)))
+        Some((readable(&old), readable(&new)))
     }
 
     fn edit_document(
@@ -237,11 +259,14 @@ impl Runtime {
         let Some(document) = self.documents.loaded.get_mut(path) else { return Ok(Vec::new()) };
         let done = document.edit(by, steps, seen)?;
         document.edited_ms = Some(now);
-        for Step::Lines { at, old, new } in &done {
-            // Whoever looks at lines further down keeps them.
-            let looks = self.documents.looks.values_mut();
-            for look in looks.filter(|look| look.path == path && at + old.len() <= look.first) {
-                look.first = look.first - old.len() + new.len();
+        // Whoever looks at lines further down keeps them.
+        for look in self.documents.looks.values_mut().filter(|look| look.path == path) {
+            let sheet = sheet_in(document.lines(), &look.sheet);
+            let start = sheet.map_or(0, |sheet| sheet.rows.start);
+            for Step::Lines { at, old, new } in &done {
+                if *at >= start && at + old.len() <= start + look.first {
+                    look.first = look.first - old.len() + new.len();
+                }
             }
         }
         self.announce_document(path);

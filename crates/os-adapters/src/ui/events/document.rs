@@ -214,7 +214,6 @@ impl Controller {
         let had_focus = self.view.focus.as_ref() == Some(&id);
         self.view.focus = Some(id.clone());
         match side {
-            DocumentSide::Edge(column) if is_double => return self.forget_width(&id, column),
             DocumentSide::Edge(column) => return self.grab_edge(id, column, scene),
             DocumentSide::Handle => {
                 let from = self.view.document(&id.window, &id.widget).selection.block();

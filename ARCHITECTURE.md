@@ -16,7 +16,7 @@ os-bin ──► os-engine ──► os-core
 ```
 
 `os-web` has the same arrows as `os-bin`. `os-sdk` and `os-server` only depend on `os-core`, and nothing here depends on them. `os-xlsx` depends on
-nothing here. `os-engine` and `os-adapters` use it for the formulas of tables, and only `os-adapters` with IronCalc.
+nothing here. `os-engine` and `os-adapters` use it for tables, and only `os-adapters` with IronCalc and to save Excel files.
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |

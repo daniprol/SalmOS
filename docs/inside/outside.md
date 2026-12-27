@@ -61,8 +61,8 @@ be read: the program gets the open file as its input and little time, and answer
 
 ## Excel files
 
-`os-xlsx` saves what a person did in a spreadsheet. No app saves with it yet, but Sheets takes from it how formulas follow the cells that move, and how
-IronCalc calculates.
+`os-xlsx` saves what a person did in a spreadsheet. [An open document](documents.md#excel-files) uses it for that, for how formulas follow the cells that move, and
+to calculate with IronCalc.
 
 - **It changes the original, and never writes a new file from a model.** An Excel file is a zip archive of XML parts, with things in it that no library knows. `save` takes the
   original bytes and the steps of the person. It rewrites the elements that the steps are about, and copies all others as they are written.
@@ -74,8 +74,8 @@ IronCalc calculates.
   cells, such as `FILTER`, and those with `LET` or `LAMBDA`; files with a password or a signature.
 - **It must run in a process of its own**, with a limit for time and memory. IronCalc needs minutes for some files, and formulas with thousands of brackets crash it. After that, the
   same call with `Calculator::Excel` saves without it. IronCalc also prints to the standard output, so nothing else may count on that.
-- For the app: apply a step to the bytes with this crate and read them again, instead of IronCalc's own way to insert or delete rows and columns. That one loses names and turns some texts into
-  numbers.
+- **Nobody uses IronCalc's own way** to insert or delete rows and columns. It loses names and turns some texts into numbers.
+- IronCalc doesn't know parts of tables, such as `Prices[Amount]`. `parts.rs` gives it the cells instead, and only for calculating. The formula in the file stays as it is.
 
 ## Packages and data from websites
 

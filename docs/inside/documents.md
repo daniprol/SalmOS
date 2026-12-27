@@ -34,7 +34,7 @@ have no signs, such as those of Word.
 
 ## Files that are no text
 
-A `FileFormat` in `RuntimeConfig` makes lines of the bytes of a file, and new bytes of the lines. No such format exists yet. The
+A `FileFormat` in `RuntimeConfig` makes lines of the bytes of a file, and new bytes of the lines. The
 engine does the rest in `formats.rs`:
 
 - Both run in the background, because they can take a second. The window opens at once and says "Opening…", and typing goes on while a
@@ -48,6 +48,21 @@ engine does the rest in `formats.rs`:
   gone, the window says so. This is different from a text, where your version stays: nobody can mix two files that only an adapter
   understands.
 
+## Excel files
+
+**A workbook is one document.** It has the lines of all its sheets, one after the other: first the names that formulas can use, then for each
+sheet a line with its title and a line for each row. So a new row on one sheet and the formulas that follow on another are one step and one undo, and there is no
+second kind of document. A widget shows the rows from one title to the next (`document/sheets.rs`), and counts them from 1.
+
+- `CELL` is between the cells of a row, and `BREAK` stands for a new line in a cell. Neither can be typed.
+- `Line.cells` says how the cells look: bold, colors, number formats, large cells. On the line of a title, it says how wide the columns are.
+- **Reading** (`table/reading.rs`) and **writing** (`table/writing.rs`) run in a second program, `salmos book`, because the file can come from anywhere.
+- **Writing finds out by itself what happened.** It compares the lines with those of the original: rows that came or went, by `Line.origin`, then sheets, looks and cells. From
+  that it makes the steps for [`os-xlsx`](outside.md#excel-files). Nothing has to be remembered while the person works, and undo needs nothing special.
+- **It reads the new file again.** Only when that gives the lines which the person sees, it is saved. Otherwise the save is refused.
+- `table/styling.rs` has the changes that a CSV file has no place for. What `os-xlsx` would refuse for sure, such as words behind a large cell, is refused there at once.
+- An agent reads such a file as text (`as_text.rs`). The question before a change shows the same text.
+
 ## Where it is
 
 | File | What it does |
@@ -58,6 +73,7 @@ engine does the rest in `formats.rs`:
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
 | `os-engine/src/documents/formats.rs`, `os-core/src/document/files.rs` | Files that are no text |
+| `os-core/src/document/sheets.rs`, `looks.rs`, `large.rs` | The sheets of a workbook, how cells look, and cells made of several |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-core/src/document/table_change.rs`, `os-engine/src/documents/table/` | Rows and columns that come, go, move or go on, and the formulas that follow |
@@ -106,6 +122,7 @@ engine does the rest in `formats.rs`:
 
 A file can have 10 MB, or 50 MB when it is no text, and a line 100,000 bytes. The colors know words, texts, numbers and comments of the usual languages, and don't
 understand the program. A text without wrapping moves sideways only with the caret, and so does a table. The columns of a table are as wide
-as what is in them, up to 40 letters, until the person drags their edge. That width is only on this screen.
+as what is in them, up to 40 letters, until the person drags their edge. An Excel file keeps that width, and in a CSV file it is only on this screen.
+A copy of more rows than the screen has takes the results of formulas along, not the formulas.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.

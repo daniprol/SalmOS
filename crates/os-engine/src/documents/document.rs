@@ -154,6 +154,15 @@ impl Document {
         self.steps.range(from..).map(|(_, step)| step.clone()).collect()
     }
 
+    /// Where a line was that is now at `start`, for `by`, who saw `version` and knows what they did themselves.
+    pub(super) fn start_seen(&self, start: usize, version: u64, by: &Actor) -> usize {
+        self.since(version, by).iter().rev().fold(start, |start, step| {
+            let Step::Lines { at, old, new } = step;
+            let is_above = *at < start && at + new.len() <= start;
+            if is_above { start - new.len() + old.len() } else { start }
+        })
+    }
+
     /// The step where its old lines are now.
     fn place(&self, step: Step, can_merge: bool) -> Result<Step, OsError> {
         let step = match &self.original {

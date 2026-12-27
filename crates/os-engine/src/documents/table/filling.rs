@@ -3,9 +3,11 @@
 
 use std::ops::Range;
 
+use os_core::OsError;
 use os_core::document::cells::with_cell;
 use os_core::document::content::{Content, NumberKind, has_comma, kind_of, meaning, words_for};
-use os_core::{Line, OsError, Step};
+use os_core::document::looks::{CellMark, copy_looks};
+use os_core::document::sheets::split_sheet;
 use os_xlsx::{Place, translate};
 
 use super::changes::Work;
@@ -19,9 +21,14 @@ struct Series {
 
 impl Work {
     pub(super) fn fill(&mut self, at: &str, from: &str) -> Result<(), OsError> {
-        let (from, at) = (self.table().part(from)?, self.table().part(at)?);
-        let rows = self.table().rows();
-        let cells = |row| rows.get(row).map(|row| self.table().cells(row)).unwrap_or_default();
+        let (sheet, at) = self.find(at)?;
+        let table = self.table(&sheet);
+        let from = table.part(split_sheet(from).1)?;
+        let rows = table.rows();
+        let cells = |row| rows.get(row).map(|row| table.cells(row)).unwrap_or_default();
+        let looks =
+            from.rows.clone().map(|row| Some(table.lines[rows.get(row)?.start].cells.clone()));
+        let looks: Vec<Vec<CellMark>> = looks.map(Option::unwrap_or_default).collect();
         let source: Vec<Vec<String>> = from.rows.clone().map(cells).collect();
         let source = |row: usize, column: usize| {
             source[row].get(from.columns.start + column).map_or("", String::as_str)
@@ -38,8 +45,9 @@ impl Work {
             Series::new(&(0..length).map(word).collect::<Vec<_>>(), has_comma)
         };
         let series: Vec<Option<Series>> = (0..lines).map(series).collect();
-        self.make_room(at.rows.end)?;
-        self.rewrite(|row, text, separator| {
+        let separator = self.separator;
+        let sheet = self.make_room(&sheet, at.rows.end)?;
+        self.rewrite(&sheet, |row, text, own_looks| {
             if !at.rows.contains(&row) {
                 return None;
             }
@@ -63,16 +71,10 @@ impl Work {
                     (None, None) => words.into(),
                 };
                 new = with_cell(&new, separator, column, &words);
+                copy_looks(own_looks, column..column + 1, &looks[r], from.columns.start + c);
             }
             Some(new)
         })
-    }
-
-    /// Makes empty rows at the end, until there are so many.
-    fn make_room(&mut self, count: usize) -> Result<(), OsError> {
-        let missing = count.saturating_sub(self.table().rows().len());
-        let new = vec![Line::default(); missing];
-        self.do_step(Step::Lines { at: self.lines.len(), old: Vec::new(), new })
     }
 }
 

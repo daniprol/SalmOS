@@ -1,5 +1,7 @@
 //! A person works in the cells of a CSV file. The test plays the OS.
 
+mod book;
+
 use os_core::document::results::{ShownCell, ShownKind};
 use os_core::document::{lines_of, text_of};
 use os_core::{Line, Seen, Step, TableShape};
@@ -13,7 +15,8 @@ fn doc() -> WidgetKey {
 
 fn sheet(text: &str) -> Person {
     let lines = lines_of(text);
-    let table = TableShape { separator: ',', first_row: 0, widths: vec![6, 6, 6] };
+    let table =
+        TableShape { separator: ',', first_row: 0, widths: vec![6, 6, 6], columns: Vec::new() };
     let seen =
         Seen { total: lines.len(), lines, version: 1, table: Some(table), ..Seen::default() };
     let document = json!([{ "type": "document", "id": "doc", "path": "a.csv", "look": "table", "seen": seen }]);

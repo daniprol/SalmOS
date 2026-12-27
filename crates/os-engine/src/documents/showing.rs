@@ -1,11 +1,13 @@
 //! What a widget shows of a document, and what its app hears.
 
+use os_core::document::sheets::{is_book, sheet_named};
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
 use super::calculating::is_table;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
+use super::table::Table;
 use super::{DOCUMENT, Document, Look, Place, plain};
 use crate::runtime::{Origin, Runtime};
 
@@ -25,7 +27,7 @@ impl Runtime {
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
         let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, look, find, against, seen, .. } = node else {
+            let UiNode::Document { id, path, look, sheet, find, against, seen, .. } = node else {
                 return;
             };
             let opened = |path: &str| {
@@ -35,7 +37,7 @@ impl Runtime {
             let document = opened(path);
             *seen = Some(Box::new(match document {
                 Some(document) => {
-                    let mut seen = self.seen(window_id, id, *look, document);
+                    let mut seen = self.seen(window_id, (id, sheet), *look, document);
                     if *look != DocumentLook::Table {
                         mark_found(&mut seen, find);
                         if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
@@ -51,24 +53,41 @@ impl Runtime {
         });
     }
 
-    fn seen(&self, window_id: &str, widget: &str, look: DocumentLook, document: &Document) -> Seen {
-        let total = document.lines().len();
+    fn seen(
+        &self,
+        window_id: &str,
+        (widget, sheet): (&str, &str),
+        look: DocumentLook,
+        document: &Document,
+    ) -> Seen {
+        // One sheet of a book is like a document of its own.
+        let is_table = look == DocumentLook::Table;
+        let named = sheet_named(document.lines(), is_table.then_some(sheet));
+        let place = named.or_else(|| sheet_named(document.lines(), None)).filter(|_| is_table);
+        let part = place.as_ref().map_or(0..document.lines().len(), |place| place.rows.clone());
+        let lines = &document.lines()[part.clone()];
+        let total = lines.len();
         let looks = self.documents.looks.iter();
-        let looks = looks.filter(|(it, _)| it.window == window_id && it.widget == widget);
+        let looks = looks.filter(|(it, look)| {
+            it.window == window_id && it.widget == widget && look.sheet == sheet
+        });
         let (first, end) =
             if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
-        let row = (look == DocumentLook::Table).then(|| document.start_of_row(first));
-        let table = row.map(|(_, row)| document.table_shape(row));
-        let first = row.map_or(first, |(line, _)| line);
-        let results = if table.is_some() { document.results(first..end) } else { Vec::new() };
-        let page = if look == DocumentLook::Page { document.page(first..end) } else { None };
-        let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(first..end)));
+        let row = place.map(|place| {
+            let (line, row) = Table::of(document.lines(), &place).start_of_row(first);
+            (line, document.table_shape(&place, row))
+        });
+        let (first, table) = row.map_or((first, None), |(line, table)| (line, Some(table)));
+        let whole = part.start + first..part.start + end;
+        let results = if is_table { document.results(whole.clone()) } else { Vec::new() };
+        let page = if look == DocumentLook::Page { document.page(whole.clone()) } else { None };
+        let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(whole)));
         Seen {
             first,
             table,
             kinds,
             changes: Vec::new(),
-            lines: document.lines()[first..end].to_vec(),
+            lines: lines[first..end].to_vec(),
             colors,
             results,
             total,
@@ -119,16 +138,39 @@ impl Runtime {
         let look = looks.find(|(place, look)| {
             place.window == window_id && place.who == human && look.path == path
         });
-        if let Some((_, look)) = &look {
+        let mut look = look.map(|(_, look)| look.clone());
+        if is_book(document.lines()) {
+            let sheet = self.sheet_shown(window_id, path).unwrap_or_default();
+            // Nobody has looked at another sheet that the app has just begun to show.
+            if look.as_ref().is_none_or(|look| look.sheet != sheet) {
+                look = Some(Look { sheet, ..Look::default() });
+            }
+        }
+        let sheet = look.as_ref().map_or("", |look| &*look.sheet);
+        if let Some(look) = &look {
             about["selection"] = json!(look.selection);
         }
         if is_table(path) {
-            let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
-            if let Value::Object(selected) = document.about_selected(selection) {
-                about.as_object_mut().into_iter().for_each(|it| it.extend(selected.clone()));
+            let selection = look.as_ref().map(|look| look.selection).unwrap_or_default();
+            for more in [document.about_sheets(sheet), document.about_selected(sheet, selection)] {
+                if let (Value::Object(about), Value::Object(more)) = (&mut about, more) {
+                    about.extend(more);
+                }
             }
         }
         about
+    }
+
+    /// The sheet of a book that a window shows.
+    fn sheet_shown(&self, window_id: &str, path: &str) -> Option<String> {
+        fn find(node: &UiNode, is_it: &dyn Fn(&str) -> bool) -> Option<String> {
+            match node {
+                UiNode::Document { path, sheet, .. } if is_it(path) => Some(sheet.clone()),
+                _ => node.children().into_iter().find_map(|child| find(child, is_it)),
+            }
+        }
+        let view = self.app(window_id)?.view();
+        find(&view, &|shown| plain(&self.whole_path(window_id, shown)) == path)
     }
 }
 
@@ -144,6 +186,7 @@ impl Runtime {
                 let text =
                     |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
                 let path = plain(&self.whole_path(window_id, text("path")));
+                let sheet = text("sheet").to_string();
                 let human = Actor::Human.to_string();
                 let is_here = |place: &Place| {
                     place.window == window_id && place.widget == text("id") && place.who == human
@@ -159,13 +202,13 @@ impl Runtime {
                 fields.insert("caret_line".into(), json!(selection.to.line + 1));
                 let is_table = fields.get("look").is_some_and(|look| look == "table");
                 let look = if is_table { DocumentLook::Table } else { DocumentLook::Code };
-                let selected = document.selected(selection, look).unwrap_or_default();
+                let selected = document.selected(&sheet, selection, look).unwrap_or_default();
                 if is_table {
                     fields.insert(
                         "cells".into(),
-                        document.about_selected(selection)["cells"].clone(),
+                        document.about_selected(&sheet, selection)["cells"].clone(),
                     );
-                    fields.insert("results".into(), document.results_by_name(MOST_RESULTS));
+                    fields.insert("results".into(), document.results_by_name(&sheet, MOST_RESULTS));
                 }
                 if !selected.is_empty() {
                     fields.insert(

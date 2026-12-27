@@ -3,6 +3,7 @@
 //! Only the rows on the screen are taken apart into cells, so a long file is as fast as a short one.
 
 use os_core::document::cells::{cells_of, rows_of};
+use os_core::document::looks::{CellLook, CellStyle, style_of};
 use os_core::document::results::ShownKind;
 use os_core::document::text_of;
 use os_core::{Block, DocumentLook, Seen, TextStyle};
@@ -41,7 +42,11 @@ pub struct Sheet {
     pub numbers: Vec<usize>,
     /// What the cells of each row show. `None` for rows that are not here yet.
     pub cells: Vec<Option<Vec<CellText>>>,
+    /// How wide a digit is.
+    letter: i32,
     pub block: Block,
+    /// Cells that are several in one, with what they show. Those that show at least partly.
+    pub large: Vec<(Block, Rect, CellText)>,
     /// The cell in which the person types.
     pub typed: Option<TextArea>,
 }
@@ -51,6 +56,8 @@ pub struct CellText {
     pub text: String,
     /// Only for the result of a formula.
     pub kind: Option<ShownKind>,
+    /// Only in a book.
+    pub style: CellStyle,
 }
 
 /// How many columns somebody can go to.
@@ -64,6 +71,11 @@ pub fn line_count(seen: &Seen, look: DocumentLook) -> usize {
     seen.total + if has_room { SPARE_ROWS } else { 0 }
 }
 
+/// How wide a column is for so many letters.
+fn width_of(letters: u32, letter: i32) -> i32 {
+    (letters as i32).saturating_mul(letter) + CELL_MARGIN * 2 + 2
+}
+
 impl Sheet {
     /// The columns, moved to the left as far as `place` says. With `shows` that column can be seen.
     pub(super) fn new(
@@ -73,16 +85,29 @@ impl Sheet {
         (heads, view): (Rect, Rect),
         theme: &Theme,
     ) -> Self {
+        let letter = text_width(text_font(theme, TextStyle::Normal), "0").max(1);
         let widths = seen.table.iter().flat_map(|table| &table.widths);
-        let letter = text_width(text_font(theme, TextStyle::Normal), "0");
-        let widths = widths.map(|letters| {
-            (*letters as i32 * letter + CELL_MARGIN * 2 + 2).max(px(theme.space(NARROWEST)))
-        });
+        let widths =
+            widths.map(|letters| width_of(*letters as u32, letter).max(px(theme.space(NARROWEST))));
         let spare = std::iter::repeat(px(theme.space(EMPTY_W)));
+        let marks = seen.table.as_ref().map_or(&[][..], |table| &table.columns);
+        // What somebody chose for the columns of a book.
+        let chosen = |column: usize| {
+            let mut width = None;
+            for mark in marks.iter().filter(|mark| mark.has(column)) {
+                match mark.look {
+                    CellLook::Hidden if !mark.is_all() => return Some(0),
+                    CellLook::Width(letters) => width = Some(width_of(letters, letter)),
+                    _ => {}
+                }
+            }
+            width
+        };
         let mut x = 0;
         let columns =
             widths.chain(spare).take(column_count(seen)).enumerate().map(|(column, w)| {
-                let w = state.widths.and_then(|widths| widths.get(&column)).copied().unwrap_or(w);
+                let dragged = state.widths.and_then(|widths| widths.get(&column)).copied();
+                let w = dragged.or_else(|| chosen(column)).unwrap_or(w);
                 x += w;
                 (x - w, w)
             });
@@ -95,8 +120,11 @@ impl Sheet {
         }
         place.across = across;
         columns.iter_mut().for_each(|(x, _)| *x += view.x - across);
-        let block = state.view.selection.block();
-        Sheet { heads, columns, numbers: Vec::new(), cells: Vec::new(), block, typed: None }
+        let selected = state.view.selection.block();
+        let large = seen.large_cells().into_iter().filter(|large| large.touches(&selected));
+        let block = large.fold(selected, |block, large| block.union(&large));
+        let (numbers, cells) = (Vec::new(), Vec::new());
+        Sheet { heads, columns, numbers, cells, letter, block, large: Vec::new(), typed: None }
     }
 
     /// The rows that show, and one above and one below them.
@@ -140,12 +168,20 @@ impl Sheet {
             rows.push(row(line, lines.len()));
             self.numbers.push(number - 1);
             let results = seen.results.get(lines.start);
-            let cells = cells_of(&text_of(&seen.lines[lines]), separator).into_iter();
+            let marks = &seen.lines[lines.start].cells;
+            let cells = cells_of(&text_of(&seen.lines[lines.clone()]), separator).into_iter();
             let mut cells: Vec<CellText> =
-                cells.map(|text| CellText { text, kind: None }).collect();
+                cells.map(|text| CellText { text, ..CellText::default() }).collect();
             for shown in results.into_iter().flatten() {
                 cells.resize(cells.len().max(shown.column + 1), CellText::default());
-                cells[shown.column] = CellText { text: shown.text.clone(), kind: Some(shown.kind) };
+                let cell = &mut cells[shown.column];
+                (cell.text, cell.kind) = (shown.text.clone(), Some(shown.kind));
+            }
+            if let Some(end) = marks.iter().map(|mark| mark.to).max() {
+                cells.resize(cells.len().max(end.min(self.columns.len())), CellText::default());
+                for (column, cell) in cells.iter_mut().enumerate() {
+                    cell.style = style_of(marks, column);
+                }
             }
             self.cells.push(Some(cells));
         }
@@ -155,6 +191,7 @@ impl Sheet {
             // Below the last row there is only room.
             self.cells.push((line >= seen.total).then(Vec::new));
         }
+        self.find_large_cells(seen, &rows, row_h);
         rows
     }
 
@@ -162,6 +199,11 @@ impl Sheet {
     pub fn cell(&self, row: &DocumentRow, column: usize) -> Option<Rect> {
         let (x, w) = *self.columns.get(column)?;
         Some(Rect { x, w, ..row.rect })
+    }
+
+    /// How many letters have room in a column of this width.
+    pub fn letters_in(&self, width: i32) -> u32 {
+        ((width - CELL_MARGIN * 2 - 2 + self.letter / 2) / self.letter).max(1) as u32
     }
 
     /// The column at a place, or the closest one.

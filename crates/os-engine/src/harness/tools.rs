@@ -84,6 +84,11 @@ impl Runtime {
                     FsOp::List => Command::ListDir { path },
                     FsOp::Read => Command::ReadFile { path, lines },
                     FsOp::Write => Command::WriteFile { path, content },
+                    FsOp::Edit if self.has_format(&path) => {
+                        return Err(format!(
+                            "`{path}` is no text. Open it in its app, and change it with the messages there"
+                        ));
+                    }
                     FsOp::Edit => {
                         let workspace = self.workspace_of_run(Some(id));
                         let workspace = workspace.map_err(|error| error.to_string())?;

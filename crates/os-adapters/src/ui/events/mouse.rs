@@ -7,7 +7,7 @@ use super::scrolling::area_of;
 use super::typing::caret_at_end;
 use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, message, os_message};
-use crate::ui::hit::{Hit, hit, hover, quiet_at};
+use crate::ui::hit::{DocumentSide, Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
 use crate::ui::view_state::{BOX_INPUT, Caret, DESKTOP, WidgetKey};
@@ -196,6 +196,9 @@ impl Controller {
             }
             Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
             Hit::ChatLog { key, at } => self.press_in_chat_log(key, at, is_double, mods, scene),
+            Hit::Document { key, side: DocumentSide::Edge(column), .. } if is_double => {
+                return self.forget_width(&key, column, scene);
+            }
             Hit::Document { key, at, side } => {
                 self.press_in_document(key, (at, side), is_double, mods, scene);
             }
@@ -318,6 +321,9 @@ impl Controller {
                 self.let_slider_go(&key, scene)
             }
             Grab::Handle { key, from } => self.drop_handle(&key, from, scene),
+            Grab::ColumnEdge { key, column, .. } if press.moved => {
+                self.drop_edge(&key, column, scene)
+            }
             Grab::Picture(key) => self.release_picture(&key, scene),
             Grab::ChatLog(key) if !press.moved => self.click_in_chat_log(&key, scene),
             Grab::Menu { just_opened } => {

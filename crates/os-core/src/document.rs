@@ -9,11 +9,13 @@
 //!
 //! - [`cells`]: the lines of a CSV file as the cells of a table.
 //! - [`block`]: how a block of cells is copied, and how others take its place.
-//! - [`files`]: files that are no text and still open as documents.
 //! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
+//! - [`large`]: cells that are several in one.
 //! - [`looks`]: what cells look like.
+//! - [`files`]: files that are no text and still open as documents.
 //! - [`mod@line`]: a line, its kind and its marks.
 //! - [`results`]: what formulas show.
+//! - [`mod@sheets`]: where each sheet of a book is.
 //! - [`step`]: how steps are applied, turned around, joined, and moved out of each other's way.
 //! - [`mod@table_change`]: what somebody wants from a table.
 //! - [`typing`]: what a key does to the lines.
@@ -25,9 +27,11 @@ pub mod cells;
 pub mod content;
 mod dates;
 mod files;
+pub mod large;
 mod line;
 pub mod looks;
 pub mod results;
+pub mod sheets;
 mod step;
 mod table_change;
 mod typing;
@@ -36,7 +40,7 @@ mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
 pub use files::{FileFormat, FileLines, FileReader, FileWriter};
-pub use line::{Line, LineKind, Mark, MarkLook, lines_of, text_of};
+pub use line::{Line, LineKind, Mark, MarkLook, lines_of, rewritten, text_of};
 pub use results::Calculator;
 pub use step::Step;
 pub use table_change::TableChange;
