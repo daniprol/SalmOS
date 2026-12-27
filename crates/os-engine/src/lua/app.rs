@@ -29,7 +29,7 @@
 use std::collections::BTreeSet;
 
 use os_core::{
-    App, AppInfo, AppState, Capability, Command, IconName, May, Message, OsError, TextStyle,
+    App, AppInfo, AppState, CARD, Capability, Command, IconName, May, Message, OsError, TextStyle,
     UiNode, translation,
 };
 use serde::Deserialize;
@@ -99,6 +99,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
             id: id.into(),
             title: manifest.title.unwrap_or_else(|| id.into()),
             icon: manifest.icon.unwrap_or(IconName::File),
+            has_card: manifest.views.iter().any(|name| name == CARD),
         },
         may: limit(source, may),
         source: source.into(),
@@ -172,6 +173,22 @@ impl LuaApp {
         &self.script.sandbox
     }
 
+    /// A window that says what is wrong with the code.
+    fn broken(&self, error: &OsError) -> UiNode {
+        UiNode::Window {
+            menus: Vec::new(),
+            id: String::new(),
+            title: self.info.title.clone(),
+            x: 0,
+            y: 0,
+            w: 0,
+            h: 0,
+            modal: false,
+            flush: false,
+            children: vec![error_text(error)],
+        }
+    }
+
     fn build(&self, patches: &[String]) -> Result<Script, OsError> {
         Script::build(&file_name(&self.info.id), &self.source, patches)
     }
@@ -227,18 +244,7 @@ impl App for LuaApp {
     }
 
     fn view(&self) -> UiNode {
-        self.try_view().unwrap_or_else(|error| UiNode::Window {
-            menus: Vec::new(),
-            id: String::new(),
-            title: self.info.title.clone(),
-            x: 0,
-            y: 0,
-            w: 0,
-            h: 0,
-            modal: false,
-            flush: false,
-            children: vec![error_text(&error)],
-        })
+        self.try_view().unwrap_or_else(|error| self.broken(&error))
     }
 
     /// The patch runs after the app's file and may redefine its functions. To extend one, keep
@@ -298,6 +304,15 @@ impl App for LuaApp {
     /// The list `app.views`.
     fn views(&self) -> Option<Vec<String>> {
         Some(manifest(&self.script).map(|manifest| manifest.views).unwrap_or_default())
+    }
+
+    /// The view `Card`.
+    fn card(&self) -> Option<UiNode> {
+        let has_card = self.views().is_some_and(|views| views.iter().any(|name| name == CARD));
+        has_card.then(|| {
+            let view = self.script.view_named(&self.model, CARD);
+            view.unwrap_or_else(|error| self.broken(&error))
+        })
     }
 
     fn view_as(&mut self, name: &str) -> Result<(), OsError> {

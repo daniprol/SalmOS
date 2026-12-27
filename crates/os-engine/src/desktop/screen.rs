@@ -104,6 +104,7 @@ impl Runtime {
             invites: self.invites.clone(),
             devices: self.device_info(),
             spaces: self.spaces_with_people(),
+            cards: self.cards(),
             space: self.in_space.clone(),
             person: self.person_name(),
             circle: self.circle.clone(),

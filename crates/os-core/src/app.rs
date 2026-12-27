@@ -1,5 +1,7 @@
 //! What an app is. Built-in Rust apps and Lua apps implement the same trait.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -80,6 +82,11 @@ pub trait App {
     /// The names of its views, such as `Board`, for a second window on the same data. `None` when there can't
     /// be a second one, because not everything that the app shows is in its model.
     fn views(&self) -> Option<Vec<String>> {
+        None
+    }
+
+    /// A window whose widgets fit between the messages of a talk, see [`CARD`].
+    fn card(&self) -> Option<UiNode> {
         None
     }
 
@@ -194,6 +201,9 @@ pub struct SystemInfo {
     /// The workspaces. A window can be in one of them.
     #[serde(default)]
     pub spaces: Vec<Space>,
+    /// The cards of the windows in the workspaces of this computer, by window.
+    #[serde(default)]
+    pub cards: BTreeMap<String, UiNode>,
     /// The id of the one on the screen. `None` for the person's own desktop.
     #[serde(default)]
     pub space: Option<String>,
@@ -266,11 +276,17 @@ pub struct ChangeInfo {
     pub why: Option<String>,
 }
 
+/// The name of the view that an app has for the talk of a workspace.
+pub const CARD: &str = "Card";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppInfo {
     pub id: String,
     pub title: String,
     pub icon: IconName,
+    /// See [`App::card`].
+    #[serde(default)]
+    pub has_card: bool,
 }
 
 /// An app in the drawer: an agent made it and the person kept it, or it is from somebody else.

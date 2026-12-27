@@ -204,6 +204,7 @@ impl Runtime {
     pub(crate) fn follow_visits(&mut self) {
         let front = self.windows.front().map(|window| window.id.clone());
         for index in 0..self.visits.len() {
+            self.open_card(index);
             if self.visits[index].follow(front.as_deref()) {
                 self.version += 1;
                 self.show_visit(index);

@@ -179,3 +179,60 @@ fn a_name_must_also_work_for_a_folder() {
         assert!(desk.os.dispatch(message).is_err(), "`{name}` is taken as a name");
     }
 }
+
+/// Puts an app into the talk with its menu, as `actor`.
+fn put(desk: &mut Desk, actor: Actor, title: &str) {
+    let index = desk.items("talk", "put").iter().position(|app| app == title).unwrap();
+    say(desk, actor, "talk", "put", json!({ "index": index }));
+}
+
+#[test]
+fn everybody_votes_in_the_card_of_a_poll() {
+    let mut desk = trip();
+    assert_eq!(desk.items("talk", "put"), ["Poll", "To-do"]);
+    put(&mut desk, marta(), "Poll");
+    assert_eq!(on_screen(&mut desk), ["talk"], "its window begins minimized");
+    let line = desk.model("talk")["lines"][0].clone();
+    assert_eq!(
+        (&line["who"], &line["text"], &line["card"]),
+        (&json!("Marta"), &json!("Poll"), &json!("poll"))
+    );
+
+    desk.write("talk", "card:poll:question", "Where do we eat?");
+    let answer = json!({ "arg": "poll:answer", "value": "Taberna", "submit": true });
+    say(&mut desk, marta(), "talk", "card", answer);
+    desk.click("talk", "card:poll:vote:1");
+    say(&mut desk, marta(), "talk", "card", json!({ "arg": "poll:vote:1" }));
+    let poll = desk.model("poll");
+    assert_eq!(poll["question"], "Where do we eat?");
+    assert_eq!(poll["answers"], json!([{ "text": "Taberna", "votes": ["human", "remote:Marta"] }]));
+    desk.os("os.undo", json!({}));
+    assert_eq!(
+        desk.model("poll")["answers"][0]["votes"],
+        json!(["human"]),
+        "undo works as everywhere"
+    );
+
+    desk.click("talk", "open_card:poll");
+    assert_eq!(on_screen(&mut desk), ["poll", "talk"]);
+    say(&mut desk, Actor::Human, "poll", "os.close", json!({}));
+    assert!(desk.text("talk").contains("Its window is closed."));
+}
+
+#[test]
+fn a_card_reaches_only_the_windows_of_its_workspace() {
+    let mut desk = trip();
+    for id in ["notes:body", "talk:say", "poll:vote:1"] {
+        say(&mut desk, marta(), "talk", "card", json!({ "arg": id, "value": "x" }));
+    }
+    assert_eq!(desk.model("notes")["body"], "");
+    say(&mut desk, marta(), "talk", "show_card", json!({ "window": "notes" }));
+    say(&mut desk, marta(), "talk", "card", json!({ "arg": "notes:body", "value": "x" }));
+    assert_eq!(desk.model("notes")["body"], "", "it is on the person's own desktop");
+    put(&mut desk, Actor::Human, "To-do");
+    let close = json!({ "arg": "todo:os.close" });
+    say(&mut desk, marta(), "talk", "card", close);
+    assert!(desk.os.app("todo").is_some());
+    let message = Message::new(marta(), "talk", "os.put_card", json!({ "app": "calculator" }));
+    assert!(desk.os.dispatch(message).is_err(), "it has no card");
+}

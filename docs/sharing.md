@@ -71,6 +71,15 @@ Every workspace has the window **Talk**, where everybody writes to each other. I
 lines stay on the computer that has the workspace, the last 500 of them. Nobody sees what you type until you press
 ++enter++. Undo doesn't take back what somebody said.
 
+### Put an app into the talk
+
+Click **Add an app** in Talk and choose one, such as **Poll**. It appears between the messages, live: everybody votes
+right there, and all see the result at once. **Open as a window** shows the same app in its own window, only on your
+screen. Undo works as in any window.
+
+The menu has the apps that are made for it: Poll, To-do, and those in your App drawer with
+[a card](apps/rules.md#a-card-in-a-talk).
+
 ## Share the whole desktop
 
 ```bash

@@ -162,6 +162,34 @@ impl UiNode {
         }
     }
 
+    /// The same, to change it.
+    pub fn id_mut(&mut self) -> Option<&mut String> {
+        match self {
+            UiNode::Window { id, .. }
+            | UiNode::Scroll { id, .. }
+            | UiNode::Tabs { id, .. }
+            | UiNode::Icon { id, .. }
+            | UiNode::Link { id, .. }
+            | UiNode::Button { id, .. }
+            | UiNode::Input { id, .. }
+            | UiNode::Terminal { id, .. }
+            | UiNode::Preview { id, .. }
+            | UiNode::Checkbox { id, .. }
+            | UiNode::Slider { id, .. }
+            | UiNode::Radio { id, .. }
+            | UiNode::Select { id, .. }
+            | UiNode::Menu { id, .. }
+            | UiNode::List { id, .. }
+            | UiNode::Table { id, .. }
+            | UiNode::Steps { id, .. }
+            | UiNode::Feed { id, .. }
+            | UiNode::ChatLog { id, .. }
+            | UiNode::Permission { id, .. } => Some(id),
+            UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),
+            _ => None,
+        }
+    }
+
     /// Finds a widget by id in this tree.
     pub fn find(&self, wanted: &str) -> Option<&UiNode> {
         if self.id() == Some(wanted) {

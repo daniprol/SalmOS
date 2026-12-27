@@ -70,6 +70,15 @@ end
 - Closing the main window closes its views. Undo brings all of them back.
 - The apps of SalmOS that are written in Rust have no second view.
 
+### A card in a talk
+
+An app with the view `Card` can be put into the [talk of a workspace](../sharing.md#put-an-app-into-the-talk). Its widgets
+are between the messages, and everybody uses them there. `apps/poll.lua` is a small example.
+
+- Keep it small: a few lines and buttons, and inputs with one line.
+- `msg.actor` says who did it: `human`, or a guest such as `remote:Marta`.
+- Give an input `own = true`. Then everybody types their own text, and the app hears it with ++enter++.
+
 ## What an app remembers
 
 The model of a window is gone when the window closes, and the next one starts with `init`. An app that has to

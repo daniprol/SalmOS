@@ -2,11 +2,13 @@
 //! arranges them on their own screen. What is in it is up to the host.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use os_core::{People, Space, UiNode};
 
 use super::{JOINED, Joined, JoinedApp, Shown, State};
+use crate::apps::OPEN_CARD;
 use crate::runtime::Runtime;
 
 /// What the ids of these workspaces begin with. Those of the person have `space:`.
@@ -29,12 +31,25 @@ impl Runtime {
             // Its window here can only be gone already.
             let _ = self.remove_window(&window.id);
         }
+        // They are in the talk already.
+        let cards: Vec<String> = trees.iter().filter_map(UiNode::id).map(String::from).collect();
+        let is_card = |id: &String| {
+            let link = format!("{OPEN_CARD}:{id}");
+            trees.iter().any(|tree| tree.find(&link).is_some())
+        };
+        let cards: BTreeSet<String> = cards.into_iter().filter(is_card).collect();
         for tree in trees {
             let known = self.visits[index].windows.iter();
             let known = known.map(|window| (window.id.clone(), window.shown.clone()));
             let known =
                 known.into_iter().find(|(_, shown)| tree.id() == Some(&shown.borrow().window));
-            let (id, shown) = known.unwrap_or_else(|| self.join_window(index, &space, &tree));
+            let (id, shown) = known.unwrap_or_else(|| {
+                let (id, shown) = self.join_window(index, &space, &tree);
+                if let Some(window) = self.windows.get_mut(&id) {
+                    window.place.minimized = tree.id().is_some_and(|id| cards.contains(id));
+                }
+                (id, shown)
+            });
             shown.borrow_mut().show(tree);
             self.show_joined(&id, &shown, index);
         }
@@ -71,6 +86,18 @@ impl Runtime {
         self.place_in_spaces();
         self.visits[index].windows.push(Joined { id: id.clone(), shown: shown.clone() });
         (id, shown)
+    }
+
+    /// The person clicked on the link below a card. It opens the window here, and not over there.
+    pub(super) fn open_card(&mut self, index: usize) {
+        let windows = &self.visits[index].windows;
+        let wanted = windows.iter().find_map(|window| window.shown.borrow_mut().opens.take());
+        let window = windows.iter().find(|it| Some(&it.shown.borrow().window) == wanted.as_ref());
+        if let Some(id) = window.map(|window| window.id.clone()) {
+            // It is one of the windows here.
+            let _ = self.windows.focus(&id);
+            self.version += 1;
+        }
     }
 
     /// Who else is in such a workspace: the host, and everybody whom they let in.

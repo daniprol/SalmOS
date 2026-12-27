@@ -4,13 +4,13 @@
 //! Like the other apps of the OS it is not in the history: undo must not take back what somebody said.
 
 use os_core::{
-    Actor, App, AppState, Command, IconName, Message, OsError, SystemInfo, TextStyle, UiNode, tr,
-    tr_with,
+    Actor, App, AppInfo, AppState, Capability, Command, IconName, Message, OsError, Space,
+    SystemInfo, TextStyle, UiNode, tr, tr_with,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::{dim, row, spaced, text, window};
+use super::widgets::{dim, row, send, send_to, spaced, text, window};
 use super::{TALK_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -18,6 +18,10 @@ use crate::lua::{LuaHooks, local_times};
 const MAX_LINES: usize = 500;
 /// Letters in one message.
 const MAX_TEXT: usize = 4000;
+/// What somebody did in a card: `card:<window>:<id>`.
+const CARD: &str = "card";
+/// The link below a card. The window opens at the computer of whoever clicks.
+pub const OPEN_CARD: &str = "open_card";
 /// How long the date is in `2026-12-27 14:03`.
 const DATE: usize = 10;
 /// How long the year is in it, with the dash.
@@ -48,6 +52,9 @@ struct Line {
     /// Local time, such as `2026-12-27 14:03`. Empty for a moment, until the app sees the clock.
     at: String,
     text: String,
+    /// The window of an app whose card is here. Then `text` is its title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    card: Option<String>,
 }
 
 impl App for Talk {
@@ -89,6 +96,18 @@ impl App for Talk {
                 self.say(&msg.actor, words);
             }
             "say" => self.say(&msg.actor, words),
+            // The menu with the apps, see `crate::desktop` for what comes back.
+            "put" => {
+                let app = msg.index("index").and_then(|index| self.apps().into_iter().nth(index));
+                let put = |app: AppInfo| send("os.put_card", json!({ "app": app.id }));
+                return app.map(put).into_iter().collect();
+            }
+            "show_card" => self.show_card(&msg),
+            CARD => return self.to_card(&msg).into_iter().collect(),
+            OPEN_CARD if !is_guest => {
+                let window = msg.text("arg").filter(|window| self.has_card(window));
+                return window.map(|id| send_to(id, "os.focus", json!({}))).into_iter().collect();
+            }
             "draft" if !is_guest => self.model.draft = words.into(),
             _ => {}
         }
@@ -101,6 +120,11 @@ impl App for Talk {
 
     fn apply_lua_patch(&mut self, lua_code: &str) -> Result<(), OsError> {
         self.hooks.apply(lua_code, &self.state_json(), &self.default_view())
+    }
+
+    /// Its cards send what people do to other windows.
+    fn capabilities(&self) -> Vec<Capability> {
+        vec![Capability::Desktop]
     }
 
     fn snapshot(&self) -> AppState {
@@ -125,6 +149,11 @@ impl App for Talk {
         for line in self.model.lines.iter_mut().filter(is_new) {
             let now = local_times(&[system.work.now_ms]).unwrap_or_default();
             line.at = now.into_iter().next().unwrap_or_default();
+            let window =
+                system.windows.iter().find(|window| Some(&window.id) == line.card.as_ref());
+            if let Some(window) = window {
+                line.text = window.title.clone();
+            }
         }
         if system.space.as_ref() == Some(&self.model.space) {
             self.model.seen = self.model.lines.len();
@@ -138,25 +167,79 @@ impl Talk {
         if words.is_empty() {
             return;
         }
+        self.add(actor, words.chars().take(MAX_TEXT).collect(), None);
+    }
+
+    fn add(&mut self, actor: &Actor, text: String, card: Option<String>) {
         let me = &self.system.person;
         let who = match actor {
             Actor::Remote(name) => name.clone(),
             Actor::Agent(_) => tr_with("{name}'s agent", &[("name", me)]),
             Actor::Human | Actor::Device(_) | Actor::System => me.clone(),
         };
-        let text = words.chars().take(MAX_TEXT).collect();
-        self.model.lines.push(Line { who, at: String::new(), text });
+        self.model.lines.push(Line { who, at: String::new(), text, card });
         let too_many = self.model.lines.len().saturating_sub(MAX_LINES);
         self.model.lines.drain(..too_many);
         self.model.seen = self.model.seen.saturating_sub(too_many);
     }
 
+    /// The apps that have a card, in the order of the menu.
+    fn apps(&self) -> Vec<AppInfo> {
+        let saved = self.system.saved_apps.iter().map(|app| &app.info);
+        let all = self.system.apps.iter().chain(saved);
+        all.filter(|app| app.has_card).cloned().collect()
+    }
+
+    fn space(&self) -> Option<&Space> {
+        self.system.spaces.iter().find(|space| space.id == self.model.space)
+    }
+
+    /// Whether the card of a window is in this talk. The window must be in the same workspace.
+    fn has_card(&self, window: &str) -> bool {
+        self.model.lines.iter().any(|line| line.card.as_deref() == Some(window))
+            && self.space().is_some_and(|space| space.windows.iter().any(|id| id == window))
+    }
+
+    /// The OS has opened a window for it.
+    fn show_card(&mut self, msg: &Message) {
+        let Some(window) = msg.text("window").filter(|window| !self.has_card(window)) else {
+            return;
+        };
+        // The title comes with the next look at the desktop.
+        self.add(&msg.actor, String::new(), Some(window.into()));
+    }
+
+    /// Somebody used a widget in a card. Its app hears it as if they had used its window.
+    fn to_card(&self, msg: &Message) -> Option<Command> {
+        let (window, id) = msg.text("arg")?.split_once(':')?;
+        if !self.has_card(window) || id.starts_with("os.") {
+            return None;
+        }
+        let mut payload = msg.payload.clone();
+        let fields = payload.as_object_mut()?;
+        fields.remove("arg");
+        let msg_type = id.split_once(':').map_or(id, |(msg_type, arg)| {
+            fields.insert("arg".into(), arg.into());
+            msg_type
+        });
+        Some(send_to(window, msg_type, payload))
+    }
+
     fn default_view(&self) -> UiNode {
-        let space = self.system.spaces.iter().find(|space| space.id == self.model.space);
+        let space = self.space();
         let name = space.map_or("", |space| space.name.as_str());
         let others = space.into_iter().flat_map(|space| space.people.keys().map(String::as_str));
         let people: Vec<&str> = [self.system.person.as_str()].into_iter().chain(others).collect();
-        let head = row(vec![text(name, TextStyle::Strong), dim(people.join(", "))]);
+        let mut head = vec![text(name, TextStyle::Strong), dim(people.join(", "))];
+        let apps = self.apps();
+        if !apps.is_empty() {
+            head.push(UiNode::Menu {
+                id: "put".into(),
+                label: tr("Add an app").into(),
+                items: apps.iter().map(|app| app.title.clone()).collect(),
+                icons: apps.iter().map(|app| app.icon).collect(),
+            });
+        }
         let mut lines: Vec<UiNode> = self.model.lines.iter().map(|line| self.line(line)).collect();
         if lines.is_empty() {
             lines.push(dim(tr("Nobody has written anything yet.")));
@@ -166,7 +249,7 @@ impl Talk {
         if let UiNode::Input { own, .. } = &mut write {
             *own = true;
         }
-        let mut window = window(self.title(), 440, 540, vec![head, log, write]);
+        let mut window = window(self.title(), 440, 540, vec![row(head), log, write]);
         if let UiNode::Window { flush, .. } = &mut window {
             *flush = true;
         }
@@ -179,6 +262,26 @@ impl Talk {
         let from = if is_today { DATE + 1 } else { YEAR };
         let time = format!(" {}", line.at.get(from..).unwrap_or_default());
         let head = UiNode::Flow { children: vec![text(&line.who, TextStyle::Strong), dim(time)] };
-        spaced(3, vec![head, text(&line.text, TextStyle::Normal)])
+        let content = match &line.card {
+            None => text(&line.text, TextStyle::Normal),
+            Some(window) => self.card(window, &line.text),
+        };
+        spaced(3, vec![head, content])
+    }
+
+    fn card(&self, window: &str, title: &str) -> UiNode {
+        let card = self.system.cards.get(window).filter(|_| self.has_card(window));
+        let children = match card {
+            Some(card) => {
+                let open = UiNode::Link {
+                    id: format!("{OPEN_CARD}:{window}"),
+                    label: tr("Open as a window").into(),
+                    style: TextStyle::Dim,
+                };
+                vec![card.clone(), open]
+            }
+            None => vec![dim(tr("Its window is closed."))],
+        };
+        UiNode::Group { label: title.into(), children }
     }
 }

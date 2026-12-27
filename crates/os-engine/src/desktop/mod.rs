@@ -10,6 +10,7 @@
 //! | `os.new_space` | `name` | Makes a workspace with a folder, and shows it. This and the next two are only for [`Actor::Human`] |
 //! | `os.go_space` | `id?` or `arg?` | Shows a workspace, or the person's own desktop |
 //! | `os.remove_space` | `id` or `arg` | Closes the windows of a workspace, or leaves one that is on another computer |
+//! | `os.put_card` | `app` or `arg` | To the talk of a workspace: opens an app whose card is between the messages |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -83,6 +84,7 @@
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
+mod cards;
 mod icons;
 mod room;
 mod screen;
@@ -213,6 +215,7 @@ impl Runtime {
         match message.msg_type.as_str() {
             "os.open" => self.open(message, by)?,
             "os.view" | ASK_VIEW => self.open_view(message)?,
+            "os.put_card" => self.put_card(message, by)?,
             "os.new_space" => self.new_space(message, by)?,
             "os.go_space" => self.go_space(message)?,
             "os.remove_space" => self.remove_space(message, by)?,

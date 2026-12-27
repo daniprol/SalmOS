@@ -59,6 +59,7 @@ use people::People;
 use schedule::Scheduled;
 use settings::Settings;
 use share::Share;
+pub(crate) use talk::OPEN_CARD;
 use talk::Talk;
 use terminal::Terminal;
 use usage::Usage;
@@ -163,7 +164,7 @@ fn add(
     icon: IconName,
     make: fn() -> Box<dyn App>,
 ) {
-    let info = AppInfo { id: id.into(), title: title.into(), icon };
+    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false };
     registry.add(
         info,
         Box::new(move || Ok(make())),

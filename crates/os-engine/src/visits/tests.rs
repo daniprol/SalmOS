@@ -239,6 +239,23 @@ fn a_joined_workspace_has_the_windows_of_the_host() {
     desk.os.tick();
     assert_eq!(on_screen(&mut desk), ["Map", "Talk"]);
 
+    // The window of a card is in the talk already. The link below it opens it here.
+    let link = json!([{ "type": "link", "id": "open_card:poll", "label": "Open" }]);
+    host.shows_all(&[
+        ("talk", "Talk", link),
+        ("map", "Map", json!([])),
+        ("poll", "Poll", json!([])),
+    ]);
+    desk.os.tick();
+    assert_eq!(on_screen(&mut desk), ["Map", "Talk"]);
+    host.heard();
+    desk.person(&talk, "open_card", json!({ "arg": "poll" }));
+    desk.os.tick();
+    assert_eq!(on_screen(&mut desk), ["Map", "Poll", "Talk"]);
+    assert!(host.heard().iter().all(|packet| !matches!(packet, NetPacket::Dispatch { .. })));
+    host.shows_all(&[("talk", "Talk", json!([])), ("map", "Map", json!([]))]);
+    desk.os.tick();
+
     // What the person opens is on their own desktop.
     desk.open("two");
     assert_eq!(on_screen(&mut desk), ["Test", "Test"]);

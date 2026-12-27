@@ -8,6 +8,7 @@ use os_core::{Actor, App, AppState, Command, IconName, Message, OsError, TextSty
 use serde_json::{Value, json};
 
 use super::{JOINED, harmless};
+use crate::apps::OPEN_CARD;
 use crate::apps::widgets::{dim, text, window};
 use crate::lua::LuaHooks;
 use crate::lua::app::collect_messages;
@@ -24,6 +25,8 @@ pub struct Shown {
     pub outbox: Vec<Message>,
     /// What the person types into an input of their own, by its id. The host hears it with Enter.
     pub drafts: BTreeMap<String, String>,
+    /// The window over there that the person wants to see: they clicked below a card in the talk.
+    pub opens: Option<String>,
 }
 
 impl Shown {
@@ -123,6 +126,10 @@ impl App for JoinedApp {
         }
         let mut shown = self.shown.borrow_mut();
         if shown.keep_draft(&msg) {
+            return Vec::new();
+        }
+        if msg.msg_type == OPEN_CARD {
+            shown.opens = msg.text("arg").map(String::from);
             return Vec::new();
         }
         // The results of commands are for the patch that wanted them.
