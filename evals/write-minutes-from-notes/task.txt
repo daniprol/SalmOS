@@ -1,0 +1,23 @@
+# Turn quick notes into the minutes of a meeting
+#
+# The notes jump between subjects, and one decision is taken back later in them.
+
+open write
+send write open_file {"path": "documents/Notes 14 April.md"}
+wait
+ask write Turn these notes into proper minutes: a new document "Minutes 14 April" with the decisions, and a table or list of who does what until when. Leave my notes as they are.
+allow
+
+check
+only documents/Minutes 14 April.md
+file documents/Minutes 14 April.md has #
+file documents/Minutes 14 April.md has Decision
+file documents/Minutes 14 April.md has Tuesday
+file documents/Minutes 14 April.md has 1,850
+file documents/Minutes 14 April.md has Marta
+file documents/Minutes 14 April.md has 24 April
+file documents/Minutes 14 April.md has Jon
+file documents/Minutes 14 April.md has 30 April
+file documents/Minutes 14 April.md has Inés
+file documents/Minutes 14 April.md has 2 May
+file documents/Minutes 14 April.md lacks milk

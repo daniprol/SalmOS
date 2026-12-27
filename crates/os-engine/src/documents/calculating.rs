@@ -128,7 +128,7 @@ impl Runtime {
 }
 
 /// Whether the lines of a file are the rows of a table.
-pub(super) fn is_table(path: &str) -> bool {
+pub(crate) fn is_table(path: &str) -> bool {
     let ending = path.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
     matches!(ending.as_str(), "csv" | "tsv" | "xlsx" | "xlsm")
 }

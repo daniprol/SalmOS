@@ -1,0 +1,20 @@
+# Add a row to a table in a Word file, and change what depends on it
+#
+# The total is in the table and in a sentence, and there it is bold.
+
+open write
+send write open_file {"path": "documents/Visitors.docx"}
+wait
+ask write June is in: 34,200 visitors, 2,480 of them with a class. Put it into the report, and correct everything that changes with it.
+allow
+
+check
+only documents/Visitors.docx
+file documents/Visitors.docx has June
+file documents/Visitors.docx has 34,200
+file documents/Visitors.docx has 2,480
+file documents/Visitors.docx has 95,500
+file documents/Visitors.docx has 9,650
+file documents/Visitors.docx lacks 61,300 | 7,170
+file documents/Visitors.docx lacks numbers for June come later
+runs python3 {task}/check.py

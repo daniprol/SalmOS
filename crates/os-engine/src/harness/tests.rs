@@ -28,6 +28,7 @@ mod pause;
 mod review;
 mod scheduled;
 mod seen;
+mod seen_rows;
 mod services;
 mod suggestions;
 mod together;

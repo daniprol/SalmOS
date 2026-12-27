@@ -1,0 +1,34 @@
+# Make a second sheet that sums up 260 rows by category and month
+#
+# For a large model. It needs formulas: at the end, the first expense gets 1000 higher, and the overview has to follow.
+
+open sheets
+send sheets open_file {"path": "expenses.xlsx"}
+wait
+ask sheets Make a new sheet "Overview" with a row for each category and a column for each month from January to June, with totals at the right and at the bottom, and a last column with the share of each category in percent. It has to follow when I change my expenses.
+allow
+
+check
+only expenses.xlsx
+file expenses.xlsx has # Overview
+file expenses.xlsx has is 7995.7
+file expenses.xlsx has is 3181.96
+file expenses.xlsx has is 2735.56
+file expenses.xlsx has is 2289.06
+file expenses.xlsx has is 2624.74
+file expenses.xlsx has is 3494.56
+file expenses.xlsx has is 2806.91
+file expenses.xlsx has is 2886.99
+file expenses.xlsx has is 3402.95
+file expenses.xlsx has is 3154.81
+file expenses.xlsx has is 3080.8
+file expenses.xlsx has is 18827.02
+file expenses.xlsx has is 0.42 | is 42.4 | is 42.5 | is 42%
+file expenses.xlsx lacks #REF! | #DIV | #VALUE | #NAME
+open sheets
+send sheets open_file {"path": "expenses.xlsx"}
+wait
+send sheets change {"changes": [{"change": "put", "at": "Expenses!D2", "text": "1097.5"}]}
+wait
+file expenses.xlsx has is 2623.1
+file expenses.xlsx has is 19827.02

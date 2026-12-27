@@ -218,6 +218,7 @@ impl Runtime {
                     }
                 }
                 let steps = self.edit_document(path, &request.acting_as(), steps, *seen)?;
+                self.note_own_steps(request.run(), path, &steps);
                 if let Some(after) = style.as_ref().and_then(|style| style.at) {
                     self.documents.select(&request.window_id, path, after);
                 }

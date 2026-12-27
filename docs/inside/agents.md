@@ -13,10 +13,12 @@ everybody else.
 | `task.rs` | Leads a request from its first question to its end. Start here |
 | `think.rs`, `prompt.rs` | What the model sees, and the call on a background thread |
 | `calls.rs`, `tools.rs` | Carry out the calls that it answers with |
+| `edits.rs` | `fs_ops edit`, also for Word files |
 | `follow.rs` | Waits until everything is done that an app does because of a call |
 | `queue.rs`, `pause.rs` | Whose turn it is, stop, pause |
 | `helpers.rs` | Agents that an agent starts |
 | `seen.rs` | What a run knows of files and code, so that it overwrites nothing newer |
+| `seen_rows.rs` | The same for each row of an open table |
 | `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
 | `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
 | `ambient.rs` | The small model that suggests |
@@ -58,6 +60,9 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 - **No agent overwrites what it didn't see.** Nothing is locked. A run remembers a hash of each file and of the code of each window as it saw
   them last. If somebody else changed one since, its write, delete or patch fails, and it looks again. The data in a window doesn't
   count, because it changes with every key.
+- **No agent writes into the wrong row.** Two can work in one table, so a change elsewhere in it doesn't matter. But an agent names cells, such as `E4`, and
+  when somebody puts in a row, `E4` is another cell. So a run also remembers a hash of each line of an open table that it reads. Its change fails when
+  the lines at that place aren't those any more. The same counts for an edit of the text of a CSV file, because a formula in it names cells too.
 - **A paused agent starts nothing.** The check is at one place, in `task.rs`, before the next model call or tool.
 - **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like a typed request, and what needs a yes
   waits for the person. Only the person makes tasks. For everybody else `os.schedule` is a question.

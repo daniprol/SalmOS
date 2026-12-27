@@ -1,0 +1,14 @@
+# Show a chart of one column, as a line
+#
+# Nothing in the file may change for that.
+
+open sheets
+send sheets open_file {"path": "cafe.xlsx"}
+wait
+ask sheets Show me the revenue of the months as a line chart.
+allow
+assert July=10900
+
+check
+only
+called has "index":1 | "kind":"line"

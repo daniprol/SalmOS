@@ -97,7 +97,8 @@ impl Headless {
             "right-click" => self.right_click(rest),
             "drag" => self.drag(rest),
 
-            "ask" => {
+            "ask" | "start" => {
+                self.beside_agent = command == "start";
                 let (window_id, prompt) = first_word(rest);
                 self.send(window_id, "os.ask", json!({ "prompt": prompt }))
             }
@@ -246,7 +247,9 @@ impl Headless {
     }
 
     fn wait(&mut self, seconds: &str) -> Answer {
-        if !seconds.is_empty() {
+        if seconds.is_empty() {
+            self.beside_agent = false;
+        } else {
             let seconds = seconds.parse().ok().and_then(|s| Duration::try_from_secs_f64(s).ok());
             let deadline = Instant::now() + seconds.ok_or("wait needs a number of seconds")?;
             while Instant::now() < deadline {

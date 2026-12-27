@@ -1,0 +1,25 @@
+# Change a date everywhere in a long document, but not where it means something else
+#
+# The date is written in five ways. The same date is also when a payment is due, and the year before has one too.
+
+open write
+send write open_file {"path": "documents/Festival plan.md"}
+wait
+ask write The festival moves from Saturday 6 June to Saturday 13 June. Change this document, with everything that depends on the day. The invoice for the stage stays due on 6 June.
+allow
+
+check
+only documents/Festival plan.md
+file documents/Festival plan.md has Saturday 13 June 2026
+file documents/Festival plan.md has Friday 12 June | Fri 12 June
+file documents/Festival plan.md has Sunday 14 June | Sun 14 June
+file documents/Festival plan.md has 13/06
+file documents/Festival plan.md has 13 June, 10:00
+file documents/Festival plan.md has By 6 June: pay the rest for the stage
+file documents/Festival plan.md has In 2025 it was on 7 June
+file documents/Festival plan.md lacks Sunday 7 June
+file documents/Festival plan.md lacks Friday 5 June
+file documents/Festival plan.md lacks Saturday 6 June
+file documents/Festival plan.md lacks 06/06
+file documents/Festival plan.md has # Festival plan
+file documents/Festival plan.md has **quiet hours**

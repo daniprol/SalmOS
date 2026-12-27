@@ -3,6 +3,8 @@
 
 use std::fmt::Write;
 
+use os_core::document::column_name;
+use os_core::document::results::ShownCell;
 use os_core::{LineKind, Seen, UiNode};
 
 use super::{MAX_ROWS, one_line};
@@ -20,13 +22,20 @@ pub(super) fn describe_document(id: &str, path: &str, seen: Option<&Seen>) -> St
 }
 
 pub(super) fn write_document(out: &mut String, indent: &str, seen: &Seen) {
-    for (line, number) in seen.lines.iter().take(MAX_ROWS).zip(seen.first + 1..) {
-        // Writing to a String can't fail.
+    let results = seen.results.iter().map(Vec::as_slice).chain(std::iter::repeat(&[][..]));
+    let lines = seen.lines.iter().zip(results).take(MAX_ROWS);
+    for ((line, results), number) in lines.zip(seen.first + 1..) {
         let text = match line.kind {
             LineKind::Row => line.in_words().replace('\t', " | "),
             _ => line.in_words(),
         };
-        let _ = writeln!(out, "{indent}  {number:>4} {}", one_line(&text));
+        let text = one_line(&text);
+        let show =
+            |cell: &ShownCell| format!("{}{number} shows {}", column_name(cell.column), cell.text);
+        let shown = results.iter().map(show).collect::<Vec<_>>().join(", ");
+        let gap = if shown.is_empty() { "" } else { "   " };
+        // Writing to a String can't fail.
+        let _ = writeln!(out, "{indent}  {number:>4} {text}{gap}{shown}");
     }
 }
 
@@ -43,6 +52,7 @@ pub(super) fn keep_visible(node: &mut UiNode, window: &str, layout: &ScreenLayou
     let known = seen.first..seen.first + seen.lines.len();
     let (start, end) = (shown.start.max(known.start), shown.end.min(known.end));
     let kept = if start < end { start - known.start..end - known.start } else { 0..0 };
+    seen.results = seen.results.get(kept.clone()).unwrap_or_default().to_vec();
     seen.lines = seen.lines[kept].to_vec();
     (seen.first, seen.colors) = (start, Vec::new());
 }

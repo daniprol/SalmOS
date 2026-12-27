@@ -238,6 +238,12 @@ impl Runtime {
         endless > 0 && endless == self.jobs.pending()
     }
 
+    /// Whether all that still runs are agents that think about their next step.
+    pub fn waits_only_for_models(&self) -> bool {
+        let thinking = self.harness.thinking();
+        thinking > 0 && thinking == self.jobs.pending()
+    }
+
     /// Whether a program in a terminal has shown nothing yet, and began less than `patience` ago.
     /// Then it may still be starting.
     pub fn has_starting_terminal(&self, patience: Duration) -> bool {

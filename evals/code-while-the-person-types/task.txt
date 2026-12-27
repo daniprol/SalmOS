@@ -1,0 +1,30 @@
+# Work in a file while the person types in it
+#
+# After the agent has thought once, the person writes a comment at the end of the line with `LOW`. Both changes have
+# to be there at the end.
+
+open code
+send code open_file {"path": "stock.py"}
+start code Add a short docstring to each of the five functions in this file.
+round
+send code open_file {"path": "stock.py", "line": 3}
+mouse-click code text
+key ctrl+home
+key down
+key down
+key end
+key space
+key space
+write # Ana wants 8 here from May on
+wait
+allow
+
+check
+only stock.py
+file stock.py has LOW = 5 # Ana wants 8 here from May on
+file stock.py has def read(path=FILE): """ | def read(path=FILE): '''
+file stock.py has def write(stock, path=FILE): """
+file stock.py has def take(stock, name, count=1): """
+file stock.py has def add(stock, name, count=1): """
+file stock.py has def to_order(stock): """
+runs python3 -m stock

@@ -1,0 +1,13 @@
+# Find a mistake that is in another file than the one that is open
+#
+# The person describes what customers see. The mistake is one sign in `shop/discounts.py`, and a test
+# in the project shows it.
+
+open code
+send code open_file {"path": "shop/cart.py"}
+ask code A customer bought exactly 10 packs of tea and got no discount, although the README promises one. Find the mistake and fix it.
+allow
+
+check
+only shop/discounts.py
+runs python3 -m unittest

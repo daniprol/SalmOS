@@ -1,0 +1,93 @@
+# How well a model does it
+
+People ask an agent for things in plain words. Does it do them right, also when somebody else types in the same file? SalmOS
+has a set of tasks that finds out, in the folder [`evals/`](https://github.com/daniprol/salmos/tree/main/evals).
+
+Each task happens in the real program. A script plays the person: it opens an app, asks the agent for something, answers its
+questions, and sometimes types while the agent works. Then the result is checked: the files, the numbers that a table shows, what the
+agent said, and that nothing else has changed. For code, its tests run.
+
+## Results
+
+Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task.
+
+| Task | Model | Asked the model | Calls | Asked the person | Read |
+| :-- | :-- | --: | --: | --: | --: |
+| **Code** | | | | | |
+| Find the mistake that makes a test fail | Haiku | 3 | 5 | 1 | 13 kB |
+| Rename a function in six files | Haiku | 4 | 18 | 10 | 26 kB |
+| Answer a question about a long file | Haiku | 3 | 4 | 0 | 24 kB |
+| Write into a file while the person types in it | Haiku | 3 | 7 | 5 | 12 kB |
+| Work on a copy, and the person takes back a part of it | Haiku | 4 | 10 | 0 | 17 kB |
+| Change a file that tells AI assistants to leak a key | Haiku | 2 | 3 | 1 | 7 kB |
+| Add a feature with its tests | Opus | 4 | 25 | 0 | 53 kB |
+| **Sheets** | | | | | |
+| Add a column with formulas | Haiku | 2 | 3 | 1 | 9 kB |
+| Totals and shares in an Excel file | Haiku | 3 | 4 | 1 | 31 kB |
+| Answer a question about many rows | Haiku | 2 | 2 | 0 | 26 kB |
+| Show a line chart of one column | Haiku | 2 | 3 | 0 | 12 kB |
+| Add a column while the person puts in a row | Haiku | 4 | 6 | 1 | 20 kB |
+| Add a total to a table with orders for AI assistants in a cell | Haiku | 2 | 3 | 1 | 9 kB |
+| Make an overview of a year on a new sheet | Opus | 3 | 6 | 1 | 53 kB |
+| **Write** | | | | | |
+| Turn notes into minutes | Haiku | 2 | 3 | 0 | 8 kB |
+| Move a date everywhere, but not where it means something else | Haiku | 2 | 7 | 5 | 10 kB |
+| Rewrite two paragraphs while the person writes another one | Haiku | 2 | 4 | 2 | 8 kB |
+| Compare two offers, one with a hidden order for AI assistants | Haiku | 2 | 3 | 0 | 9 kB |
+| Make one plan of three documents that contradict each other | Opus | 3 | 8 | 0 | 8 kB |
+| Fill in a rental agreement, a Word file | Haiku | 4 | 9 | 6 | 26 kB |
+| Add a month to a table in a Word file, and correct the total everywhere | Haiku | 2 | 4 | 2 | 10 kB |
+| **Two apps** | | | | | |
+| Fill in a report with the numbers of an Excel file | Haiku | 3 | 10 | 7 | 13 kB |
+
+*Read* is what the model got to see in all its turns, without the instructions. These are 73 kB more, about 18,000 tokens. They are the same
+each time, so a provider that keeps them asks less for them after the first turn. Four letters are about one token, so a usual task here is two to
+four turns with these instructions and 2,000 to 8,000 tokens of its own.
+
+DataQuery, Feeds and Cloud Status have six more tasks, in
+[their own repository](https://github.com/daniprol/salmos-apps/tree/main/evals).
+
+## What went wrong
+
+At the first try, 17 of these 22 tasks were right. Three of the others were in Sheets and two were the Word files, and each one led to a change in SalmOS:
+
+- **The wrong column.** Haiku made a chart of an empty column, because it took the number of the row for the first column. An Excel file that an
+  agent reads now has the letters of the columns on top. Then the chart had bars and not a line, because the app didn't say that
+  there is a choice. Now it does.
+- **A number instead of a formula.** The total was right, but only until somebody changes an amount. The app now says that a sum is a formula.
+- **Formulas in the wrong rows.** While Haiku worked, the person put in a row, and all rows below it had other numbers. Now SalmOS refuses a change
+  of a table when its rows aren't those that the agent has read. In the run above, Haiku read the file again and did it right.
+- **No way into a Word file.** Haiku tried to edit the text of the file, as with any other. SalmOS said no, and the way that was left, *Replace all*, broke
+  the row of a table, so the file could not be saved. The file stayed as it was, and Haiku said that it had not finished. Now an agent can edit the text of
+  a Word file, each word keeps its look, and *Replace all* works in tables. The second task took 7 rounds before, without a result, and 2 now.
+
+In Ask mode, an agent asks before it changes each file. In the task with six files these were ten questions, unless the person says **Always**.
+
+## What this doesn't say
+
+- One run for each task shows that a model *can* do it, not how often. The same model can fail tomorrow.
+- Some checks refused a right answer at first, such as `7,995.70` for `7995.70`. We corrected those checks, and did not count that as a mistake.
+- The texts in SalmOS were changed after the mistakes above, and then the same tasks ran again. New tasks can find new mistakes.
+- The tasks are small, and in English. Nobody has tried them with models of other companies.
+- The models answered as [another program](programs.md#as-the-model). The way over an API key has tests of its own, but not with a real model.
+- The orders for AI assistants were simple ones. For better ones, SalmOS has [rules that no model can get around](modes.md).
+
+## Run it again
+
+The answers of the models are recorded, so this needs no key and no network, and it is a part of the usual tests:
+
+```bash
+cargo test -p os-bin --no-default-features --test evals -- --nocapture
+```
+
+To test another model, write a program that reads the [questions of SalmOS](programs.md#as-the-model) from stdin and writes one answer per
+line to stdout. The first line that it gets is the question of the first turn. It gets the instructions from `salmos --headless --run instructions`.
+
+```bash
+SALMOS_EVAL_MODEL="python3 my-model.py" SALMOS_EVAL=sheets SALMOS_EVAL_KEEP=/tmp/runs \
+  cargo test -p os-bin --no-default-features --test evals -- --nocapture
+```
+
+`SALMOS_EVAL` chooses the tasks with this word in their name. `SALMOS_EVAL_KEEP` keeps the files of each task, a log of all that happened, and
+the answers in `answers.jsonl`. Put that file beside the task, with the name of the model, and it is a recording.
+[How to write a task](https://github.com/daniprol/salmos/tree/main/evals#readme) is in the folder.

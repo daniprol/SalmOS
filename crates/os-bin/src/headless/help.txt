@@ -34,6 +34,8 @@ With the keyboard and the mouse, as in the window. <place> is `<window> <widget>
   copy <text>                        copy a text, as in another program
 Agent
   ask <window> <request>             ask the agent. `desktop` is about all windows
+  start <window> <request>           the same, but the next commands don't wait for the agent.
+                                     `wait` without a number does
   patch <window> <file.lua>          change a running app with Lua code
   instructions                       what a model has to know to answer as --brain stdio
   permit [always|trust], deny        answer the question on the screen
