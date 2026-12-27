@@ -8,26 +8,21 @@
 //! The files are outside of the workspace, where no app and no agent can reach them.
 
 pub(crate) mod memory;
+mod sharing;
 mod shelf;
 #[cfg(test)]
 mod tests;
 
-use os_core::{
-    Capability, ChangeKind, Command, May, Message, OsError, SavedApp, Source, tr, tr_with,
-};
+use os_core::{ChangeKind, May, Message, OsError, SavedApp, tr, tr_with};
 
 use crate::desktop::{Window, check_view, is_reserved, text};
-use crate::effects::Request;
-use crate::lua::pin::pin;
-use crate::origin::{add_all, carried};
 use crate::runtime::Runtime;
 pub use memory::Memory;
+pub(crate) use sharing::limited;
 pub use shelf::Shelf;
-use shelf::one_file;
-pub(crate) use shelf::{is_safe, read, slug, with_tags};
+pub(crate) use shelf::{Head, is_safe, read, slug};
+use shelf::{one_file, read_tags};
 
-/// Where exported apps go in the workspace.
-const EXPORTS: &str = "apps";
 /// How many letters the id of an app has, at most.
 pub(crate) const MAX_ID: usize = 40;
 
@@ -52,7 +47,7 @@ impl Runtime {
             .map(|count| one_file(source, &patches[..count], &may))
             .find_map(|code| self.drawer.with_code(&code));
         let id = earlier.map_or_else(|| self.free_app_id(&app_id), String::from);
-        let tags = self.drawer.text(&id).map(|text| read(text).0).unwrap_or_default();
+        let head = self.head_with_changes(&id, &code);
         let (_, new) = self.check_app(&id, &code)?;
         if !new.is_in(&may) {
             return Err(OsError::Invalid(
@@ -63,56 +58,30 @@ impl Runtime {
         self.put_in_drawer(
             message,
             &id,
-            Some(with_tags(&tags, &code)),
+            Some(head.above(&code)),
             tr_with("Saved {title}", &[("title", &title)]),
         )?;
         self.begin_memory(&message.window_id, &id);
         Ok(())
     }
 
-    /// `os.import_app`: keeps an app that the person has looked at. The message carries the code
-    /// itself, because a file could be another one by now. It never gets more abilities than it has now,
-    /// and it is somebody else's text for an agent: `foreign` says from where.
-    pub(crate) fn import_app(&mut self, message: &Message) -> Result<(), OsError> {
-        let (name, source) = (text(message, "name")?, text(message, "source")?);
-        // Some editors on Windows begin a file with this letter that nobody sees.
-        let (tags, code) = read(source.trim_start_matches('\u{feff}'));
-        if let Some(id) = self.drawer.with_shared_code(code) {
-            return Err(OsError::Invalid(tr_with(
-                "the drawer has this app already, as `{id}`",
-                &[("id", &id)],
-            )));
+    /// The first lines for new code of an app that may be in the drawer already.
+    pub(crate) fn head_with_changes(&self, id: &str, code: &str) -> Head {
+        let (mut head, old) = self.drawer.text(id).map(read).unwrap_or_default();
+        if let Some(installed) = &mut head.installed {
+            installed.is_changed |= old != code;
         }
-        let id = self.free_app_id(name);
-        let (title, may) = self.check_app(&id, code)?;
-        let text = with_tags(&tags, &pin(code, &may));
-        self.put_in_drawer(
-            message,
-            &id,
-            Some(text),
-            tr_with("Imported {title}", &[("title", &title)]),
-        )?;
-        let mut sources = carried(&message.payload);
-        if sources.is_empty() {
-            sources.push(Source::File { path: format!("{name}.lua") });
-        }
-        for source in sources.clone() {
-            if let Source::File { path } = source {
-                // It may have come from a website before.
-                add_all(&mut sources, self.foreign_file(&path));
-            }
-        }
-        self.mark_app(&id, &sources);
-        // The history has its code from now on.
-        self.mark_reports();
-        Ok(())
+        head
     }
 
     /// `os.tag_app`: gives an app other tags.
     pub(crate) fn tag_app(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, title) = self.saved_app(message)?;
-        let tags = message.text("tags").unwrap_or_default();
-        let new = self.drawer.code(&id).map(|code| with_tags(tags, code));
+        let tags = read_tags(message.text("tags").unwrap_or_default());
+        let new = self.drawer.text(&id).map(|text| {
+            let (head, code) = read(text);
+            Head { tags, ..head }.above(code)
+        });
         if new.as_deref() == self.drawer.text(&id) {
             return Ok(());
         }
@@ -125,32 +94,6 @@ impl Runtime {
         self.put_in_drawer(message, &id, None, tr_with("Removed {title}", &[("title", &title)]))
     }
 
-    /// `os.export_app`: writes the file of an app to the workspace, as if the window had done it. What it
-    /// may do is at the top.
-    pub(crate) fn export_app(&mut self, message: &Message) -> Result<(), OsError> {
-        let (id, _) = self.saved_app(message)?;
-        let (tags, code) = read(self.drawer.text(&id).unwrap_or_default());
-        let content = match self.check_app(&id, code) {
-            Ok((_, may)) => with_tags(&tags, &pin(code, &may)),
-            // Somebody else may be able to repair it.
-            Err(_) => with_tags(&tags, code),
-        };
-        let path = format!("{EXPORTS}/{id}.lua");
-        self.mark_exported(&id, &path);
-        self.submit(
-            Request {
-                actor: message.actor.clone(),
-                window_id: message.window_id.clone(),
-                command: Command::WriteFile { path, content },
-                code_was_patched: false,
-                step: None,
-                ticket: None,
-            },
-            &[Capability::FsWrite],
-        );
-        Ok(())
-    }
-
     /// The code of a saved app that `os.open` names. An installed app with the same name wins.
     pub(crate) fn saved_code(&self, app_id: &str) -> Option<String> {
         let code = self.drawer.code(app_id).filter(|_| !self.registry.has(app_id));
@@ -159,7 +102,12 @@ impl Runtime {
 
     pub(crate) fn saved_apps(&self) -> Vec<SavedApp> {
         let apps = self.drawer.apps().cloned();
-        apps.map(|app| SavedApp { foreign: self.marks.of_app(&app.info.id), ..app }).collect()
+        let complete = |app: SavedApp| SavedApp {
+            foreign: self.marks.of_app(&app.info.id),
+            holds: self.memory.in_words(&app.info.id),
+            ..app
+        };
+        apps.map(complete).collect()
     }
 
     /// Everything that `os.open` can open, for the agent.

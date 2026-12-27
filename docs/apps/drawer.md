@@ -8,8 +8,8 @@ The **App drawer** keeps the ones that you like.
 Open **App drawer** and choose **Not saved** at the left. It has every app of the agent that is open and that
 the drawer doesn't have yet. Choose one and press **Save**. The drawer keeps its code, together with all that the agent changed in it later.
 
-It does not keep the data. A saved timer starts at 00:00 each time you open it, unless the app writes its
-data to a file.
+It keeps what the app [remembers](rules.md), and says how much that is under **What is in it**. An app that remembers
+nothing starts from the beginning each time that you open it.
 
 ![The app drawer: tags at the left, the apps in the middle, and the chosen app at the right](../images/drawer.png)
 
@@ -29,34 +29,31 @@ them. They appear at the left, and a click on one shows only those apps. ++ctrl+
 
 ## Share an app
 
-**Export** writes the app to `apps/` in your workspace, as one Lua file that anybody can read. Send that file, or
-put it on the web and send the link. There is no store and no SalmOS server: any place with an `https` link to a
-plain file works, such as a repository or a gist on GitHub, or your own website.
+Choose an app and press the share button. There are two ways, and each writes to `apps/` in your workspace:
 
-The first lines of the file say what is not in the code itself:
+- **A file**, such as `water.salmos`. Send it, or put it on the web and send the link. No SalmOS server is needed: any
+  place with an `https` link to a plain file works, such as a gist on GitHub or your own website.
+- **A repository on GitHub**: a folder with the code and a file `salmos.json`. Put it into a
+  [public repository](packages.md#a-package-in-a-repository), and others get your app as `owner/repo`.
 
-```lua
--- tags: health, home
--- may: fs_read, github.list_issues
-app = { title = "Water", ...
-```
+When the app remembers something, such as your trips, you can send that along in the file. It is off at first,
+because everybody who opens the file can read it. A repository never gets your data.
 
-`-- may:` lists the [capabilities](rules.md#the-app-table) and the tools of services that the app can use. It is a
-limit: whatever the code says, the app gets nothing that is not in this line. An app that needs nothing has `-- may:
-nothing`.
+Both are [packages](packages.md). They have the code, and a list of what the app may do. That list is a limit: whatever
+the code says, the app gets nothing that is not in it.
 
 ## Get an app from somebody else
 
-Press the import button in the toolbar. Then
+- Write `owner/repo` or paste a link into the field at the top, and press ++enter++. The link to the page of a file on
+  GitHub, or to a gist with one file, works too.
+- Or open a `.salmos` file with a double click in Files, or press the button at the left of the field, which shows
+  the packages, Lua files and themes in your workspace.
 
-- paste a link and press ++enter++. The link to the page of a file on GitHub, or to a gist with one file, works too, or
-- choose a file. SalmOS shows the Lua files in your workspace, so copy it there first.
+![An app from somebody else: what it may do and where, before you get it](../images/import.png)
 
-![An app from a link: where it is from, what it can do, and its code below](../images/import.png)
-
-You see where the app is from, each thing that it can do, when SalmOS asks you about it, and its code. Nothing is kept
-until you press **Add to the drawer**. After that, the app never gets more than you saw. The author can change the
-file later, but your app stays as it is. To get a new version, import it again.
+You see where the app is from, each thing that it may do and where, and its code. **Try it first** opens it in a window
+with practice files, where it can't reach anything of yours. Nothing is kept until you press **Get it**. After that,
+the app never gets more than you saw.
 
 The app stays somebody else's work:
 
@@ -65,15 +62,24 @@ The app stays somebody else's work:
 - The drawer shows where it is from.
 - Its texts are [not from you](../agents/modes.md). An agent that looks at the app asks more, in every mode.
 
-!!! warning "Look before you add"
+!!! warning "Look before you get it"
     To show you the name and the abilities, SalmOS runs the first lines of the code, in the sandbox: it
     reaches no file, no network and no other window.
 
-A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in on the same page.
+A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
 
 ## Where the files are
 
-In `.salmos/apps`, one Lua file for each app, or in the folder of `--drawer`. The first line has the tags.
+In `.salmos/apps`, one Lua file for each app, or in the folder of `--drawer`. The first lines have the tags, where
+the app is from, and what it may do:
+
+```lua
+-- tags: health, home
+-- package: { "id": "water", "version": "1.2", ... }
+-- may: fs_read, github.list_issues
+app = { title = "Water", ...
+```
+
 Apps and agents can't reach this folder. It is a normal folder, so you can back it up.
 
 An app in there is still an app of the agent. If you trust it like your own, and want no more questions, move

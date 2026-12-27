@@ -1,6 +1,6 @@
 //! Which apps are showing, and which one is selected.
 
-use os_core::{SavedApp, WindowInfo};
+use os_core::{IconName, SavedApp, WindowInfo};
 use serde::Serialize;
 
 use super::Drawer;
@@ -40,6 +40,13 @@ impl Item<'_> {
         match self {
             Item::App(app) => &app.tags,
             Item::Window(_) => &[],
+        }
+    }
+
+    pub fn icon(&self) -> IconName {
+        match self {
+            Item::App(app) => app.info.icon,
+            Item::Window(window) => window.icon,
         }
     }
 

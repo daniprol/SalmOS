@@ -1,8 +1,8 @@
 //! The page Builds of the app Agents: what it shows for each state, and exactly what it asks the OS for.
 
 use os_core::{
-    App, AppInfo, Build, BuildPart, BuildState, Capability, Checks, Command, Outcome, PlanItem,
-    Run, SavedApp, SystemInfo,
+    App, AppInfo, Build, BuildPart, BuildState, Capability, Checks, Command, May, Outcome,
+    PlanItem, Run, SavedApp, SystemInfo,
 };
 
 use super::*;
@@ -53,8 +53,9 @@ fn window(builds: Vec<Build>) -> Window {
     let saved = SavedApp {
         info,
         tags: Vec::new(),
-        capabilities: Vec::new(),
-        services: Vec::new(),
+        may: May::default(),
+        installed: None,
+        holds: String::new(),
         foreign: Vec::new(),
     };
     let system = SystemInfo {
