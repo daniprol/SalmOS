@@ -1734,6 +1734,7 @@
   "{task}\nIt runs also when you are not there.": "{task}\nÉ executada também quando não está presente.",
   "{title} can't be installed. It wants to be allowed other things than when it was checked": "{title} não pode ser instalada. Quer permissões diferentes das que tinha quando foi verificada",
   "{title} can't be installed. {problem}": "{title} não pode ser instalada. {problem}",
+  "{title} is a compiled program, so the agent can't change it": "{title} é um programa compilado, por isso o agente não o pode alterar",
   "{title} is installed already. The drawer is for apps that the agent made": "{title} já está instalada. A gaveta é para as apps que o agente fez",
   "{title}, code": "{title}, código",
   "{title}, data": "{title}, dados",

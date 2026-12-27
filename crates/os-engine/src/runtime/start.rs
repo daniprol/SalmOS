@@ -25,8 +25,9 @@ use crate::origin::Marks;
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
+use crate::wasm::Programs;
 
-/// Makes an app from its id and source code.
+/// Makes an app from its id and its Lua code.
 pub type AppFromSource = fn(&str, &str) -> Result<Box<dyn App>, OsError>;
 
 /// Everything the runtime needs from outside.
@@ -132,7 +133,7 @@ impl Runtime {
             bar: config.registry.open(BAR_ID).ok(),
             store: config.store,
             registry: config.registry,
-            from_source: config.from_source,
+            from_source: Programs::open(&config.drawer).or(config.from_source),
             themes: config.themes,
             theme_shelf: config.theme_shelf,
             clock: config.clock,

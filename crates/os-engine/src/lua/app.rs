@@ -122,7 +122,7 @@ pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
 }
 
 /// Adds the fields that only `from` has, each with the value that `value_of` makes of it.
-fn add_missing(model: &mut Value, from: &Value, value_of: impl Fn(&Value) -> Value) {
+pub(crate) fn add_missing(model: &mut Value, from: &Value, value_of: impl Fn(&Value) -> Value) {
     let (Value::Object(model), Value::Object(from)) = (model, from) else { return };
     for (name, value) in from {
         model.entry(name.as_str()).or_insert_with(|| value_of(value));
@@ -212,18 +212,7 @@ impl App for LuaApp {
     }
 
     fn view(&self) -> UiNode {
-        self.try_view().unwrap_or_else(|error| UiNode::Window {
-            menus: Vec::new(),
-            id: String::new(),
-            title: self.info.title.clone(),
-            x: 0,
-            y: 0,
-            w: 0,
-            h: 0,
-            modal: false,
-            flush: false,
-            children: vec![error_text(&error)],
-        })
+        self.try_view().unwrap_or_else(|error| error_window(&self.info.title, &error))
     }
 
     /// The patch runs after the app's file and may redefine its functions. To extend one, keep
@@ -278,6 +267,22 @@ impl App for LuaApp {
     /// The list `app.remember`.
     fn remembers(&self) -> Vec<String> {
         manifest(&self.script).map(|manifest| manifest.remember).unwrap_or_default()
+    }
+}
+
+/// What an app shows when its `view` has a mistake.
+pub(crate) fn error_window(title: &str, error: &OsError) -> UiNode {
+    UiNode::Window {
+        menus: Vec::new(),
+        id: String::new(),
+        title: title.into(),
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        modal: false,
+        flush: false,
+        children: vec![error_text(error)],
     }
 }
 

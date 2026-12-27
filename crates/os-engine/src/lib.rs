@@ -12,6 +12,7 @@
 //! - [`jobs`]: slow work on background threads.
 //! - [`registry`]: which apps exist and how to start them.
 //! - [`lua`]: apps and live patches written in Lua.
+//! - [`wasm`]: apps that are WebAssembly programs.
 //! - [`harness`]: the AI agent and its tools.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
 //! - [`drawer`]: the saved apps.
@@ -36,3 +37,4 @@ pub mod registry;
 pub mod runtime;
 pub mod search;
 pub mod services;
+pub mod wasm;

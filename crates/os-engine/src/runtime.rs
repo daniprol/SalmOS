@@ -48,6 +48,7 @@ use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
+use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
 use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
@@ -74,7 +75,7 @@ pub struct Runtime {
     pub(crate) store: Box<dyn EventStore>,
     pub(crate) workspace: Workspace,
     pub(crate) registry: Registry,
-    pub(crate) from_source: AppFromSource,
+    pub(crate) from_source: MakeApp,
     pub(crate) themes: Vec<(String, String)>,
     pub(crate) clock: Box<dyn Fn() -> u64>,
     pub(crate) browser: Option<Browser>,

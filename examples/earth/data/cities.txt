@@ -1,0 +1,2884 @@
+Tokyo	Japan	35.69	139.75	35676	Asia/Tokyo
+New York	United States of America	40.72	-74.00	19040	America/New_York
+Mexico City	Mexico	19.44	-99.13	19028	America/Mexico_City
+Mumbai	India	19.07	72.88	18978	Asia/Kolkata
+São Paulo	Brazil	-23.56	-46.63	18845	America/Sao_Paulo
+Delhi	India	28.67	77.23	15926	Asia/Kolkata
+Shanghai	China	31.22	121.43	14987	Asia/Shanghai
+Kolkata	India	22.57	88.37	14787	Asia/Kolkata
+Dhaka	Bangladesh	23.73	90.41	12797	Asia/Dhaka
+Buenos Aires	Argentina	-34.61	-58.43	12795	America/Argentina/Buenos_Aires
+Los Angeles	United States of America	34.05	-118.23	12500	America/Los_Angeles
+Karachi	Pakistan	24.87	66.99	12130	Asia/Karachi
+Cairo	Egypt	30.05	31.25	11893	Africa/Cairo
+Rio de Janeiro	Brazil	-22.91	-43.21	11748	America/Sao_Paulo
+Ōsaka	Japan	34.69	135.50	11294	Asia/Tokyo
+Beijing	China	39.90	116.39	11106	Asia/Harbin
+Manila	Philippines	14.61	120.98	11100	Asia/Manila
+Istanbul	Turkey	41.02	28.97	10061	Europe/Istanbul
+Paris	France	48.86	2.35	9904	Europe/Paris
+Seoul	South Korea	37.57	127.00	9796	Asia/Seoul
+Lagos	Nigeria	6.45	3.39	9466	Europe/Athens
+Jakarta	Indonesia	-6.17	106.83	9125	Asia/Jakarta
+Chicago	United States of America	41.85	-87.64	8990	America/Chicago
+Guangzhou	China	23.12	113.26	8829	Asia/Chongqing
+London	United Kingdom	51.50	-0.12	8567	Europe/London
+Lima	Peru	-12.05	-77.05	8012	America/Lima
+Tehran	Iran	35.67	51.42	7873	Asia/Tehran
+Kinshasa	Congo (Kinshasa)	-4.33	15.31	7843	Africa/Kinshasa
+Bogota	Colombia	4.60	-74.09	7772	America/Bogota
+Shenzhen	China	22.55	114.06	7581	Asia/Chongqing
+Wuhan	China	30.58	114.27	7243	Asia/Shanghai
+Hong Kong	Hong Kong S.A.R.	22.31	114.18	7206	Asia/Hong_Kong
+Tianjin	China	39.08	117.20	7180	Asia/Shanghai
+Chennai	India	13.09	80.28	7163	Asia/Kolkata
+Taipei	Taiwan	25.04	121.57	6900	Asia/Taipei
+Bengaluru	India	12.97	77.56	6787	Asia/Kolkata
+Bangkok	Thailand	13.75	100.51	6704	Asia/Bangkok
+Lahore	Pakistan	31.56	74.35	6577	Asia/Karachi
+Chongqing	China	29.57	106.59	6461	Asia/Chongqing
+Hyderabad	India	17.40	78.48	6376	Asia/Kolkata
+Amaravati	India	16.53	80.52	5800	Asia/Kolkata
+Santiago	Chile	-33.44	-70.65	5720	America/Sao_Paulo
+Miami	United States of America	25.79	-80.23	5585	America/New_York
+Belo Horizonte	Brazil	-19.91	-43.92	5575	America/Sao_Paulo
+Madrid	Spain	40.40	-3.69	5567	Europe/Madrid
+Philadelphia	United States of America	39.95	-75.18	5492	America/New_York
+Ahmedabad	India	23.03	72.58	5375	Asia/Kolkata
+Ho Chi Minh City	Vietnam	10.76	106.70	5314	Asia/Ho_Chi_Minh
+Toronto	Canada	43.66	-79.39	5213	America/Toronto
+Singapore	Singapore	1.29	103.85	5183	Asia/Singapore
+Luanda	Angola	-8.84	13.23	5172	Africa/Luanda
+Baghdad	Iraq	33.34	44.39	5054	Asia/Baghdad
+Barcelona	Spain	41.39	2.18	4920	Europe/Madrid
+Haora	India	22.58	88.32	4841	Asia/Kolkata
+Dallas	United States of America	32.77	-96.79	4798	America/Chicago
+Shenyeng	China	41.81	123.45	4787	Asia/Harbin
+Khartoum	Sudan	15.59	32.53	4754	Africa/Khartoum
+Pune	India	18.52	73.85	4672	Asia/Kolkata
+St.  Petersburg	Russia	59.94	30.31	4553	Europe/Moscow
+Chattogram	Bangladesh	22.33	91.80	4529	Asia/Dhaka
+Dongguan	China	23.02	113.75	4528	Asia/Chongqing
+Atlanta	United States of America	33.74	-84.37	4506	America/New_York
+Boston	United States of America	42.33	-71.07	4467	America/New_York
+Riyadh	Saudi Arabia	24.63	46.72	4465	Asia/Riyadh
+Hanoi	Vietnam	21.04	105.85	4378	Asia/Ho_Chi_Minh
+Washington,  D.C.	United States of America	38.90	-77.01	4338	America/New_York
+Guadalajara	Mexico	20.67	-103.33	4198	America/Mexico_City
+Alexandria	Egypt	31.20	29.95	4165	Africa/Cairo
+Chengdu	China	30.67	104.07	4123	Asia/Chongqing
+Detroit	United States of America	42.33	-83.05	4101	America/Detroit
+Yangon	Myanmar	16.79	96.16	4088	Asia/Rangoon
+Xian	China	34.28	108.89	4009	Asia/Chongqing
+Porto Alegre	Brazil	-30.05	-51.20	3917	America/Sao_Paulo
+Surat	India	21.20	72.84	3842	Asia/Kolkata
+Abidjan	Ivory Coast	5.32	-4.02	3802	Africa/Abidjan
+Brasília	Brazil	-15.78	-47.92	3716	America/Sao_Paulo
+Ankara	Turkey	39.93	32.86	3716	Europe/Istanbul
+Monterrey	Mexico	25.67	-100.33	3712	America/Monterrey
+Yokohama	Japan	35.43	139.60	3697	Asia/Tokyo
+Nanjing	China	32.05	118.78	3679	Asia/Shanghai
+Montréal	Canada	45.50	-73.59	3678	America/Montreal
+Guiyang	China	26.58	106.72	3662	Asia/Chongqing
+Recife	Brazil	-8.06	-34.91	3651	America/Recife
+Harbin	China	45.75	126.65	3621	Asia/Harbin
+Fortaleza	Brazil	-3.75	-38.58	3602	America/Fortaleza
+Ürümqi	China	43.81	87.57	3575	Asia/Urumqi
+Phoenix	United States of America	33.45	-112.07	3551	America/Phoenix
+Zhangzhou	China	24.52	117.67	3531	Asia/Shanghai
+Salvador	Brazil	-12.97	-38.48	3484	America/Bahia
+Busan	South Korea	35.10	129.01	3480	Asia/Seoul
+San Francisco	United States of America	37.78	-122.40	3450	America/Los_Angeles
+Johannesburg	South Africa	-26.17	28.03	3435	Africa/Johannesburg
+Berlin	Germany	52.52	13.40	3406	Europe/Berlin
+Algiers	Algeria	36.77	3.05	3354	Africa/Algiers
+Rome	Italy	41.90	12.48	3339	Europe/Rome
+Pyongyang	North Korea	39.02	125.75	3300	Asia/Pyongyang
+Medellín	Colombia	6.28	-75.58	3297	America/Bogota
+Kabul	Afghanistan	34.52	69.18	3277	Asia/Kabul
+Athens	Greece	37.99	23.73	3242	Europe/Athens
+Nagoya	Japan	35.16	136.91	3230	Asia/Tokyo
+Cape Town	South Africa	-33.92	18.43	3215	Africa/Johannesburg
+Changchun	China	43.87	125.34	3183	Asia/Harbin
+Casablanca	Morocco	33.60	-7.62	3181	Africa/Casablanca
+Dalian	China	38.92	121.63	3167	Asia/Shanghai
+Kanpur	India	26.46	80.32	3162	Asia/Kolkata
+Kano	Nigeria	12.00	8.52	3140	Africa/Lagos
+Tel Aviv	Israel	32.08	34.77	3112	Asia/Jerusalem
+Addis Ababa	Ethiopia	9.04	38.70	3100	Africa/Addis_Ababa
+Curitiba	Brazil	-25.42	-49.32	3084	America/Sao_Paulo
+Seattle	United States of America	47.60	-122.32	3074	America/Los_Angeles
+Zibo	China	36.82	118.00	3061	Asia/Shanghai
+Jeddah	Saudi Arabia	21.52	39.22	3012	Asia/Riyadh
+Nairobi	Kenya	-1.28	36.81	3010	Africa/Nairobi
+Hangzhou	China	30.25	120.17	3007	Asia/Shanghai
+Benoni	South Africa	-26.15	28.33	2986	Africa/Johannesburg
+Caracas	Venezuela	10.50	-66.92	2985	America/Caracas
+Milan	Italy	45.47	9.20	2945	Europe/Rome
+Stuttgart	Germany	48.78	9.20	2944	Europe/Berlin
+Kunming	China	25.04	102.70	2931	Asia/Chongqing
+Dar es Salaam	Tanzania	-6.80	39.27	2930	Africa/Dar_es_Salaam
+Jaipur	India	26.92	75.81	2917	Asia/Kolkata
+San Diego	United States of America	32.72	-117.15	2916	America/Los_Angeles
+Taiyuan	China	37.88	112.54	2913	Asia/Chongqing
+Frankfurt	Germany	50.10	8.68	2895	Europe/Berlin
+Qingdao	China	36.09	120.33	2866	Asia/Shanghai
+Surabaya	Indonesia	-7.25	112.75	2845	Asia/Jakarta
+Lisbon	Portugal	38.72	-9.15	2812	Europe/Lisbon
+Jinan	China	36.68	116.99	2798	Asia/Shanghai
+Fukuoka	Japan	33.60	130.41	2792	Asia/Tokyo
+Campinas	Brazil	-22.91	-47.06	2791	America/Sao_Paulo
+Kaohsiung	Taiwan	22.63	120.27	2769	Asia/Taipei
+Katowice	Poland	50.26	19.02	2746	Europe/Warsaw
+Aleppo	Syria	36.23	37.17	2738	Asia/Damascus
+Durban	South Africa	-29.86	31.01	2729	Africa/Johannesburg
+Kyiv	Ukraine	50.44	30.51	2709	Europe/Kiev
+Lucknow	India	26.86	80.91	2695	Asia/Kolkata
+Giza	Egypt	30.01	31.19	2681	Africa/Cairo
+Zhengzhou	China	34.76	113.66	2636	Asia/Shanghai
+Taichung	Taiwan	24.15	120.68	2629	Asia/Taipei
+Ibadan	Nigeria	7.38	3.93	2628	Africa/Lagos
+Faisalabad	Pakistan	31.41	73.11	2617	Asia/Karachi
+Minneapolis	United States of America	44.98	-93.25	2616	America/Chicago
+Fuzhou	China	26.08	119.30	2606	Asia/Shanghai
+Changsha	China	28.20	112.97	2604	Asia/Chongqing
+Dakar	Senegal	14.72	-17.48	2604	Africa/Dakar
+İzmir	Turkey	38.44	27.15	2587	Europe/Istanbul
+Xiangtan	China	27.85	112.90	2586	Asia/Chongqing
+Lanzhou	China	36.06	103.79	2561	Asia/Chongqing
+Incheon	South Korea	37.48	126.64	2550	Asia/Seoul
+Sapporo	Japan	43.08	141.34	2544	Asia/Tokyo
+Xiamen	China	24.45	118.08	2519	Asia/Shanghai
+Guayaquil	Ecuador	-2.22	-79.92	2514	America/Guayaquil
+George Town	Malaysia	5.41	100.33	2500	Asia/Kuala_Lumpur
+San Juan	Puerto Rico	18.44	-66.13	2478	America/Puerto_Rico
+Mashhad	Iran	36.27	59.57	2469	Asia/Tehran
+Daegu	South Korea	35.87	128.61	2460	Asia/Seoul
+Nagpur	India	21.17	79.09	2454	Asia/Kolkata
+Jinxi	China	40.75	120.83	2426	Asia/Harbin
+Shijiazhuang	China	38.05	114.48	2417	Asia/Shanghai
+Tunis	Tunisia	36.80	10.18	2412	Africa/Tunis
+Vienna	Austria	48.20	16.36	2400	Europe/Vienna
+Jilin	China	43.85	126.55	2396	Asia/Harbin
+Omdurman	Sudan	15.62	32.48	2395	Africa/Khartoum
+Bandung	Indonesia	-6.95	107.57	2394	Asia/Jakarta
+Bekasi	Indonesia	-6.22	106.97	2378	Asia/Jakarta
+Mannheim	Germany	49.50	8.47	2362	Europe/Berlin
+Nanchang	China	28.68	115.88	2350	Asia/Shanghai
+Wenzhou	China	28.02	120.65	2350	Asia/Shanghai
+Tampa	United States of America	27.95	-82.46	2314	America/New_York
+Vancouver	Canada	49.28	-123.12	2313	America/Vancouver
+Birmingham	United Kingdom	52.48	-1.92	2285	Europe/London
+Baltimore	United States of America	39.28	-76.61	2255	America/New_York
+Cali	Colombia	3.40	-76.50	2254	America/Bogota
+Naples	Italy	40.84	14.24	2250	Europe/Rome
+Sendai	Japan	38.27	140.87	2250	Asia/Tokyo
+Manchester	United Kingdom	53.48	-2.25	2230	Europe/London
+St. Louis	United States of America	38.64	-90.24	2199	America/Chicago
+Puebla	Mexico	19.03	-98.20	2195	America/Mexico_City
+Tashkent	Uzbekistan	41.30	69.27	2184	Asia/Tashkent
+Havana	Cuba	23.13	-82.37	2174	America/Havana
+Nanchong	China	30.78	106.13	2174	Asia/Chongqing
+Belém	Brazil	-1.45	-48.48	2167	America/Belem
+Nanning	China	22.82	108.32	2167	Asia/Chongqing
+Patna	India	25.63	85.13	2158	Asia/Kolkata
+Santo Domingo	Dominican Republic	18.47	-69.93	2154	America/Bogota
+Zaozhuang	China	34.88	117.57	2145	Asia/Shanghai
+Baku	Azerbaijan	40.40	49.86	2122	Asia/Baku
+Accra	Ghana	5.55	-0.22	2121	Africa/Accra
+Yantai	China	37.53	121.40	2116	Asia/Shanghai
+Medan	Indonesia	3.58	98.65	2115	Asia/Jakarta
+Santa Cruz	Bolivia	-17.75	-63.23	2102	America/La_Paz
+Xuzhou	China	34.28	117.18	2091	Asia/Shanghai
+Linyi	China	35.08	118.33	2082	Asia/Shanghai
+Maracaibo	Venezuela	10.73	-71.66	2072	America/Caracas
+Kuwait City	Kuwait	29.37	47.98	2063	Asia/Kuwait
+Dammam	Saudi Arabia	26.43	50.10	2054	Asia/Riyadh
+Haikou	China	20.05	110.32	2046	Asia/Chongqing
+Hiroshima	Japan	34.39	132.44	2045	Asia/Tokyo
+Fort Lauderdale	United States of America	26.14	-80.14	2042	America/New_York
+Long Beach	United States of America	33.78	-118.20	2036	America/Los_Angeles
+Baotou	China	40.65	109.82	2036	Asia/Chongqing
+Hefei	China	31.85	117.28	2035	Asia/Shanghai
+Indore	India	22.72	75.86	2026	Asia/Kolkata
+Goiânia	Brazil	-16.72	-49.30	2022	America/Sao_Paulo
+Port-au-Prince	Haiti	18.54	-72.34	1998	America/Port-au-Prince
+Haiphong	Vietnam	20.83	106.68	1969	Asia/Ho_Chi_Minh
+Suzhou	China	33.64	116.98	1964	Asia/Shanghai
+Nanyang	China	33.00	112.53	1944	Asia/Chongqing
+Bucharest	Romania	44.44	26.10	1942	Europe/Bucharest
+Ningbo	China	29.88	121.55	1923	Asia/Shanghai
+Douala	Cameroon	4.06	9.71	1906	Africa/Douala
+Cleveland	United States of America	41.47	-81.70	1890	America/New_York
+Tangshan	China	39.63	118.19	1879	Asia/Harbin
+Tainan	Taiwan	23.00	120.20	1876	Asia/Taipei
+Portland	United States of America	45.52	-122.68	1875	America/Los_Angeles
+Datong	China	40.08	113.30	1873	Asia/Shanghai
+Asunción	Paraguay	-25.29	-57.63	1870	Asia/Manila
+Brisbane	Australia	-27.45	153.03	1860	Australia/Brisbane
+Rawalpindi	Pakistan	33.59	73.07	1858	Asia/Karachi
+Beirut	Lebanon	33.87	35.51	1846	Asia/Beirut
+Las Vegas	United States of America	36.16	-115.15	1823	America/Los_Angeles
+Kyoto	Japan	35.03	135.75	1805	Asia/Tokyo
+Minsk	Belarus	53.90	27.56	1805	Europe/Minsk
+Barranquilla	Colombia	10.96	-74.80	1798	America/Bogota
+Valencia	Venezuela	10.23	-67.98	1770	America/Caracas
+Hamburg	Germany	53.55	10.00	1757	Europe/Berlin
+Vadodara	India	22.31	73.18	1756	Asia/Kolkata
+Manaus	Brazil	-3.10	-60.00	1753	America/Manaus
+Shangqiu	China	34.41	115.65	1753	Asia/Shanghai
+Palembang	Indonesia	-2.98	104.75	1749	Asia/Jakarta
+Wuxi	China	31.58	120.30	1749	Asia/Shanghai
+San Bernardino	United States of America	34.12	-117.30	1745	America/Los_Angeles
+Brussels	Belgium	50.84	4.33	1743	Europe/Brussels
+Essen	Germany	51.45	7.02	1742	Europe/Berlin
+Bhopal	India	23.25	77.41	1727	Asia/Kolkata
+Hohhot	China	40.82	111.66	1726	Asia/Chongqing
+Luoyang	China	34.64	112.44	1715	Asia/Chongqing
+Santos	Brazil	-23.96	-46.33	1709	America/Sao_Paulo
+Jianmen	China	30.65	113.16	1708	Asia/Chongqing
+Warsaw	Poland	52.23	21.01	1707	Europe/Warsaw
+Rabat	Morocco	34.03	-6.84	1705	Africa/Casablanca
+Vitória	Brazil	-20.33	-40.35	1704	America/Sao_Paulo
+Quito	Ecuador	-0.21	-78.50	1701	America/Guayaquil
+Antananarivo	Madagascar	-18.91	47.51	1697	Indian/Antananarivo
+Coimbatore	India	11.00	76.95	1696	Asia/Kolkata
+Daqing	China	46.58	125.00	1693	Asia/Harbin
+Wanzhou	China	30.82	108.40	1680	Asia/Chongqing
+Budapest	Hungary	47.50	19.08	1679	Europe/Budapest
+San Jose	United States of America	37.33	-121.89	1668	America/Los_Angeles
+Turin	Italy	45.07	7.67	1652	Europe/Rome
+Ludhiana	India	30.93	75.87	1649	Asia/Kolkata
+Kumasi	Ghana	6.69	-1.63	1646	Africa/Accra
+Qiqihar	China	47.35	123.99	1641	Asia/Harbin
+Anshan	China	41.12	122.94	1639	Asia/Harbin
+Cincinnati	United States of America	39.16	-84.46	1636	America/New_York
+Handan	China	36.58	114.48	1631	Asia/Shanghai
+Taian	China	36.20	117.12	1629	Asia/Shanghai
+Isfahan	Iran	32.70	51.70	1628	Asia/Tehran
+Yaoundé	Cameroon	3.87	11.51	1611	Africa/Douala
+Sacramento	United States of America	38.58	-121.47	1604	America/Los_Angeles
+Shantou	China	23.37	116.67	1601	Asia/Shanghai
+Agra	India	27.17	78.01	1592	Asia/Kolkata
+La Paz	Bolivia	-16.50	-68.15	1590	America/La_Paz
+Zhanjiang	China	21.20	110.38	1590	Asia/Chongqing
+Kalyan	India	19.25	73.16	1576	Asia/Kolkata
+Abuja	Nigeria	9.05	7.49	1576	Africa/Lagos
+Harare	Zimbabwe	-17.82	31.04	1572	Africa/Harare
+Xiantao	China	30.37	113.44	1556	Asia/Chongqing
+Khulna	Bangladesh	22.84	89.56	1553	Asia/Dhaka
+Tijuana	Mexico	32.50	-117.08	1553	America/Tijuana
+Weifang	China	36.70	119.16	1553	Asia/Shanghai
+Santiago	Dominican Republic	19.50	-70.67	1550	America/Santo_Domingo
+Xinyang	China	32.13	114.07	1541	Asia/Shanghai
+Perth	Australia	-31.95	115.84	1532	Australia/Perth
+Toluca	Mexico	19.29	-99.65	1531	America/Mexico_City
+Leeds	United Kingdom	53.79	-1.55	1529	Europe/London
+Vishakhapatnam	India	17.68	83.22	1529	Asia/Kolkata
+Kōbe	Japan	34.68	135.17	1528	Asia/Tokyo
+Multan	Pakistan	30.20	71.45	1522	Asia/Karachi
+Kochi	India	10.02	76.22	1519	Asia/Kolkata
+Gujranwala	Pakistan	32.16	74.18	1513	Asia/Karachi
+Montevideo	Uruguay	-34.91	-56.19	1513	America/Chicago
+Oakland	United States of America	37.80	-122.28	1510	America/Los_Angeles
+Niterói	Brazil	-22.88	-43.11	1500	America/Sao_Paulo
+Florence	Italy	43.78	11.25	1500	Europe/Rome
+Bamako	Mali	12.65	-8.00	1494	Africa/Bamako
+Conakry	Guinea	9.53	-13.68	1494	Africa/Conakry
+Bursa	Turkey	40.20	29.07	1492	Europe/Istanbul
+Virginia Beach	United States of America	36.86	-75.98	1491	America/New_York
+León	Mexico	21.15	-101.70	1488	America/Mexico_City
+Nasik	India	20.00	73.78	1473	Asia/Kolkata
+San Antonio	United States of America	29.42	-98.49	1473	America/Chicago
+Fushun	China	41.87	123.87	1470	Asia/Harbin
+Changde	China	29.03	111.68	1469	Asia/Chongqing
+Kansas City	United States of America	39.11	-94.61	1469	America/Chicago
+Daejeon	South Korea	36.34	127.42	1468	Asia/Seoul
+Neijiang	China	29.58	105.05	1466	Asia/Chongqing
+Phnom Penh	Cambodia	11.55	104.91	1466	Asia/Phnom_Penh
+Quanzhou	China	24.90	118.58	1463	Asia/Shanghai
+Kharkiv	Ukraine	50.00	36.25	1461	Europe/Zaporozhye
+Hyderabad	Pakistan	25.38	68.37	1459	Asia/Karachi
+Córdoba	Argentina	-31.40	-64.18	1452	America/Argentina/Cordoba
+Lomé	Togo	6.13	1.22	1452	Africa/Lome
+Huainan	China	32.63	116.98	1451	Asia/Shanghai
+Doha	Qatar	25.29	51.53	1450	Asia/Qatar
+Kuala Lumpur	Malaysia	3.14	101.69	1448	Asia/Kuala_Lumpur
+Maputo	Mozambique	-25.95	32.59	1446	Africa/Maputo
+Kaduna	Nigeria	10.52	7.44	1442	Africa/Lagos
+Ft.  Worth	United States of America	32.74	-97.34	1440	America/Chicago
+Gwangju	South Korea	35.17	126.91	1440	Asia/Seoul
+Kawasaki	Japan	35.53	139.71	1437	Asia/Tokyo
+Indianapolis	United States of America	39.75	-86.17	1436	America/Indiana/Indianapolis
+San Salvador	El Salvador	13.70	-89.22	1433	Asia/Manila
+Suining	China	30.54	105.53	1425	Asia/Chongqing
+Karaj	Iran	35.80	50.97	1423	Asia/Tehran
+Lyon	France	45.77	4.83	1423	Europe/Paris
+Kampala	Uganda	0.32	32.58	1420	Africa/Kampala
+Tabriz	Iran	38.09	46.30	1413	Asia/Tehran
+The Hague	Netherlands	52.08	4.27	1406	Europe/Amsterdam
+Davao	Philippines	7.11	125.63	1402	Asia/Manila
+Marseille	France	43.29	5.37	1400	Europe/Paris
+Meerut	India	29.00	77.70	1398	Asia/Kolkata
+Mianyang	China	31.46	104.69	1396	Asia/Chongqing
+Semarang	Indonesia	-6.96	110.42	1396	Asia/Jakarta
+Faridabad	India	28.44	77.31	1394	Asia/Kolkata
+Novosibirsk	Russia	55.03	82.96	1389	Asia/Novosibirsk
+Milwaukee	United States of America	43.03	-87.92	1388	America/Chicago
+Makkah	Saudi Arabia	21.43	39.82	1385	Asia/Riyadh
+Dubai	United Arab Emirates	25.21	55.29	1379	Asia/Dubai
+Auckland	New Zealand	-36.85	174.76	1377	Pacific/Auckland
+Brazzaville	Congo (Brazzaville)	-4.26	15.28	1355	Africa/Brazzaville
+Lubumbashi	Congo (Kinshasa)	-11.68	27.48	1352	Africa/Lubumbashi
+Varanasi	India	25.33	83.00	1352	Asia/Kolkata
+Yiyang	China	28.60	112.33	1352	Asia/Chongqing
+Orlando	United States of America	28.51	-81.38	1350	America/New_York
+Ciudad Juárez	Mexico	31.69	-106.49	1343	America/Chihuahua
+Ghaziabad	India	28.66	77.41	1341	Asia/Kolkata
+Heze	China	35.23	115.45	1338	Asia/Shanghai
+Pretoria	South Africa	-25.70	28.23	1338	Africa/Johannesburg
+Porto	Portugal	41.15	-8.62	1337	Europe/Lisbon
+Asansol	India	23.69	86.98	1328	Asia/Kolkata
+Lusaka	Zambia	-15.41	28.28	1328	Africa/Lusaka
+Changzhou	China	31.78	119.97	1327	Asia/Shanghai
+Mosul	Iraq	36.35	43.14	1316	Asia/Baghdad
+Yekaterinburg	Russia	56.85	60.60	1313	Asia/Yekaterinburg
+Peshawar	Pakistan	34.01	71.53	1303	Asia/Karachi
+Jamshedpur	India	22.79	86.20	1300	Asia/Kolkata
+Mandalay	Myanmar	21.97	96.08	1300	Asia/Rangoon
+Mbuji-Mayi	Congo (Kinshasa)	-6.15	23.60	1295	Africa/Lubumbashi
+Madurai	India	9.92	78.12	1294	Asia/Kolkata
+Adana	Turkey	37.00	35.32	1293	Europe/Istanbul
+Sheffield	United Kingdom	53.37	-1.50	1292	Europe/London
+Jabalpur	India	23.18	79.95	1285	Asia/Kolkata
+San José	Costa Rica	9.93	-84.08	1284	America/Bogota
+Panama City	Panama	8.97	-79.53	1281	America/Panama
+Nizhny Novgorod	Russia	56.33	44.00	1278	Europe/Moscow
+Chifeng	China	42.27	118.95	1277	Asia/Harbin
+Providence	United States of America	41.82	-71.42	1277	America/New_York
+Duisburg	Germany	51.43	6.75	1276	Europe/Berlin
+Munich	Germany	48.13	11.57	1275	Europe/Berlin
+Columbus	United States of America	39.98	-82.99	1270	America/New_York
+Huaiyin	China	33.59	119.07	1264	Asia/Shanghai
+Stockholm	Sweden	59.32	18.07	1264	Europe/Stockholm
+Makassar	Indonesia	-5.14	119.43	1262	Asia/Makassar
+Rajkot	India	22.31	70.80	1260	Asia/Kolkata
+West Palm Beach	United States of America	26.75	-80.12	1250	America/New_York
+Dhanbad	India	23.80	86.42	1246	Asia/Kolkata
+Mudangiang	China	44.58	129.59	1244	Asia/Harbin
+Geneva	Switzerland	46.21	6.14	1240	Europe/Zurich
+Shiraz	Iran	29.63	52.57	1240	Asia/Tehran
+Huzhou	China	30.87	120.10	1231	Asia/Shanghai
+Tianshui	China	34.60	105.92	1225	Asia/Chongqing
+Düsseldorf	Germany	51.22	6.78	1220	Europe/Berlin
+Seville	Spain	37.41	-5.98	1212	Europe/Madrid
+Amritsar	India	31.64	74.87	1212	Asia/Kolkata
+Vila Velha	Brazil	-20.34	-40.29	1209	America/Sao_Paulo
+Almaty	Kazakhstan	43.33	76.91	1209	Asia/Almaty
+Warangal	India	18.01	79.58	1203	Asia/Kolkata
+Rosario	Argentina	-32.95	-60.67	1203	America/Argentina/Cordoba
+Allahabad	India	25.46	81.84	1201	Asia/Kolkata
+Benin City	Nigeria	6.34	5.62	1190	Africa/Lagos
+Jining	China	35.40	116.55	1186	Asia/Shanghai
+Maceió	Brazil	-9.62	-35.73	1186	America/Maceio
+Sofia	Bulgaria	42.69	23.31	1185	Europe/Sofia
+Banghazi	Libya	32.12	20.06	1180	Africa/Tripoli
+Raleigh	United States of America	35.77	-78.65	1163	America/New_York
+Prague	Czechia	50.09	14.42	1162	America/Chicago
+Austin	United States of America	30.27	-97.74	1161	America/Chicago
+Glasgow	United Kingdom	55.86	-4.24	1160	Europe/London
+Leshan	China	29.57	103.73	1157	Asia/Chongqing
+Ouagadougou	Burkina Faso	12.37	-1.53	1149	Africa/Ouagadougou
+Adelaide	Australia	-34.93	138.60	1145	Australia/Adelaide
+Ottawa	Canada	45.42	-75.70	1145	America/Montreal
+Shangrao	China	28.47	117.97	1144	Asia/Shanghai
+Torreón	Mexico	25.57	-103.42	1144	America/Monterrey
+Srinagar	India	34.07	74.83	1140	Asia/Kolkata
+Samara	Russia	53.20	50.15	1137	Europe/Samara
+Vijayawada	India	16.52	80.63	1137	Asia/Kolkata
+Omsk	Russia	54.99	73.40	1135	Asia/Omsk
+Birmingham	United States of America	33.53	-86.82	1128	America/Chicago
+Nampo	North Korea	38.77	125.45	1127	Asia/Pyongyang
+Yulin	China	22.63	110.15	1127	Asia/Chongqing
+Xianyang	China	34.35	108.71	1126	Asia/Chongqing
+Cagayan de Oro	Philippines	8.45	124.69	1121	Asia/Manila
+Can Tho	Vietnam	10.05	105.77	1121	Asia/Ho_Chi_Minh
+Barquisimeto	Venezuela	10.05	-69.30	1116	America/Caracas
+Helsinki	Finland	60.16	24.93	1115	Europe/Helsinki
+Kazan	Russia	55.75	49.12	1115	Europe/Moscow
+Aurangabad	India	19.86	75.33	1113	Asia/Kolkata
+Calgary	Canada	51.08	-114.08	1110	America/Edmonton
+Nezahualcoyotl	Mexico	19.41	-99.03	1109	America/Mexico_City
+Zürich	Switzerland	47.38	8.55	1108	Europe/Zurich
+Baoding	China	38.86	115.47	1107	Asia/Shanghai
+Zigong	China	29.40	104.78	1105	Asia/Chongqing
+Sharjah	United Arab Emirates	25.37	55.41	1103	Asia/Dubai
+Yerevan	Armenia	40.18	44.51	1102	Asia/Yerevan
+Ankang	China	32.68	109.02	1100	Asia/Chongqing
+Huambo	Angola	-12.75	15.76	1100	Africa/Luanda
+Mogadishu	Somalia	2.07	45.36	1100	Africa/Mogadishu
+Tbilisi	Georgia	41.73	44.79	1100	Asia/Tbilisi
+Belgrade	Serbia	44.82	20.47	1099	Europe/Belgrade
+Bhilai	India	21.21	81.37	1097	Asia/Kolkata
+Jinhua	China	29.12	119.65	1092	Asia/Shanghai
+Chelyabinsk	Russia	55.16	61.44	1091	Asia/Yekaterinburg
+Natal	Brazil	-5.78	-35.24	1088	America/Fortaleza
+Dushanbe	Tajikistan	38.56	68.77	1086	Asia/Dushanbe
+Mesa	United States of America	33.41	-111.82	1085	America/Phoenix
+København	Denmark	55.68	12.56	1085	Europe/Copenhagen
+Changwon	South Korea	35.22	128.58	1081	Asia/Seoul
+Memphis	United States of America	35.14	-90.03	1081	America/Chicago
+Zhuzhou	China	27.83	113.15	1080	Asia/Chongqing
+Suwon	South Korea	37.26	127.01	1078	Asia/Seoul
+Vereeniging	South Africa	-26.65	27.96	1074	Africa/Johannesburg
+Xiangyang	China	32.02	112.13	1069	Asia/Chongqing
+Ulsan	South Korea	35.55	129.32	1061	Asia/Seoul
+Amman	Jordan	31.95	35.93	1060	Asia/Amman
+Zhucheng	China	35.99	119.38	1060	Asia/Shanghai
+Dublin	Ireland	53.35	-6.26	1059	Europe/Dublin
+Edmonton	Canada	53.55	-113.50	1058	America/Edmonton
+Sholapur	India	17.67	75.90	1057	Asia/Kolkata
+Rostov	Russia	47.24	39.71	1052	Europe/Moscow
+Dnipro	Ukraine	48.48	35.00	1050	Europe/Zaporozhye
+Xining	China	36.62	101.77	1048	Asia/Chongqing
+Norfolk	United States of America	36.85	-76.28	1047	America/New_York
+Zhangjiakou	China	40.81	114.85	1046	Asia/Harbin
+Gaziantep	Turkey	37.08	37.38	1044	Europe/Istanbul
+Lille	France	50.65	3.08	1044	Europe/Paris
+Ranchi	India	23.37	85.33	1044	Asia/Kolkata
+Monrovia	Liberia	6.31	-10.80	1041	Africa/Monrovia
+São Luís	Brazil	-2.51	-44.27	1038	America/Fortaleza
+Amsterdam	Netherlands	52.35	4.91	1031	Europe/Amsterdam
+Jerusalem	Israel	31.78	35.21	1029	Asia/Jerusalem
+Guatemala City	Guatemala	14.62	-90.53	1024	America/Guatemala
+Florianópolis	Brazil	-27.58	-48.52	1023	America/Sao_Paulo
+Zhuhai	China	22.28	113.57	1023	Asia/Chongqing
+Port Elizabeth	South Africa	-33.97	25.60	1021	Africa/Johannesburg
+Jiamusi	China	46.83	130.35	1020	Asia/Harbin
+Port Harcourt	Nigeria	4.81	7.01	1020	Africa/Lagos
+Bridgeport	United States of America	41.18	-73.20	1018	America/New_York
+Ufa	Russia	54.79	56.04	1018	Asia/Yekaterinburg
+Buffalo	United States of America	42.88	-78.88	1016	America/New_York
+Hengyang	China	26.88	112.59	1016	Asia/Chongqing
+Benxi	China	41.33	123.75	1012	Asia/Harbin
+Haifa	Israel	32.82	34.98	1011	Asia/Jerusalem
+Medina	Saudi Arabia	24.50	39.58	1010	Asia/Riyadh
+Bucaramanga	Colombia	7.13	-73.13	1009	America/Bogota
+Homs	Syria	34.73	36.72	1005	Asia/Damascus
+Rotterdam	Netherlands	51.92	4.48	1005	Europe/Amsterdam
+Cologne	Germany	50.93	6.95	1004	Europe/Berlin
+Qinhuangdao	China	39.93	119.62	1003	Asia/Harbin
+Fez	Morocco	34.06	-5.00	1002	Africa/Casablanca
+Aden	Yemen	12.78	45.01	1000	Asia/Aden
+Cochabamba	Bolivia	-17.41	-66.17	1000	America/La_Paz
+Da Nang	Vietnam	16.06	108.25	1000	Asia/Ho_Chi_Minh
+Kitakyūshū	Japan	33.87	130.82	997	Asia/Tokyo
+Perm	Russia	58.00	56.25	997	Asia/Yekaterinburg
+Ahvaz	Iran	31.28	48.72	996	Asia/Tehran
+Jodhpur	India	26.29	73.01	995	Asia/Kolkata
+San Luis Potosí	Mexico	22.17	-101.00	992	America/Mexico_City
+Odessa	Ukraine	46.49	30.71	991	Europe/Simferopol
+Yinchuan	China	38.47	106.27	991	Asia/Chongqing
+N'Djamena	Chad	12.12	15.05	989	Africa/Ndjamena
+Donetsk	Ukraine	48.00	37.83	988	Europe/Zaporozhye
+Jiaxing	China	30.77	120.75	988	Asia/Shanghai
+Joinville	Brazil	-26.32	-48.84	988	America/Sao_Paulo
+Guilin	China	25.28	110.28	987	Asia/Chongqing
+Volgograd	Russia	48.71	44.50	984	Europe/Volgograd
+Guwahati	India	26.16	91.77	983	Asia/Kolkata
+Yichun	China	27.84	114.40	982	Asia/Shanghai
+Yangquan	China	37.87	113.57	981	Asia/Shanghai
+Chandigarh	India	30.72	76.78	979	Asia/Kolkata
+Gwalior	India	26.20	78.17	978	Asia/Kolkata
+Hamamatsu	Japan	34.72	137.73	977	Asia/Tokyo
+Qom	Iran	34.65	50.95	973	Asia/Tehran
+Salt Lake City	United States of America	40.78	-111.93	966	America/Denver
+Jixi	China	45.30	130.97	965	Asia/Harbin
+Mérida	Mexico	20.97	-89.62	965	America/Merida
+Pingxiang	China	27.62	113.85	961	Asia/Chongqing
+Querétaro	Mexico	20.58	-100.39	961	America/Mexico_City
+Jinzhou	China	41.12	121.10	956	Asia/Harbin
+João Pessoa	Brazil	-7.10	-34.88	956	America/Fortaleza
+Kelang	Malaysia	3.04	101.45	956	Asia/Kuala_Lumpur
+Salerno	Italy	40.68	14.77	954	Europe/Rome
+Thiruvananthapuram	India	8.52	76.93	954	Asia/Kolkata
+Kozhikode	India	11.25	75.77	953	Asia/Kolkata
+Tiruchirappalli	India	10.80	78.69	951	Asia/Kolkata
+Hue	Vietnam	16.47	107.58	950	Asia/Ho_Chi_Minh
+Louisville	United States of America	38.23	-85.75	948	America/Kentucky/Louisville
+Nantong	China	31.98	120.92	947	Asia/Shanghai
+Tegucigalpa	Honduras	14.10	-87.22	946	America/Tegucigalpa
+Foshan	China	23.01	113.11	943	Asia/Chongqing
+Songnam	South Korea	37.44	127.14	942	Asia/Seoul
+Kingston	Jamaica	17.98	-76.77	937	America/Jamaica
+Naypyidaw	Myanmar	19.77	96.12	930	Asia/Rangoon
+Nice	France	43.72	7.26	927	Europe/Paris
+Irbil	Iraq	36.18	44.01	926	Asia/Baghdad
+Krasnoyarsk	Russia	56.02	92.86	925	Asia/Krasnoyarsk
+Djibouti	Djibouti	11.60	43.15	923	Africa/Djibouti
+Olinda	Brazil	-8.00	-34.85	921	America/Recife
+Antwerpen	Belgium	51.22	4.41	920	Europe/Brussels
+Managua	Nicaragua	12.15	-86.27	920	America/Managua
+Konya	Turkey	37.88	32.47	919	Europe/Istanbul
+Bogor	Indonesia	-6.57	106.75	918	Asia/Jakarta
+Niamey	Niger	13.52	2.11	915	Africa/Niamey
+Hartford	United States of America	41.77	-72.68	913	America/New_York
+Huaibei	China	33.95	116.75	913	Asia/Shanghai
+Xinyu	China	27.80	114.93	913	Asia/Shanghai
+Richmond	United States of America	37.55	-77.45	912	America/New_York
+Teresina	Brazil	-5.09	-42.78	907	America/Fortaleza
+Naha	Japan	26.21	127.67	905	Asia/Tokyo
+Xinxiang	China	35.30	113.91	903	Asia/Shanghai
+Yibin	China	28.77	104.57	902	Asia/Chongqing
+Albuquerque	United States of America	35.10	-106.64	898	America/Denver
+Aba	Nigeria	5.10	7.35	897	Africa/Lagos
+Maiduguri	Nigeria	11.85	13.16	896	Africa/Lagos
+Tirana	Albania	41.33	19.82	895	Europe/Tirane
+Kathmandu	Nepal	27.72	85.31	895	Asia/Kathmandu
+Az Zarqa	Jordan	32.07	36.10	894	Asia/Amman
+Tarsus	Turkey	36.92	34.88	894	Europe/Istanbul
+Bengbu	China	32.95	117.33	894	Asia/Shanghai
+Mendoza	Argentina	-32.88	-68.82	893	America/Argentina/Mendoza
+Hubballi	India	15.36	75.12	890	Asia/Kolkata
+Concepción	Chile	-36.83	-73.05	889	America/Santiago
+Zaria	Nigeria	11.08	7.71	889	Africa/Lagos
+Anyang	China	36.08	114.35	887	Asia/Shanghai
+Cartagena	Colombia	10.40	-75.52	887	America/Bogota
+Mysuru	India	12.31	76.66	887	Asia/Kolkata
+Mexicali	Mexico	32.65	-115.48	885	America/Tijuana
+Ulaanbaatar	Mongolia	47.92	106.91	885	Asia/Ulaanbaatar
+Tongliao	China	43.62	122.27	884	Asia/Harbin
+Mombasa	Kenya	-4.04	39.69	882	Africa/Nairobi
+Newcastle	United Kingdom	54.99	-1.61	882	Europe/London
+Omaha	United States of America	41.24	-96.01	877	America/Chicago
+Nashville	United States of America	36.17	-86.78	877	America/Chicago
+Novo Hamburgo	Brazil	-29.71	-51.14	876	America/Sao_Paulo
+Callao	Peru	-12.07	-77.13	876	America/Lima
+Bilbao	Spain	43.25	-2.93	875	Europe/Madrid
+Johor Bahru	Malaysia	1.48	103.73	875	Asia/Kuala_Lumpur
+Raipur	India	21.24	81.63	875	Asia/Kolkata
+Yichang	China	30.70	111.28	875	Asia/Chongqing
+Salem	India	11.67	78.18	873	Asia/Kolkata
+Yangjiang	China	21.85	111.97	872	Asia/Chongqing
+Kaifeng	China	34.79	114.35	872	Asia/Shanghai
+Marrakesh	Morocco	31.63	-8.00	872	Africa/Casablanca
+Albany	United States of America	42.65	-73.76	870	America/New_York
+Basra	Iraq	30.52	47.81	870	Asia/Baghdad
+Dandong	China	40.15	124.39	870	Asia/Harbin
+Aguascalientes	Mexico	21.88	-102.29	869	America/Mexico_City
+Okayama	Japan	34.67	133.92	866	Asia/Tokyo
+Bucheon	South Korea	37.50	126.78	866	Asia/Seoul
+Xuanzhou	China	30.95	118.75	866	Asia/Shanghai
+Bandar Lampung	Indonesia	-5.43	105.27	865	Asia/Jakarta
+Rizhao	China	35.43	119.45	865	Asia/Shanghai
+Palermo	Italy	38.13	13.35	863	Europe/Rome
+Cardiff	United Kingdom	51.48	-3.17	861	Australia/Sydney
+Kigali	Rwanda	-1.95	30.06	860	Africa/Kigali
+Tampico	Mexico	22.30	-97.87	859	America/Monterrey
+Jiaozuo	China	35.20	113.26	857	Asia/Shanghai
+Jullundur	India	31.34	75.57	855	Asia/Kolkata
+Padang	Indonesia	-0.96	100.36	855	Asia/Jakarta
+Valparaíso	Chile	-33.05	-71.62	854	America/Sao_Paulo
+Zhenjiang	China	32.18	119.43	854	Asia/Shanghai
+Shache	China	38.43	77.25	851	Asia/Kashgar
+Anshun	China	26.25	105.93	849	Asia/Chongqing
+Pingdingshan	China	33.73	113.30	849	Asia/Chongqing
+Zunyi	China	27.70	106.92	849	Asia/Chongqing
+Toulouse	France	43.62	1.45	847	Europe/Paris
+New Haven	United States of America	41.33	-72.90	846	America/New_York
+Nova Iguaçu	Brazil	-22.76	-43.45	844	America/Sao_Paulo
+Bhubaneswar	India	20.27	85.83	844	Asia/Kolkata
+Voronezh	Russia	51.67	39.19	844	Europe/Moscow
+Saratov	Russia	51.58	46.03	843	Europe/Volgograd
+Duque de Caxias	Brazil	-22.80	-43.31	842	America/Sao_Paulo
+Yuci	China	37.68	112.73	840	Asia/Chongqing
+Yancheng	China	33.34	120.17	839	Asia/Shanghai
+Bishkek	Kyrgyzstan	42.88	74.58	837	Asia/Bishkek
+Oslo	Norway	59.92	10.75	835	Europe/Oslo
+Cuernavaca	Mexico	18.92	-99.24	834	America/Mexico_City
+Linfen	China	36.08	111.52	834	Asia/Chongqing
+Bangui	Central African Republic	4.37	18.56	831	Africa/Bangui
+Warri	Nigeria	5.52	5.76	830	Africa/Lagos
+Basel	Switzerland	47.58	7.59	830	Europe/Zurich
+Tucumán	Argentina	-26.81	-65.22	830	America/Argentina/Tucuman
+Kermanshah	Iran	34.38	47.06	828	Asia/Tehran
+Thessaloniki	Greece	40.70	22.88	828	Europe/Athens
+Freetown	Sierra Leone	8.47	-13.24	827	Africa/Freetown
+Kota	India	25.18	75.83	827	Asia/Kolkata
+Braga	Portugal	41.55	-8.42	826	Europe/Lisbon
+Jhansi	India	25.45	78.56	826	Asia/Kolkata
+Nottingham	United Kingdom	52.94	-1.17	825	Europe/London
+Agadir	Morocco	30.44	-9.62	825	Africa/Casablanca
+Tucson	United States of America	32.21	-110.89	823	America/Phoenix
+Butterworth	Malaysia	5.42	100.40	821	Asia/Kuala_Lumpur
+Bareilly	India	28.35	79.42	817	Asia/Kolkata
+Jos	Nigeria	9.93	8.89	816	Africa/Lagos
+Arequipa	Peru	-16.42	-71.53	815	America/Lima
+Cebu	Philippines	10.32	123.90	815	Asia/Manila
+Liverpool	United Kingdom	53.41	-2.96	811	Europe/London
+Langfang	China	39.52	116.68	810	Asia/Shanghai
+Rajshahi	Bangladesh	24.38	88.60	810	Asia/Dhaka
+Wuhu	China	31.35	118.37	810	Asia/Shanghai
+Culiacán	Mexico	24.83	-107.38	809	America/Mazatlan
+Zhaotang	China	27.32	103.72	809	Asia/Chongqing
+Valencia	Spain	39.49	-0.40	808	Europe/Madrid
+Cuiabá	Brazil	-15.57	-56.09	806	America/Cuiaba
+Lingyuan	China	41.24	119.40	806	Asia/Harbin
+Qui Nhon	Vietnam	13.78	109.18	805	Asia/Ho_Chi_Minh
+Aligarh	India	27.89	78.06	805	Asia/Kolkata
+Malang	Indonesia	-7.98	112.61	805	Asia/Jakarta
+Lviv	Ukraine	49.83	24.03	803	Europe/Uzhgorod
+Bordeaux	France	44.85	-0.60	803	Europe/Paris
+St. Petersburg	United States of America	27.77	-82.68	800	America/New_York
+Pekanbaru	Indonesia	0.57	101.42	799	Asia/Jakarta
+Oran	Algeria	35.71	-0.62	798	Africa/Algiers
+Bhiwandi	India	19.35	73.13	795	Asia/Kolkata
+Yingkow	China	40.67	122.28	795	Asia/Harbin
+Liaoyang	China	41.28	123.18	794	Asia/Harbin
+Chihuahua	Mexico	28.65	-106.09	793	America/Chihuahua
+Jammu	India	32.71	74.84	791	Asia/Kolkata
+Malacca	Malaysia	2.21	102.25	788	Asia/Kuala_Lumpur
+Oklahoma City	United States of America	35.47	-97.52	788	America/Chicago
+Zaporizhzhya	Ukraine	47.86	35.17	788	Europe/Zaporozhye
+Moradabad	India	28.84	78.75	787	Asia/Kolkata
+Honolulu	United States of America	21.30	-157.86	786	Pacific/Honolulu
+New Orleans	United States of America	29.97	-90.09	785	America/Chicago
+Antalya	Turkey	36.89	30.70	783	Europe/Istanbul
+Al Hudaydah	Yemen	14.80	42.95	780	Asia/Aden
+Islamabad	Pakistan	33.69	73.08	780	Asia/Karachi
+Campo Grande	Brazil	-20.45	-54.62	778	America/Campo_Grande
+Shaoxing	China	30.00	120.57	777	Asia/Shanghai
+Mangaluru	India	12.90	74.85	776	Asia/Kolkata
+Wuppertal	Germany	51.25	7.17	776	Europe/Berlin
+Cheongju	South Korea	36.64	127.50	775	Asia/Seoul
+Dayton	United States of America	39.75	-84.20	773	America/New_York
+Hamhung	North Korea	39.91	127.54	773	Asia/Pyongyang
+Zamboanga	Philippines	6.92	122.08	773	Asia/Manila
+Fuyang	China	30.06	119.95	771	Asia/Shanghai
+Ilorin	Nigeria	8.49	4.55	771	Africa/Lagos
+Saarbrücken	Germany	49.25	6.97	770	Europe/Berlin
+Fuxin	China	42.01	121.66	770	Asia/Harbin
+Shiyan	China	32.57	110.78	770	Asia/Chongqing
+Quetta	Pakistan	30.22	67.02	768	Asia/Karachi
+Trujillo	Peru	-8.12	-79.02	765	America/Lima
+Kananga	Congo (Kinshasa)	-5.89	22.40	765	Africa/Lubumbashi
+Trabzon	Turkey	40.98	39.72	764	Europe/Istanbul
+Cotonou	Benin	6.36	2.40	762	Africa/Porto-Novo
+Jincheng	China	35.50	112.83	760	Asia/Chongqing
+Łódź	Poland	51.77	19.46	758	Europe/Warsaw
+Kraków	Poland	50.06	19.96	756	Europe/Warsaw
+Rochester	United States of America	43.17	-77.62	755	America/New_York
+Saltillo	Mexico	25.42	-101.01	754	America/Monterrey
+Vientiane	Laos	17.97	102.60	754	Asia/Vientiane
+São José dos Campos	Brazil	-23.20	-45.88	753	America/Sao_Paulo
+El Paso	United States of America	31.78	-106.51	753	America/Denver
+Taizz	Yemen	13.61	44.04	751	Asia/Aden
+Pietermaritzburg	South Africa	-29.61	30.39	750	Africa/Johannesburg
+Tangier	Morocco	35.78	-5.81	750	Africa/Casablanca
+Fargona	Uzbekistan	40.39	71.78	750	Asia/Tashkent
+Kolhapur	India	16.70	74.22	750	Asia/Kolkata
+Namangan	Uzbekistan	41.00	71.67	750	Asia/Tashkent
+Liège	Belgium	50.63	5.58	749	Europe/Brussels
+Stamford	United States of America	41.05	-73.54	746	America/New_York
+Ciudad Guayana	Venezuela	8.37	-62.62	746	America/Caracas
+Hegang	China	47.35	130.30	743	Asia/Harbin
+Riga	Latvia	56.95	24.10	742	Europe/Riga
+Nouakchott	Mauritania	18.09	-15.98	742	Africa/Nouakchott
+Naga	Philippines	13.62	123.18	741	Asia/Manila
+Gdańsk	Poland	54.36	18.64	740	Europe/Warsaw
+Ansan	South Korea	37.35	126.86	739	Asia/Seoul
+Nürnberg	Germany	49.45	11.08	737	Europe/Berlin
+Oyo	Nigeria	7.85	3.93	736	Africa/Lagos
+St.  Paul	United States of America	44.94	-93.08	734	America/Chicago
+Muscat	Oman	23.59	58.38	734	Asia/Muscat
+Amravati	India	20.93	77.78	734	Asia/Kolkata
+Denpasar	Indonesia	-8.65	115.22	732	Asia/Makassar
+Sokoto	Nigeria	13.06	5.24	732	Africa/Lagos
+Beihai	China	21.48	109.10	728	Asia/Chongqing
+Ashgabat	Turkmenistan	37.95	58.38	727	Asia/Ashgabat
+Bremen	Germany	53.08	8.80	724	Europe/Berlin
+Arlington	United States of America	32.68	-97.02	724	America/Chicago
+Lowell	United States of America	42.63	-71.32	723	America/New_York
+As Sulaymaniyah	Iraq	35.56	45.43	723	Asia/Baghdad
+Zagreb	Croatia	45.80	16.00	722	Europe/Zagreb
+Hanover	Germany	52.37	9.72	722	Europe/Berlin
+Cúcuta	Colombia	7.92	-72.52	722	America/Bogota
+Moshi	Tanzania	-3.34	37.34	721	Africa/Dar_es_Salaam
+Shaoguan	China	24.80	113.58	720	Asia/Chongqing
+Tacoma	United States of America	47.24	-122.45	719	America/Los_Angeles
+Kumamoto	Japan	32.80	130.70	718	Asia/Tokyo
+Acapulco	Mexico	16.85	-99.92	715	America/Mexico_City
+Kandahar	Afghanistan	31.61	65.69	715	Asia/Kabul
+Dehra Dun	India	30.32	78.05	714	Asia/Kolkata
+Jeonju	South Korea	35.83	127.14	711	Asia/Seoul
+Samarkand	Uzbekistan	39.67	66.94	708	Asia/Samarkand
+Qingyuan	China	23.70	113.03	706	Asia/Chongqing
+Akron	United States of America	41.07	-81.52	703	America/New_York
+Tolyatti	Russia	53.51	49.42	702	Europe/Samara
+Jaboatao	Brazil	-8.11	-35.02	702	America/Recife
+Shizuoka	Japan	34.99	138.39	701	Asia/Tokyo
+Bulawayo	Zimbabwe	-20.17	28.58	699	Africa/Harare
+Soledad	Colombia	10.92	-74.77	698	America/Bogota
+Meknes	Morocco	33.90	-5.56	697	Africa/Casablanca
+Sarajevo	Bosnia and Herzegovina	43.85	18.38	696	Europe/Sarajevo
+Aksu	China	41.15	80.25	695	Asia/Kashgar
+La Plata	Argentina	-34.92	-57.95	694	America/Argentina/Buenos_Aires
+Malegaon	India	20.56	74.53	690	Asia/Kolkata
+Enugu	Nigeria	6.45	7.50	688	Africa/Lagos
+Chișinău	Moldova	47.01	28.86	688	Europe/Chisinau
+Huangshi	China	30.22	115.10	688	Asia/Shanghai
+Aracaju	Brazil	-10.90	-37.12	685	America/Maceio
+Bonn	Germany	50.72	7.08	680	Europe/Berlin
+San Pedro Sula	Honduras	15.50	-88.03	680	America/Tegucigalpa
+Nellore	India	14.44	79.99	678	Asia/Kolkata
+Catania	Italy	37.50	15.08	674	Europe/Rome
+Gorakhpur	India	26.75	83.38	674	Asia/Kolkata
+Ipoh	Malaysia	4.60	101.06	673	Asia/Kuala_Lumpur
+Chongjin	North Korea	41.78	129.79	672	Asia/Pyongyang
+Utsunomiya	Japan	36.55	139.87	667	Asia/Tokyo
+Puyang	China	35.70	114.98	666	Asia/Shanghai
+Najaf	Iraq	32.00	44.34	665	Asia/Baghdad
+São José dos Pinhais	Brazil	-25.57	-49.18	665	America/Sao_Paulo
+Syracuse	United States of America	43.05	-76.15	662	America/New_York
+Santo André	Brazil	-23.65	-46.53	662	America/Sao_Paulo
+Bytom	Poland	50.35	18.91	662	Europe/Warsaw
+Pointe-Noire	Congo (Brazzaville)	-4.77	11.88	659	Africa/Brazzaville
+At Taif	Saudi Arabia	21.26	40.38	657	Asia/Riyadh
+Ismaïlia	Egypt	30.59	32.26	656	Africa/Cairo
+Knoxville	United States of America	35.97	-83.92	655	America/New_York
+Shivamogga	India	13.93	75.56	654	Asia/Kolkata
+Biên Hòa	Vietnam	10.97	106.83	652	Asia/Ho_Chi_Minh
+Kryvyy Rih	Ukraine	47.93	33.34	652	Europe/Zaporozhye
+Turpan	China	42.94	89.17	651	Asia/Urumqi
+Andijan	Uzbekistan	40.79	72.34	650	Asia/Tashkent
+Irbid	Jordan	32.55	35.85	650	Asia/Amman
+Tiruppur	India	11.08	77.33	650	Asia/Kolkata
+Krasnodar	Russia	45.02	39.00	649	Europe/Moscow
+Zaragoza	Spain	41.65	-0.89	649	Europe/Madrid
+Genoa	Italy	44.41	8.93	647	Europe/Rome
+Lilongwe	Malawi	-13.98	33.78	646	Africa/Blantyre
+Diyarbakır	Turkey	37.92	40.23	644	Europe/Istanbul
+Morelia	Mexico	19.73	-101.19	644	America/Mexico_City
+Ulyanovsk	Russia	54.33	48.41	640	Europe/Volgograd
+Shihezi	China	44.30	86.03	640	Asia/Urumqi
+Utrecht	Netherlands	52.10	5.12	640	Europe/Amsterdam
+Kikwit	Congo (Kinshasa)	-5.03	18.85	637	Africa/Kinshasa
+Hofuf	Saudi Arabia	25.35	49.59	637	Asia/Riyadh
+Yogyakarta	Indonesia	-7.78	110.38	636	Asia/Jakarta
+Wrocław	Poland	51.11	17.03	634	Europe/Warsaw
+Winnipeg	Canada	49.88	-97.17	632	America/Winnipeg
+Izhevsk	Russia	56.85	53.23	631	Europe/Samara
+Pasadena	United States of America	29.66	-95.15	628	America/Chicago
+San Mateo	United States of America	37.54	-122.30	626	America/Los_Angeles
+Québec	Canada	46.84	-71.25	624	America/Montreal
+Poznań	Poland	52.41	16.90	623	Europe/Warsaw
+Bur Said	Egypt	31.26	32.29	623	Africa/Cairo
+Bannu	Pakistan	32.99	70.60	622	Asia/Karachi
+Asmara	Eritrea	15.33	38.93	620	Africa/Asmara
+Southend-on-Sea	United Kingdom	51.55	0.72	618	Europe/London
+Dresden	Germany	51.05	13.75	617	Europe/Berlin
+Wiesbaden	Germany	50.08	8.25	617	Europe/Berlin
+Icel	Turkey	36.80	34.62	616	Europe/Istanbul
+Fresno	United States of America	36.75	-119.77	616	America/Los_Angeles
+Changping	China	40.22	116.19	614	Asia/Harbin
+Korla	China	41.73	86.15	613	Asia/Urumqi
+Palu	Indonesia	-0.91	119.83	612	Asia/Makassar
+Taizhou	China	32.49	119.90	612	Asia/Shanghai
+Xiangtai	China	37.05	114.50	611	Asia/Shanghai
+Oceanside	United States of America	33.19	-117.35	609	America/Los_Angeles
+Samsun	Turkey	41.28	36.34	609	Europe/Istanbul
+Luxor	Egypt	25.70	32.65	609	Africa/Cairo
+Belagavi	India	15.87	74.51	608	Asia/Kolkata
+Pontianak	Indonesia	-0.03	109.32	607	Asia/Pontianak
+Yaroslavl	Russia	57.62	39.87	606	Europe/Moscow
+Constantine	Algeria	36.36	6.60	605	Africa/Algiers
+Bandjarmasin	Indonesia	-3.33	114.58	603	Asia/Makassar
+Abu Dhabi	United Arab Emirates	24.47	54.37	603	Asia/Dubai
+Kirkuk	Iraq	35.47	44.39	601	Asia/Baghdad
+Barcelona	Venezuela	10.13	-64.72	600	America/Caracas
+Canoas	Brazil	-29.92	-51.18	600	America/Sao_Paulo
+El Mansura	Egypt	31.05	31.38	600	Africa/Cairo
+Sohag	Egypt	26.55	31.70	600	Africa/Cairo
+Barnaul	Russia	53.35	83.75	599	Asia/Omsk
+Zahedan	Iran	29.50	60.83	598	Asia/Tehran
+Jalalabad	Afghanistan	34.44	70.44	597	Asia/Kabul
+Chiclayo	Peru	-6.76	-79.84	596	America/Lima
+Hermosillo	Mexico	29.10	-110.95	595	America/Hermosillo
+Port Louis	Mauritius	-20.17	57.50	595	Indian/Mauritius
+Chandrapur	India	19.97	79.30	595	Asia/Kolkata
+Al Hillah	Iraq	32.47	44.42	594	Asia/Baghdad
+Rasht	Iran	37.30	49.63	594	Asia/Tehran
+Nagano	Japan	36.65	138.17	594	Asia/Tokyo
+Vinh	Vietnam	18.70	105.68	593	Asia/Ho_Chi_Minh
+Abeokuta	Nigeria	7.16	3.35	593	Africa/Lagos
+Kayseri	Turkey	38.73	35.49	592	Europe/Istanbul
+Samarinda	Indonesia	-0.50	117.15	592	Asia/Makassar
+Gary	United States of America	41.58	-87.33	591	America/Chicago
+Ajmer	India	26.45	74.64	589	Asia/Kolkata
+Sarasota	United States of America	27.34	-82.53	589	America/New_York
+Dortmund	Germany	51.53	7.45	588	Europe/Berlin
+Aurora	United States of America	39.70	-104.81	587	America/Denver
+Vladivostok	Russia	43.13	131.91	587	Asia/Vladivostok
+Irkutsk	Russia	52.28	104.28	586	Asia/Irkutsk
+Covington	United States of America	39.08	-84.51	585	America/New_York
+Blantyre	Malawi	-15.79	34.99	584	Africa/Blantyre
+Anqing	China	30.50	117.05	580	Asia/Shanghai
+Cuttack	India	20.47	85.89	580	Asia/Kolkata
+Hami	China	42.83	93.52	580	Asia/Urumqi
+Hachiōji	Japan	35.66	139.33	579	Asia/Tokyo
+Khabarovsk	Russia	48.45	135.12	579	Asia/Vladivostok
+Veracruz	Mexico	19.18	-96.16	578	America/Mexico_City
+Kisangani	Congo (Kinshasa)	0.52	25.22	578	Africa/Lubumbashi
+Joliet	United States of America	41.53	-88.11	578	America/Chicago
+Libreville	Gabon	0.39	9.46	578	Africa/Libreville
+Kerman	Iran	30.30	57.08	577	Asia/Tehran
+Bikaner	India	28.02	73.33	576	Asia/Kolkata
+Quetzaltenango	Guatemala	14.83	-91.52	575	America/Guatemala
+Kuching	Malaysia	1.53	110.33	570	Asia/Kuching
+Niigata	Japan	37.92	139.04	569	Asia/Tokyo
+Pereira	Colombia	4.81	-75.68	568	America/Bogota
+Macau	Macau S.A.R	22.19	113.54	568	America/Fortaleza
+Bouaké	Ivory Coast	7.69	-5.03	567	Africa/Abidjan
+Binjai	Indonesia	3.62	98.50	564	Asia/Jakarta
+Manama	Bahrain	26.24	50.58	563	Asia/Bahrain
+Uberlândia	Brazil	-18.90	-48.28	563	America/Sao_Paulo
+Sorocaba	Brazil	-23.49	-47.47	563	America/Sao_Paulo
+Tongling	China	30.95	117.78	562	Asia/Shanghai
+Weihai	China	37.50	122.10	560	Asia/Shanghai
+Mar del Plata	Argentina	-38.00	-57.58	555	America/Argentina/Buenos_Aires
+Santiago de Cuba	Cuba	20.03	-75.82	555	America/Havana
+Siping	China	43.17	124.33	555	Asia/Harbin
+Kagoshima	Japan	31.59	130.56	555	Asia/Tokyo
+Surakarta	Indonesia	-7.56	110.83	555	Asia/Jakarta
+Makhachkala	Russia	42.98	47.50	554	Europe/Moscow
+Bhavnagar	India	21.78	72.13	554	Asia/Kolkata
+Uyo	Nigeria	5.04	7.92	554	Africa/Lagos
+Bristol	United Kingdom	51.45	-2.58	553	Europe/London
+Bahawalpur	Pakistan	29.39	71.67	552	Asia/Karachi
+Kenitra	Morocco	34.27	-6.58	551	Africa/Casablanca
+Ribeirão Preto	Brazil	-21.17	-47.83	551	America/Sao_Paulo
+Kanazawa	Japan	36.56	136.64	551	Asia/Tokyo
+Orenburg	Russia	51.78	55.11	550	Asia/Yekaterinburg
+Málaga	Spain	36.72	-4.42	550	Europe/Madrid
+Tabuk	Saudi Arabia	28.38	36.55	547	Asia/Riyadh
+Puerto la Cruz	Venezuela	10.17	-64.68	546	America/Caracas
+Jiujiang	China	29.73	115.98	545	Asia/Shanghai
+Hisar	India	29.17	75.73	544	Asia/Kolkata
+Matola	Mozambique	-25.97	32.46	543	Africa/Maputo
+Bilaspur	India	22.09	82.16	543	Asia/Kolkata
+Sargodha	Pakistan	32.09	72.67	542	Asia/Karachi
+Leipzig	Germany	51.34	12.41	542	Europe/Berlin
+Vilnius	Lithuania	54.68	25.32	542	Europe/Vilnius
+Tirunelveli	India	8.73	77.69	542	Asia/Kolkata
+Cancún	Mexico	21.17	-86.83	542	America/Cancun
+Newcastle	Australia	-32.93	151.77	540	Australia/Sydney
+Yangzhou	China	32.40	119.43	539	Asia/Shanghai
+Novokuznetsk	Russia	53.75	87.11	539	Asia/Krasnoyarsk
+Latakia	Syria	35.54	35.78	539	Asia/Damascus
+Matamoros	Mexico	25.88	-97.50	538	America/Monterrey
+Göteborg	Sweden	57.71	11.98	537	Europe/Stockholm
+Ōtsu	Japan	35.01	135.87	536	Asia/Tokyo
+Grand Rapids	United States of America	42.96	-85.67	535	America/Detroit
+Tomsk	Russia	56.49	84.98	535	Asia/Krasnoyarsk
+Linxia	China	35.60	103.20	534	Asia/Chongqing
+Rouen	France	49.43	1.08	532	Europe/Paris
+Jiangmen	China	22.58	113.08	532	Asia/Chongqing
+Oaxaca	Mexico	17.08	-96.67	530	America/Mexico_City
+Beira	Mozambique	-19.82	34.87	530	Africa/Maputo
+Guntur	India	16.33	80.45	530	Asia/Kolkata
+Ṭarābulus	Lebanon	34.44	35.83	530	Africa/Tripoli
+Harrisburg	United States of America	40.27	-76.88	528	America/New_York
+Hamadan	Iran	34.80	48.52	528	Asia/Tehran
+Cangzhou	China	38.32	116.87	527	Asia/Shanghai
+Kota Kinabalu	Malaysia	5.98	116.11	527	Asia/Kuching
+Gold Coast	Australia	-28.08	153.45	527	Australia/Brisbane
+Vancouver	United States of America	45.63	-122.64	525	America/Los_Angeles
+Jian	China	27.13	115.00	520	Asia/Shanghai
+Londrina	Brazil	-23.30	-51.18	520	America/Sao_Paulo
+Ryazan	Russia	54.62	39.72	520	Europe/Moscow
+Jingzhou	China	30.32	112.23	520	Asia/Chongqing
+Bello	Colombia	6.33	-75.57	519	America/Bogota
+Tyumen	Russia	57.14	65.53	519	Asia/Yekaterinburg
+Lipetsk	Russia	52.62	39.64	515	Europe/Moscow
+Siliguri	India	26.72	88.46	515	Asia/Kolkata
+Eskişehir	Turkey	39.79	30.53	514	Europe/Istanbul
+Banda Aceh	Indonesia	5.55	95.32	513	Asia/Jakarta
+Ujjain	India	23.19	75.79	513	Asia/Kolkata
+Salta	Argentina	-24.78	-65.42	512	America/Argentina/Salta
+Penza	Russia	53.18	45.00	512	Europe/Moscow
+Mykolayiv	Ukraine	46.97	31.98	510	Europe/Zaporozhye
+Karbala	Iraq	32.61	44.02	510	Asia/Baghdad
+Suez	Egypt	30.00	32.55	508	Africa/Cairo
+Gliwice	Poland	50.33	18.67	507	Europe/Warsaw
+Bukittinggi	Indonesia	-0.30	100.36	506	Asia/Jakarta
+Kashgar	China	39.48	75.97	506	Asia/Kashgar
+Liaoyuan	China	42.90	125.13	506	Asia/Harbin
+Gaza City	Palestine	31.53	34.45	505	Asia/Gaza
+Kota Baharu	Malaysia	6.12	102.23	505	Asia/Kuala_Lumpur
+Jundiaí	Brazil	-23.20	-46.88	505	America/Sao_Paulo
+Edinburgh	United Kingdom	55.95	-3.22	504	Europe/London
+Tlaxcala	Mexico	19.32	-98.23	503	America/Mexico_City
+Arak	Iran	34.08	49.70	503	Asia/Tehran
+Viña del Mar	Chile	-33.02	-71.56	503	America/Santiago
+Annaba	Algeria	36.92	7.76	503	Africa/Algiers
+Akola	India	20.71	77.01	503	Asia/Kolkata
+Brighton	United Kingdom	50.83	-0.17	503	Europe/London
+Astrakhan	Russia	46.35	48.05	502	Europe/Volgograd
+Bradford	United Kingdom	53.79	-1.75	501	Europe/London
+Bari	Italy	41.11	16.87	500	Europe/Rome
+Awka	Nigeria	6.21	7.07	500	Africa/Lagos
+Damanhûr	Egypt	31.05	30.47	500	Africa/Cairo
+El Minya	Egypt	28.09	30.75	500	Africa/Cairo
+Glendale	United States of America	33.54	-112.17	500	America/Phoenix
+Keelung	Taiwan	25.13	121.73	500	Asia/Taipei
+Pasuruan	Indonesia	-7.63	112.90	500	Asia/Jakarta
+San Lorenzo	Paraguay	-25.34	-57.52	500	America/Asuncion
+Thái Nguyên	Vietnam	21.60	105.83	500	Asia/Ho_Chi_Minh
+Tsu	Japan	34.72	136.52	500	Asia/Tokyo
+Mataram	Indonesia	-8.58	116.14	499	Asia/Makassar
+Macapá	Brazil	0.03	-51.05	499	America/Belem
+Reynosa	Mexico	26.08	-98.30	498	America/Monterrey
+Shahrisabz	Uzbekistan	39.06	66.83	498	Asia/Samarkand
+Allentown	United States of America	40.60	-75.50	496	America/New_York
+Berkeley	United States of America	37.87	-122.27	496	America/Los_Angeles
+Douma	Syria	33.58	36.40	496	Asia/Damascus
+Songyuan	China	45.18	124.82	495	Asia/Harbin
+Skopje	North Macedonia	42.00	21.43	494	Europe/Skopje
+Mwanza	Tanzania	-2.52	32.93	493	Africa/Dar_es_Salaam
+Colorado Springs	United States of America	38.86	-104.79	493	America/Denver
+Port Sudan	Sudan	19.62	37.22	489	Africa/Khartoum
+Santa Fe	Argentina	-31.62	-60.69	489	America/Argentina/Cordoba
+Tula	Russia	54.20	37.63	489	Europe/Moscow
+Beni Suef	Egypt	29.08	31.09	489	Africa/Cairo
+Yanji	China	42.88	129.51	488	Asia/Harbin
+Bologna	Italy	44.50	11.34	488	Europe/Rome
+Everett	United States of America	47.96	-122.20	486	America/Los_Angeles
+Saharanpur	India	29.97	77.55	484	Asia/Kolkata
+Kalaburagi	India	17.35	76.82	483	Asia/Kolkata
+Bhatpara	India	22.85	88.41	483	Asia/Kolkata
+Feira de Santana	Brazil	-12.25	-38.97	481	America/Bahia
+Shah Alam	Malaysia	3.07	101.55	481	Asia/Kuala_Lumpur
+Mariupol	Ukraine	47.10	37.56	481	Europe/Zaporozhye
+Tuxtla Gutiérrez	Mexico	16.75	-93.15	481	America/Mexico_City
+Herat	Afghanistan	34.33	62.17	481	Asia/Kabul
+Homyel	Belarus	52.43	31.00	480	Europe/Minsk
+Zhaoqing	China	23.05	112.45	480	Asia/Chongqing
+Americana	Brazil	-22.75	-47.33	479	America/Sao_Paulo
+Dhule	India	20.90	74.77	479	Asia/Kolkata
+Ostrava	Czechia	49.83	18.25	478	Europe/Prague
+Yazd	Iran	31.92	54.37	477	Asia/Tehran
+Hargeisa	Somaliland	9.56	44.07	477	Africa/Mogadishu
+Sialkote	Pakistan	32.52	74.56	477	Asia/Karachi
+Kemerovo	Russia	55.34	86.09	477	Asia/Krasnoyarsk
+Nazret	Ethiopia	8.55	39.27	476	Africa/Addis_Ababa
+Jiaojing	China	28.68	121.45	471	Asia/Shanghai
+Kuqa	China	41.73	82.94	470	Asia/Urumqi
+Chaoyang	China	41.55	120.42	470	Asia/Harbin
+Juiz de Fora	Brazil	-21.77	-43.37	470	America/Sao_Paulo
+Toledo	United States of America	41.64	-83.55	469	America/New_York
+Udaipur	India	24.60	73.73	469	Asia/Kolkata
+İzmit	Turkey	40.78	29.93	466	Europe/Istanbul
+Piraeus	Greece	37.95	23.70	466	Europe/Athens
+Shymkent	Kazakhstan	42.32	69.60	465	Asia/Qyzylorda
+Pristina	Kosovo	42.67	21.17	465	Europe/Belgrade
+Qazvin	Iran	36.27	50.00	464	Asia/Tehran
+Bloemfontein	South Africa	-29.12	26.23	463	Africa/Johannesburg
+Calabar	Nigeria	4.96	8.33	461	Africa/Lagos
+Malatya	Turkey	38.37	38.30	461	Europe/Istanbul
+Panzhihua	China	26.55	101.73	461	Asia/Chongqing
+Hamah	Syria	35.15	36.73	460	Asia/Damascus
+Cranbourne	Australia	-38.10	145.28	460	Australia/Melbourne
+Iquitos	Peru	-3.75	-73.25	458	America/Lima
+Mazar-i-Sharif	Afghanistan	36.70	67.10	458	Asia/Kabul
+Leicester	United Kingdom	52.63	-1.13	457	Europe/London
+Kirov	Russia	58.59	49.67	457	Europe/Volgograd
+Jingdezhen	China	29.27	117.18	457	Asia/Shanghai
+Durango	Mexico	24.03	-104.67	457	America/Monterrey
+Jambi	Indonesia	-1.59	103.61	457	Asia/Jakarta
+Volta Redonda	Brazil	-22.52	-44.09	456	America/Sao_Paulo
+Hengshui	China	37.72	115.70	456	Asia/Shanghai
+Sfax	Tunisia	34.75	10.72	453	Africa/Tunis
+Sunderland	United Kingdom	54.90	-1.38	452	Europe/London
+Xalapa	Mexico	19.53	-96.92	452	America/Mexico_City
+Luhansk	Ukraine	48.57	39.33	452	Europe/Zaporozhye
+Manado	Indonesia	1.48	124.85	451	Asia/Makassar
+Qaraghandy	Kazakhstan	49.88	73.12	451	Asia/Almaty
+An Nasiriyah	Iraq	31.04	46.27	451	Asia/Baghdad
+Oshawa	Canada	43.88	-78.85	450	America/Toronto
+Qitaihe	China	45.77	131.01	450	Asia/Harbin
+Belfast	United Kingdom	54.59	-5.93	450	Europe/London
+Şanlıurfa	Turkey	37.17	38.79	449	Europe/Istanbul
+Chengde	China	40.96	117.93	449	Asia/Harbin
+Xuchang	China	34.02	113.82	449	Asia/Shanghai
+Ōita	Japan	33.24	131.60	448	Asia/Tokyo
+Baguio	Philippines	16.43	120.57	447	Asia/Manila
+San Juan	Argentina	-31.55	-68.52	447	America/Argentina/San_Juan
+Cheboksary	Russia	56.13	47.25	446	Europe/Moscow
+Ado Ekiti	Nigeria	7.63	5.22	446	Africa/Lagos
+Balikpapan	Indonesia	-1.25	116.83	445	Asia/Makassar
+Ballari	India	15.15	76.92	445	Asia/Kolkata
+Bamenda	Cameroon	5.96	10.15	445	Africa/Douala
+Gent	Belgium	51.03	3.70	444	Europe/Brussels
+Tokushima	Japan	34.07	134.55	443	Asia/Tokyo
+Bakersfield	United States of America	35.37	-119.02	443	America/Los_Angeles
+Wuzhou	China	23.48	111.32	442	Asia/Chongqing
+Portsmouth	United Kingdom	50.80	-1.08	442	Europe/London
+Cabimas	Venezuela	10.43	-71.45	441	America/Caracas
+Foz do Iguaçu	Brazil	-25.52	-54.53	440	America/Sao_Paulo
+Wakayama	Japan	34.22	135.17	440	Asia/Tokyo
+Strasbourg	France	48.58	7.75	439	Europe/Paris
+Mawlamyine	Myanmar	16.50	97.67	438	Asia/Rangoon
+San Cristóbal	Venezuela	7.77	-72.25	438	America/Caracas
+Nantes	France	47.21	-1.59	438	Europe/Paris
+Khujand	Tajikistan	40.29	69.62	437	Asia/Dushanbe
+Guangyuan	China	32.43	105.87	437	Asia/Chongqing
+Garoua	Cameroon	9.30	13.39	436	Africa/Douala
+Bukavu	Congo (Kinshasa)	-2.51	28.84	436	Africa/Lubumbashi
+Nagasaki	Japan	32.76	129.89	435	Asia/Tokyo
+Kaliningrad	Russia	54.70	20.50	434	Europe/Kaliningrad
+Laredo	United States of America	27.51	-99.51	434	America/Chicago
+Likasi	Congo (Kinshasa)	-10.97	26.78	434	Africa/Lubumbashi
+Spanish Town	Jamaica	17.98	-76.95	432	America/Jamaica
+San Luis	Argentina	-33.30	-66.35	432	America/Argentina/San_Luis
+Katsina	Nigeria	12.99	7.60	432	Africa/Lagos
+Welkom	South Africa	-27.97	26.73	431	Africa/Johannesburg
+Santa Marta	Colombia	11.25	-74.20	431	America/Bogota
+Villahermosa	Mexico	18.00	-92.90	428	America/Mexico_City
+Bryansk	Russia	53.26	34.43	427	Europe/Moscow
+Bournemouth	United Kingdom	50.73	-1.90	426	Europe/London
+Bengkulu	Indonesia	-3.80	102.27	426	Asia/Jakarta
+Heidelberg	Germany	49.42	8.70	426	Europe/Berlin
+Chaozhou	China	23.68	116.63	424	Asia/Shanghai
+Batangas	Philippines	13.78	121.02	424	Asia/Manila
+Bratislava	Slovakia	48.15	17.12	423	Europe/Bratislava
+Gaya	India	24.80	85.00	423	Asia/Kolkata
+Baton Rouge	United States of America	30.46	-91.14	422	America/Chicago
+Springfield	United States of America	42.12	-72.58	421	America/New_York
+Ibagué	Colombia	4.44	-75.23	421	America/Bogota
+Ivanovo	Russia	57.01	41.01	420	Europe/Moscow
+Erzurum	Turkey	39.92	41.29	420	Europe/Istanbul
+Akure	Nigeria	7.25	5.20	420	Africa/Lagos
+Asyut	Egypt	27.19	31.18	420	Africa/Cairo
+Kolwezi	Congo (Kinshasa)	-10.72	25.47	418	Africa/Lubumbashi
+Sukkur	Pakistan	27.71	68.85	417	Asia/Karachi
+Luohe	China	33.57	114.03	417	Asia/Shanghai
+Campina Grande	Brazil	-7.23	-35.88	417	America/Fortaleza
+Kitchener	Canada	43.45	-80.50	417	America/Toronto
+Middlesbrough	United Kingdom	54.58	-1.23	416	Europe/London
+Meizhou	China	24.30	116.12	414	Asia/Shanghai
+Ardabil	Iran	38.25	48.30	414	Asia/Tehran
+Magnitogorsk	Russia	53.42	58.98	413	Asia/Yekaterinburg
+Gifu	Japan	35.42	136.76	412	Asia/Tokyo
+Huancayo	Peru	-12.08	-75.20	412	America/Lima
+Charleston	United States of America	32.79	-79.99	411	America/New_York
+Nha Trang	Vietnam	12.25	109.17	411	Asia/Ho_Chi_Minh
+Maturín	Venezuela	9.75	-63.17	410	America/Caracas
+Xuanhua	China	40.59	115.02	409	Asia/Harbin
+Kursk	Russia	51.74	36.19	409	Europe/Moscow
+Oujda	Morocco	34.69	-1.91	409	Africa/Casablanca
+Metz	France	49.12	6.18	409	Europe/Paris
+Hotan	China	37.10	79.93	408	Asia/Kashgar
+Al Ayn	United Arab Emirates	24.23	55.74	408	Asia/Dubai
+Jeju	South Korea	33.51	126.52	408	Asia/Seoul
+Oshogbo	Nigeria	7.77	4.56	408	Africa/Lagos
+Ipatinga	Brazil	-19.48	-42.52	407	America/Sao_Paulo
+Szczecin	Poland	53.42	14.53	407	Europe/Warsaw
+Miami Beach	United States of America	25.81	-80.13	407	America/New_York
+Murcia	Spain	37.98	-1.13	406	Europe/Madrid
+Kitwe	Zambia	-12.81	28.22	404	Africa/Lusaka
+Tanta	Egypt	30.79	31.00	404	Africa/Cairo
+Zanzibar	Tanzania	-6.16	39.20	403	Africa/Dar_es_Salaam
+Taubaté	Brazil	-23.02	-45.56	403	America/Sao_Paulo
+Bissau	Guinea Bissau	11.87	-15.60	403	Africa/Bissau
+Mbale	Uganda	1.09	34.17	402	Africa/Kampala
+Wichita	United States of America	37.68	-97.33	401	America/Chicago
+Kassala	Sudan	15.46	36.39	401	Africa/Khartoum
+Tver	Russia	56.86	35.89	400	Europe/Moscow
+Sikar	India	27.61	75.14	400	Asia/Kolkata
+Surgut	Russia	61.26	73.43	400	Asia/Yekaterinburg
+Tumakuru	India	13.33	77.10	399	Asia/Kolkata
+Gómez Palacio	Mexico	25.57	-103.50	399	America/Monterrey
+Buraydah	Saudi Arabia	26.37	43.96	398	Asia/Riyadh
+Khmelnytskyy	Ukraine	49.42	27.00	398	Europe/Kiev
+Columbia	United States of America	38.95	-92.33	398	America/Chicago
+Eindhoven	Netherlands	51.43	5.50	398	Europe/Amsterdam
+Chiang Mai	Thailand	18.80	98.98	397	Asia/Bangkok
+Piura	Peru	-5.21	-80.63	396	America/Lima
+Horlivka	Ukraine	48.30	38.05	396	Europe/Zaporozhye
+Ndola	Zambia	-13.00	28.65	396	Africa/Lusaka
+Yuxi	China	24.38	102.57	396	Asia/Chongqing
+Kisumu	Kenya	-0.09	34.75	395	Africa/Nairobi
+Metairie	United States of America	29.98	-90.15	394	America/Chicago
+Kollam	India	8.90	76.57	394	Asia/Kolkata
+Tallinn	Estonia	59.43	24.73	394	Europe/Tallinn
+Wellington	New Zealand	-41.29	174.78	393	Pacific/Auckland
+Al-Ubayyid	Sudan	13.18	30.22	393	Africa/Khartoum
+Nyala	Sudan	12.06	24.89	392	Africa/Khartoum
+Sandakan	Malaysia	5.84	118.11	392	Asia/Kuching
+Ahmednagar	India	19.08	74.75	391	Asia/Kolkata
+Osh	Kyrgyzstan	40.54	72.79	391	Asia/Bishkek
+Stoke	United Kingdom	53.00	-2.18	390	Europe/London
+Palm Springs	United States of America	33.78	-116.53	390	America/Los_Angeles
+Bhilwara	India	25.35	74.64	389	Asia/Kolkata
+Elgin	United States of America	42.04	-88.29	389	America/Chicago
+Comilla	Bangladesh	23.47	91.17	389	Asia/Dhaka
+Samut Prakan	Thailand	13.61	100.61	388	Asia/Bangkok
+Greensboro	United States of America	36.07	-79.80	388	America/New_York
+Grenoble	France	45.18	5.72	388	Europe/Paris
+Nampula	Mozambique	-15.14	39.29	388	Africa/Maputo
+Nizamabad	India	18.67	78.10	388	Asia/Kolkata
+Granada‎	Spain	37.16	-3.59	388	Europe/Madrid
+Brno	Czechia	49.20	16.61	388	Europe/Prague
+Coventry	United Kingdom	52.40	-1.50	388	Europe/London
+Alajuela	Costa Rica	10.02	-84.23	387	America/Costa_Rica
+Iloilo	Philippines	10.71	122.55	387	Asia/Manila
+Campos	Brazil	-21.75	-41.32	387	America/Sao_Paulo
+Resistencia	Argentina	-27.46	-58.99	387	America/Argentina/Cordoba
+Baicheng	China	45.62	122.82	386	Asia/Harbin
+Qarshi	Uzbekistan	38.87	65.80	386	Asia/Samarkand
+Misrata	Libya	32.38	15.10	386	Africa/Tripoli
+Béjaïa	Algeria	36.76	5.07	384	Africa/Algiers
+Celaya	Mexico	20.53	-100.80	383	America/Mexico_City
+Pasto	Colombia	1.21	-77.28	382	America/Bogota
+Caxias do Sul	Brazil	-29.18	-51.17	381	America/Sao_Paulo
+Nizhny Tagil	Russia	57.92	59.97	381	Asia/Yekaterinburg
+Des Moines	United States of America	41.58	-93.62	380	America/Chicago
+Xichang	China	27.88	102.30	379	Asia/Chongqing
+Dezhou	China	37.45	116.30	379	Asia/Shanghai
+Sevastopol	Russia	44.60	33.52	379	Europe/Simferopol
+Vigo	Spain	42.22	-8.73	378	Europe/Madrid
+Las Palmas	Spain	28.10	-15.43	378	Atlantic/Canary
+Parbhani	India	19.27	76.76	378	Asia/Kolkata
+Karlsruhe	Germany	49.00	8.40	377	Europe/Berlin
+Ogden	United States of America	41.23	-111.97	377	America/Denver
+Zhoukou	China	33.63	114.63	377	Asia/Shanghai
+Makiyivka	Ukraine	48.03	37.97	376	Europe/Zaporozhye
+Putian	China	25.43	119.02	376	Asia/Shanghai
+Kahramanmaraş	Turkey	37.61	36.95	376	Europe/Istanbul
+Manizales	Colombia	5.06	-75.52	375	America/Bogota
+Palma	Spain	39.57	2.65	375	Europe/Madrid
+Manukau	New Zealand	-37.00	174.88	375	Pacific/Auckland
+Shillong	India	25.57	91.88	375	Asia/Kolkata
+Khorramabad	Iran	33.48	48.35	375	Asia/Tehran
+Villavicencio	Colombia	4.15	-73.63	374	America/Bogota
+São José do Rio Preto	Brazil	-20.80	-49.39	374	America/Sao_Paulo
+Kaunas	Lithuania	54.95	23.88	374	Europe/Vilnius
+Latur	India	18.40	76.57	374	Asia/Kolkata
+Seremban	Malaysia	2.71	101.94	372	Asia/Kuala_Lumpur
+Denizli	Turkey	37.77	29.08	372	Europe/Istanbul
+Van	Turkey	38.50	43.40	371	Europe/Istanbul
+La Coruña	Spain	43.33	-8.42	370	Europe/Madrid
+Abadan	Iran	30.33	48.28	370	Asia/Tehran
+Quzhou	China	28.97	118.87	370	Asia/Shanghai
+Rajapalaiyam	India	9.42	77.58	369	Asia/Kolkata
+Reading	United Kingdom	51.47	-0.98	369	Europe/London
+Najran	Saudi Arabia	17.51	44.13	369	Asia/Riyadh
+Mahilyow	Belarus	53.90	30.32	369	Europe/Minsk
+Al-Qatif	Saudi Arabia	26.52	50.01	368	Asia/Riyadh
+Valletta	Malta	35.90	14.51	368	Europe/Malta
+Mazatlán	Mexico	23.22	-106.42	368	America/Mazatlan
+Hampton	United States of America	37.03	-76.35	366	America/New_York
+Trenton	United States of America	40.22	-74.74	366	America/New_York
+Bydgoszcz	Poland	53.12	18.01	366	Europe/Warsaw
+Kuantan	Malaysia	3.83	103.32	366	Asia/Kuala_Lumpur
+Gorontalo	Indonesia	0.55	123.07	365	Asia/Makassar
+Nakuru	Kenya	-0.28	36.07	364	Africa/Nairobi
+Vladikavkaz	Russia	43.05	44.67	364	Europe/Moscow
+Larkana	Pakistan	27.56	68.21	364	Asia/Karachi
+McAllen	United States of America	26.20	-98.23	364	America/Chicago
+Christchurch	New Zealand	-43.54	172.63	363	Pacific/Auckland
+Stavropol	Russia	45.05	41.98	363	Europe/Moscow
+Sanya	China	18.26	109.50	362	Asia/Chongqing
+Bhagalpur	India	25.23	86.98	361	Asia/Kolkata
+Maseru	Lesotho	-29.32	27.48	361	Africa/Maseru
+Sheikhu Pura	Pakistan	31.72	73.99	361	Asia/Karachi
+Cusco	Peru	-13.53	-71.97	361	America/Lima
+Tamale	Ghana	9.40	-0.84	360	Africa/Accra
+St. Charles	United States of America	38.78	-90.51	360	America/Chicago
+Ulan-Ude	Russia	51.82	107.62	360	Asia/Irkutsk
+Bobo Dioulasso	Burkina Faso	11.18	-4.29	360	Africa/Ouagadougou
+Lublin	Poland	51.25	22.57	360	Europe/Warsaw
+Halifax	Canada	44.65	-63.60	359	America/Halifax
+Augsburg	Germany	48.35	10.90	358	Europe/Berlin
+Sungai Petani	Malaysia	5.65	100.48	358	Asia/Kuala_Lumpur
+Ad Diwaniyah	Iraq	31.99	44.92	358	Asia/Baghdad
+Taraz	Kazakhstan	42.90	71.36	358	Asia/Almaty
+Simferopol	Russia	44.95	34.10	358	Europe/Simferopol
+Toulon	France	43.13	5.92	357	Europe/Paris
+Zanjan	Iran	36.67	48.50	357	Asia/Tehran
+San Sebastián	Spain	43.32	-1.98	357	Europe/Madrid
+Iwaki	Japan	37.06	140.89	357	Asia/Tokyo
+Encarnación	Paraguay	-27.35	-55.87	357	America/Asuncion
+Posadas	Argentina	-27.36	-55.89	357	America/Argentina/Cordoba
+Provo	United States of America	40.25	-111.64	356	America/Denver
+Cà Mau	Vietnam	9.18	105.15	356	Asia/Ho_Chi_Minh
+Asahikawa	Japan	43.76	142.38	356	Asia/Tokyo
+Mirpur Khas	Pakistan	25.53	69.01	356	Asia/Karachi
+Archangel	Russia	64.57	40.55	356	Europe/Moscow
+Wafangdian	China	39.63	122.00	355	Asia/Harbin
+Ambon	Indonesia	-3.72	128.20	355	Asia/Jayapura
+Orizaba	Mexico	18.85	-97.13	355	America/Mexico_City
+Santiago del Estero	Argentina	-27.78	-64.27	354	America/Argentina/Cordoba
+Mito	Japan	36.37	140.48	353	Asia/Tokyo
+Safi	Morocco	32.32	-9.24	353	Africa/Casablanca
+Eldoret	Kenya	0.52	35.27	353	Africa/Nairobi
+Neiva	Colombia	2.93	-75.33	352	America/Bogota
+Vinnytsya	Ukraine	49.23	28.48	352	Europe/Kiev
+Greenville	United States of America	34.85	-82.39	350	America/New_York
+Hualien	Taiwan	23.98	121.60	350	Asia/Taipei
+Kuala Terengganu	Malaysia	5.33	103.12	350	Asia/Kuala_Lumpur
+Evanston	United States of America	42.05	-87.70	350	America/Chicago
+Long Xuyen	Vietnam	10.38	105.42	350	Asia/Ho_Chi_Minh
+Qoqon	Uzbekistan	40.54	70.94	350	Asia/Tashkent
+Việt Trì	Vietnam	21.33	105.43	350	Asia/Ho_Chi_Minh
+Haarlem	Netherlands	52.38	4.63	349	Europe/Amsterdam
+Buon Me Thuot	Vietnam	12.67	108.05	349	Asia/Ho_Chi_Minh
+Chimbote	Peru	-9.07	-78.57	349	America/Lima
+Muzaffarnagar	India	29.49	77.70	349	Asia/Kolkata
+Nuevo Laredo	Mexico	27.50	-99.55	349	America/Monterrey
+Sanandaj	Iran	35.30	47.02	349	Asia/Tehran
+Linz	Austria	48.32	14.29	349	Europe/Vienna
+Mbombela	South Africa	-25.47	30.98	348	Africa/Johannesburg
+Spokane	United States of America	47.67	-117.42	347	America/Los_Angeles
+Camagüey	Cuba	21.38	-77.92	347	America/Havana
+Verona	Italy	45.44	10.99	347	Europe/Rome
+London	Canada	42.97	-81.25	346	America/Toronto
+Nur-Sultan	Kazakhstan	51.18	71.43	345	Asia/Qyzylorda
+Mérida	Venezuela	8.57	-71.18	345	America/Caracas
+Charleroi	Belgium	50.42	4.45	345	Europe/Brussels
+Belgorod	Russia	50.63	36.60	345	Europe/Moscow
+Kosti	Sudan	13.17	32.66	345	Africa/Khartoum
+Al Amarah	Iraq	31.84	47.15	345	Asia/Baghdad
+Maebashi	Japan	36.39	139.07	344	Asia/Tokyo
+Kurgan	Russia	55.46	65.34	343	Asia/Yekaterinburg
+Kohat	Pakistan	33.60	71.43	343	Asia/Karachi
+Vitsyebsk	Belarus	55.19	30.19	342	Europe/Minsk
+Piracicaba	Brazil	-22.73	-47.64	342	America/Sao_Paulo
+Yeosu	South Korea	34.74	127.75	341	Asia/Seoul
+Jhang	Pakistan	31.28	72.32	341	Asia/Karachi
+Pematangsiantar	Indonesia	2.96	99.06	341	Asia/Jakarta
+Arusha	Tanzania	-3.36	36.67	341	Africa/Dar_es_Salaam
+Corrientes	Argentina	-27.49	-58.81	340	America/Argentina/Cordoba
+Kōriyama	Japan	37.41	140.38	340	Asia/Tokyo
+Plovdiv	Bulgaria	42.15	24.75	340	Europe/Sofia
+Chitungwiza	Zimbabwe	-18.00	31.10	340	Africa/Harare
+Tieling	China	42.30	123.82	340	Asia/Harbin
+Irapuato	Mexico	20.68	-101.35	339	America/Mexico_City
+Kaluga	Russia	54.52	36.27	338	Europe/Moscow
+Kaesong	North Korea	37.96	126.56	338	Asia/Pyongyang
+Boise	United States of America	43.61	-116.23	338	America/Boise
+Ciudad Bolívar	Venezuela	8.10	-63.60	338	America/Caracas
+Kawagoe	Japan	35.92	139.49	337	Asia/Tokyo
+Lalitpur	Nepal	27.67	85.33	337	Asia/Kathmandu
+Phan Thiet	Vietnam	10.93	108.10	336	Asia/Ho_Chi_Minh
+Alor Setar	Malaysia	6.11	100.37	336	Asia/Kuala_Lumpur
+Santa Cruz de Tenerife	Spain	28.47	-16.25	336	Atlantic/Canary
+Gijón	Spain	43.53	-5.67	335	Europe/Madrid
+Kōchi	Japan	33.56	133.54	335	Asia/Tokyo
+Salem	United States of America	42.52	-70.88	335	America/New_York
+Bauru	Brazil	-22.33	-49.08	335	America/Sao_Paulo
+Nakhon Ratchasima	Thailand	15.00	102.10	334	Asia/Bangkok
+Orel	Russia	52.97	36.07	334	Europe/Moscow
+Takamatsu	Japan	34.34	134.04	334	Asia/Tokyo
+Sanford	United States of America	28.79	-81.28	333	America/New_York
+Muzaffarpur	India	26.12	85.38	333	Asia/Kolkata
+Beni	Congo (Kinshasa)	0.49	29.45	332	Africa/Lubumbashi
+Toyama	Japan	36.70	137.23	332	Asia/Tokyo
+Hangu	China	39.23	117.78	332	Asia/Shanghai
+Medani	Sudan	14.40	33.52	332	Africa/Khartoum
+Montes Claros	Brazil	-16.72	-43.86	332	America/Sao_Paulo
+Bielefeld	Germany	52.03	8.53	331	Europe/Berlin
+Bujumbura	Burundi	-3.38	29.36	331	Africa/Bujumbura
+Mathura	India	27.50	77.67	330	Asia/Kolkata
+Mymensingh	Bangladesh	24.75	90.38	330	Asia/Dhaka
+Patiala	India	30.32	76.38	329	Asia/Kolkata
+Wonsan	North Korea	39.16	127.43	329	Asia/Pyongyang
+Pavlodar	Kazakhstan	52.30	76.95	329	Asia/Almaty
+Reno	United States of America	39.53	-119.82	328	America/Los_Angeles
+Maringá	Brazil	-23.41	-51.93	328	America/Sao_Paulo
+Sagar	India	23.85	78.75	328	Asia/Kolkata
+Canberra	Australia	-35.28	149.13	327	Australia/Sydney
+Sochi	Russia	43.59	39.73	327	Europe/Moscow
+Madison	United States of America	43.07	-89.40	327	America/Chicago
+Montpellier	France	43.61	3.87	327	Europe/Paris
+Itajaí	Brazil	-26.90	-48.68	327	America/Sao_Paulo
+Sousse	Tunisia	35.83	10.63	327	Africa/Tunis
+Brahmapur	India	19.32	84.80	324	Asia/Kolkata
+Birjand	Iran	32.88	59.22	324	Asia/Tehran
+Yoshkar Ola	Russia	56.64	47.87	324	Europe/Moscow
+Miyazaki	Japan	31.92	131.42	324	Asia/Tokyo
+Modesto	United States of America	37.66	-120.99	323	America/Los_Angeles
+Volzhskiy	Russia	48.79	44.77	323	Europe/Volgograd
+Chenzhou	China	25.80	113.03	322	Asia/Chongqing
+Valladolid	Spain	41.65	-4.75	322	Europe/Madrid
+Al Kut	Iraq	32.49	45.83	321	Asia/Baghdad
+Córdoba	Spain	37.88	-4.77	321	Europe/Madrid
+Smolensk	Russia	54.78	32.05	320	Europe/Moscow
+Pelotas	Brazil	-31.75	-52.33	320	America/Sao_Paulo
+Podolsk	Russia	55.38	37.53	320	Europe/Moscow
+Kherson	Ukraine	46.63	32.60	320	Europe/Simferopol
+Shahjahanpur	India	27.88	79.91	320	Asia/Kolkata
+Itu	Brazil	-23.26	-47.30	320	America/Sao_Paulo
+Akita	Japan	39.71	140.09	320	Asia/Tokyo
+Maroua	Cameroon	10.60	14.32	319	Africa/Douala
+Anápolis	Brazil	-16.32	-48.96	319	America/Sao_Paulo
+Pachuca	Mexico	20.11	-98.74	319	America/Mexico_City
+Bukhara	Uzbekistan	39.78	64.43	319	Asia/Samarkand
+Murmansk	Russia	68.97	33.10	319	Europe/Moscow
+Windsor	Canada	42.32	-83.04	319	America/Toronto
+Holguín	Cuba	20.89	-76.26	319	America/Havana
+Oskemen	Kazakhstan	49.99	82.61	319	Asia/Almaty
+Tepic	Mexico	21.51	-104.88	318	America/Mazatlan
+Vladimir	Russia	56.13	40.41	318	Europe/Moscow
+Hat Yai	Thailand	7.00	100.47	317	Asia/Bangkok
+Poltava	Ukraine	49.57	34.57	317	Europe/Zaporozhye
+New Delhi	India	28.60	77.20	317	Asia/Kolkata
+Cumaná	Venezuela	10.45	-64.18	317	America/Caracas
+Hrodna	Belarus	53.68	23.83	317	Europe/Minsk
+Rohtak	India	28.90	76.58	317	Asia/Kolkata
+El Faiyum	Egypt	29.31	30.84	316	Africa/Cairo
+Cluj-Napoca	Romania	46.79	23.60	316	Europe/Bucharest
+Bauchi	Nigeria	10.31	9.84	316	Africa/Lagos
+Alicante	Spain	38.35	-0.48	315	Europe/Madrid
+Maiquetía	Venezuela	10.60	-66.97	315	America/Caracas
+Armenia	Colombia	4.53	-75.68	315	America/Bogota
+Timișoara	Romania	45.76	21.22	315	Europe/Bucharest
+Ljubljana	Slovenia	46.06	14.51	314	Europe/Ljubljana
+Pescara	Italy	42.46	14.22	314	Europe/Rome
+Gdynia	Poland	54.52	18.53	314	Europe/Warsaw
+Ninde	China	26.68	119.53	314	Asia/Shanghai
+Aswan	Egypt	24.09	32.90	313	Africa/Cairo
+Varna	Bulgaria	43.22	27.90	312	Europe/Sofia
+Koblenz	Germany	50.35	7.60	312	Europe/Berlin
+Youngstown	United States of America	41.10	-80.65	311	America/New_York
+Cherepovets	Russia	59.14	37.91	311	Europe/Moscow
+Qurghonteppa	Tajikistan	37.84	68.77	311	Asia/Dushanbe
+Semey	Kazakhstan	50.43	80.28	311	Asia/Almaty
+Galați	Romania	45.46	28.05	311	Europe/Bucharest
+Brașov	Romania	45.65	25.61	311	Europe/Bucharest
+Sambalpur	India	21.47	83.97	310	Asia/Kolkata
+Pucallpa	Peru	-8.37	-74.53	310	America/Lima
+Antofagasta	Chile	-23.65	-70.40	309	America/Santiago
+Durham	United States of America	36.00	-78.92	309	America/New_York
+Sapele	Nigeria	5.89	5.68	309	Africa/Lagos
+Dayr az Zawr	Syria	35.33	40.13	309	Asia/Damascus
+Chita	Russia	52.06	113.47	308	Asia/Yakutsk
+Valledupar	Colombia	10.48	-73.25	308	America/Bogota
+Vitória da Conquista	Brazil	-14.85	-40.84	308	America/Bahia
+Nalchik	Russia	43.50	43.62	307	Europe/Moscow
+Chernihiv	Ukraine	51.50	31.30	307	Europe/Kiev
+Ratlam	India	23.35	75.03	307	Asia/Kolkata
+Ksar El Kebir	Morocco	35.02	-5.91	306	Africa/Casablanca
+Tawau	Malaysia	4.27	117.90	306	Asia/Kuching
+Firozabad	India	27.15	78.39	306	Asia/Kolkata
+Porto Velho	Brazil	-8.75	-63.90	306	America/Porto_Velho
+San Salvador de Jujuy	Argentina	-24.18	-65.30	305	America/Argentina/Jujuy
+Franca	Brazil	-20.53	-47.39	305	America/Sao_Paulo
+Rajahmundry	India	17.03	81.79	304	Asia/Kolkata
+Olongapo	Philippines	14.83	120.28	304	Asia/Manila
+Craiova	Romania	44.33	23.83	304	Europe/Bucharest
+Kom Ombo	Egypt	24.47	32.95	303	Africa/Cairo
+Constanța	Romania	44.20	28.61	303	Europe/Bucharest
+Saransk	Russia	54.17	45.18	303	Europe/Moscow
+Ganca	Azerbaijan	40.68	46.35	303	Asia/Baku
+Hakodate	Japan	41.79	140.74	302	Asia/Tokyo
+Chemnitz	Germany	50.83	12.92	302	Europe/Berlin
+Kingston upon Hull	United Kingdom	53.75	-0.33	302	Europe/London
+Batman	Turkey	37.89	41.14	302	Europe/Istanbul
+Qena	Egypt	26.15	32.72	302	Africa/Cairo
+Barddhaman	India	23.25	87.86	301	Asia/Kolkata
+Jinja	Uganda	0.44	33.20	301	Africa/Kampala
+Gujrat	Pakistan	32.58	74.08	301	Asia/Karachi
+Tambov	Russia	52.73	41.43	301	Europe/Moscow
+Brest	Belarus	52.10	23.70	300	Europe/Minsk
+Mardan	Pakistan	34.20	72.04	300	Asia/Karachi
+Bidar	India	17.92	77.52	300	Asia/Kolkata
+Porto-Novo	Benin	6.48	2.62	300	Africa/Porto-Novo
+Qyzylorda	Kazakhstan	44.80	65.46	300	Asia/Aqtobe
+Rạch Giá	Vietnam	10.02	105.09	300	Asia/Ho_Chi_Minh
+Sóc Trăng	Vietnam	9.60	105.98	300	Asia/Ho_Chi_Minh
+Curepipe	Mauritius	-20.32	57.52	299	Indian/Mauritius
+Fort Wayne	United States of America	41.08	-85.13	299	America/Indiana/Indianapolis
+Kanggye	North Korea	40.97	126.60	299	Asia/Pyongyang
+Baqubah	Iraq	33.75	44.66	299	Asia/Baghdad
+Dumyat	Egypt	31.42	31.82	299	Africa/Cairo
+Jember	Indonesia	-8.17	113.69	298	Asia/Jakarta
+Al Mubarraz	Saudi Arabia	25.43	49.57	298	Asia/Riyadh
+Aomori	Japan	40.83	140.71	298	Asia/Tokyo
+Chernivtsi	Ukraine	48.31	25.92	298	Europe/Uzhgorod
+İskenderun	Turkey	36.58	36.17	297	Europe/Istanbul
+Cherkasy	Ukraine	49.43	32.07	297	Europe/Kiev
+Riverside	United States of America	33.94	-117.40	297	America/Los_Angeles
+Bandar Seri Begawan	Brunei	4.88	114.93	296	Asia/Brunei
+Rampur	India	28.82	79.02	296	Asia/Kolkata
+Flint	United States of America	43.01	-83.69	295	America/Detroit
+Morioka	Japan	39.72	141.13	295	Asia/Tokyo
+Ar Ramadi	Iraq	33.42	43.30	295	Asia/Baghdad
+Port-of-Spain	Trinidad and Tobago	10.65	-61.52	294	America/Port_of_Spain
+Vologda	Russia	59.21	39.92	294	Europe/Moscow
+Sumy	Ukraine	50.92	34.78	294	Europe/Kiev
+Swansea	United Kingdom	51.63	-3.95	294	Europe/London
+Fukushima	Japan	37.74	140.47	294	Asia/Tokyo
+Blumenau	Brazil	-26.92	-49.09	293	America/Sao_Paulo
+Thiès	Senegal	14.81	-16.93	293	Africa/Dakar
+Kakinada	India	16.97	82.24	292	Asia/Kolkata
+Panipat	India	29.40	76.97	292	Asia/Kolkata
+Makurdi	Nigeria	7.73	8.53	292	Africa/Lagos
+Ponta Grossa	Brazil	-25.09	-50.16	292	America/Sao_Paulo
+Minna	Nigeria	9.62	6.55	291	Africa/Lagos
+Białystok	Poland	53.13	23.18	291	Europe/Warsaw
+Mbeya	Tanzania	-8.89	33.43	291	Africa/Dar_es_Salaam
+Cagliari	Italy	39.22	9.10	291	Europe/Rome
+Mayagüez	Puerto Rico	18.20	-67.14	291	America/Puerto_Rico
+Khammam	India	17.28	80.16	290	Asia/Kolkata
+Bafoussam	Cameroon	5.49	10.41	290	Africa/Douala
+Kasur	Pakistan	31.13	74.46	290	Asia/Karachi
+Hulan Ergi	China	47.21	123.61	289	Asia/Harbin
+Kassel	Germany	51.30	9.50	289	Europe/Berlin
+Limeira	Brazil	-22.57	-47.40	289	America/Sao_Paulo
+Victoria	Canada	48.43	-123.35	289	America/Vancouver
+Huizhou	China	23.08	114.40	289	Asia/Chongqing
+Karimnagar	India	18.46	79.11	288	Asia/Kolkata
+Sinuiju	North Korea	40.09	124.42	288	Asia/Pyongyang
+Talcahuano	Chile	-36.72	-73.12	288	America/Santiago
+Ciudad Obregon	Mexico	27.47	-109.92	288	America/Hermosillo
+Worcester	United States of America	42.27	-71.80	287	America/New_York
+Coatzacoalcos	Mexico	18.12	-94.42	287	America/Mexico_City
+Tirupati	India	13.65	79.42	287	Asia/Kolkata
+Cuenca	Ecuador	-2.90	-79.00	286	America/Guayaquil
+Sakarya	Turkey	40.77	30.40	286	Europe/Istanbul
+Barlett	United States of America	35.22	-89.84	286	America/Chicago
+Butembo	Congo (Kinshasa)	0.13	29.28	286	Africa/Lubumbashi
+Sekondi	Ghana	4.94	-1.70	286	Africa/Accra
+Petrópolis	Brazil	-22.51	-43.20	286	America/Sao_Paulo
+Hosapete	India	15.28	76.38	286	Asia/Kolkata
+Rangpur	Bangladesh	25.75	89.28	285	Asia/Dhaka
+Zagazig	Egypt	30.58	31.52	285	Africa/Cairo
+Mandya	India	12.57	76.92	285	Asia/Kolkata
+Bago	Myanmar	17.32	96.51	284	Asia/Rangoon
+Barinas	Venezuela	8.60	-70.25	284	America/Caracas
+Port Moresby	Papua New Guinea	-9.46	147.19	283	Pacific/Port_Moresby
+Iksan	South Korea	35.94	126.95	283	Asia/Seoul
+Alwar	India	27.55	76.60	283	Asia/Kolkata
+Cadiz	Philippines	10.96	123.31	283	Asia/Manila
+Cádiz	Spain	36.52	-6.29	283	Europe/Madrid
+Aizawl	India	23.71	92.72	283	Asia/Kolkata
+Kupang	Indonesia	-10.18	123.58	282	Asia/Makassar
+Tongchuan	China	35.08	109.03	282	Asia/Chongqing
+Zhytomyr	Ukraine	50.25	28.66	282	Europe/Kiev
+Winston-Salem	United States of America	36.11	-80.26	281	America/New_York
+Bahía Blanca	Argentina	-38.74	-62.27	281	America/Argentina/Buenos_Aires
+Cap-Haïtien	Haiti	19.76	-72.21	281	America/Port-au-Prince
+Ambato	Ecuador	-1.27	-78.62	281	America/Guayaquil
+Gorgan	Iran	36.83	54.48	281	Asia/Tehran
+Batna	Algeria	35.57	6.17	280	Africa/Algiers
+Al Khalil	Palestine	31.54	35.10	280	Asia/Gaza
+Newark	United States of America	40.70	-74.17	280	America/New_York
+Tacna	Peru	-18.00	-70.25	280	America/Lima
+Tacloban	Philippines	11.25	125.00	280	Asia/Manila
+Lansing	United States of America	42.73	-84.55	279	America/Detroit
+Xinzhou	China	38.41	112.72	279	Asia/Shanghai
+Cotabato	Philippines	7.22	124.25	279	Asia/Manila
+Rize	Turkey	41.02	40.52	279	Europe/Istanbul
+Ica	Peru	-14.07	-75.73	279	America/Lima
+Sumqayt	Azerbaijan	40.58	49.63	279	Asia/Baku
+Taganrog	Russia	47.23	38.92	279	Europe/Moscow
+Kaolack	Senegal	14.15	-16.10	277	Africa/Dakar
+Kostroma	Russia	57.77	40.94	277	Europe/Moscow
+Corpus Christi	United States of America	27.74	-97.40	277	America/Chicago
+Owo	Nigeria	7.20	5.59	276	Africa/Lagos
+Sukabumi	Indonesia	-6.91	106.90	276	Asia/Jakarta
+Komsomolsk na Amure	Russia	50.55	137.02	275	Asia/Vladivostok
+Prokopyevsk	Russia	53.90	86.71	275	Asia/Krasnoyarsk
+Bern	Switzerland	46.92	7.47	275	Europe/Zurich
+Montería	Colombia	8.76	-75.89	275	America/Bogota
+Mbandaka	Congo (Kinshasa)	0.04	18.26	274	Africa/Kinshasa
+Ciudad Victoria	Mexico	23.72	-99.13	274	America/Monterrey
+Pamplona	Spain	42.82	-1.65	274	Europe/Madrid
+Jinshi	China	29.63	111.85	274	Asia/Chongqing
+Ubon Ratchathani	Thailand	15.25	104.83	273	Asia/Bangkok
+Crato	Brazil	-7.23	-39.42	273	America/Fortaleza
+Guantánamo	Cuba	20.15	-75.21	272	America/Havana
+Blackpool	United Kingdom	53.83	-3.05	272	Europe/London
+Majene	Indonesia	-3.53	118.97	272	Asia/Makassar
+Yamagata	Japan	38.27	140.32	272	Asia/Tokyo
+Pakalongan	Indonesia	-6.88	109.67	272	Asia/Jakarta
+Sari	Iran	36.55	53.10	271	Asia/Tehran
+Tasikmalaya	Indonesia	-7.33	108.21	271	Asia/Jakarta
+Vijayapura	India	16.84	75.71	271	Asia/Kolkata
+Little Rock	United States of America	34.74	-92.33	270	America/Chicago
+Venice	Italy	45.44	12.33	270	Europe/Rome
+Gombe	Nigeria	10.29	11.17	270	Africa/Lagos
+Münster	Germany	51.97	7.62	270	Europe/Berlin
+Thohoyandou	South Africa	-22.95	30.48	269	Africa/Johannesburg
+Kiel	Germany	54.33	10.13	269	Europe/Berlin
+Malmö	Sweden	55.60	13.02	269	Europe/Stockholm
+Nancy	France	48.68	6.20	268	Europe/Paris
+Mokpo	South Korea	34.81	126.40	268	Asia/Seoul
+Windhoek	Namibia	-22.57	17.08	268	Africa/Windhoek
+Tebingtinggi	Indonesia	3.33	99.13	268	Asia/Jakarta
+Yanbu al Bahr	Saudi Arabia	24.09	38.05	267	Asia/Riyadh
+Tshikapa	Congo (Kinshasa)	-6.41	20.77	267	Africa/Lubumbashi
+Sterlitamak	Russia	53.63	55.96	267	Asia/Yekaterinburg
+Padangsidempuan	Indonesia	1.39	99.27	266	Asia/Jakarta
+Myeik	Myanmar	12.45	98.61	266	Asia/Rangoon
+Ann Arbor	United States of America	42.30	-83.72	265	America/Detroit
+Temuco	Chile	-38.73	-72.58	265	America/Santiago
+Lausanne	Switzerland	46.53	6.65	265	Europe/Zurich
+Saint-Étienne	France	45.43	4.38	265	Europe/Paris
+Melbourne	United States of America	28.08	-80.61	265	America/New_York
+Petrozavodsk	Russia	61.78	34.36	265	Europe/Moscow
+Imphal	India	24.80	93.95	264	Asia/Kolkata
+Umuahia	Nigeria	5.53	7.49	264	Africa/Lagos
+Lexington	United States of America	38.05	-84.50	264	America/New_York
+Uruapan	Mexico	19.42	-102.07	264	America/Mexico_City
+Georgetown	Guyana	6.80	-58.17	264	America/Guyana
+Sivas	Turkey	39.75	37.03	264	Europe/Istanbul
+Tubruq	Libya	32.08	23.96	263	Africa/Tripoli
+Graz	Austria	47.08	15.41	263	Europe/Vienna
+Kindu	Congo (Kinshasa)	-2.96	25.91	262	Africa/Lubumbashi
+Aqtobe	Kazakhstan	50.28	57.17	262	Asia/Aqtobe
+Augusta	United States of America	33.46	-81.98	262	America/New_York
+Naples	United States of America	26.14	-81.79	262	America/New_York
+Paraná	Argentina	-31.73	-60.53	262	America/Argentina/Cordoba
+Az Aubayr	Iraq	30.39	47.71	262	Asia/Baghdad
+Cabo Frio	Brazil	-22.89	-42.04	261	America/Sao_Paulo
+Balıkesir	Turkey	39.65	27.89	261	Europe/Istanbul
+Zhuanghe	China	39.68	122.96	261	Asia/Harbin
+Lakeville	United States of America	44.65	-93.24	261	America/Chicago
+Sincelejo	Colombia	9.29	-75.38	261	America/Bogota
+Petrolina	Brazil	-9.38	-40.51	260	America/Recife
+Acarigua	Venezuela	9.58	-69.20	260	America/Caracas
+Wollongong	Australia	-34.42	150.89	260	Australia/Sydney
+Uberaba	Brazil	-19.78	-47.95	260	America/Sao_Paulo
+Anchorage	United States of America	61.21	-149.89	260	America/Juneau
+Konibodom	Tajikistan	40.29	70.43	259	Asia/Dushanbe
+Kondoz	Afghanistan	36.73	68.87	259	Asia/Kabul
+Tampere	Finland	61.50	23.75	259	Europe/Helsinki
+Canton	United States of America	40.80	-81.38	258	America/New_York
+Nonthaburi	Thailand	13.83	100.48	258	Asia/Bangkok
+Al Mukalla	Yemen	14.54	49.13	258	Asia/Aden
+Rio Branco	Brazil	-9.97	-67.80	257	America/Rio_Branco
+Chattanooga	United States of America	35.07	-85.25	257	America/New_York
+Etawah	India	26.79	79.01	257	Asia/Kolkata
+Mendefera	Eritrea	14.89	38.82	257	Africa/Asmara
+Cascavel	Brazil	-24.96	-53.46	257	America/Sao_Paulo
+Ondo	Nigeria	7.09	4.84	257	Africa/Lagos
+Chimoio	Mozambique	-19.12	33.47	256	Africa/Maputo
+Ensenada	Mexico	31.87	-116.62	256	America/Tijuana
+Dzerzhinsk	Russia	56.25	43.46	256	Europe/Moscow
+Da Lat	Vietnam	11.93	108.42	256	Asia/Ho_Chi_Minh
+Rockford	United States of America	42.27	-89.07	255	America/Chicago
+Damaturu	Nigeria	11.75	11.97	255	Africa/Lagos
+Davenport	United States of America	41.55	-90.59	255	America/Chicago
+Raichur	India	16.21	77.36	255	Asia/Kolkata
+Daloa	Ivory Coast	6.89	-6.45	255	Africa/Abidjan
+Rivne	Ukraine	50.62	26.25	255	Europe/Kiev
+Freiburg	Germany	48.00	7.87	254	Europe/Berlin
+Poza Rica de Hidalgo	Mexico	20.53	-97.44	254	America/Mexico_City
+Cirebon	Indonesia	-6.73	108.57	254	Asia/Jakarta
+Paramaribo	Suriname	5.84	-55.17	254	America/Paramaribo
+Fort-de-France	France	14.61	-61.08	253	America/Martinique
+Pathankot	India	32.27	75.72	253	Asia/Kolkata
+Mobile	United States of America	30.68	-88.05	253	America/Chicago
+Chirala	India	15.86	80.34	253	Asia/Kolkata
+Buenaventura	Colombia	3.87	-77.05	252	America/Bogota
+El Fasher	Sudan	13.63	25.35	252	Africa/Khartoum
+Dire Dawa	Ethiopia	9.59	41.86	252	Africa/Addis_Ababa
+Suihua	China	46.63	126.98	252	Asia/Harbin
+Messina	Italy	38.20	15.55	252	Europe/Rome
+Borujerd	Iran	33.92	48.80	251	Asia/Tehran
+Linhai	China	28.85	121.12	251	Asia/Shanghai
+Khon Kaen	Thailand	16.42	102.83	251	Asia/Bangkok
+Jackson	United States of America	32.30	-90.18	250	America/Chicago
+Morogoro	Tanzania	-6.82	37.66	250	Africa/Dar_es_Salaam
+Governador Valadares	Brazil	-18.87	-41.97	250	America/Sao_Paulo
+Sonipat	India	29.00	77.02	250	Asia/Kolkata
+Santa Clara	Cuba	22.40	-79.97	250	America/Havana
+Iwo	Nigeria	7.63	4.18	250	Africa/Lagos
+Arua	Uganda	3.02	30.90	250	Africa/Kampala
+Caserta	Italy	41.06	14.34	250	Europe/Rome
+Como	Italy	45.81	9.08	250	Europe/Rome
+Coral Springs	United States of America	26.27	-80.27	250	America/New_York
+Jaffna	Sri Lanka	9.68	80.01	250	Asia/Colombo
+Laiyang	China	36.97	120.71	250	Asia/Shanghai
+Luzern	Switzerland	47.05	8.28	250	Europe/Zurich
+Niš	Serbia	43.33	21.90	250	Europe/Belgrade
+Quảng Ngãi	Vietnam	15.15	108.83	250	Asia/Ho_Chi_Minh
+Zumpango	Mexico	19.81	-99.11	250	America/Mexico_City
+Waukesha	United States of America	43.01	-88.23	249	America/Chicago
+Várzea Grande	Brazil	-15.65	-56.14	249	America/Cuiaba
+Kirovohrad	Ukraine	48.50	32.26	249	Europe/Zaporozhye
+Melun	France	48.53	2.67	249	Europe/Paris
+Mutare	Zimbabwe	-18.97	32.65	249	Africa/Harare
+Santa Maria	Brazil	-29.68	-53.80	249	America/Sao_Paulo
+Los Mochis	Mexico	25.79	-109.00	249	America/Mazatlan
+Jalal Abad	Kyrgyzstan	40.94	73.00	248	Asia/Bishkek
+Vung Tau	Vietnam	10.36	107.08	248	Asia/Ho_Chi_Minh
+Fukui	Japan	36.07	136.22	248	Asia/Tokyo
+Shreveport	United States of America	32.50	-93.77	248	America/Chicago
+Singkawang	Indonesia	0.91	108.97	248	Asia/Pontianak
+Miskolc	Hungary	48.10	20.78	247	Europe/Budapest
+Plymouth	United Kingdom	50.39	-4.16	247	Europe/London
+Udon Thani	Thailand	17.40	102.79	247	Asia/Bangkok
+Kattaqorgon	Uzbekistan	39.90	66.26	247	Asia/Samarkand
+Orsk	Russia	51.21	58.63	246	Asia/Yekaterinburg
+San Bernardo	Chile	-33.60	-70.70	246	America/Santiago
+Oruro	Bolivia	-17.98	-67.13	246	America/La_Paz
+Bratsk	Russia	56.16	101.62	246	Asia/Irkutsk
+Lincoln	United States of America	40.82	-96.68	246	America/Chicago
+Matadi	Congo (Kinshasa)	-5.82	13.45	245	Africa/Kinshasa
+Mirzapur	India	25.15	82.57	245	Asia/Kolkata
+Shimonoseki	Japan	33.97	130.95	245	Asia/Tokyo
+Rzeszów	Poland	50.03	22.00	245	Europe/Warsaw
+Juliaca	Peru	-15.50	-70.14	245	America/Lima
+Qinzhou	China	21.95	108.62	245	Asia/Chongqing
+Eugene	United States of America	44.05	-123.10	245	America/Los_Angeles
+Nizhenvartovsk	Russia	60.93	76.58	244	Asia/Yekaterinburg
+Ternopil	Ukraine	49.54	25.58	244	Europe/Uzhgorod
+Braunschweig	Germany	52.25	10.50	244	Europe/Berlin
+Hebi	China	35.95	114.22	244	Asia/Shanghai
+Thu Dau Mot	Vietnam	10.97	106.65	244	Asia/Ho_Chi_Minh
+Gunsan	South Korea	35.98	126.72	244	Asia/Seoul
+Jashore	Bangladesh	23.17	89.20	243	Asia/Dhaka
+Manisa	Turkey	38.63	27.44	243	Europe/Istanbul
+Wonju	South Korea	37.36	127.94	243	Asia/Seoul
+Fayetteville	United States of America	35.05	-78.89	243	America/New_York
+Angarsk	Russia	52.56	103.92	243	Asia/Irkutsk
+Hapur	India	28.74	77.76	242	Asia/Kolkata
+Berbera	Somaliland	10.44	45.02	242	Africa/Mogadishu
+Le Havre	France	49.50	0.10	242	Europe/Paris
+Caruaru	Brazil	-8.28	-35.98	242	America/Recife
+Neuquén	Argentina	-38.95	-68.06	242	America/Argentina/Salta
+Ulan Hot	China	46.08	122.08	241	Asia/Harbin
+Novorossiysk	Russia	44.73	37.77	241	Europe/Moscow
+Tehuacan	Mexico	18.45	-97.38	241	America/Mexico_City
+Ivano-Frankivsk	Ukraine	48.93	24.71	241	Europe/Uzhgorod
+San Pablo	Philippines	14.07	121.32	240	Asia/Manila
+South Bend	United States of America	41.68	-86.25	239	America/Indiana/Indianapolis
+Hachinohe	Japan	40.51	141.54	239	Asia/Tokyo
+Fürth	Germany	49.47	11.00	237	Europe/Berlin
+Seeb	Oman	23.68	58.18	237	Asia/Muscat
+Århus	Denmark	56.16	10.21	237	Europe/Copenhagen
+Sasebo	Japan	33.16	129.72	237	Asia/Tokyo
+Al Jubayl	Saudi Arabia	27.00	49.65	237	Asia/Riyadh
+Taiping	Malaysia	4.86	100.72	237	Asia/Kuala_Lumpur
+Pathein	Myanmar	16.77	94.75	237	Asia/Rangoon
+Tegal	Indonesia	-6.87	109.12	237	Asia/Jakarta
+Zicheng	China	30.30	111.50	237	Asia/Chongqing
+Sylhet	Bangladesh	24.90	91.87	237	Asia/Dhaka
+Oostanay	Kazakhstan	53.22	63.63	236	Asia/Aqtobe
+Košice	Slovakia	48.73	21.25	236	Europe/Bratislava
+Monclova	Mexico	26.90	-101.42	236	America/Monterrey
+Tours	France	47.38	0.70	236	Europe/Paris
+Dera Ghazi Khan	Pakistan	30.06	70.64	236	Asia/Karachi
+Springs	South Africa	-26.27	28.43	236	Africa/Johannesburg
+Luton	United Kingdom	51.88	-0.42	235	Europe/London
+Sahiwal	Pakistan	30.67	73.11	235	Asia/Karachi
+Oviedo	Spain	43.35	-5.83	235	Europe/Madrid
+Yakutsk	Russia	62.03	129.74	235	Asia/Yakutsk
+Lübeck	Germany	53.87	10.67	235	Europe/Berlin
+Jizzax	Uzbekistan	40.10	67.83	235	Asia/Tashkent
+Palmas	Brazil	-10.24	-48.29	235	America/Araguaina
+Boa Vista	Brazil	2.82	-60.67	235	America/Boa_Vista
+Kediri	Indonesia	-7.79	112.00	235	Asia/Jakarta
+Kismaayo	Somalia	-0.36	42.52	234	Africa/Mogadishu
+Ibb	Yemen	13.98	44.17	234	Asia/Aden
+Türkmenabat	Turkmenistan	39.11	63.58	234	Asia/Ashgabat
+Punto Fijo	Venezuela	11.72	-70.21	234	America/Caracas
+Porbandar	India	21.67	69.67	234	Asia/Kolkata
+Zacatecas	Mexico	22.77	-102.58	234	America/Mexico_City
+Santa Ana	El Salvador	13.99	-89.56	234	America/El_Salvador
+Singaraja	Indonesia	-8.12	115.09	234	Asia/Jakarta
+Pensacola	United States of America	30.42	-87.22	234	America/Chicago
+Dili	East Timor	-8.56	125.58	234	Asia/Dili
+Nizhnekamsk	Russia	55.64	51.82	234	Europe/Moscow
+Zabol	Iran	31.02	61.48	233	Asia/Tehran
+Rancagua	Chile	-34.17	-70.74	233	America/Santiago
+Clermont-Ferrand	France	45.78	3.08	233	Europe/Paris
+Kremenchuk	Ukraine	49.08	33.43	232	Europe/Zaporozhye
+Ploiești	Romania	44.95	26.04	232	Europe/Bucharest
+Nakhon Si Thammarat	Thailand	8.40	99.97	232	Asia/Bangkok
+Hetauda	Nepal	27.42	85.03	232	Asia/Kathmandu
+Al Fallujah	Iraq	33.35	43.78	231	Asia/Baghdad
+Santa Rosa	United States of America	38.45	-122.70	231	America/Los_Angeles
+Shishou	China	29.70	112.40	231	Asia/Chongqing
+Ngaoundéré	Cameroon	7.32	13.58	231	Africa/Douala
+Debrecen	Hungary	47.53	21.63	231	Europe/Budapest
+Osnabrück	Germany	52.28	8.05	231	Europe/Berlin
+Hailar	China	49.20	119.70	231	Asia/Harbin
+Syktyvkar	Russia	61.66	50.82	230	Europe/Moscow
+Zhangye	China	38.93	100.45	230	Asia/Chongqing
+Ilhéus	Brazil	-14.78	-39.05	230	America/Bahia
+Santarém	Brazil	-2.43	-54.70	230	America/Santarem
+Zinder	Niger	13.80	8.98	230	Africa/Niamey
+Nukus	Uzbekistan	42.47	59.62	230	Asia/Samarkand
+Magdeburg	Germany	52.13	11.62	229	Europe/Berlin
+Tlimcen	Algeria	34.89	-1.32	229	Africa/Algiers
+Noginsk	Russia	55.87	38.48	229	Europe/Moscow
+Nawabshah	Pakistan	26.25	68.40	229	Asia/Karachi
+Bharatpur	India	27.21	77.51	229	Asia/Kolkata
+Uitenhage	South Africa	-33.76	25.39	228	Africa/Johannesburg
+Beipiao	China	41.81	120.76	228	Asia/Harbin
+Fort Collins	United States of America	40.56	-105.06	228	America/Denver
+Fort Pierce	United States of America	27.45	-80.33	228	America/New_York
+Petropavlovsk	Kazakhstan	54.88	69.22	228	Asia/Qyzylorda
+Miri	Malaysia	4.40	113.98	228	Asia/Kuching
+Nassau	The Bahamas	25.08	-77.35	227	America/Nassau
+Iquique	Chile	-20.25	-70.13	227	America/Santiago
+Hyeson	North Korea	41.39	128.19	227	Asia/Pyongyang
+Puducherry	India	11.93	79.83	227	Asia/Kolkata
+Starsy Oskol	Russia	51.30	37.84	226	Europe/Moscow
+Liaocheng	China	36.43	115.97	226	Asia/Shanghai
+Gusau	Nigeria	12.17	6.66	226	Africa/Lagos
+Tanjungpinang	Indonesia	0.92	104.47	226	Asia/Pontianak
+Chon Buri	Thailand	13.40	101.00	226	Asia/Bangkok
+Chuncheon	South Korea	37.87	127.73	226	Asia/Seoul
+Monywa	Myanmar	22.10	95.15	226	Asia/Rangoon
+Sabzewar	Iran	36.22	57.63	226	Asia/Tehran
+Grozny	Russia	43.32	45.70	226	Europe/Moscow
+Kolpino	Russia	59.73	30.65	225	Europe/Moscow
+Sikasso	Mali	11.32	-5.68	225	Africa/Bamako
+Mubi	Nigeria	10.27	13.27	225	Africa/Lagos
+Kissimmee	United States of America	28.29	-81.41	225	America/New_York
+Novi Sad	Serbia	45.25	19.85	225	Europe/Belgrade
+Juazeiro do Norte	Brazil	-7.21	-39.32	225	America/Fortaleza
+Skikda	Algeria	36.88	6.90	225	Africa/Algiers
+Karnal	India	29.68	76.97	225	Asia/Kolkata
+Bạc Liêu	Vietnam	9.28	105.72	225	Asia/Ho_Chi_Minh
+Matsumoto	Japan	36.24	137.97	224	Asia/Tokyo
+Tanga	Tanzania	-5.07	39.09	224	Africa/Dar_es_Salaam
+Sucre	Bolivia	-19.04	-65.26	224	America/La_Paz
+Nacala	Mozambique	-14.52	40.72	224	Africa/Maputo
+Vitoria	Spain	42.85	-2.67	224	Europe/Madrid
+Nagercoil	India	8.18	77.43	224	Asia/Kolkata
+Nicosia	Cyprus	35.17	33.37	224	Asia/Nicosia
+Haeju	North Korea	38.04	125.71	224	Asia/Pyongyang
+Adıyaman	Turkey	37.77	38.28	223	Europe/Istanbul
+Okara	Pakistan	30.81	73.45	223	Asia/Karachi
+Narayanganj	Bangladesh	23.62	90.50	223	Asia/Dhaka
+Colima	Mexico	19.23	-103.72	223	America/Mexico_City
+Hancheng	China	35.47	110.43	222	Asia/Chongqing
+Arar	Saudi Arabia	30.99	41.02	222	Asia/Riyadh
+Itabuna	Brazil	-14.79	-39.28	221	America/Bahia
+Banja Luka	Bosnia and Herzegovina	44.78	17.18	221	Europe/Sarajevo
+Gueckedou	Guinea	8.55	-10.15	221	Africa/Conakry
+Neyshabur	Iran	36.22	58.82	221	Asia/Tehran
+Amol	Iran	36.47	52.36	221	Asia/Tehran
+Tapachula	Mexico	14.90	-92.27	221	America/Mexico_City
+Formosa	Argentina	-26.17	-58.18	221	America/Argentina/Cordoba
+Shakhty	Russia	47.72	40.27	221	Europe/Moscow
+Blagoveshchensk	Russia	50.27	127.53	221	Asia/Yakutsk
+Tallahassee	United States of America	30.45	-84.28	221	America/New_York
+Saint-Louis	Mauritania	16.02	-16.51	220	Africa/Dakar
+Córdoba	Mexico	18.92	-96.92	220	America/Mexico_City
+Babruysk	Belarus	53.13	29.19	220	Europe/Minsk
+Cabanatuan	Philippines	15.50	120.96	220	Asia/Manila
+Polokwane	South Africa	-23.89	29.45	220	Africa/Johannesburg
+Lhasa	China	29.65	91.10	219	Asia/Chongqing
+Thanjavur	India	10.77	79.15	219	Asia/Kolkata
+Gabès	Tunisia	33.90	10.10	219	Africa/Tunis
+Baghlan	Afghanistan	36.14	68.70	218	Asia/Kabul
+Wuhai	China	39.66	106.81	218	Asia/Chongqing
+Dodoma	Tanzania	-6.18	35.75	218	Africa/Dar_es_Salaam
+Bertoua	Cameroon	4.58	13.68	218	Africa/Douala
+Imperatriz	Brazil	-5.52	-47.49	218	America/Fortaleza
+Potsdam	Germany	52.40	13.07	218	Europe/Berlin
+York	United States of America	39.96	-76.73	218	America/New_York
+San Pedro de Macorís	Dominican Republic	18.45	-69.30	217	America/Santo_Domingo
+Mallawi	Egypt	27.73	30.84	217	Africa/Cairo
+Sibolga	Indonesia	1.75	98.80	217	Asia/Jakarta
+Orléans	France	47.90	1.90	217	Europe/Paris
+Denow	Uzbekistan	38.28	67.89	217	Asia/Samarkand
+Colombo	Sri Lanka	6.93	79.86	217	America/Sao_Paulo
+Daytona Beach	United States of America	29.21	-81.02	216	America/New_York
+Gilgit	Pakistan	35.92	74.30	216	Asia/Karachi
+Rybinsk	Russia	58.05	38.82	216	Europe/Moscow
+Groningen	Netherlands	53.22	6.58	216	Europe/Amsterdam
+Trieste	Italy	45.65	13.80	216	Europe/Rome
+Nablus	Palestine	32.22	35.25	215	Asia/Gaza
+Kielce	Poland	50.89	20.66	215	Europe/Warsaw
+Mulhouse	France	47.75	7.35	215	Europe/Paris
+Biysk	Russia	52.53	85.18	215	Asia/Omsk
+Owerri	Nigeria	5.49	7.03	215	Africa/Lagos
+Zamora	Mexico	19.98	-102.28	214	America/Mexico_City
+Navoi	Uzbekistan	40.11	65.35	214	Asia/Samarkand
+Split	Croatia	43.52	16.47	214	Europe/Zagreb
+Oradea	Romania	47.05	21.92	213	Europe/Bucharest
+Lutsk	Ukraine	50.75	25.33	213	Europe/Uzhgorod
+Portoviejo	Ecuador	-1.06	-80.46	213	America/Guayaquil
+Bergen	Norway	60.39	5.32	213	Europe/Oslo
+Brăila	Romania	45.29	27.97	213	Europe/Bucharest
+Lubbock	United States of America	33.58	-101.88	213	America/Chicago
+Nanping	China	26.63	118.17	213	Asia/Shanghai
+Machala	Ecuador	-3.26	-79.96	213	America/Guayaquil
+Huntsville	United States of America	34.72	-86.61	212	America/Chicago
+Limbe	Cameroon	4.03	9.19	212	Africa/Douala
+Marília	Brazil	-22.21	-49.95	212	America/Sao_Paulo
+Kırıkkale	Turkey	39.85	33.53	211	Europe/Istanbul
+Abha	Saudi Arabia	18.23	42.50	210	Asia/Riyadh
+San-Pedro	Ivory Coast	4.77	-6.64	210	Africa/Abidjan
+Toamasina	Madagascar	-18.18	49.40	210	Indian/Antananarivo
+Pali	India	25.79	73.33	210	Asia/Kolkata
+Oral	Kazakhstan	51.27	51.33	209	Asia/Oral
+Presidente Prudente	Brazil	-22.12	-51.39	209	America/Sao_Paulo
+Sanming	China	26.23	117.58	209	Asia/Shanghai
+Rennes	France	48.10	-1.67	209	Europe/Paris
+Ijebu Ode	Nigeria	6.82	3.92	209	Africa/Lagos
+Tema	Ghana	5.64	0.01	209	Africa/Accra
+Santander	Spain	43.38	-3.80	208	Europe/Madrid
+Sidi bel Abbes	Algeria	35.19	-0.64	208	Africa/Algiers
+Bojnurd	Iran	37.47	57.32	208	Asia/Tehran
+La Romana	Dominican Republic	18.42	-68.97	208	America/Santo_Domingo
+Gaborone	Botswana	-24.65	25.91	208	Africa/Gaborone
+Hajjah	Yemen	15.69	43.60	208	Asia/Aden
+Waitakere	New Zealand	-36.85	174.55	208	Pacific/Auckland
+Lobito	Angola	-12.37	13.54	207	Africa/Luanda
+Pingliang	China	35.53	106.68	207	Asia/Chongqing
+Laoag	Philippines	18.20	120.59	207	Asia/Manila
+Bahir Dar	Ethiopia	11.60	37.38	206	Africa/Addis_Ababa
+Yamoussoukro	Ivory Coast	6.82	-5.28	206	Africa/Abidjan
+Beer Sheva	Israel	31.25	34.83	206	Asia/Jerusalem
+Salzburg	Austria	47.81	13.04	206	Europe/Vienna
+Kalemie	Congo (Kinshasa)	-5.93	29.20	206	Africa/Lubumbashi
+North Shore	New Zealand	-36.79	174.78	205	Pacific/Auckland
+Jiutai	China	44.14	125.84	205	Asia/Harbin
+Campeche	Mexico	19.83	-90.50	205	America/Merida
+Puqi	China	29.72	113.88	205	Asia/Chongqing
+São Carlos	Brazil	-22.02	-47.89	205	America/Sao_Paulo
+Funchal	Portugal	32.65	-16.88	204	Atlantic/Madeira
+Criciúma	Brazil	-28.68	-49.39	204	America/Sao_Paulo
+Lampang	Thailand	18.29	99.48	204	Asia/Bangkok
+Colón	Panama	9.37	-79.87	204	America/Panama
+Salalah	Oman	17.03	54.09	203	Asia/Muscat
+Sibu	Malaysia	2.30	111.84	203	Asia/Kuching
+Las Tunas	Cuba	20.96	-76.95	203	America/Havana
+Appleton	United States of America	44.27	-88.40	203	America/Chicago
+Lianxian	China	24.78	112.38	203	Asia/Chongqing
+Guaratinguetá	Brazil	-22.82	-45.19	203	America/Sao_Paulo
+Pisa	Italy	43.72	10.40	203	Europe/Rome
+Agartala	India	23.84	91.28	203	Asia/Kolkata
+Erfurt	Germany	50.97	11.03	203	Europe/Berlin
+Edéa	Cameroon	3.80	10.12	203	Africa/Douala
+Rostock	Germany	54.07	12.15	203	Europe/Berlin
+Ongole	India	15.51	80.06	202	Asia/Kolkata
+Djougou	Benin	9.70	1.68	202	Africa/Porto-Novo
+Khvoy	Iran	38.53	44.97	202	Asia/Tehran
+Mossoró	Brazil	-5.19	-37.34	202	America/Fortaleza
+Barishal	Bangladesh	22.70	90.37	202	Asia/Dhaka
+Angren	Uzbekistan	41.03	70.15	202	Asia/Tashkent
+Taranto	Italy	40.51	17.23	202	Europe/Rome
+Pskov	Russia	57.83	28.33	201	Europe/Moscow
+Al Khums	Libya	32.66	14.26	201	Africa/Tripoli
+Minatitlán	Mexico	17.98	-94.53	201	America/Mexico_City
+Chiniot	Pakistan	31.72	72.98	201	Asia/Karachi
+San Miguel	El Salvador	13.48	-88.18	201	America/El_Salvador
+Daşoguz	Turkmenistan	41.84	59.96	201	Asia/Ashgabat
+Sete Lagoas	Brazil	-19.45	-44.25	201	America/Sao_Paulo
+Gedaref	Sudan	14.04	35.38	201	Africa/Khartoum
+Cartagena	Spain	37.60	-0.98	201	Europe/Madrid
+Puri	India	19.82	85.90	201	Asia/Kolkata
+Dindigul	India	10.36	77.98	200	Asia/Kolkata
+Az Zawiyah	Libya	32.76	12.72	200	Africa/Tripoli
+Bergamo	Italy	45.70	9.67	200	Europe/Rome
+Kasama	Zambia	-10.20	31.18	200	Africa/Lusaka
+Moratuwa	Sri Lanka	6.78	79.88	200	Asia/Colombo
+Pokhara	Nepal	28.20	84.01	200	Asia/Kathmandu
+Rivera	Uruguay	-30.90	-55.56	200	America/Montevideo
+Waukegan	United States of America	42.36	-87.84	200	America/Chicago
+Bacău	Romania	46.58	26.92	199	Europe/Bucharest
+Taza	Morocco	34.22	-4.02	199	Africa/Casablanca
+Batu Pahat	Malaysia	1.85	102.93	199	Asia/Kuala_Lumpur
+Balakovo	Russia	52.03	47.80	199	Europe/Volgograd
+Armavir	Russia	45.00	41.13	199	Europe/Moscow
+Bila Tserkva	Ukraine	49.77	30.13	199	Europe/Kiev
+Saskatoon	Canada	52.17	-106.67	198	America/Swift_Current
+Aydın	Turkey	37.85	27.85	198	Europe/Istanbul
+Huangyan	China	28.65	121.25	198	Asia/Shanghai
+Bulandshahr	India	28.41	77.85	198	Asia/Kolkata
+Green Bay	United States of America	44.53	-88.00	198	America/Chicago
+Kushiro	Japan	42.97	144.37	198	Asia/Tokyo
+Purnia	India	25.79	87.48	198	Asia/Kolkata
+Montgomery	United States of America	32.36	-86.28	198	America/Chicago
+Martapura	Indonesia	-3.41	114.84	198	Asia/Jakarta
+Roanoke	United States of America	37.27	-79.94	198	America/New_York
+Gemena	Congo (Kinshasa)	3.26	19.77	198	Africa/Kinshasa
+Mbanza-Ngungu	Congo (Kinshasa)	-5.25	14.86	197	Africa/Kinshasa
+Kōfu	Japan	35.65	138.58	197	Asia/Tokyo
+Salamanca	Mexico	20.57	-101.20	197	America/Mexico_City
+Talca	Chile	-35.43	-71.67	197	America/Santiago
+Proddatur	India	14.75	78.57	197	Asia/Kolkata
+El Tigre	Venezuela	8.89	-64.26	197	America/Caracas
+Gurgaon	India	28.45	77.02	197	Asia/Kolkata
+Kure	Japan	34.25	132.57	196	Asia/Tokyo
+Cartago	Costa Rica	9.87	-83.93	196	America/Costa_Rica
+Porlamar	Venezuela	10.96	-63.85	196	America/Caracas
+Manchester	United States of America	43.00	-71.46	196	America/New_York
+Reims	France	49.25	4.03	196	Europe/Paris
+Engels	Russia	51.50	46.12	196	Europe/Volgograd
+Burgas	Bulgaria	42.51	27.47	195	Europe/Sofia
+Gandhinagar	India	23.22	72.64	195	Asia/Kolkata
+Iskandar	Uzbekistan	41.55	69.68	195	Asia/Tashkent
+Nagaoka	Japan	37.45	138.86	195	Asia/Tokyo
+Coro	Venezuela	11.42	-69.68	195	America/Caracas
+Brikama	The Gambia	13.28	-16.66	195	Africa/Banjul
+Severodvinsk	Russia	64.57	39.83	194	Europe/Moscow
+Bongor	Chad	10.29	15.39	193	Africa/Ndjamena
+Divinópolis	Brazil	-20.15	-44.90	193	America/Sao_Paulo
+Tarakan	Indonesia	3.30	117.63	193	Asia/Makassar
+Machilipatnam	India	16.20	81.18	192	Asia/Kolkata
+Oxford	United Kingdom	51.75	-1.25	192	Europe/London
+Ciudad Madero	Mexico	22.32	-97.84	192	America/Monterrey
+Bayamo	Cuba	20.38	-76.64	192	America/Havana
+Klaipėda	Lithuania	55.72	21.12	192	Europe/Vilnius
+Dunhua	China	43.35	128.22	191	Asia/Harbin
+Ziguinchor	Senegal	12.59	-16.29	191	Africa/Dakar
+Barrancabermeja	Colombia	7.09	-73.85	191	America/Bogota
+Zlatoust	Russia	55.17	59.65	191	Asia/Yekaterinburg
+Muar	Malaysia	2.03	102.57	191	Asia/Kuala_Lumpur
+Valera	Venezuela	9.32	-70.62	191	America/Caracas
+Bridgetown	Barbados	13.10	-59.62	191	Australia/Perth
+Gainesville	United States of America	29.65	-82.33	191	America/New_York
+Bhiwani	India	28.81	76.13	190	Asia/Kolkata
+Norwich	United Kingdom	52.63	1.30	190	Europe/London
+Caen	France	49.18	-0.35	190	Europe/Paris
+St.-Denis	France	-20.88	55.45	190	Indian/Reunion
+Sadiqabad	Pakistan	28.30	70.13	189	Asia/Karachi
+La Paz	Mexico	24.14	-110.32	189	America/Mazatlan
+Sơn Tây	Vietnam	21.14	105.51	189	Asia/Ho_Chi_Minh
+Aberdeen	United Kingdom	57.15	-2.11	189	Europe/London
+Syzran	Russia	53.17	48.48	189	Europe/Samara
+Đồng Hới	Vietnam	17.48	106.60	189	Asia/Ho_Chi_Minh
+Mwene-Ditu	Congo (Kinshasa)	-7.00	23.44	189	Africa/Lubumbashi
+Kabwe	Zambia	-14.44	28.45	188	Africa/Lusaka
+Quelimane	Mozambique	-17.88	36.89	188	Africa/Maputo
+Cork	Ireland	51.89	-8.47	188	Europe/Dublin
+Parakou	Benin	9.34	2.62	188	Africa/Porto-Novo
+Catamarca	Argentina	-28.47	-65.78	188	America/Argentina/Catamarca
+Nandyal	India	15.46	78.49	188	Asia/Kolkata
+Ft. Myers	United States of America	26.64	-81.86	188	America/New_York
+Angers	France	47.48	-0.53	188	Europe/Paris
+Mostaganem	Algeria	35.94	0.09	188	Africa/Algiers
+Laayoune	Morocco	27.15	-13.20	188	Africa/El_Aaiun
+Paarl	South Africa	-33.70	18.96	187	Africa/Johannesburg
+Rio Grande	Brazil	-32.05	-52.12	187	America/Sao_Paulo
+Szeged	Hungary	46.25	20.15	187	Europe/Budapest
+Arapiraca	Brazil	-9.75	-36.67	187	America/Maceio
+Ternate	Indonesia	0.79	127.36	187	Asia/Jayapura
+Petropavlovsk-Kamchatsky	Russia	53.06	158.62	187	Asia/Kamchatka
+Puerto Vallarta	Mexico	20.68	-105.24	187	America/Mexico_City
+Gibraltar	Gibraltar	36.13	-5.35	187	Europe/Gibraltar
+Cachoeiro de Itapemirim	Brazil	-20.85	-41.13	187	America/Sao_Paulo
+Pinar del Rio	Cuba	22.42	-83.70	186	America/Havana
+Olsztyn	Poland	53.77	20.49	186	Europe/Warsaw
+San Cristobal de Las Casas	Mexico	16.75	-92.63	186	America/Mexico_City
+Cienfuegos	Cuba	22.14	-80.44	186	America/Havana
+Shendi	Sudan	16.68	33.42	186	Africa/Khartoum
+Pécs	Hungary	46.08	18.22	186	Europe/Budapest
+Marbella	Spain	36.52	-4.88	186	Europe/Madrid
+Madiun	Indonesia	-7.63	111.51	186	Asia/Jakarta
+Ad Damazīn	Sudan	11.77	34.35	186	Africa/Khartoum
+Arica	Chile	-18.50	-70.29	185	America/Santiago
+Jamaame	Somalia	0.07	42.75	185	Africa/Mogadishu
+Kütahya	Turkey	39.42	29.93	185	Europe/Istanbul
+Yei	South Sudan	4.09	30.68	185	Africa/Khartoum
+Mainz	Germany	49.98	8.27	184	Europe/Berlin
+Ruse	Bulgaria	43.85	25.97	184	Europe/Sofia
+Fianarantsoa	Madagascar	-21.43	47.08	184	Indian/Antananarivo
+Kramatorsk	Ukraine	48.72	37.53	184	Europe/Zaporozhye
+Kutaisi	Georgia	42.25	42.73	183	Asia/Tbilisi
+Tarlac	Philippines	15.48	120.58	183	Asia/Manila
+Dese	Ethiopia	11.13	39.63	183	Africa/Addis_Ababa
+Corum	Turkey	40.52	34.95	183	Europe/Istanbul
+Kalamazoo	United States of America	42.29	-85.59	183	America/Detroit
+Gweru	Zimbabwe	-19.45	29.82	183	Africa/Harare
+Mataró	Spain	41.54	2.45	183	Europe/Madrid
+Manta	Ecuador	-0.98	-80.73	183	America/Guayaquil
+Bhusawal	India	21.02	75.83	183	Asia/Kolkata
+Atyrau	Kazakhstan	47.11	51.92	182	Asia/Aqtau
+Kamensk Uralskiy	Russia	56.42	61.94	182	Asia/Yekaterinburg
+Chilpancingo	Mexico	17.55	-99.50	182	America/Mexico_City
+Biratnagar	Nepal	26.48	87.28	182	Asia/Kathmandu
+Bahraich	India	27.57	81.61	182	Asia/Kolkata
+Barrie	Canada	44.38	-79.70	182	America/Toronto
+Chingola	Zambia	-12.54	27.85	182	Africa/Lusaka
+Amarillo	United States of America	35.23	-101.83	181	America/Chicago
+Tonk	India	26.15	75.79	181	Asia/Kolkata
+Probolinggo	Indonesia	-7.75	113.15	181	Asia/Jakarta
+Sirsa	India	29.49	75.03	181	Asia/Kolkata
+Santa Barbara	United States of America	34.41	-119.72	181	America/Los_Angeles
+Anda	China	46.40	125.32	181	Asia/Harbin
+Brownsville	United States of America	25.92	-97.50	181	America/Chicago
+Hinthada	Myanmar	17.65	95.47	180	Asia/Rangoon
+Gangneung	South Korea	37.76	128.90	180	Asia/Seoul
+Castello	Spain	39.97	-0.05	180	Europe/Madrid
+Funtua	Nigeria	11.52	7.32	180	Africa/Lagos
+El Jadida	Morocco	33.26	-8.51	180	Africa/Casablanca
+Reggio di Calabria	Italy	38.11	15.64	180	Europe/Rome
+Zuwara	Libya	32.93	12.08	180	Africa/Tripoli
+Savannah	United States of America	32.02	-81.11	180	America/New_York
+Rio Claro	Brazil	-22.41	-47.56	180	America/Sao_Paulo
+Tangail	Bangladesh	24.25	89.92	180	Asia/Dhaka
+Obuasi	Ghana	6.19	-1.66	180	Africa/Accra
+Zhaodong	China	46.08	125.98	179	Asia/Harbin
+Balkh	Afghanistan	36.75	66.90	179	Asia/Kabul
+Potosí	Bolivia	-19.57	-65.75	179	America/La_Paz
+Phan Rang	Vietnam	11.57	108.98	179	Asia/Ho_Chi_Minh
+Varamin	Iran	35.32	51.65	179	Asia/Tehran
+Passo Fundo	Brazil	-28.25	-52.42	179	America/Sao_Paulo
+Almería	Spain	36.83	-2.43	179	Europe/Madrid
+Vizianagaram	India	18.11	83.40	179	Asia/Kolkata
+Sittwe	Myanmar	20.14	92.88	179	Asia/Rangoon
+Klerksdorp	South Africa	-26.88	26.62	178	Africa/Johannesburg
+Si Racha	Thailand	13.16	100.93	178	Asia/Bangkok
+Mary	Turkmenistan	37.60	61.83	178	Asia/Ashgabat
+El Arish	Egypt	31.12	33.80	178	Africa/Cairo
+Sangolquí	Ecuador	-0.31	-78.46	178	America/Guayaquil
+Erie	United States of America	42.13	-80.08	178	America/New_York
+Nogales	Mexico	31.30	-110.94	178	America/Phoenix
+Teziutlán	Mexico	19.82	-97.36	177	America/Mexico_City
+Korhogo	Ivory Coast	9.46	-5.64	177	Africa/Abidjan
+Termiz	Uzbekistan	37.23	67.27	177	Asia/Samarkand
+Ar Raqqah	Syria	35.93	39.02	177	Asia/Damascus
+Treviso	Italy	45.67	12.24	177	Europe/Rome
+Vellore	India	12.92	79.15	177	Asia/Kolkata
+Kadugli	Sudan	11.01	29.70	176	Africa/Khartoum
+Denton	United States of America	33.22	-97.13	176	America/Chicago
+Nyíregyháza	Hungary	47.97	21.72	176	Europe/Budapest
+Alappuzha	India	9.50	76.37	176	Asia/Kolkata
+Malayer	Iran	34.32	48.85	176	Asia/Tehran
+Letpadan	Myanmar	17.78	95.74	176	Asia/Rangoon
+Yuzhno Sakhalinsk	Russia	46.96	142.74	176	Asia/Sakhalin
+Ouargla	Algeria	31.97	5.34	176	Africa/Algiers
+Regina	Canada	50.45	-104.62	176	America/Regina
+Salatiga	Indonesia	-7.31	110.49	176	Asia/Jakarta
+Turku	Finland	60.45	22.25	175	Europe/Helsinki
+Saveh	Iran	35.02	50.33	175	Asia/Tehran
+Modena	Italy	44.65	10.92	175	Europe/Rome
+Les Cayes	Haiti	18.20	-73.75	175	America/Port-au-Prince
+Suva	Fiji	-18.13	178.44	175	Pacific/Fiji
+Bose	China	23.90	106.61	175	Asia/Chongqing
+Entebbe	Uganda	0.06	32.46	175	Africa/Kampala
+Taitung	Taiwan	22.76	121.14	175	Asia/Taipei
+Harar	Ethiopia	9.32	42.15	174	Africa/Addis_Ababa
+As Samawah	Iraq	31.31	45.28	174	Asia/Baghdad
+Hirosaki	Japan	40.57	140.47	174	Asia/Tokyo
+Tomakomai	Japan	42.65	141.55	174	Asia/Tokyo
+Wahiawa	United States of America	21.50	-158.02	174	Pacific/Honolulu
+Puerto Montt	Chile	-41.47	-72.93	174	America/Santiago
+George	South Africa	-33.95	22.45	174	Africa/Johannesburg
+Bo	Sierra Leone	7.97	-11.74	174	Africa/Freetown
+Evansville	United States of America	37.97	-87.56	174	America/Chicago
+Puerto Cabello	Venezuela	10.46	-68.01	174	America/Caracas
+Obihiro	Japan	42.93	143.17	173	Asia/Tokyo
+Bida	Nigeria	9.08	6.01	173	Africa/Lagos
+Simla	India	31.10	77.17	173	Asia/Kolkata
+Stavanger	Norway	58.97	5.68	173	Europe/Oslo
+Esmeraldas	Ecuador	0.93	-79.67	173	America/Guayaquil
+Bata	Equatorial Guinea	1.87	9.77	173	Africa/Malabo
+Ulm	Germany	48.40	10.00	172	Europe/Berlin
+Hong Gai	Vietnam	20.96	107.10	172	Asia/Ho_Chi_Minh
+Lishui	China	28.45	119.90	172	Asia/Shanghai
+Riobamba	Ecuador	-1.67	-78.65	172	America/Guayaquil
+Banyuwangi	Indonesia	-8.20	114.37	172	Asia/Makassar
+Isparta	Turkey	37.77	30.53	172	Europe/Istanbul
+Weinan	China	34.50	109.50	172	Asia/Chongqing
+Peoria	United States of America	40.69	-89.58	172	America/Chicago
+Nova Friburgo	Brazil	-22.26	-42.54	171	America/Sao_Paulo
+Prizren	Kosovo	42.23	20.75	171	Europe/Belgrade
+Kragujevac	Serbia	44.02	20.92	171	Europe/Belgrade
+Pitești	Romania	44.86	24.88	171	Europe/Bucharest
+Poughkeepsie	United States of America	41.70	-73.92	170	America/New_York
+Rijeka	Croatia	45.33	14.45	170	Europe/Zagreb
+Cedar Rapids	United States of America	41.97	-91.66	170	America/Chicago
+Temirtau	Kazakhstan	50.07	72.96	170	Asia/Qyzylorda
+Uvira	Congo (Kinshasa)	-3.37	29.14	170	Africa/Lubumbashi
+Burgos	Spain	42.35	-3.68	170	Europe/Madrid
+Takaoka	Japan	36.67	137.00	170	Asia/Tokyo
+Araçatuba	Brazil	-21.21	-50.45	170	America/Sao_Paulo
+Čačak	Serbia	43.89	20.33	170	Europe/Belgrade
+Dijon	France	47.33	5.03	169	Europe/Paris
+Keluang	Malaysia	2.04	103.32	169	Asia/Kuala_Lumpur
+Nîmes	France	43.83	4.35	169	Europe/Paris
+Al Marj	Libya	32.50	20.83	169	Africa/Tripoli
+Barra Mansa	Brazil	-22.56	-44.17	169	America/Sao_Paulo
+Jayapura	Indonesia	-2.53	140.70	169	Asia/Jayapura
+Sarh	Chad	9.15	18.39	169	Africa/Ndjamena
+Arad	Romania	46.17	21.32	169	Europe/Bucharest
+Bandar-e Bushehr	Iran	28.92	50.83	169	Asia/Tehran
+Sonsonate	El Salvador	13.72	-89.73	168	America/El_Salvador
+Baranavichy	Belarus	53.14	26.01	168	Europe/Minsk
+Atbarah	Sudan	17.71	33.98	168	Africa/Khartoum
+Würzburg	Germany	49.80	9.95	168	Europe/Berlin
+Hindupur	India	13.78	77.49	168	Asia/Kolkata
+Nzérékoré	Guinea	7.76	-8.83	168	Africa/Conakry
+Baramula	India	34.20	74.35	167	Asia/Kolkata
+Jamalpur	Bangladesh	24.90	89.95	167	Asia/Dhaka
+Chirchiq	Uzbekistan	41.45	69.56	167	Asia/Tashkent
+Berezniki	Russia	59.42	56.76	167	Asia/Yekaterinburg
+Volgodonsk	Russia	47.51	42.16	167	Europe/Moscow
+Ormac	Philippines	11.06	124.61	167	Asia/Manila
+Miass	Russia	55.00	60.09	167	Asia/Yekaterinburg
+Oldenburg	Germany	53.13	8.22	167	Europe/Berlin
+Waco	United States of America	31.55	-97.15	167	America/Chicago
+Abakan	Russia	53.70	91.45	167	Asia/Krasnoyarsk
+Benha	Egypt	30.47	31.18	167	Africa/Cairo
+Novocherkassk	Russia	47.42	40.08	166	Europe/Moscow
+Gonaïves	Haiti	19.45	-72.68	166	America/Port-au-Prince
+Fatehpur	India	25.88	80.80	166	Asia/Kolkata
+Dibrugarh	India	27.48	94.90	166	Asia/Kolkata
+Ayacucho	Peru	-13.18	-74.22	166	America/Lima
+Reykjavík	Iceland	64.14	-21.94	166	Atlantic/Reykjavik
+Marabá	Brazil	-5.35	-49.12	166	America/Santarem
+Ocumare del Tuy	Venezuela	10.12	-66.78	166	America/Caracas
+Parma	Italy	44.81	10.32	166	Europe/Rome
+Rustenburg	South Africa	-25.65	27.24	165	Africa/Johannesburg
+Norilsk	Russia	69.34	88.22	165	Asia/Krasnoyarsk
+Rock Island	United States of America	41.49	-90.53	165	America/Chicago
+Carpina	Brazil	-7.85	-35.25	165	America/Recife
+Tuluá	Colombia	4.09	-76.21	165	America/Bogota
+Livingstone	Zambia	-17.86	25.86	165	Africa/Lusaka
+Hà Tĩnh	Vietnam	18.33	105.90	165	Asia/Ho_Chi_Minh
+Kendari	Indonesia	-3.96	122.60	165	Asia/Makassar
+Kimberley	South Africa	-28.75	24.77	165	Africa/Johannesburg
+Elbasan	Albania	41.12	20.08	165	Europe/Tirane
+Serang	Indonesia	-6.11	106.15	164	Asia/Jakarta
+Lajes	Brazil	-27.81	-50.31	164	America/Sao_Paulo
+León	Nicaragua	12.44	-86.88	164	America/Managua
+Sitapur	India	27.55	80.68	164	Asia/Kolkata
+Zenica	Bosnia and Herzegovina	44.22	17.92	164	Europe/Sarajevo
+Regensburg	Germany	49.02	12.12	164	Europe/Berlin
+Kigoma	Tanzania	-4.88	29.61	164	Africa/Dar_es_Salaam
+Pizen	Czechia	49.74	13.36	164	Europe/Prague
+Phitsanulok	Thailand	16.83	100.27	164	Asia/Bangkok
+Myingyan	Myanmar	21.46	95.39	163	Asia/Rangoon
+Patra	Greece	38.23	21.73	163	Europe/Athens
+Ingolstadt	Germany	48.77	11.45	163	Europe/Berlin
+La Vega	Dominican Republic	19.22	-70.52	163	America/Santo_Domingo
+Mostar	Bosnia and Herzegovina	43.35	17.82	163	Europe/Sarajevo
+Geneina	Sudan	13.45	22.44	162	Africa/Khartoum
+Tartus	Syria	34.88	35.89	162	Asia/Damascus
+Fargo	United States of America	46.88	-96.79	162	America/Chicago
+La Rioja	Argentina	-29.41	-66.85	162	America/Argentina/La_Rioja
+Lecce	Italy	40.36	18.15	162	Europe/Rome
+Mahabad	Iran	36.77	45.72	162	Asia/Tehran
+Salamanca	Spain	40.97	-5.67	162	Europe/Madrid
+Dourados	Brazil	-22.23	-54.81	162	America/Campo_Grande
+Ash Shatrah	Iraq	31.42	46.18	161	Asia/Baghdad
+Settat	Morocco	33.01	-7.62	161	Africa/Casablanca
+Wilmington	United States of America	39.75	-75.55	161	America/New_York
+Budaun	India	28.03	79.09	161	Asia/Kolkata
+Tunja	Colombia	5.55	-73.37	161	America/Bogota
+Coquimbo	Chile	-29.95	-71.34	161	America/Santiago
+Rubtsovsk	Russia	51.52	81.21	161	Asia/Omsk
+Bhisho	South Africa	-32.87	27.39	160	Africa/Johannesburg
+Geelong	Australia	-38.17	144.40	160	Australia/Melbourne
+Ras al Khaymah	United Arab Emirates	25.79	55.94	160	Asia/Dubai
+Sullana	Peru	-4.89	-80.68	160	America/Lima
+Malakal	South Sudan	9.54	31.66	160	Africa/Khartoum
+Bumba	Congo (Kinshasa)	2.19	22.46	160	Africa/Kinshasa
+Xiaogan	China	30.92	113.90	160	Asia/Chongqing
+Ponce	Puerto Rico	18.00	-66.62	160	America/Puerto_Rico
+Xapeco	Brazil	-27.10	-52.64	160	America/Sao_Paulo
+Taunggyi	Myanmar	20.78	97.04	160	Asia/Rangoon
+Lázaro Cárdenas	Mexico	17.96	-102.20	160	America/Mexico_City
+Gonbad-e Kavus	Iran	37.25	55.17	159	Asia/Tehran
+Salavat	Russia	53.37	55.93	159	Asia/Yekaterinburg
+Valdivia	Chile	-39.82	-73.23	159	America/Santiago
+Nakhodka	Russia	42.84	132.89	159	Asia/Vladivostok
+Tarija	Bolivia	-21.52	-64.75	159	America/La_Paz
+Zarzis	Tunisia	33.51	11.10	159	Africa/Tunis
+Punta del Este	Uruguay	-34.97	-54.95	159	America/Montevideo
+York	United Kingdom	53.95	-1.07	158	Europe/London
+Wilkes-Barre	United States of America	41.25	-75.88	158	America/New_York
+Cuddalore	India	11.72	79.77	158	Asia/Kolkata
+Rio Largo	Brazil	-9.48	-35.84	158	America/Maceio
+Samarra	Iraq	34.19	43.88	158	Asia/Baghdad
+Maykop	Russia	44.61	40.12	158	Europe/Moscow
+Abéché	Chad	13.84	20.83	158	Africa/Ndjamena
+Barreiras	Brazil	-12.14	-45.00	158	America/Bahia
+Odense	Denmark	55.40	10.38	158	Europe/Copenhagen
+Lafayette	United States of America	30.20	-92.02	158	America/Chicago
+Huánuco	Peru	-9.92	-76.24	158	America/Lima
+Hoshiarpur	India	31.52	75.98	158	Asia/Kolkata
+Albacete	Spain	39.00	-1.87	158	Europe/Madrid
+Melitopol	Ukraine	46.84	35.38	158	Europe/Zaporozhye
+Sobral	Brazil	-3.69	-40.35	157	America/Fortaleza
+Sudbury	Canada	46.50	-80.97	157	America/Toronto
+Surat Thani	Thailand	9.15	99.34	157	Asia/Bangkok
+Isiro	Congo (Kinshasa)	2.76	27.62	157	Africa/Lubumbashi
+Puerto Princesa	Philippines	9.75	118.74	157	Asia/Manila
+Kashmar	Iran	35.18	58.45	157	Asia/Tehran
+Ussuriysk	Russia	43.80	132.02	157	Asia/Vladivostok
+Tiraspol	Moldova	46.85	29.64	157	Europe/Chisinau
+Afyon	Turkey	38.75	30.55	156	Europe/Istanbul
+Olympia	United States of America	47.04	-122.90	156	America/Los_Angeles
+Zonguldak	Turkey	41.43	31.78	156	Europe/Istanbul
+Matsue	Japan	35.47	133.07	156	Asia/Tokyo
+Salinas	United States of America	36.68	-121.64	156	America/Los_Angeles
+Moundou	Chad	8.55	16.09	156	Africa/Ndjamena
+Dali	China	25.59	100.25	156	Asia/Chongqing
+Koforidua	Ghana	6.09	-0.26	156	Africa/Accra
+Uroteppa	Tajikistan	39.92	69.00	156	Asia/Dushanbe
+Livorno	Italy	43.55	10.30	156	Europe/Rome
+Gondar	Ethiopia	12.61	37.46	156	Africa/Addis_Ababa
+Scranton	United States of America	41.41	-75.66	156	America/New_York
+Ciudad del Carmen	Mexico	18.65	-91.82	156	America/Merida
+Malabo	Equatorial Guinea	3.75	8.78	155	Africa/Malabo
+Shkodër	Albania	42.07	19.52	155	Europe/Tirane
+Sioux Falls	United States of America	43.55	-96.73	155	America/Chicago
+Muroran	Japan	42.35	140.98	155	Asia/Tokyo
+Sibiu	Romania	45.80	24.14	155	Europe/Bucharest
+Batumi	Georgia	41.60	41.63	155	Asia/Tbilisi
+Barysaw	Belarus	54.23	28.49	155	Europe/Minsk
+Gyeongju	South Korea	35.84	129.21	155	Asia/Seoul
+Innsbruck	Austria	47.28	11.41	155	Europe/Vienna
+Foggia	Italy	41.46	15.56	155	Europe/Rome
+Ordu	Turkey	41.00	37.87	155	Europe/Istanbul
+Kanchipuram	India	12.83	79.72	155	Asia/Kolkata
+Sariwon	North Korea	38.51	125.76	154	Asia/Pyongyang
+Antakya	Turkey	36.23	36.12	154	Europe/Istanbul
+Battambang	Cambodia	13.10	103.20	154	Asia/Phnom_Penh
+Guangshui	China	31.62	114.00	154	Asia/Shanghai
+Middelburg	South Africa	-25.76	29.47	154	Africa/Johannesburg
+Mahajanga	Madagascar	-15.67	46.35	154	Indian/Antananarivo
+La Serena	Chile	-29.90	-71.25	154	America/Santiago
+Chetumal	Mexico	18.50	-88.30	154	America/Cancun
+Gandajika	Congo (Kinshasa)	-6.74	23.96	154	Africa/Lubumbashi
+Pathum Thani	Thailand	14.02	100.53	154	Asia/Bangkok
+Cairns	Australia	-16.89	145.76	154	Australia/Brisbane
+Kovrov	Russia	56.36	41.33	154	Europe/Moscow
+Osorno	Chile	-40.58	-73.13	154	America/Santiago
+Tottori	Japan	35.50	134.23	154	Asia/Tokyo
+San Cristóbal	Dominican Republic	18.42	-70.11	154	America/Santo_Domingo
+Lemosos	Cyprus	34.68	33.03	154	Asia/Nicosia
+Río Cuarto	Argentina	-33.13	-64.35	153	America/Argentina/Cordoba
+Masjed Soleyman	Iran	31.98	49.30	153	Asia/Tehran
+Mufulira	Zambia	-12.55	28.26	153	Africa/Lusaka
+Niagara Falls	United States of America	43.09	-79.04	153	America/Toronto
+Chincha Alta	Peru	-13.42	-76.14	153	America/Lima
+Faizabad	India	26.75	82.17	153	Asia/Kolkata
+Dingzhou	China	38.50	115.00	152	Asia/Shanghai
+Rondonópolis	Brazil	-16.47	-54.64	152	America/Cuiaba
+Ilam	Iran	33.63	46.43	152	Asia/Tehran
+Uşak	Turkey	38.68	29.42	152	Europe/Istanbul
+Nusaybin	Turkey	37.07	41.22	152	Europe/Istanbul
+San Francisco de Macorís	Dominican Republic	19.30	-70.25	152	America/Santo_Domingo
+Zabīd	Yemen	14.20	43.32	152	Asia/Aden
+Silchar	India	24.79	92.79	152	Asia/Kolkata
+Wenshan	China	23.37	104.25	152	Asia/Chongqing
+Novokuybishevsk	Russia	53.12	49.92	152	Europe/Samara
+Mudon	Myanmar	16.26	97.72	152	Asia/Rangoon
+Limoges	France	45.83	1.25	152	Europe/Paris
+Kerch	Russia	45.37	36.49	152	Europe/Simferopol
+Deyang	China	31.13	104.40	152	Asia/Chongqing
+Samalut	Egypt	28.30	30.71	152	Africa/Cairo
+Luanshya	Zambia	-13.13	28.40	151	Africa/Lusaka
+El Manaqil	Sudan	14.25	32.98	151	Africa/Khartoum
+Abbotsford	Canada	49.05	-122.30	151	America/Vancouver
+Guanare	Venezuela	9.05	-69.75	151	America/Caracas
+Bintulu	Malaysia	3.17	113.04	151	Asia/Kuching
+Dundee	United Kingdom	56.47	-3.00	151	Europe/London
+Nazareth	Israel	32.70	35.30	151	Asia/Jerusalem
+Bălți	Moldova	47.76	27.91	151	Europe/Chisinau
+Suhar	Oman	24.36	56.73	151	Asia/Muscat
+Benguela	Angola	-12.58	13.41	151	Africa/Luanda
+Paterson	United States of America	40.92	-74.17	151	America/New_York
+Guarapuava	Brazil	-25.38	-51.48	150	America/Sao_Paulo
+Uzhgorod	Ukraine	48.63	22.25	150	Europe/Uzhgorod
+Kitale	Kenya	1.03	34.99	150	Africa/Nairobi
+Chillán	Chile	-36.61	-72.11	150	America/Santiago
+Urgentch	Uzbekistan	41.56	60.64	150	Asia/Samarkand
+Vryheid	South Africa	-27.76	30.79	150	Africa/Johannesburg
+Coral Gables	United States of America	25.72	-80.29	150	America/New_York
+Edinburg	United States of America	26.30	-98.16	150	America/Chicago
+Keren	Eritrea	15.78	38.45	150	Africa/Asmara
+National City	United States of America	32.67	-117.10	150	America/Los_Angeles
+Pattani	Thailand	6.86	101.25	150	Asia/Bangkok
+Tororo	Uganda	0.71	34.17	150	Africa/Kampala
+Cao Lãnh	Vietnam	10.47	105.64	149	Asia/Ho_Chi_Minh
+Khiwa	Uzbekistan	41.39	60.36	149	Asia/Samarkand
+Carora	Venezuela	10.19	-70.08	149	America/Caracas
+Tirgu Mures	Romania	46.56	24.56	149	Europe/Bucharest
+Schenectady	United States of America	42.81	-73.94	149	America/New_York
+Elkhart	United States of America	41.68	-85.97	149	America/Indiana/Indianapolis
+Perugia	Italy	43.11	12.39	149	Europe/Rome
+Gejiu	China	23.38	103.15	149	Asia/Chongqing
+Santa Cruz	United States of America	36.97	-122.03	148	America/Los_Angeles
+Gyumri	Armenia	40.79	43.85	148	Asia/Yerevan
+Palangkaraya	Indonesia	-2.21	113.91	148	Asia/Pontianak
+Jiayuguan	China	39.82	98.30	148	Asia/Urumqi
+Hamilton	New Zealand	-37.78	175.29	148	Pacific/Auckland
+Yala	Thailand	6.55	101.29	148	Asia/Bangkok
+Independence	United States of America	39.09	-94.42	148	America/Chicago
+Diourbel	Senegal	14.66	-16.24	148	Africa/Dakar
+Lạng Sơn	Vietnam	21.85	106.76	148	Asia/Ho_Chi_Minh
+Trang	Thailand	7.56	99.61	147	Asia/Bangkok
+Turbat	Pakistan	25.99	63.07	147	Asia/Karachi
+Médéa	Algeria	36.27	2.77	147	Africa/Algiers
+Kolomna	Russia	55.08	38.78	147	Europe/Moscow
+San Juan del Río	Mexico	20.38	-100.00	147	America/Mexico_City
+Mangyshlak	Kazakhstan	43.69	51.14	147	Asia/Aqtau
+Trondheim	Norway	63.42	10.42	147	Europe/Oslo
+Man	Ivory Coast	7.40	-7.55	146	Africa/Abidjan
+Wamba	Congo (Kinshasa)	2.14	27.99	146	Africa/Lubumbashi
+Gulu	Uganda	2.78	32.28	146	Africa/Kampala
+Aix-en-Provence	France	43.52	5.45	146	Europe/Paris
+Willemstad	Curacao	12.11	-68.87	146	America/Curacao
+Gharyan	Libya	32.17	13.02	146	Africa/Tripoli
+Ambala	India	30.38	76.79	146	Asia/Kolkata
+Cam Ranh	Vietnam	11.90	109.22	146	Asia/Ho_Chi_Minh
+Ibarra	Ecuador	0.36	-78.13	146	America/Guayaquil
+Matanzas	Cuba	23.04	-81.58	146	America/Havana
+Bryan	United States of America	30.67	-96.37	146	America/Chicago
+Perpignan	France	42.70	2.90	146	Europe/Paris
+Poços de Caldas	Brazil	-21.78	-46.57	146	America/Sao_Paulo
+Tabora	Tanzania	-5.02	32.80	146	Africa/Dar_es_Salaam
+Brugge	Belgium	51.22	3.23	146	Europe/Brussels
+Vallejo	United States of America	38.11	-122.26	146	America/Los_Angeles
+Cabo de Santo Agostinho	Brazil	-8.29	-35.03	146	America/Recife
+Dawei	Myanmar	14.10	98.19	146	Asia/Rangoon
+Hanzhong	China	33.13	107.03	145	Asia/Chongqing
+Krishnanagar	India	23.38	88.53	145	Asia/Kolkata
+La Ceiba	Honduras	15.76	-86.80	145	America/Tegucigalpa
+Podgorica	Montenegro	42.47	19.27	145	Europe/Podgorica
+Ayutthaya	Thailand	14.36	100.57	145	Asia/Bangkok
+Quchan	Iran	37.11	58.50	145	Asia/Tehran
+Pointe-à-Pitre	France	16.24	-61.53	145	America/Guadeloupe
+Biarritz	France	43.47	-1.56	145	Europe/Paris
+Los Angeles	Chile	-37.48	-72.35	145	America/Santiago
+Concordia	Argentina	-31.39	-58.03	145	America/Argentina/Cordoba
+Machakos	Kenya	-1.51	37.26	144	Africa/Nairobi
+Brest	France	48.39	-4.50	144	Europe/Paris
+Kolar	India	13.13	78.13	144	Asia/Kolkata
+Qairouan	Tunisia	35.68	10.10	144	Africa/Tunis
+Le Mans	France	48.00	0.20	144	Europe/Paris
+Kumba	Cameroon	4.64	9.44	144	Africa/Douala
+Jinchang	China	38.50	102.17	144	Asia/Chongqing
+Tuzla	Bosnia and Herzegovina	44.55	18.68	144	Europe/Sarajevo
+Székesfehérvár	Hungary	47.19	18.41	144	Europe/Budapest
+Huelva	Spain	37.25	-6.93	144	Europe/Madrid
+Sarnia	Canada	42.97	-82.40	144	America/Toronto
+Goma	Congo (Kinshasa)	-1.68	29.22	144	Africa/Lubumbashi
+Urbana	United States of America	40.11	-88.20	144	America/Chicago
+Kafr el Sheikh	Egypt	31.11	30.94	143	Africa/Cairo
+Belleville	United States of America	38.53	-90.00	143	America/Chicago
+Ajdabiya	Libya	30.77	20.22	143	Africa/Tripoli
+Otaru	Japan	43.19	140.98	143	Asia/Tokyo
+Ipswich	United Kingdom	52.07	1.17	143	Europe/London
+Logroño	Spain	42.47	-2.43	143	Europe/Madrid
+Stara Zagora	Bulgaria	42.42	25.62	143	Europe/Sofia
+Béchar	Algeria	31.61	-2.23	143	Africa/Algiers
+Kenema	Sierra Leone	7.88	-11.19	143	Africa/Freetown
+Amiens	France	49.90	2.30	143	Europe/Paris
+Calama	Chile	-22.45	-68.92	143	America/Santiago
+Macaé	Brazil	-22.38	-41.79	143	America/Sao_Paulo
+Cape Coast	Ghana	5.11	-1.25	143	Africa/Accra
+Play Ku	Vietnam	13.98	108.00	142	Asia/Ho_Chi_Minh
+Pyatigorsk	Russia	44.08	43.09	142	Europe/Moscow
+Asheville	United States of America	35.60	-82.55	142	America/New_York
+Cajamarca	Peru	-7.15	-78.53	142	America/Lima
+Arzamas	Russia	55.40	43.80	142	Europe/Moscow
+Massawa	Eritrea	15.61	39.45	142	Africa/Asmara
+Durrës	Albania	41.32	19.45	142	Europe/Tirane
+Nawabganj	Bangladesh	24.58	88.35	142	Asia/Dhaka
+Saïda	Algeria	34.84	0.14	142	Africa/Algiers
+Ciego de Ávila	Cuba	21.84	-78.76	142	America/Havana
+Altay	China	47.87	88.12	142	Asia/Urumqi
+Jieshou	China	33.25	115.35	141	Asia/Shanghai
+Chongju	North Korea	39.68	125.22	141	Asia/Pyongyang
+Arnhem	Netherlands	51.99	5.92	141	Europe/Amsterdam
+Phuket	Thailand	7.88	98.38	141	Asia/Bangkok
+Ocala	United States of America	29.19	-82.14	141	America/New_York
+Melilla	Spain	35.30	-2.95	141	Africa/Ceuta
+Paranaguá	Brazil	-25.53	-48.53	141	America/Sao_Paulo
+Ghazni	Afghanistan	33.56	68.42	141	Asia/Kabul
+Comodoro Rivadavia	Argentina	-45.87	-67.50	140	America/Argentina/Catamarca
+As Salt	Jordan	32.04	35.73	140	Asia/Amman
+Labé	Guinea	11.32	-12.30	140	Africa/Conakry
+Almetyevsk	Russia	54.90	52.32	140	Europe/Moscow
+Lhokseumawe	Indonesia	5.19	97.14	140	Asia/Jakarta
+Orekhovo-Zuevo	Russia	55.82	38.98	140	Europe/Moscow
+Peterborough	United Kingdom	52.57	-0.25	140	Europe/London
+Badajoz	Spain	38.88	-6.97	140	Europe/Madrid
+Binghamton	United States of America	42.10	-75.92	139	America/New_York
+Bizerte	Tunisia	37.29	9.85	139	Africa/Tunis
+Sherbrooke	Canada	45.40	-71.90	139	America/Montreal
+Piedras Negras	Mexico	28.71	-100.53	139	America/Monterrey
+Göttingen	Germany	51.52	9.92	139	Europe/Berlin
+Kumbakonam	India	10.95	79.39	139	Asia/Kolkata
+Myitkyina	Myanmar	25.36	97.39	139	Asia/Rangoon
+Chinandega	Nicaragua	12.63	-87.13	139	America/Managua
+Townsville	Australia	-19.25	146.77	138	Australia/Brisbane
+Tiruvannamalai	India	12.26	79.10	138	Asia/Kolkata
+Zalantun	China	48.00	122.72	138	Asia/Harbin
+Parnaíba	Brazil	-2.91	-41.77	138	America/Fortaleza
+Killeen	United States of America	31.12	-97.73	137	America/Chicago
+Pabna	Bangladesh	24.00	89.25	137	Asia/Dhaka
+Umtata	South Africa	-31.58	28.79	137	Africa/Johannesburg
+Bremerhaven	Germany	53.55	8.58	137	Europe/Berlin
+Tan An	Vietnam	10.53	106.42	137	Asia/Ho_Chi_Minh
+Castanhal	Brazil	-1.29	-47.93	137	America/Santarem
+Cerro de Pasco	Peru	-10.69	-76.27	137	America/Lima
+Iraklio	Greece	35.33	25.13	137	Europe/Athens
+Oulu	Finland	65.00	25.47	136	Europe/Helsinki
+Shizuishan	China	39.23	106.77	136	Asia/Chongqing
+Baia Mare	Romania	47.66	23.58	136	Europe/Bucharest
+León	Spain	42.58	-5.57	136	Europe/Madrid
+New Bedford	United States of America	41.66	-70.94	136	America/New_York
+Győr	Hungary	47.70	17.63	136	Europe/Budapest
+Serpukhov	Russia	54.93	37.43	135	Europe/Moscow
+Jequié	Brazil	-13.85	-40.08	135	America/Bahia
+Cẩm Phả	Vietnam	21.04	107.32	135	Asia/Ho_Chi_Minh
+Lira	Uganda	2.26	32.89	135	Africa/Kampala
+Pyay	Myanmar	18.82	95.21	135	Asia/Rangoon
+Orsha	Belarus	54.52	30.42	135	Europe/Minsk
+May Pen	Jamaica	17.97	-77.23	135	America/Jamaica
+Zakho	Iraq	37.14	42.69	134	Asia/Baghdad
+Cartago	Colombia	4.75	-75.91	134	America/Bogota
+Ravenna	Italy	44.42	12.22	134	Europe/Rome
+'s-Hertogenbosch	Netherlands	51.68	5.32	134	Europe/Amsterdam
+Nevinnomyssk	Russia	44.62	41.95	134	Europe/Moscow
+Touggourt	Algeria	33.10	6.06	133	Africa/Algiers
+Pervouralsk	Russia	56.91	59.96	133	Asia/Yekaterinburg
+Šiauliai	Lithuania	55.94	23.33	133	Europe/Vilnius
+Birganj	Nepal	27.00	84.87	133	Asia/Kathmandu
+Riohacha	Colombia	11.54	-72.91	133	America/Bogota
+Musoma	Tanzania	-1.49	33.80	133	Africa/Dar_es_Salaam
+Fredericksburg	United States of America	38.30	-77.46	133	America/New_York
+Uppsala	Sweden	59.86	17.64	133	Europe/Stockholm
+Awasa	Ethiopia	7.06	38.48	133	Africa/Addis_Ababa
+Moçâmedes	Angola	-15.19	12.16	132	Africa/Luanda
+Kislovodsk	Russia	43.91	42.72	132	Europe/Moscow
+Clarksville	United States of America	36.53	-87.36	132	America/Chicago
+Cape Coral	United States of America	26.60	-81.98	132	America/New_York
+Caldwell	United States of America	43.66	-116.67	132	America/Boise
+San Luis	Guatemala	16.20	-89.44	132	America/Guatemala
+Blitar	Indonesia	-8.07	112.15	132	Asia/Jakarta
+Dimitrovgrad	Russia	54.25	49.56	132	Europe/Volgograd
+Pindamonhangaba	Brazil	-22.92	-45.47	132	America/Sao_Paulo
+Topeka	United States of America	39.05	-95.67	132	America/Chicago
+Shahrud	Iran	36.42	54.96	131	Asia/Tehran
+Papeete	French Polynesia	-17.53	-149.57	131	Pacific/Tahiti
+Racine	United States of America	42.73	-87.81	131	America/Chicago
+St. John's	Canada	47.58	-52.68	131	America/St_Johns
+Opole	Poland	50.68	17.93	131	Europe/Warsaw
+Murom	Russia	55.57	42.04	131	Europe/Moscow
+Ciénaga	Colombia	11.01	-74.25	131	America/Bogota
+Lae	Papua New Guinea	-6.73	146.99	131	Pacific/Port_Moresby
+Pilibhit	India	28.64	79.81	131	Asia/Kolkata
+Ferrara	Italy	44.85	11.61	130	Europe/Rome
+Novomoskovsk	Russia	54.01	38.29	130	Europe/Moscow
+Buzău	Romania	45.16	26.81	130	Europe/Bucharest
+Pinsk	Belarus	52.13	26.09	130	Europe/Minsk
+Shuangcheng	China	45.35	126.28	130	Asia/Harbin
+Nikopol	Ukraine	47.57	34.41	130	Europe/Zaporozhye
+Florencia	Colombia	1.61	-75.62	130	America/Bogota
+Girardot	Colombia	4.31	-74.81	130	America/Bogota
+Jaraguá do Sul	Brazil	-26.48	-49.10	130	America/Sao_Paulo
+Sennar	Sudan	13.55	33.60	130	Africa/Khartoum
+Masaya	Nicaragua	11.97	-86.09	130	America/Managua
+Baydhabo	Somalia	3.12	43.65	129	Africa/Mogadishu
+Tokat	Turkey	40.31	36.56	129	Europe/Istanbul
+Erzincan	Turkey	39.75	39.49	129	Europe/Istanbul
+Andong	South Korea	36.57	128.72	129	Asia/Seoul
+Tete	Mozambique	-16.17	33.58	129	Africa/Maputo
+Copiapó	Chile	-27.37	-70.33	129	America/Santiago
+Batticaloa	Sri Lanka	7.72	81.70	129	Asia/Colombo
+Shahrekord	Iran	32.32	50.85	129	Asia/Tehran
+Bloomington	United States of America	40.48	-88.99	128	America/Chicago
+Kokshetau	Kazakhstan	53.30	69.42	128	Asia/Qyzylorda
+Idlib	Syria	35.93	36.63	128	Asia/Damascus
+Xai-Xai	Mozambique	-25.04	33.64	128	Africa/Maputo
+Kamina	Congo (Kinshasa)	-8.73	25.01	128	Africa/Lubumbashi
+Larissa	Greece	39.63	22.42	128	Europe/Athens
+Moroni	Comoros	-11.70	43.24	128	Indian/Comoro
+Kamyshin	Russia	50.08	45.40	128	Europe/Volgograd
+Karabük	Turkey	41.20	32.60	128	Europe/Istanbul
+Cambridge	United Kingdom	52.20	0.12	128	Europe/London
+Besançon	France	47.23	6.03	128	Europe/Paris
+Sakakah	Saudi Arabia	30.00	40.13	128	Asia/Riyadh
+Jima	Ethiopia	7.68	36.83	128	Africa/Addis_Ababa
+Girga	Egypt	26.33	31.88	128	Africa/Cairo
+Manzanillo	Cuba	20.34	-77.12	128	America/Havana
+Surt	Libya	31.21	16.59	128	Africa/Tripoli
+Al Hasakah	Syria	36.48	40.75	128	Asia/Damascus
+Darnah	Libya	32.76	22.64	127	Africa/Tripoli
+Ekibastuz	Kazakhstan	51.73	75.32	127	Asia/Almaty
+Divo	Ivory Coast	5.84	-5.36	127	Africa/Abidjan
+San Nicolas	Argentina	-33.33	-60.24	127	America/Argentina/Buenos_Aires
+Bragança Paulista	Brazil	-22.95	-46.53	127	America/Sao_Paulo
+Worcester	South Africa	-33.64	19.44	127	Africa/Johannesburg
+Tukuyu	Tanzania	-9.25	33.64	127	Africa/Dar_es_Salaam
+Port Blair	India	11.67	92.74	127	Asia/Kolkata
+Elbląg	Poland	54.15	19.40	127	Europe/Warsaw
+Panevežys	Lithuania	55.74	24.37	127	Europe/Vilnius
+Wau	South Sudan	7.70	27.99	127	Africa/Khartoum
+Alexandria	United States of America	38.80	-77.06	127	America/New_York
+Lafia	Nigeria	8.49	8.52	127	Africa/Lagos
+Sancti Spíritus	Cuba	21.93	-79.44	127	America/Havana
+Pakokku	Myanmar	21.33	95.09	126	Asia/Rangoon
+Hathras	India	27.60	78.05	126	Asia/Kolkata
+Bremerton	United States of America	47.57	-122.64	126	America/Los_Angeles
+Neftekamsk	Russia	56.08	54.26	126	Asia/Yekaterinburg
+Gafsa	Tunisia	34.42	8.78	126	Africa/Tunis
+Sogamoso	Colombia	5.72	-72.94	126	America/Bogota
+Edirne	Turkey	41.67	26.57	126	Europe/Istanbul
+Songea	Tanzania	-10.68	35.65	126	Africa/Dar_es_Salaam
+Tây Ninh	Vietnam	11.32	106.15	126	Asia/Ho_Chi_Minh
+Loja	Ecuador	-3.99	-79.21	126	America/Guayaquil
+Macheng	China	31.18	115.03	126	Asia/Shanghai
+Carúpano	Venezuela	10.67	-63.23	126	America/Caracas
+Tarragona	Spain	41.12	1.25	126	Europe/Madrid
+Itapetininga	Brazil	-23.59	-48.04	126	America/Sao_Paulo
+Montego Bay	Jamaica	18.47	-77.92	126	America/Jamaica
+Magway	Myanmar	20.14	94.92	125	Asia/Rangoon
+Pangkalpinang	Indonesia	-2.08	106.15	125	Asia/Jakarta
+Malanje	Angola	-9.54	16.34	125	Africa/Luanda
+Gashua	Nigeria	12.87	11.04	125	Africa/Lagos
+Leeuwarden	Netherlands	53.25	5.78	125	Europe/Amsterdam
+Lubango	Angola	-14.91	13.49	125	Africa/Luanda
+Sorong	Indonesia	-0.86	131.28	125	Asia/Jayapura
+Kumbo	Cameroon	6.22	10.68	125	Africa/Douala
+Greeley	United States of America	40.42	-104.74	125	America/Denver
+Kelowna	Canada	49.90	-119.48	125	America/Vancouver
+Semnan	Iran	35.55	53.37	124	Asia/Tehran
+Nueva San Salvador	El Salvador	13.67	-89.29	124	America/El_Salvador
+Zlín	Czechia	49.23	17.65	124	Europe/Prague
+Fasa	Iran	28.97	53.67	124	Asia/Tehran
+Lysychansk	Ukraine	48.92	38.43	124	Europe/Zaporozhye
+Monterey	United States of America	36.60	-121.89	124	America/Los_Angeles
+Drohobych	Ukraine	49.34	23.50	124	Europe/Uzhgorod
+Mỹ Tho	Vietnam	10.35	106.35	124	Asia/Ho_Chi_Minh
+Spartanburg	United States of America	34.95	-81.93	124	America/New_York
+Laiwu	China	36.20	117.66	124	Asia/Shanghai
+Alagoinhas	Brazil	-12.14	-38.43	124	America/Bahia
+Rudniy	Kazakhstan	52.95	63.13	124	Asia/Aqtobe
+Higuey	Dominican Republic	18.62	-68.71	123	America/Santo_Domingo
+Potchefstroom	South Africa	-26.70	27.10	123	Africa/Johannesburg
+Siracusa	Italy	37.07	15.29	123	Europe/Rome
+Guelma	Algeria	36.47	7.43	123	Africa/Algiers
+Uruguaiana	Brazil	-29.77	-57.09	123	America/Sao_Paulo
+Indramayu	Indonesia	-6.34	108.32	123	Asia/Jakarta
+Gagnoa	Ivory Coast	6.15	-5.88	123	Africa/Abidjan
+Porto Seguro	Brazil	-16.43	-39.08	123	America/Bahia
+Jiaohe	China	43.72	127.35	123	Asia/Harbin
+Ségou	Mali	13.44	-6.26	122	Africa/Bamako
+Pati	Indonesia	-6.74	111.03	122	Asia/Jakarta
+San Fernando de Apure	Venezuela	7.90	-67.47	122	America/Caracas
+Brits	South Africa	-25.63	27.78	122	Africa/Johannesburg
+Agana	Guam	13.47	144.75	122	Pacific/Guam
+Maastricht	Netherlands	50.85	5.68	122	Europe/Amsterdam
+Tekirdağ	Turkey	40.99	27.51	122	Europe/Istanbul
+Boulder	United States of America	40.01	-105.24	122	America/Denver
+Aalborg	Denmark	57.03	9.92	122	Europe/Copenhagen
+Barbacena	Brazil	-21.22	-43.77	122	America/Sao_Paulo
+Visalia	United States of America	36.33	-119.32	121	America/Los_Angeles
+Tauranga	New Zealand	-37.70	176.15	121	Pacific/Auckland
+Saginaw	United States of America	43.42	-83.95	121	America/Detroit
+Tuscaloosa	United States of America	33.23	-87.54	121	America/Chicago
+Nancha	China	47.14	129.29	121	Asia/Harbin
+Southaven	United States of America	34.97	-90.00	121	America/Chicago
+Olmaliq	Uzbekistan	40.85	69.60	121	Asia/Tashkent
+Xilinhot	China	43.94	116.04	120	Asia/Harbin
+Sassari	Italy	40.73	8.57	120	Europe/Rome
+New Albany	United States of America	38.31	-85.82	120	America/Kentucky/Louisville
+Karaman	Turkey	37.18	33.22	120	Europe/Istanbul
+Manbij	Syria	36.53	37.96	120	Asia/Damascus
+Beaver Falls	United States of America	40.75	-80.32	120	America/New_York
+Larache	Morocco	35.20	-6.16	120	Africa/Casablanca
+Puerto Plata	Dominican Republic	19.79	-70.69	119	America/Santo_Domingo
+Maxixe	Mozambique	-23.87	35.39	119	Africa/Maputo
+Trois-Rivières	Canada	46.35	-72.55	119	America/Montreal
+Jaú	Brazil	-22.29	-48.57	119	America/Sao_Paulo
+Tetovo	North Macedonia	42.01	20.97	119	Europe/Skopje
+Udine	Italy	46.07	13.24	119	Europe/Rome
+Pleven	Bulgaria	43.42	24.61	118	Europe/Sofia
+Petersburg	United States of America	37.23	-77.40	118	America/New_York
+Zielona Góra	Poland	51.95	15.50	118	Europe/Warsaw
+Anuradhapura	Sri Lanka	8.35	80.38	118	Asia/Colombo
+Tongren	China	27.68	109.13	118	Asia/Chongqing
+Berdyansk	Ukraine	46.76	36.79	118	Europe/Zaporozhye
+Bandundu	Congo (Kinshasa)	-3.31	17.38	118	Africa/Kinshasa
+Bama	Nigeria	11.52	13.69	118	Africa/Lagos
+Ourense	Spain	42.33	-7.87	118	Europe/Madrid
+Setúbal	Portugal	38.53	-8.90	117	Europe/Lisbon
+Nakhon Pathom	Thailand	13.82	100.06	117	Asia/Bangkok
+Sokodé	Togo	8.99	1.15	117	Africa/Lome
+Agadez	Niger	17.00	7.98	117	Africa/Niamey
+Jalingo	Nigeria	8.90	11.36	117	Africa/Lagos
+Dunedin	New Zealand	-45.89	170.49	117	Pacific/Auckland
+Achinsk	Russia	56.27	90.50	117	Asia/Krasnoyarsk
+Anaco	Venezuela	9.44	-64.46	117	America/Caracas
+Punta Arenas	Chile	-53.16	-70.94	117	America/Santiago
+San Martín	Argentina	-33.07	-68.49	117	America/Argentina/Mendoza
+Vyborg	Russia	60.70	28.75	117	Europe/Moscow
+Calabozo	Venezuela	8.93	-67.44	117	America/Caracas
+Chiang Rai	Thailand	19.91	99.83	117	Asia/Bangkok
+Nkongsamba	Cameroon	4.96	9.94	117	Africa/Douala
+Kindia	Guinea	10.06	-12.87	117	Africa/Conakry
+Gao	Mali	16.27	-0.05	116	Africa/Bamako
+Port-Gentil	Gabon	-0.72	8.78	116	Africa/Libreville
+Huanren	China	41.26	125.35	116	Asia/Harbin
+Taonan	China	45.33	122.78	116	Asia/Harbin
+Puno	Peru	-15.83	-70.03	116	America/Lima
+Jaén	Spain	37.77	-3.80	116	Europe/Madrid
+Nizhyn	Ukraine	51.05	31.89	116	Europe/Kiev
+Yakeshi	China	49.28	120.73	116	Asia/Harbin
+Boké	Guinea	10.94	-14.30	116	Africa/Conakry
+Cherkessk	Russia	44.29	42.06	116	Europe/Moscow
+Yuba City	United States of America	39.14	-121.62	116	America/Los_Angeles
+Tahoua	Niger	14.90	5.26	115	Africa/Niamey
+Yelets	Russia	52.58	38.50	115	Europe/Moscow
+Buizhou	China	37.38	117.98	115	Asia/Shanghai
+Sri Jayawardenepura Kotte	Sri Lanka	6.90	79.95	115	Asia/Colombo
+Inhambane	Mozambique	-23.86	35.34	115	Africa/Maputo
+Murfreesboro	United States of America	35.85	-86.39	115	America/Chicago
+Macon	United States of America	32.85	-83.63	115	America/New_York
+Toliara	Madagascar	-23.36	43.69	115	Indian/Antananarivo
+Goulimine	Morocco	28.98	-10.07	115	Africa/Casablanca
+Pouso Alegre	Brazil	-22.22	-45.94	115	America/Sao_Paulo
+Las Cruces	United States of America	32.31	-106.78	115	America/Denver
+Kulob	Tajikistan	37.92	69.78	115	Asia/Dushanbe
+Tuguegarao	Philippines	17.61	121.73	115	Asia/Manila
+Ciudad Valles	Mexico	21.98	-99.02	114	America/Mexico_City
+Botoșani	Romania	47.75	26.66	114	Europe/Bucharest
+Delicias	Mexico	28.20	-105.50	114	America/Chihuahua
+Spring Hill	United States of America	28.48	-82.55	114	America/New_York
+Kamyanets-Podilskyy	Ukraine	48.68	26.58	114	Europe/Uzhgorod
+Giyon	Ethiopia	8.53	37.97	114	Africa/Addis_Ababa
+Shashemene	Ethiopia	7.20	38.59	114	Africa/Addis_Ababa
+Valparai	India	10.32	76.97	114	Asia/Kolkata
+Kuito	Angola	-12.38	16.94	114	Africa/Luanda
+Abilene	United States of America	32.45	-99.73	114	America/Chicago
+Maribor	Slovenia	46.54	15.65	114	Europe/Ljubljana
+Kingston	Canada	44.23	-76.48	114	America/Toronto
+Siirt	Turkey	37.94	41.93	114	Europe/Istanbul
+Kankan	Guinea	10.39	-9.31	114	Africa/Conakry
+Kecskemét	Hungary	46.90	19.70	113	Europe/Budapest
+Laghouat	Algeria	33.81	2.88	113	Africa/Algiers
+Botucatu	Brazil	-22.88	-48.45	113	America/Sao_Paulo
+Tobolsk	Russia	58.20	68.26	113	Asia/Yekaterinburg
+Curicó	Chile	-34.98	-71.24	113	America/Santiago
+Santa Cruz do Sul	Brazil	-29.71	-52.44	113	America/Sao_Paulo
+Norman	United States of America	35.22	-97.44	113	America/Chicago
+Praia	Cape Verde	14.92	-23.52	113	Atlantic/Cape_Verde
+Kipushi	Congo (Kinshasa)	-11.76	27.25	113	Africa/Lubumbashi
+Kitami	Japan	43.85	143.90	113	Asia/Tokyo
+Exeter	United Kingdom	50.70	-3.53	113	Europe/London
+Malé	Maldives	4.17	73.51	112	Europe/Rome
+Tokmak	Kyrgyzstan	42.83	75.28	112	Asia/Bishkek
+St. Cloud	United States of America	45.56	-94.16	112	America/Chicago
+Nefteyugansk	Russia	61.09	72.61	112	Asia/Yekaterinburg
+Shaowu	China	27.30	117.50	112	Asia/Shanghai
+Mojokerto	Indonesia	-7.47	112.43	112	Asia/Jakarta
+Satu Mare	Romania	47.79	22.89	112	Europe/Bucharest
+Tyler	United States of America	32.35	-95.30	112	America/Chicago
+Guanajuato	Mexico	21.02	-101.28	112	America/Mexico_City
+Pueblo	United States of America	38.28	-104.63	112	America/Denver
+Mazyr	Belarus	52.05	29.27	112	Europe/Minsk
+Iguala	Mexico	18.37	-99.54	112	America/Mexico_City
+Juba	South Sudan	4.83	31.58	111	Africa/Khartoum
+Nakhon Sawan	Thailand	15.70	100.07	111	Asia/Bangkok
+Iringa	Tanzania	-7.77	35.69	111	Africa/Dar_es_Salaam
+Zwolle	Netherlands	52.52	6.10	111	Europe/Amsterdam
+Kandy	Sri Lanka	7.28	80.67	111	Asia/Colombo
+Conselheiro Lafaiete	Brazil	-20.67	-43.79	111	America/Sao_Paulo
+Daugavpils	Latvia	55.88	26.51	111	Europe/Riga
+Beaumont	United States of America	30.09	-94.10	111	America/Chicago
+Magelang	Indonesia	-7.47	110.18	111	Asia/Jakarta
+Santa Rosa	Argentina	-36.62	-64.30	111	America/Argentina/Salta
+Jawhar	Somalia	2.77	45.52	111	Africa/Mogadishu
+Algeciras	Spain	36.13	-5.45	111	Europe/Madrid
+Nsukka	Nigeria	6.87	7.38	111	Africa/Lagos
+Nguru	Nigeria	12.88	10.45	111	Africa/Lagos
+Balkanabat	Turkmenistan	39.51	54.36	110	Asia/Ashgabat
+Manzanillo	Mexico	19.05	-104.32	110	America/Mexico_City
+Santa Maria	United States of America	34.94	-120.44	110	America/Los_Angeles
+Pemba	Mozambique	-12.98	40.53	110	Africa/Maputo
+Volos	Greece	39.37	22.95	110	Europe/Athens
+Yaynangyoung	Myanmar	20.46	94.88	110	Asia/Rangoon
+Manzini	eSwatini	-26.50	31.39	110	Africa/Mbabane
+Harlingen	United States of America	26.20	-97.69	110	America/Chicago
+Athens	United States of America	33.96	-83.38	110	America/New_York
+Garanhuns	Brazil	-8.89	-36.50	110	America/Recife
+Linqing	China	36.85	115.68	110	Asia/Shanghai
+David	Panama	8.43	-82.43	110	America/Panama
+Bataysk	Russia	47.14	39.74	109	Europe/Moscow
+Hailun	China	47.45	126.93	109	Asia/Harbin
+Lichinga	Mozambique	-13.30	35.24	109	Africa/Maputo
+Kandi	Benin	11.13	2.94	109	Africa/Porto-Novo
+Tieli	China	46.95	128.05	109	Asia/Harbin
+Ipiales	Colombia	0.83	-77.65	109	America/Bogota
+Catanduva	Brazil	-21.14	-48.98	109	America/Sao_Paulo
+Szombathely	Hungary	47.23	16.63	109	Europe/Budapest
+Heihe	China	50.25	127.45	109	Asia/Harbin
+Siem Reap	Cambodia	13.37	103.85	109	Asia/Phnom_Penh
+Szolnok	Hungary	47.19	20.18	109	Europe/Budapest
+Sergiyev Posad	Russia	56.33	38.17	109	Europe/Moscow
+Tumbes	Peru	-3.57	-80.46	109	America/Lima
+San Rafael	Argentina	-34.60	-68.33	109	America/Argentina/Mendoza
+Matagalpa	Nicaragua	12.92	-85.92	109	America/Managua
+Tuxpam	Mexico	20.96	-97.41	109	America/Mexico_City
+Leninsk Kuznetsky	Russia	54.66	86.17	109	Asia/Krasnoyarsk
+Soubré	Ivory Coast	5.79	-6.61	108	Africa/Abidjan
+Winter Haven	United States of America	28.02	-81.73	108	America/New_York
+Kaposvár	Hungary	46.37	17.80	108	Europe/Budapest
+Medford	United States of America	42.33	-122.87	108	America/Los_Angeles
+Mopti	Mali	14.49	-4.18	108	Africa/Bamako
+Trincomalee	Sri Lanka	8.57	81.23	108	Asia/Colombo
+Nehe	China	48.49	124.88	108	Asia/Harbin
+Kyzyl	Russia	51.71	94.38	108	Asia/Krasnoyarsk
+Oktyabrskiy	Russia	54.46	53.46	108	Asia/Yekaterinburg
+Birnin Kebbi	Nigeria	12.45	4.20	108	Africa/Lagos
+En Nuhud	Sudan	12.69	28.42	108	Africa/Khartoum
+Estelí	Nicaragua	13.09	-86.36	107	America/Managua
+Barletta	Italy	41.32	16.27	107	Europe/Rome
+Trento	Italy	46.08	11.12	107	Europe/Rome
+Escuintla	Guatemala	14.30	-90.78	107	America/Guatemala
+Escuintla	Mexico	15.33	-92.63	107	America/Mexico_City
+Kogon	Uzbekistan	39.72	64.55	107	Asia/Samarkand
+Rimnicu Vilcea	Romania	45.11	24.38	107	Europe/Bucharest
+Koszalin	Poland	54.20	16.18	107	Europe/Warsaw
+Obninsk	Russia	55.08	36.62	107	Europe/Moscow
+Shinyanga	Tanzania	-3.66	33.42	107	Africa/Dar_es_Salaam
+Luxembourg	Luxembourg	49.61	6.13	107	Europe/Luxembourg
+Västerås	Sweden	59.61	16.56	107	Europe/Stockholm
+Chapayevsk	Russia	52.97	49.72	107	Europe/Samara
+Louangphrabang	Laos	19.88	102.14	107	Asia/Vientiane
+Ilebo	Congo (Kinshasa)	-4.32	20.61	107	Africa/Lubumbashi
+Apucarana	Brazil	-23.55	-51.47	107	America/Sao_Paulo
+Pardubice	Czechia	50.04	15.76	107	Europe/Prague
+Ratchaburi	Thailand	13.54	99.82	106	Asia/Bangkok
+Elista	Russia	46.33	44.21	106	Europe/Moscow
+Taungoo	Myanmar	18.95	96.42	106	Asia/Rangoon
+Burco	Somaliland	9.52	45.54	106	Africa/Mogadishu
+Coimbra	Portugal	40.20	-8.42	106	Europe/Lisbon
+Drobeta-Turnu Severin	Romania	44.65	22.67	106	Europe/Bucharest
+Longjiang	China	47.34	123.18	106	Asia/Harbin
+Namur	Belgium	50.47	4.87	106	Europe/Brussels
+Novotroitsk	Russia	51.20	58.33	106	Asia/Yekaterinburg
+Bagé	Brazil	-31.32	-54.10	106	America/Sao_Paulo
+Odessa	United States of America	31.85	-102.37	106	America/Chicago
+Derbent	Russia	42.06	48.28	105	Europe/Moscow
+Suceava	Romania	47.64	26.26	105	Europe/Bucharest
+Annecy	France	45.90	6.12	105	Europe/Paris
+Salto	Uruguay	-31.39	-57.97	105	America/Montevideo
+Azare	Nigeria	11.68	10.19	105	Africa/Lagos
+Lahad Datu	Malaysia	5.05	118.34	105	Asia/Kuching
+Assab	Eritrea	13.01	42.73	105	Africa/Asmara
+Kon Tum	Vietnam	14.38	107.98	105	Asia/Ho_Chi_Minh
+Fresnillo	Mexico	23.17	-102.86	105	America/Mexico_City
+Lugano	Switzerland	46.00	8.97	105	Europe/Zurich
+Queenstown	South Africa	-31.90	26.88	105	Africa/Johannesburg
+Hoa Binh	Vietnam	20.81	105.34	105	Asia/Ho_Chi_Minh
+Yevpatoriya	Russia	45.20	33.36	105	Europe/Simferopol
+Granada‎	Nicaragua	11.93	-85.95	105	America/Managua
+Kongolo	Congo (Kinshasa)	-5.38	26.98	105	Africa/Lubumbashi
+Jizan	Saudi Arabia	16.91	42.56	105	Asia/Riyadh
+Pec	Kosovo	42.66	20.31	105	Europe/Belgrade
+Utica	United States of America	43.10	-75.23	105	America/New_York
+Focșani	Romania	45.70	27.19	105	Europe/Bucharest
+Linhares	Brazil	-19.39	-40.05	105	America/Sao_Paulo
+Cottbus	Germany	51.77	14.33	105	Europe/Berlin
+Koutiala	Mali	12.39	-5.47	104	Africa/Bamako
+Prijedor	Bosnia and Herzegovina	44.98	16.70	104	Europe/Sarajevo
+Jena	Germany	50.93	11.58	104	Europe/Berlin
+Gera	Germany	50.87	12.07	104	Europe/Berlin
+Torbat-e Jam	Iran	35.22	60.61	104	Asia/Tehran
+Billings	United States of America	45.79	-108.54	104	America/Denver
+Nong Khai	Thailand	17.87	102.75	104	Asia/Bangkok
+Brindisi	Italy	40.64	17.93	104	Europe/Rome
+Mmabatho	South Africa	-25.83	25.61	104	Africa/Johannesburg
+Zhezqazghan	Kazakhstan	47.78	67.77	104	Asia/Qyzylorda
+Tandil	Argentina	-37.32	-59.15	104	America/Argentina/Buenos_Aires
+San Antonio	Chile	-33.60	-71.61	104	America/Santiago
+Maumere	Indonesia	-8.62	122.21	104	Asia/Makassar
+Albury	Australia	-36.06	146.92	104	Australia/Sydney
+Grand Junction	United States of America	39.09	-108.55	104	America/Denver
+Abengourou	Ivory Coast	6.73	-3.49	104	Africa/Abidjan
+Kiselevsk	Russia	54.00	86.64	104	Asia/Krasnoyarsk
+Kroonstad	South Africa	-27.66	27.21	103	Africa/Johannesburg
+Ad-Damir	Sudan	17.59	33.96	103	Africa/Khartoum
+Loubomo	Congo (Brazzaville)	-4.18	12.67	103	Africa/Brazzaville
+Lynchburg	United States of America	37.41	-79.14	103	America/New_York
+Kilinochchi	Sri Lanka	9.40	80.40	103	Asia/Colombo
+Ahar	Iran	38.48	47.06	103	Asia/Tehran
+Gardiz	Afghanistan	33.60	69.21	103	Asia/Kabul
+Konotop	Ukraine	51.24	33.21	103	Europe/Kiev
+Matruh	Egypt	31.35	27.23	103	Africa/Cairo
+Perabumulih	Indonesia	-3.44	104.23	103	Asia/Jakarta
+Guaymas	Mexico	27.93	-110.89	103	America/Hermosillo
+Hidalgo del Parral	Mexico	26.93	-105.67	103	America/Chihuahua
+Vĩnh Long	Vietnam	10.26	105.96	103	Asia/Ho_Chi_Minh
+Velikiye Luki	Russia	56.32	30.52	103	Europe/Moscow
+Palma Soriano	Cuba	20.22	-76.00	102	America/Havana
+Pakxe	Laos	15.12	105.82	102	Asia/Vientiane
+Piatra-Neamt	Romania	46.94	26.38	102	Europe/Bucharest
+Roxas	Philippines	11.59	122.75	102	Asia/Manila
+Kennewick	United States of America	46.21	-119.14	102	America/Los_Angeles
+Grudziądz	Poland	53.48	18.75	102	Europe/Warsaw
+Lower Hutt	New Zealand	-41.20	174.91	102	Pacific/Auckland
+Ukhta	Russia	63.56	53.69	102	Europe/Moscow
+Liberec	Czechia	50.80	15.08	102	Europe/Prague
+Bethal	South Africa	-26.47	29.45	101	Africa/Johannesburg
+Council Bluffs	United States of America	41.26	-95.86	101	America/Chicago
+Monroe	United States of America	32.51	-92.12	101	America/Chicago
+Bontang	Indonesia	0.13	117.50	101	Asia/Makassar
+Teluk Intan	Malaysia	4.01	101.03	101	Asia/Kuala_Lumpur
+Ibri	Oman	23.23	56.52	101	Asia/Muscat
+Dera Ismail Khan	Pakistan	31.83	70.90	101	Asia/Karachi
+Kansk	Russia	56.19	95.71	101	Asia/Krasnoyarsk
+Sarapul	Russia	56.48	53.80	101	Europe/Samara
+Maladzyechna	Belarus	54.32	26.87	101	Europe/Minsk
+Olomouc	Czechia	49.59	17.26	101	Europe/Prague
+Barretos	Brazil	-20.55	-48.58	101	America/Sao_Paulo
+Wichita Falls	United States of America	33.91	-98.49	101	America/Chicago
+Muskegon	United States of America	43.23	-86.25	101	America/Detroit
+Teófilo Otoni	Brazil	-17.87	-41.50	101	America/Sao_Paulo
+Kilchu	North Korea	40.96	129.32	101	Asia/Pyongyang
+Duitama	Colombia	5.83	-73.02	101	America/Bogota
+Vanadzor	Armenia	40.81	44.49	101	Asia/Yerevan
+Tartu	Estonia	58.38	26.71	101	Europe/Tallinn
+Novara	Italy	45.45	8.62	100	Europe/Rome
+Oum el Bouaghi	Algeria	35.85	7.15	100	Africa/Algiers
+Solikamsk	Russia	59.67	56.75	100	Asia/Yekaterinburg
+Glazov	Russia	58.12	52.63	100	Europe/Samara
+Ancona	Italy	43.60	13.50	100	Europe/Rome
+Bukoba	Tanzania	-1.32	31.80	100	Africa/Dar_es_Salaam
+Kpalimé	Togo	6.90	0.63	100	Africa/Lome
+Sakata	Japan	38.92	139.85	100	Asia/Tokyo
+Magangué	Colombia	9.23	-74.74	100	America/Bogota
+Ust-Ilimsk	Russia	57.99	102.63	100	Asia/Irkutsk
+Lida	Belarus	53.89	25.28	100	Europe/Minsk
+Panama City	United States of America	30.16	-85.66	100	America/Chicago
+Isna	Egypt	25.29	32.55	100	Africa/Cairo
+Subotica	Serbia	46.07	19.68	100	Europe/Belgrade
+Thimphu	Bhutan	27.47	89.64	98	Asia/Thimphu
+Mbabane	eSwatini	-26.32	31.13	90	Africa/Mbabane
+São Tomé	Sao Tome and Principe	0.34	6.73	88	America/Fortaleza
+Honiara	Solomon Islands	-9.44	159.95	76	Pacific/Guadalcanal
+Putrajaya	Malaysia	2.93	101.70	67	Asia/Kuala_Lumpur
+Apia	Samoa	-13.84	-171.77	61	America/Bogota
+Andorra	Andorra	42.51	1.53	53	Europe/Madrid
+Kingstown	Saint Vincent and the Grenadines	13.16	-61.22	49	America/New_York
+Port Vila	Vanuatu	-17.73	168.32	44	Pacific/Efate
+Banjul	The Gambia	13.45	-16.59	43	Africa/Banjul
+Nuku'alofa	Tonga	-21.14	-175.22	42	Pacific/Tongatapu
+Castries	Saint Lucia	14.01	-60.99	37	Europe/Paris
+Monaco	Monaco	43.74	7.41	36	Europe/Monaco
+Vaduz	Liechtenstein	47.13	9.52	36	Europe/Vaduz
+Saint John's	Antigua and Barbuda	17.12	-61.85	35	America/Antigua
+Saint George's	Grenada	12.05	-61.74	33	America/Grenada
+Victoria	Seychelles	-4.62	55.45	33	Indian/Mahe
+San Marino	San Marino	43.94	12.44	29	Europe/San_Marino
+Tarawa	Kiribati	1.34	173.02	28	Pacific/Tarawa
+Majuro	Marshall Islands	7.10	171.38	25	Pacific/Majuro
+Roseau	Dominica	15.30	-61.39	23	America/Dominica
+Basseterre	Saint Kitts and Nevis	17.30	-62.72	21	America/St_Kitts
+Belmopan	Belize	17.25	-88.77	15	America/Belize
+Lobamba	eSwatini	-26.47	31.20	9	Africa/Mbabane
+Melekeok	Palau	7.49	134.63	7	Pacific/Palau
+Funafuti	Tuvalu	-8.52	179.22	4	Pacific/Funafuti
+Palikir	Federated States of Micronesia	6.92	158.15	4	Pacific/Ponape
+Vatican City	Vatican	41.90	12.45	0	Europe/Vatican

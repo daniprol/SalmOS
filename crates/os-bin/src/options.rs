@@ -126,7 +126,7 @@ pub struct Options {
     #[arg(long, value_name = "FILE", default_value_os_t = Folders::new().data)]
     pub data: PathBuf,
 
-    /// The folder with your Lua apps
+    /// The folder with your apps: Lua files, and WebAssembly programs
     #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().apps)]
     pub apps: PathBuf,
 
