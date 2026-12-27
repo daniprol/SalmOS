@@ -21,7 +21,9 @@ use os_core::{Actor, Capability, Command, MarketAction, Mode, PageAction};
 use serde_json::Value;
 
 use crate::harness::agent;
+use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
+use crate::runtime::screens::moves_windows;
 use crate::runtime::shortcuts::KeyChange;
 
 pub use services::Access;
@@ -162,7 +164,7 @@ fn usual(attempt: &Attempt) -> Verdict {
             needed.name()
         ));
     }
-    let trusted = *actor == Actor::Human && !code_was_patched;
+    let trusted = actor.is_owner() && !code_was_patched;
     match attempt.command {
         Command::Send { msg_type, .. } | Command::Schedule { msg_type, .. }
             if is_personal(msg_type) =>
@@ -235,6 +237,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 // No code that an agent wrote may ever ask for a key.
                 "os.secret" => Verdict::Deny("only an original app can ask for a key".into()),
                 "os.mode" => Verdict::Deny("only the person can change a mode".into()),
+                devices if changes_devices(devices) || moves_windows(devices) => {
+                    Verdict::Deny("only the person decides about their devices".into())
+                }
                 "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" => {
                     Verdict::Deny("only the person can share this desktop".into())
                 }
@@ -275,25 +280,25 @@ pub fn is_from_person(actor: &Actor) -> bool {
     }
 }
 
-/// Who may send an `os.` message. Only the person answers permission questions, here or at another
-/// computer of their own. Only the person at this computer shares it, changes settings and modes, makes scheduled tasks, enters keys, types into a running
-/// program and uses the picture of a page. Agents and apps can't move through the history: undoing a person's work and then
+/// Who may send an `os.` message. Only the person, here or at another computer of their own, answers permission
+/// questions, makes scheduled tasks, types into a running program and uses the picture of a page. Only at this
+/// computer they share it, add devices, enter keys, and change settings and modes. Agents and apps can't move through the history: undoing a person's work and then
 /// changing something would make it impossible to redo. They can't give the agent work either.
 pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
     match msg_type {
-        "os.permit" | "os.deny" => actor.is_owner(),
+        "os.permit" | "os.deny" | "os.type" | "os.touch" => actor.is_owner(),
         "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.join" | "os.setting"
-        | "os.scale" | "os.mode" | "os.secret" | "os.type" | "os.touch" | "os.sign_in" => {
-            *actor == Actor::Human
-        }
+        | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => *actor == Actor::Human,
+        _ if changes_devices(msg_type) => *actor == Actor::Human,
+        _ if moves_windows(msg_type) => actor.is_owner(),
         // Everybody else sends it as a command, and then the person is asked.
-        _ if changes_schedule(msg_type) => *actor == Actor::Human,
+        _ if changes_schedule(msg_type) => actor.is_owner(),
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_icons(msg_type) => {
-            *actor == Actor::Human
+            actor.is_owner()
         }
-        _ if decides_about_copies(msg_type) => *actor == Actor::Human,
+        _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
-        "os.copy_files" => *actor == Actor::Human,
+        "os.copy_files" => actor.is_owner(),
         "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run" | "os.redo"
         | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))

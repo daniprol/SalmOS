@@ -114,12 +114,13 @@ impl Builds {
         self.follow();
     }
 
-    /// What is on the screen is what gets installed. So only the person at this computer chooses
+    /// What is on the screen is what gets installed. So only the person chooses
     /// something here, and only the OS says what the code is: anybody else could otherwise change
     /// the window just before the click.
     pub fn change(&mut self, msg: &Message) -> Option<Command> {
         let is_answer = msg.msg_type == "build_read";
-        if msg.actor != (if is_answer { Actor::System } else { Actor::Human }) {
+        let is_right = if is_answer { msg.actor == Actor::System } else { msg.actor.is_owner() };
+        if !is_right {
             return None;
         }
         // For whatever opens this window to show a certain build.

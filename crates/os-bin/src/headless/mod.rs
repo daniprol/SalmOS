@@ -26,13 +26,14 @@ use std::time::{Duration, Instant};
 use os_adapters::net::Wake;
 use os_adapters::ui::HeadlessRenderer;
 use os_core::display::suited_scale;
-use os_core::{Actor, Display, OsError};
+use os_core::{Actor, Desktop, Display, Message, OsError};
 use os_engine::effects::Workspace;
 use os_engine::runtime::Runtime;
 
 use crate::brains::AgentParts;
+use crate::devices::Devices;
 use crate::options::{BrainChoice, Options};
-use crate::sharing::Sharing;
+use crate::sharing::{NEARBY, Sharing};
 use crate::{brains, start};
 use film::Film;
 use input::Input;
@@ -61,7 +62,8 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     let mut headless = Headless::start(options, agent, input::waker(&sender))?;
     headless.runtime.on_wake(input::waker(&sender));
     let waking = sender.clone();
-    if let Some(invitation) = headless.sharing.invite_all(&mut headless.runtime) {
+    if let Some(invitation) = headless.sharing.invite_all(&mut headless.runtime, &headless.devices)
+    {
         headless.print(&invitation)?;
     }
     if !is_script || has_stdio_brain {
@@ -113,6 +115,7 @@ struct Headless {
     runtime: Runtime,
     renderer: HeadlessRenderer,
     sharing: Sharing,
+    devices: Devices,
     /// Whose commands these are.
     actor: Actor,
     /// Where the commands of a guest can read and make files. The person's can do it everywhere.
@@ -130,8 +133,10 @@ struct Headless {
 impl Headless {
     fn start(options: &Options, agent: AgentParts, wake: Wake) -> Result<Self, OsError> {
         let themes = start::load_themes(options)?;
-        let sharing = Sharing::new(options.server.as_deref(), wake)?;
         let mut runtime = start::start_runtime(options, &themes, agent)?;
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::from(wake);
+        let devices = start::open_devices(options, &mut runtime, wake.clone())?;
+        let sharing = Sharing::new(options.server.as_deref(), devices.identity(), NEARBY, wake)?;
         let size = options.size.unwrap_or(start::DESKTOP_SIZE);
         let display = display(size, &runtime);
         start::fit_to_screen(&mut runtime, &themes, display);
@@ -145,6 +150,7 @@ impl Headless {
             runtime,
             renderer: HeadlessRenderer::new(themes, display),
             sharing,
+            devices,
             actor: if is_guest { Actor::Remote("stdio".into()) } else { Actor::Human },
             guest_files,
             json_lines,
@@ -153,6 +159,18 @@ impl Headless {
             film,
             failed: false,
         })
+    }
+
+    /// What is on this screen now, which can be the desktop of another device.
+    fn desktop(&mut self) -> Desktop {
+        let own = self.runtime.desktop();
+        let display = display(self.size, &self.runtime);
+        self.devices.shown(own, &self.runtime, &self.renderer.themes, display)
+    }
+
+    /// Does what the person wants, here or on another device.
+    fn dispatch(&mut self, message: Message) -> Result<(), OsError> {
+        self.devices.send(message).map_or(Ok(()), |message| self.runtime.dispatch(message))
     }
 
     /// Runs one line and prints the result. Returns false when the program should end.
@@ -186,8 +204,9 @@ impl Headless {
         let mut last_news = (self.runtime.version(), started);
         loop {
             let mut is_idle = self.runtime.run_until_idle(NEWS);
-            if let Some(found) = self.runtime.new_found() {
-                self.renderer.controller.show_found(found, &self.runtime.desktop());
+            if let Some(found) = self.runtime.new_found().filter(|_| !self.devices.is_away()) {
+                let desktop = self.desktop();
+                self.renderer.controller.show_found(found, &desktop);
             }
             if self.runtime.version() != last_news.0 {
                 last_news = (self.runtime.version(), Instant::now());
@@ -199,8 +218,10 @@ impl Headless {
             let display = display(self.size, &self.runtime);
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, display);
             self.renderer.show_on(display);
-            if let Some(film) = &mut self.film {
-                film.look(&mut self.runtime, &mut self.renderer)?;
+            if self.film.is_some() {
+                let desktop = self.desktop();
+                let film = self.film.as_mut();
+                film.map_or(Ok(()), |film| film.look(&desktop, &mut self.renderer))?;
             }
             let got_messages = self.share()?;
             if is_idle && !got_messages {
@@ -219,10 +240,11 @@ impl Headless {
             // It is about what a remote person did, so it doesn't matter to our commands.
             let _ = self.runtime.dispatch(message);
         }
-        news.extend(self.sharing.follow(&mut self.runtime));
+        let has_news = self.devices.step(&mut self.runtime, &mut self.sharing)?;
+        news.extend(self.sharing.follow(&mut self.runtime, &self.devices));
         self.sharing.publish(&mut self.runtime)?;
         news.iter().try_for_each(|line| self.print(line))?;
-        Ok(got_messages)
+        Ok(got_messages || has_news)
     }
 
     /// Prints one result. For a program that reads JSON lines, it is one line.

@@ -131,6 +131,10 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
     button
 }
 
+pub fn checkbox(id: &str, label: &str, checked: bool) -> UiNode {
+    UiNode::Checkbox { id: id.into(), label: label.into(), checked, done_style: false }
+}
+
 pub fn bitmap(picture: Picture, fit: PictureFit) -> UiNode {
     let Picture { w, h, pixels } = picture;
     UiNode::BitmapBox { w, h, pixels, fit, id: String::new() }

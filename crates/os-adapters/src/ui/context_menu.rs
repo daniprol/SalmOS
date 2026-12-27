@@ -141,10 +141,14 @@ pub fn can_choose(item: &MenuItem) -> bool {
 }
 
 fn app_entries(desktop: &Desktop, window: &str, widget: &str) -> Vec<Entry> {
+    items_of(desktop, window, widget, Does::App)
+}
+
+fn items_of(desktop: &Desktop, window: &str, widget: &str, does: fn(String) -> Does) -> Vec<Entry> {
     let items = menu_of(desktop, window, widget).map_or(&[][..], |menu| &menu.items);
     let entry = |item: &MenuItem| {
         let keys = keys_of(item).next().map_or(String::new(), |keys| keys.for_people());
-        let does = Does::App(item.id.clone());
+        let does = does(item.id.clone());
         Entry::new(&item.label, item.icon, keys, does).enabled(can_choose(item))
     };
     items.iter().map(entry).collect()

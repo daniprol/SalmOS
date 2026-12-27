@@ -11,8 +11,9 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::event::Message;
+use crate::package::Package;
 use crate::ports::{NetPacket, PatchOp, Transport};
-use crate::share::Role;
+use crate::share::{Baggage, Role};
 use crate::ui::Desktop;
 
 /// The name of each person, and the id of the window they are looking at.
@@ -44,6 +45,8 @@ pub struct RemoteDesktop {
     desktop: Desktop,
     people: People,
     welcome: Option<Welcome>,
+    /// What arrived after [`RemoteDesktop::fetch`].
+    package: Option<Package>,
 }
 
 impl RemoteDesktop {
@@ -57,6 +60,7 @@ impl RemoteDesktop {
             desktop: Desktop::default(),
             people: People::new(),
             welcome: None,
+            package: None,
         })
     }
 
@@ -69,16 +73,25 @@ impl RemoteDesktop {
         self.welcome.as_ref()
     }
 
+    /// Asks for something to take along. It is in [`RemoteDesktop::take_package`] later.
+    pub fn fetch(&mut self, what: Baggage) -> Result<(), OsError> {
+        self.transport.send(&NetPacket::Fetch { what })
+    }
+
+    pub fn take_package(&mut self) -> Option<Package> {
+        self.package.take()
+    }
+
     /// The other remote people who are looking at a window.
     pub fn people(&self) -> &People {
         &self.people
     }
 
-    /// Handles what arrived. Returns true when the desktop or the people changed, and an error
-    /// when the connection closed.
+    /// Handles what arrived. Returns true when the desktop or the people changed or a package came,
+    /// and an error when the connection closed.
     pub fn poll(&mut self) -> Result<bool, OsError> {
         let mut desktop_changed = false;
-        let mut people_changed = false;
+        let mut more_changed = false;
         let connection = loop {
             match self.transport.try_recv() {
                 Ok(Some(NetPacket::Snapshot { version, desktop })) => {
@@ -107,7 +120,11 @@ impl RemoteDesktop {
                         Some(_) => self.people.insert(name, window_id),
                         None => self.people.remove(&name),
                     };
-                    people_changed = true;
+                    more_changed = true;
+                }
+                Ok(Some(NetPacket::Package { package })) => {
+                    self.package = Some(*package);
+                    more_changed = true;
                 }
                 Ok(Some(NetPacket::Welcome(welcome))) => self.welcome = Some(welcome),
                 Ok(Some(_)) => {}
@@ -119,7 +136,7 @@ impl RemoteDesktop {
         if desktop_changed && self.version.is_some() {
             self.desktop = Desktop::deserialize(&self.state)?;
         }
-        connection.map(|()| desktop_changed || people_changed)
+        connection.map(|()| desktop_changed || more_changed)
     }
 
     /// Asks the host to do something. The host puts our name on it, and ignores it when we are

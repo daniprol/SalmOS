@@ -52,6 +52,14 @@ impl Workspace {
         }
         Err(OsError::File(tr_with("`{path}` already exists", &[("path", &file.name)])))
     }
+
+    /// Writes a file to exactly this path. Fails when there is something already.
+    pub(crate) fn keep_at(&self, path: &str, bytes: &[u8]) -> Result<(), OsError> {
+        let full = self.new_file(path)?;
+        let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
+        fs::create_dir_all(full.parent().unwrap_or(self.root())).map_err(failed)?;
+        fs::File::create_new(&full).and_then(|mut new| new.write_all(bytes)).map_err(failed)
+    }
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! What starts an agent on a build: a request of the person, or `start_build` of an agent that talks
 //! with them. The work has a conversation of its own, so everybody else can go on meanwhile.
 
-use os_core::{Actor, BuildState, Command, Message, OsError, Source, ToolCall};
+use os_core::{BuildState, Command, Message, OsError, Source, ToolCall};
 use serde_json::{Value, json};
 
 use super::agent::MAX_TURNS;
@@ -121,7 +121,7 @@ impl Runtime {
         prompt: &str,
     ) -> Result<bool, OsError> {
         let id = &message.window_id;
-        let is_person = message.actor == Actor::Human;
+        let is_person = message.actor.is_owner();
         match build_of(id) {
             Some(build) if is_person => self.go_on_with_build(build, prompt, None, Vec::new())?,
             Some(_) => {

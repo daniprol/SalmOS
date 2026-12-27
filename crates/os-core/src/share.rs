@@ -63,15 +63,89 @@ pub struct Space {
     pub windows: Vec<String>,
 }
 
-/// Another computer of the person, which can open this desktop at any time.
+/// Another computer of the person, which can open this desktop at any time, and whose desktop opens here.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Device {
     pub id: String,
-    /// Also the name in [`Actor::Device`].
+    /// Also the name in [`Actor::Device`]. No two devices have the same.
     pub name: String,
     pub added_ms: u64,
     /// When it was last connected.
     pub seen_ms: Option<u64>,
+    /// The person doesn't want to see the questions of its agent here.
+    #[serde(default)]
+    pub is_quiet: bool,
+}
+
+/// How another computer of the person is, as far as this one knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DeviceNow {
+    /// Its desktop can be opened here.
+    pub is_on: bool,
+    pub windows: usize,
+    pub agent: DeviceAgent,
+    /// It shows windows of this desktop.
+    pub is_screen: bool,
+}
+
+/// What the agent of another computer does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceAgent {
+    #[default]
+    Rests,
+    Works,
+    /// It waits for an answer of the person.
+    Asks,
+}
+
+/// What the app People knows about the computers of the person.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    /// The name of this computer.
+    pub own_name: String,
+    /// The others, in the order in which they came.
+    pub others: Vec<(Device, DeviceNow)>,
+    pub pairing: Pairing,
+    /// What came from another device last, for people.
+    pub note: String,
+}
+
+/// How far a new device is.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum Pairing {
+    #[default]
+    Nothing,
+    /// This computer shows words, and the person types them on the other one. `address` is where this one is, for
+    /// a computer in another network.
+    Shows { words: String, address: String },
+    /// Somebody typed the right words, and the person has to say if that computer is theirs.
+    Asks { name: String, system: String, address: String },
+    /// The person typed words here, and nobody has said yes on the other computer yet.
+    Joins,
+    /// They know each other now.
+    Done { name: String },
+    /// `reason` is for the person.
+    Failed { reason: String },
+}
+
+/// What goes along to another computer of the person. Keys never do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Baggage {
+    /// Theme, sizes, shortcuts, icons, bookmarks and the language.
+    pub look: bool,
+    /// The apps in the drawer, with what is in them.
+    pub apps: bool,
+    /// The files of the workspace.
+    pub files: bool,
+}
+
+impl Baggage {
+    pub fn is_empty(&self) -> bool {
+        *self == Baggage::default()
+    }
 }
 
 impl Scope {
@@ -104,6 +178,8 @@ impl Scope {
             questions: _,
             agent,
             shortcuts: _,
+            second_screen: _,
+            device: _,
         } = desktop;
         Desktop {
             theme,
