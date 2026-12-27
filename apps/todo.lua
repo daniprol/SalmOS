@@ -10,6 +10,7 @@ app = {
   capabilities = { "fs_read", "fs_write" },
   -- `files_changed` is also sent when the app opens. `add` is for agents, with { value = "a task" }.
   messages = { "files_changed", "add" },
+  views = { "Board" }, -- for a second window on the same tasks. People read tr("Board")
 }
 
 function init()
@@ -90,7 +91,8 @@ function open_tasks(m)
   return open
 end
 
-function view(m)
+function view(m, name)
+  if name == "Board" then return board(m) end
   local done = #m.tasks - #open_tasks(m)
   local summary = #m.tasks == 0 and tr("Nothing to do")
     or tr("{done} of {total} done", { done = done, total = #m.tasks })
@@ -105,16 +107,33 @@ function view(m)
   })
 end
 
+-- The tasks side by side: what is open, and what is done.
+function board(m)
+  local open, done = {}, {}
+  for i, task in ipairs(m.tasks) do
+    table.insert(task.done and done or open, task_row(i, task))
+  end
+  return Window(tr("To-do"), {
+    w = 520, h = 340,
+    Row {
+      Column { Text(tr("To do") .. " · " .. #open, "heading"), Column { gap = 2, open } },
+      Column { Text(tr("Done") .. " · " .. #done, "heading"), Column { gap = 2, done } },
+    },
+  })
+end
+
 function task_rows(m)
   local rows = {}
-  for i, task in ipairs(m.tasks) do
-    rows[i] = Row {
-      gap = 0,
-      Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done, done_style = true },
-      Text(""), -- a text takes all the free space, so the button is at the right
-      -- A quiet button shows only while the mouse is on its row.
-      Button { id = "remove:" .. i, icon = "close", tip = tr("Remove"), kind = "quiet" },
-    }
-  end
+  for i, task in ipairs(m.tasks) do rows[i] = task_row(i, task) end
   return rows
+end
+
+function task_row(i, task)
+  return Row {
+    gap = 0,
+    Checkbox { id = "toggle:" .. i, label = task.text, checked = task.done, done_style = true },
+    Text(""), -- a text takes all the free space, so the button is at the right
+    -- A quiet button shows only while the mouse is on its row.
+    Button { id = "remove:" .. i, icon = "close", tip = tr("Remove"), kind = "quiet" },
+  }
 end

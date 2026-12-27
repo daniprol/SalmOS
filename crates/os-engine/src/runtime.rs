@@ -304,7 +304,7 @@ impl Runtime {
     /// person agrees with what the code does.
     pub(crate) fn runs_agent_code(&self, window_id: &str) -> bool {
         match self.windows.get(window_id) {
-            Some(window) => window.runs_agent_code(),
+            Some(window) => window.runs_agent_code() || self.has_own_view(window_id),
             None => self.app(window_id).is_some_and(was_patched),
         }
     }
@@ -322,7 +322,11 @@ impl Runtime {
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }
+        self.follow_main(&message.window_id);
         self.merge_typing(&mut message);
+        if !message.msg_type.starts_with("os.") {
+            message.window_id = self.who_hears(&message.window_id);
+        }
         let picture = take_pixels(&mut message);
         let is_logged = message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type);
         let is_private = self.is_private_window(&message.window_id);
@@ -359,15 +363,18 @@ impl Runtime {
             Origin::Timer => Some(self.history.timer_step(&event, title)),
             Origin::PartOf(step) => step,
         };
+        // The model is in the main window, also when a second view with code of its own hears the message.
+        let keeper = self.main_of(&message.window_id).unwrap_or(message.window_id.clone());
+        let before = self.app_mut(&keeper)?.snapshot();
         let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
-        let before = app.snapshot();
         let mut received = message.clone();
         if let Some(pixels) = picture {
             received.payload["picture"]["pixels"] = pixels;
         }
         let commands = app.update(received);
-        let after = app.snapshot();
+        self.give_to_main(&message.window_id)?;
+        let after = self.app_mut(&keeper)?.snapshot();
         let changed = before != after;
 
         if let Some(step) = &step
@@ -375,10 +382,10 @@ impl Runtime {
             && message.window_id != BAR_ID
             && !is_trial
         {
-            self.history.record_app(self.store.as_mut(), &event, step, before, after)?;
+            self.history.record_app(self.store.as_mut(), &event, &keeper, step, before, after)?;
         }
         if changed {
-            self.windows.grow(&message.window_id);
+            self.windows.grow(&keeper);
         }
         if is_action {
             if !matches!(message.actor, Actor::Agent(_))

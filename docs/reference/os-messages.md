@@ -11,6 +11,7 @@ A message about one window goes to that window. For the others, use `desktop` as
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.open` | `app`, `reuse?`, `message?` | Opens an app in a new window. When `reuse` is true, one that is open comes to the front instead. This always happens for apps about the whole OS, such as Settings and Agents. `message` is `{ msg_type, payload }`, sent to the new app |
+| `os.view` | `name?` | Opens [a second window](../apps/rules.md#other-views-of-the-same-data) on the same Lua app, with one of its views. `os.ask_view` does the same, and the agent box opens too |
 | `os.close` | | Closes the window. Undo opens it again. Agents can only close the apps that they made |
 | `os.focus` | | Brings the window to the front, also when it was minimized |
 | `os.minimize` | | Hides the window until the next `os.focus` |

@@ -108,10 +108,24 @@ pub struct SavedWindow {
     /// The app whose memory this window keeps, see [`crate::App::remembers`].
     #[serde(default)]
     pub memory: Option<String>,
+    /// Set when the window is only another view of the app in another window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view_of: Option<ViewOf>,
     #[serde(flatten)]
     pub place: Place,
     pub error: Option<String>,
     pub state: AppState,
+}
+
+/// A second window on the same live app. It has the model of the main window, and can draw it differently.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ViewOf {
+    /// The id of the main window.
+    pub window: String,
+    /// One of [`crate::App::views`]. `None` for the view of the main window.
+    pub name: Option<String>,
+    /// The patches that it has from the main window. Any more are its own.
+    pub patches: Vec<String>,
 }
 
 /// Where a window is on the desktop.

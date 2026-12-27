@@ -122,6 +122,11 @@ impl Runtime {
             window.closes_for = Some(by.clone());
             return Ok(());
         }
+        // First, so that undo brings back the main window before them.
+        for view in self.views_of(id) {
+            self.close(&view, by)?;
+        }
+        let window = self.windows.find_mut(id)?;
         let (label, saved) = (closed_label(window.app.title()), window.save());
         // Closing History after a look at the past must not end the undone future.
         let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
@@ -165,6 +170,9 @@ impl Runtime {
 
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
+        for view in self.views_of(id) {
+            self.remove_window(&view)?;
+        }
         if let Err(error) = self.save_memory(id) {
             self.show_error("", error.to_string());
         }
@@ -205,7 +213,12 @@ impl Runtime {
             Some(source) => (self.from_source)(&saved.app_id, source),
             None => self.registry.open(&saved.app_id),
         };
-        let app = app.and_then(|mut app| app.restore(&saved.state).map(|()| app));
+        let view = saved.view_of.as_ref().and_then(|it| it.name.as_deref());
+        let app = app.and_then(|mut app| {
+            app.restore(&saved.state)?;
+            view.map_or(Ok(()), |name| app.view_as(name))?;
+            Ok(app)
+        });
         let app = app.unwrap_or_else(|problem| Box::new(StandIn::new(&saved, &problem)));
         Window {
             id: saved.id,
@@ -221,6 +234,7 @@ impl Runtime {
             closes_for: None,
             history_seen: 0,
             memory: saved.memory,
+            view_of: saved.view_of,
         }
     }
 }
@@ -232,6 +246,7 @@ impl Window {
             app_id: self.app_id.clone(),
             source: self.source.clone(),
             memory: self.memory.clone(),
+            view_of: self.view_of.clone(),
             place: self.place,
             // It can have the private words too.
             error: self.error.clone().filter(|_| !self.app.is_private()),

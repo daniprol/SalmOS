@@ -45,8 +45,8 @@ Start the desktop again. The button is there, and **History** has a new step.
 
 - Keep the old function in a local variable and call it. Then everything that you don't change goes
   on working, also earlier patches.
-- Always write `view(m, default)` and pass both values on. Lua apps get only the model, but the
-  built-in apps need `default`.
+- Always write `view(m, default)` and pass both values on. The built-in apps need `default`, and a
+  Lua app gets the name of [the view](rules.md#other-views-of-the-same-data) there.
 - Pass every message that you don't know to the old `update`.
 - A new field in the model needs a default, because the model is older than your patch: `m.cups or 0`.
   The other way is to patch `init`. New fields that it returns are added to the model.

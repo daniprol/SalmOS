@@ -28,16 +28,17 @@ impl Runtime {
     pub(super) fn send_message(&mut self, id: &str, message: Message) -> Result<Ran, String> {
         let run = Some(id.to_string());
         if message.msg_type.starts_with("os.") {
-            let opens = message.msg_type == "os.open";
+            let opens = matches!(&*message.msg_type, "os.open" | "os.view");
             self.perform(message, run).map_err(|error| self.explain(error))?;
             let opened = self.windows.front().filter(|_| opens);
             let output = opened.map_or(json!("done"), |window| json!({ "opened": window.id }));
             return Ok(Ran::Now(output));
         }
         let seq = self.last_seq() + 1;
-        let window = self.windows.get_mut(&message.window_id);
+        let window_id = self.who_hears(&message.window_id);
+        let window = self.windows.get_mut(&window_id);
         let followed = Followed {
-            window_id: message.window_id.clone(),
+            window_id,
             seq,
             old_error: window.and_then(|window| window.error.take()),
             failure: None,

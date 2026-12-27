@@ -219,7 +219,7 @@ impl History {
         Step { seq: latest.map_or(step.seq, |change| change.seq), ..step }
     }
 
-    /// Records that `event`, which is part of `step`, changed an app.
+    /// Records that `event`, which is part of `step`, changed the app in a window.
     ///
     /// Three kinds of events extend a change that exists already: the result of a command whose
     /// step has a change, a timer (see [`History::timer_step`]), and typing without a pause.
@@ -229,12 +229,12 @@ impl History {
         &mut self,
         store: &mut dyn EventStore,
         event: &EventRecord,
+        window_id: &str,
         step: &Step,
         before: AppState,
         after: AppState,
     ) -> Result<(), OsError> {
-        let window_id = &event.message.window_id;
-        let is_ours = |change: &Change| change.window_id == *window_id && is_app(&change.kind);
+        let is_ours = |change: &Change| change.window_id == window_id && is_app(&change.kind);
         let previous = self.changes[..self.position].iter().rposition(is_ours);
         let same_step = previous.filter(|index| self.changes[*index].seq == step.seq);
         let same_label = previous.filter(|index| {
@@ -270,7 +270,7 @@ impl History {
             seq: step.seq,
             at_ms: event.at_ms,
             actor: step.actor.clone(),
-            window_id: window_id.clone(),
+            window_id: window_id.into(),
             label: step.label.clone(),
             why: step.why.clone(),
             run: step.run.clone(),

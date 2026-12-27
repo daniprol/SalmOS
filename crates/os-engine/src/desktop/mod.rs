@@ -6,6 +6,7 @@
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
 //! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true, or when the app is about the whole OS, such as Settings. Then sends it `message` |
+//! | `os.view` | `name?` or `arg?` | Opens a second window on the same app, with one of its views. `os.ask_view` is the same, and the renderer opens the agent box too |
 //! | `os.close` | | Closes the window and drops its unanswered questions. Undo opens it again. Agents can only close the apps that they made |
 //! | `os.focus` | | Brings the window to the front, also when it was minimized |
 //! | `os.minimize` | | Hides the window until the next `os.focus` |
@@ -74,10 +75,11 @@ mod signs;
 mod stand_in;
 mod themes;
 mod title_menu;
+mod views;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{Actor, App, Message, OsError, to_translate, tr};
+use os_core::{ASK_VIEW, Actor, App, Message, OsError, to_translate, tr};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
@@ -191,6 +193,7 @@ impl Runtime {
         let is_guest = matches!(message.actor, Actor::Remote(_));
         match message.msg_type.as_str() {
             "os.open" => self.open(message, by)?,
+            "os.view" | ASK_VIEW => self.open_view(message)?,
             "os.close" => self.close(id, by)?,
             "os.focus" => {
                 self.windows.focus(id)?;

@@ -97,7 +97,9 @@ impl Runtime {
     /// Whether an original app saves what a guest changed in it. The person agreed to that when they shared the
     /// window with `Use it with me`, and Undo brings the old file back.
     fn is_with_guest(&self, request: &Request) -> bool {
-        let is_shared = |scope: &Scope| scope.has_window(&request.window_id, &[]);
+        let mut windows = self.views_of(&request.window_id);
+        windows.push(request.window_id.clone());
+        let is_shared = |scope: &Scope| windows.iter().any(|id| scope.has_window(id, &[]));
         let may_use = |it: &Invite| {
             it.role == Role::Editor && it.scope != Scope::Desktop && is_shared(&it.scope)
         };

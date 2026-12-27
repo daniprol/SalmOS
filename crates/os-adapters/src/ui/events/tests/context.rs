@@ -1,6 +1,6 @@
 //! The menu after a right click, and the keys of its items.
 
-use os_core::{IconName, MenuItem, TITLE_MENU, WidgetMenu};
+use os_core::{ASK_VIEW, IconName, MenuItem, TITLE_MENU, WidgetMenu};
 
 use super::*;
 use crate::ui::context_menu::Does;
@@ -271,6 +271,21 @@ fn the_os_offers_more_in_the_menu_of_a_title() {
     person.right_clicks_at((window.x + 100, window.y + 10));
     assert_eq!(person.menu()[5..], ["Close", "-", "Share…", "-", ASK]);
     assert_sent(&person.chooses("Share…"), &["files os.offer {}"]);
+}
+
+#[test]
+fn another_view_opens_with_a_request_for_the_agent() {
+    let mut person = file_manager();
+    if let UiNode::Window { menus, .. } = &mut person.desktop.windows[1] {
+        let view = MenuItem::new(ASK_VIEW, "Ask the agent for a view…", IconName::Agent);
+        menus.push(WidgetMenu::new(TITLE_MENU, vec![view]));
+    }
+    let window = person.see(|_, _, layout| layout.windows[1][0].rect);
+    person.right_clicks_at((window.x + 100, window.y + 10));
+    assert_sent(&person.chooses("Ask the agent for a view…"), &["files os.ask_view {}"]);
+    person.types("a board");
+    let sent = person.presses(Key::Enter);
+    assert_sent(&sent, &[r#"files os.ask {"prompt":"Show this as a board"}"#]);
 }
 
 #[test]

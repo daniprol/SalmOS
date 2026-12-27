@@ -1,6 +1,6 @@
 //! The open windows: their order, places and sizes.
 
-use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode};
+use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode, ViewOf};
 use serde_json::Value;
 
 use super::room::{is_tall, room_for};
@@ -58,6 +58,8 @@ pub struct Window {
     /// The app whose memory this window keeps, see [`crate::drawer::memory`]. No two windows have the
     /// same.
     pub memory: Option<String>,
+    /// Set when it is only another view of the app in another window, see [`super::views`].
+    pub view_of: Option<ViewOf>,
 }
 
 impl Window {
@@ -65,9 +67,10 @@ impl Window {
         self.wants("files_changed")
     }
 
-    /// Whether the app asked for a message that the OS sends by itself.
+    /// Whether the app asked for a message that the OS sends by itself. A second view doesn't, because the
+    /// main window has it already.
     pub fn wants(&self, msg_type: &str) -> bool {
-        self.app.available_messages().iter().any(|name| name == msg_type)
+        self.view_of.is_none() && self.app.available_messages().iter().any(|name| name == msg_type)
     }
 
     /// Whether an agent wrote the app or a part of it.
@@ -124,8 +127,10 @@ impl Windows {
 
     /// The window of an app that was in front last. A saved app has a `source`.
     pub fn latest_of(&self, app_id: &str, source: Option<&str>) -> Option<String> {
-        let is_open =
-            |window: &&Window| window.app_id == app_id && window.source.as_deref() == source;
+        let is_open = |window: &&Window| {
+            let is_it = window.app_id == app_id && window.source.as_deref() == source;
+            is_it && window.view_of.is_none()
+        };
         self.list.iter().rfind(is_open).map(|window| window.id.clone())
     }
 
@@ -170,6 +175,7 @@ impl Windows {
             closes_for: None,
             history_seen: 0,
             memory: None,
+            view_of: None,
         })
     }
 

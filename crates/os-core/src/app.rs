@@ -76,6 +76,17 @@ pub trait App {
         Vec::new()
     }
 
+    /// The names of its views, such as `Board`, for a second window on the same data. `None` when there can't
+    /// be a second one, because not everything that the app shows is in its model.
+    fn views(&self) -> Option<Vec<String>> {
+        None
+    }
+
+    /// Shows one of its views from now on.
+    fn view_as(&mut self, name: &str) -> Result<(), OsError> {
+        Err(OsError::Invalid(format!("the app has no view `{name}`")))
+    }
+
     /// Whether the app is about the person's private words, such as their mail. Then what they type
     /// and click there is not stored, and no model suggests anything about it. What [`App::snapshot`]
     /// has is stored in the history, so those words can't be in it.

@@ -14,7 +14,7 @@ impl Runtime {
     }
 
     fn sign_of(&self, id: &str) -> Option<WindowSign> {
-        self.visit_sign(id).or_else(|| self.shared_sign(id))
+        self.visit_sign(id).or_else(|| self.shared_sign(id)).or_else(|| self.view_sign(id))
     }
 
     /// Who has the window, or who could.

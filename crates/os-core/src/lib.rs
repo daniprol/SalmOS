@@ -84,6 +84,7 @@ pub use event::{Actor, Command, EventRecord, Message};
 pub use found::Found;
 pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
+    ViewOf,
 };
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
@@ -110,7 +111,8 @@ pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{
-    AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName, Interaction,
-    MenuItem, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode, WidgetMenu, WindowSign,
+    ASK_VIEW, AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName,
+    Interaction, MenuItem, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode, WidgetMenu,
+    WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

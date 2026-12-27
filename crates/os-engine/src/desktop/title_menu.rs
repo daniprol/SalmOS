@@ -21,13 +21,14 @@ impl Runtime {
     }
 
     fn title_items(&self, window: &Window) -> Vec<MenuItem> {
+        let mut items = self.view_items(window);
         // Without a network there is nobody to share with.
-        if self.join.is_none() || self.is_visit(&window.id) {
-            return Vec::new();
+        if self.join.is_some() && !self.is_visit(&window.id) {
+            let why_not = self.why_not_shared(window);
+            let share = MenuItem::new("os.offer", why_not.unwrap_or(tr("Share…")), IconName::Share);
+            items.push(share.enabled(why_not.is_none()));
         }
-        let why_not = self.why_not_shared(window);
-        let share = MenuItem::new("os.offer", why_not.unwrap_or(tr("Share…")), IconName::Share);
-        vec![share.enabled(why_not.is_none())]
+        items
     }
 
     /// Why nobody else can see this window. Whoever shares one window means that one, and not everything on

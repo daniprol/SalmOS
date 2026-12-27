@@ -25,8 +25,9 @@ const TERMINAL_LINES: usize = 10;
 const OUTPUT: Limits = Limits { text: 20_000, items: 500 };
 
 /// What the agent can do with the whole desktop. `os.permit` and others are for people.
-const DESKTOP_MESSAGES: [&str; 14] = [
+const DESKTOP_MESSAGES: [&str; 15] = [
     "os.open",
+    "os.view",
     "os.close",
     "os.focus",
     "os.minimize",
@@ -127,6 +128,9 @@ impl Runtime {
             let is_foreign = !self.foreign_in(id).is_empty();
             let title = if is_foreign { &window.app_id } else { title };
             let mut description = json!({ "id": id, "title": title, "place": window.place.rect });
+            if let Some(view) = &window.view_of {
+                description["view_of"] = json!(view.window);
+            }
             for (name, value) in [("focused", focused), ("minimized", minimized)] {
                 if *value {
                     description[name] = json!(true);

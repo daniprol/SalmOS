@@ -71,6 +71,7 @@ impl Runtime {
         let by = by.into();
         self.refuse_trial(window_id)?;
         self.check_moment(&by.actor)?;
+        self.follow_main(window_id);
         let app = self.app_mut(window_id)?;
         let before = app.snapshot();
         app.apply_lua_patch(lua)?;

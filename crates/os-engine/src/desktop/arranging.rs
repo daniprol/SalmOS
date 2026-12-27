@@ -10,8 +10,9 @@ use crate::history::Author;
 use crate::runtime::Runtime;
 
 /// The `os.` messages that change how the desktop looks.
-const ARRANGING: [&str; 8] = [
+const ARRANGING: [&str; 9] = [
     "os.open",
+    "os.view",
     "os.focus",
     "os.minimize",
     "os.zoom",

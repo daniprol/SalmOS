@@ -63,6 +63,7 @@ impl Runtime {
             return;
         }
         self.observed_version = self.version;
+        self.follow_main_windows();
         let system = self.system_info();
         for window in self.windows.iter_mut() {
             window.app.observe(&system);
@@ -77,7 +78,7 @@ impl Runtime {
         let front = self.windows.front().map(|window| &window.id);
         let windows = self.windows.iter().map(|window| WindowInfo {
             id: window.id.clone(),
-            title: window.app.title().into(),
+            title: window.title(),
             icon: self.icon_of(window),
             focused: front == Some(&window.id),
             minimized: window.place.minimized,
@@ -237,8 +238,11 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         let text = tr_with("This app can't be shown. {problem}", &[("problem", &problem)]);
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
     }
-    let UiNode::Window { id, x, y, w, h, children, .. } = &mut view else { return view };
+    let UiNode::Window { id, title, x, y, w, h, children, .. } = &mut view else { return view };
     *id = window.id.clone();
+    if let Some(name) = window.name_of_view() {
+        *title = format!("{title} · {name}");
+    }
     let place = window.place.rect;
     (*x, *y, *w, *h) = (place.x, place.y, place.w, place.h);
 
