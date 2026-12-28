@@ -6,9 +6,14 @@
 //! The mark belongs to a [`fingerprint`] of the files and to the place that they are from, never to a name or a
 //! number of a version. So a changed file and a copy somewhere else have no mark, and neither does the next version.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::package::{Address, PackageSource};
+use crate::skill::SKILL_FILE;
+
+const SHORT_HASH: usize = 7;
 
 /// An app that was checked, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +55,21 @@ pub enum Mark<'a> {
 /// A skill has no manifest: there it is `SKILL.md`, and the list of all other files with the hash of each.
 pub fn fingerprint(manifest: &str, entry: Option<&str>) -> String {
     entry.map_or_else(|| manifest.into(), |entry| format!("{manifest}.{entry}"))
+}
+
+/// The [`fingerprint`] of a skill, and the version that it has when its author gives it none. `files` has the hash of
+/// each file, and `hash` makes the SHA-256 of a text in hex.
+pub fn fingerprint_of_skill(
+    files: &BTreeMap<String, String>,
+    hash: impl Fn(&[u8]) -> String,
+) -> (String, String) {
+    let others = files.iter().filter(|(path, _)| *path != SKILL_FILE);
+    let others: String = others.map(|(path, hash)| format!("{hash} {path}\n")).collect();
+    let others = (!others.is_empty()).then(|| hash(others.as_bytes()));
+    let head = files.get(SKILL_FILE).map(String::as_str).unwrap_or_default();
+    let fingerprint = fingerprint(head, others.as_deref());
+    let version = hash(fingerprint.as_bytes()).chars().take(SHORT_HASH).collect();
+    (fingerprint, version)
 }
 
 /// Whether a text can be a [`fingerprint`].

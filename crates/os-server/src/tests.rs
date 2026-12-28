@@ -6,6 +6,7 @@ mod github;
 mod letters;
 mod people;
 mod site;
+mod skills;
 mod tables;
 
 use std::collections::BTreeMap;

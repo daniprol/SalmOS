@@ -4,7 +4,7 @@
 use os_core::page::FieldValue;
 use os_core::{
     Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Said, Settings,
-    Shortcuts, Source, UiNode, to_translate, tr, tr_with,
+    Shortcuts, UiNode, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -15,10 +15,9 @@ use crate::harness::agent;
 use crate::permissions::HINT_NAME;
 use crate::runtime::schedule::Schedule;
 use crate::services::{Links, arguments_in_words};
+use crate::skills::SkillShelf;
 use crate::spelling::{Spelling, dictionary_question};
 
-/// How many things that the agent has read are in a question by name.
-const MAX_NAMED: usize = 12;
 const PRIVATE: &str =
     to_translate("Its name looks private. The company of your model could see what is in it.");
 
@@ -29,6 +28,8 @@ pub(super) struct Chosen<'a> {
     pub display: &'a Display,
     pub circle: &'a Circle,
     pub spelling: &'a Spelling,
+    /// The skills that they added.
+    pub skills: &'a SkillShelf,
 }
 
 impl Question {
@@ -51,19 +52,8 @@ impl Question {
         let action = self.sentence(&what, windows);
         let (id, actor, diff) = (self.id.to_string(), actor.to_string(), self.diff.clone());
         let run = self.request.run().unwrap_or_default().into();
-        let read = self.what_was_read();
-        let trust = match self.foreign.as_slice() {
-            _ if !self.can_be_trusted() => String::new(),
-            [source] => tr_with("Allow, and trust {source} here", &[("source", &source)]),
-            _ => tr("Allow, and trust all of these here").into(),
-        };
-        let mut because = match self.foreign.is_empty() {
-            true => String::new(),
-            false if self.asks_only_for_foreign => {
-                tr_with("It has read {read}, so it asks first.", &[("read", &read)])
-            }
-            false => tr_with("It has read {read}.", &[("read", &read)]),
-        };
+        let trust = self.trust_words(chosen.skills);
+        let mut because = self.because_of_foreign(chosen.skills);
         if let Command::RunShell { network, .. } = &self.request.command {
             because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
         }
@@ -109,30 +99,6 @@ impl Question {
             Command::AskPeople { .. } => true,
             Command::EmptyBin { .. } => true,
             _ => false,
-        }
-    }
-
-    /// Only an agent has a conversation to trust something in, and the person has to see all of it.
-    pub(super) fn can_be_trusted(&self) -> bool {
-        self.asks_only_for_foreign
-            && self.request.run().is_some()
-            && (1..=MAX_NAMED).contains(&self.foreign.len())
-    }
-
-    /// `a.example, b.example and notes.md`.
-    fn what_was_read(&self) -> String {
-        let mut names: Vec<String> = self.foreign.iter().map(Source::to_string).collect();
-        names.dedup();
-        if names.len() > MAX_NAMED {
-            let more = names.len() - 1;
-            names.truncate(1);
-            names.push(tr_with("{more} other things that are not from you", &[("more", &more)]));
-        }
-        let last = names.pop().unwrap_or_default();
-        if names.is_empty() {
-            last
-        } else {
-            tr_with("{names} and {last}", &[("names", &names.join(", ")), ("last", &last)])
         }
     }
 
@@ -287,7 +253,7 @@ impl Question {
                 MarketAction::Find { search } => {
                     (tr("look for apps in Agora").into(), search.words.clone())
                 }
-                MarketAction::Publish { repo } | MarketAction::Got { repo } => {
+                MarketAction::Publish { repo, .. } | MarketAction::Got { repo } => {
                     (tr("publish an app").into(), repo.clone())
                 }
                 MarketAction::Check { wish } => {
@@ -442,6 +408,7 @@ mod tests {
                     settings: &desk.os.settings,
                     display: &desk.os.display,
                     circle: &desk.os.circle,
+                    skills: &desk.os.skill_shelf,
                 },
                 &desk.os.links,
                 "",

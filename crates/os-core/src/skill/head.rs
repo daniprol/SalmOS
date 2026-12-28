@@ -38,7 +38,7 @@ impl SkillHead {
         let text = text.trim_start_matches('\u{feff}').trim_start();
         let Some((head, body)) = split(text) else {
             return Err(OsError::Invalid(
-                tr("line 1: SKILL.md begins with a line ---, its name and description, and a line ---")
+                tr("Line 1: begin with a line ---, then name and description, then a line ---")
                     .into(),
             ));
         };
@@ -58,7 +58,7 @@ impl SkillHead {
         };
         if head.about.is_empty() {
             return Err(OsError::Invalid(tr_with(
-                "lines 1 to {last}: a description is missing, so no agent would know when to use the skill",
+                "Lines 1 to {last}: add a description that says what the skill does and when to use it",
                 &[("last", &last)],
             )));
         }

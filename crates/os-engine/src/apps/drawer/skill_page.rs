@@ -1,7 +1,7 @@
 //! The page of a skill from somebody else. A skill is nothing but words for the agent, so the person can read all of
 //! them here before they get it.
 
-use os_core::skill::SkillHead;
+use os_core::skill::{SkillHead, about_parts};
 use os_core::{
     ButtonKind, Command, IconName, PackageSource, PackedFile, SavedSkill, TextStyle, UiNode, tr,
     tr_with,
@@ -47,7 +47,7 @@ impl Candidate {
             UiNode::Icon { id: "picture".into(), name: IconName::Skill, label: String::new() };
         let names = vec![
             text(self.package.name.clone(), TextStyle::Heading),
-            text(visible(&head.about), TextStyle::Normal),
+            text(visible(about_parts(&head.about).0), TextStyle::Normal),
             dim(self.subtitle(&names_of(&page.foreign))),
         ];
         let get = UiNode::button("get", label, kind);
@@ -74,7 +74,7 @@ impl Candidate {
         let children = vec![self.what_is_in_it(head), right];
         parts.push(UiNode::Grid { cols: 2, least: None, gap: Some(24), children });
         parts.extend(drawer.agent_says(&subject));
-        parts.push(self.its_text(page.shows_code));
+        parts.push(self.its_text(head, page.shows_code));
         if page.shows_code {
             parts.extend(self.other_texts());
         }
@@ -146,8 +146,8 @@ impl Candidate {
         SkillHead::read(&self.code).map(|(_, text)| text).unwrap_or_default()
     }
 
-    /// What the agent would read, the beginning or all of it.
-    fn its_text(&self, shows_all: bool) -> UiNode {
+    /// What the agent would read, the beginning or all of it. It sees the description with every request.
+    fn its_text(&self, head: &SkillHead, shows_all: bool) -> UiNode {
         let all = self.instructions();
         let lines: Vec<&str> = all.lines().collect();
         let mut first = lines.iter().take(FIRST_LINES).copied().collect::<Vec<_>>().join("\n");
@@ -156,7 +156,10 @@ impl Candidate {
         }
         let has_more = first != lines.join("\n") || self.package.files.len() > 1;
         let shown = if shows_all { all } else { &first };
-        let mut children = vec![text(visible(shown), TextStyle::Normal)];
+        let when = visible(about_parts(&head.about).1);
+        let mut children: Vec<UiNode> =
+            (!when.is_empty()).then(|| text(when, TextStyle::Strong)).into_iter().collect();
+        children.push(text(visible(shown), TextStyle::Normal));
         if has_more {
             let label = if shows_all {
                 tr("Show less").into()

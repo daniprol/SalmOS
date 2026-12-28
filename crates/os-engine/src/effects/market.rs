@@ -2,6 +2,7 @@
 //!
 //! What goes wrong is an answer too, because the page Agora says it in its own place.
 
+use os_core::online::Publish;
 use os_core::{MarketAction, tr};
 use serde_json::{Value, json};
 
@@ -17,7 +18,7 @@ impl Runtime {
     pub(super) fn use_market(&mut self, request: Request, action: MarketAction) {
         let (msg_type, mut payload) = match &action {
             MarketAction::Find { search } => (APPS_FOUND, json!({ "search": search })),
-            MarketAction::Publish { repo } => (APP_PUBLISHED, json!({ "repo": repo })),
+            MarketAction::Publish { repo, .. } => (APP_PUBLISHED, json!({ "repo": repo })),
             MarketAction::Check { wish } => (APP_CHECKED, json!({ "app": wish.repo })),
             MarketAction::Got { .. } => ("", json!({})),
         };
@@ -33,8 +34,9 @@ impl Runtime {
                 MarketAction::Find { search } => {
                     (online.find_apps)(search).map(|apps| ("apps", json!(apps)))
                 }
-                MarketAction::Publish { repo } => {
-                    (online.publish)(repo).map(|listing| ("listing", json!(listing)))
+                MarketAction::Publish { repo, files } => {
+                    let order = Publish { repo, files, at_ms: 0 };
+                    (online.publish)(order).map(|listing| ("listing", json!(listing)))
                 }
                 MarketAction::Check { wish } => (online.check)(wish).map(|()| ("", Value::Null)),
                 MarketAction::Got { repo } => (online.got)(repo).map(|()| ("", Value::Null)),
