@@ -68,6 +68,20 @@ fn post(
     arguments: &Value,
     key: &str,
 ) -> Result<Value, Problem> {
+    let request = request_for(service, tool, arguments, key);
+    let response =
+        request.send_json(body(tool, arguments)).map_err(|error| unsure(service, tool, &error))?;
+    let message = read_message(service, tool, response)?;
+    read(service, &message)
+}
+
+/// The request with all its headers, still without its body.
+fn request_for(
+    service: &Service,
+    tool: &ServiceTool,
+    arguments: &Value,
+    key: &str,
+) -> ureq::RequestBuilder<ureq::typestate::WithBody> {
     let url = &service.address;
     let mut request = client(url)
         .post(url)
@@ -87,17 +101,15 @@ fn post(
             request = request.header(format!("mcp-param-{name}"), header_value(value));
         }
     }
-    let unsure = |error: &ureq::Error| {
-        let text = no_answer(url, error);
-        Problem::Other(match (tool.only_reads, is_unheard(error)) {
-            (false, false) => tr_with(
-                "{problem}. Look at {service} whether it worked",
-                &[("problem", &text), ("service", &service.name)],
-            ),
-            _ => text,
-        })
-    };
-    let mut response = request.send_json(body(tool, arguments)).map_err(|error| unsure(&error))?;
+    request
+}
+
+/// The JSON-RPC message in the answer, as JSON or in a stream of events.
+fn read_message(
+    service: &Service,
+    tool: &ServiceTool,
+    mut response: ureq::http::Response<ureq::Body>,
+) -> Result<Value, Problem> {
     let status = response.status().as_u16();
     let is_stream = response.body().mime_type().is_some_and(|it| it.contains("event-stream"));
     match status {
@@ -106,23 +118,40 @@ fn post(
         _ => {}
     }
     let body = response.body_mut().with_config().limit(MAX_BYTES);
-    let (message, text) = if is_stream {
-        let message = read_stream(BufReader::new(body.reader()));
-        (message.map_err(|error| unsure(&error.into()))?, "nothing in its stream".into())
+    let message: Option<Value>;
+    // What the person sees of the answer when it has no message.
+    let shown: String;
+    if is_stream {
+        let read = read_stream(BufReader::new(body.reader()));
+        message = read.map_err(|error| unsure(service, tool, &error.into()))?;
+        shown = "nothing in its stream".into();
     } else {
-        let text = body.read_to_string().map_err(|error| unsure(&error))?;
-        (serde_json::from_str(&text).ok(), text)
-    };
-    let message: Option<Value> = message;
+        let text = body.read_to_string().map_err(|error| unsure(service, tool, &error))?;
+        message = serde_json::from_str(&text).ok();
+        shown = text;
+    }
     let message = message.filter(|it| it["result"].is_object() || it["error"].is_object());
-    let message = message.ok_or_else(|| {
-        let start = text.trim();
-        Problem::Other(tr_with(
+    let Some(message) = message else {
+        let start = shown.trim();
+        return Err(Problem::Other(tr_with(
             "{service} gave no proper answer (HTTP {status}): {start}",
             &[("service", &service.name), ("status", &status), ("start", &start)],
-        ))
-    })?;
-    read(service, &message)
+        )));
+    };
+    Ok(message)
+}
+
+/// The call failed on the way. A tool that changes something may have worked all the same, unless the server
+/// surely never heard of it.
+fn unsure(service: &Service, tool: &ServiceTool, error: &ureq::Error) -> Problem {
+    let text = no_answer(&service.address, error);
+    if tool.only_reads || is_unheard(error) {
+        return Problem::Other(text);
+    }
+    Problem::Other(tr_with(
+        "{problem}. Look at {service} whether it worked",
+        &[("problem", &text), ("service", &service.name)],
+    ))
 }
 
 fn body(tool: &ServiceTool, arguments: &Value) -> Value {
