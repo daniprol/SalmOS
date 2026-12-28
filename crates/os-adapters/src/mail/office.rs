@@ -36,6 +36,8 @@ impl Wishes {
     }
 }
 
+/// The shared state of one account's worker threads: what they should do next (`Wishes`), its connection state,
+/// and how to stop them.
 pub struct Office {
     pub account: String,
     pub stopper: Arc<Stopper>,
