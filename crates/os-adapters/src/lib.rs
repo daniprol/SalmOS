@@ -35,6 +35,8 @@ pub mod gauge;
 #[cfg(not(target_family = "wasm"))]
 mod http;
 #[cfg(not(target_family = "wasm"))]
+mod lock;
+#[cfg(not(target_family = "wasm"))]
 pub mod mail;
 #[cfg(not(target_family = "wasm"))]
 pub mod net;

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -26,6 +26,7 @@ use super::nearby;
 use super::pairing::{Asking, Offer};
 use super::wire::Listener;
 use super::{People, Wake, WakeUp};
+use crate::lock::lock;
 
 /// How many clients can be connected at the same time.
 const MAX_CLIENTS: usize = 16;
@@ -455,10 +456,6 @@ impl Hub {
         }
         found
     }
-}
-
-fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
-    shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Compares every byte, so that the time it takes doesn't tell how many were right.

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use aws_lc_rs::digest::{SHA512, digest};
 use base64::Engine;
@@ -19,6 +19,7 @@ use base64::engine::general_purpose::STANDARD;
 use flate2::read::GzDecoder;
 use os_core::{Dictionary, Language, OsError, Speller, tr, tr_with};
 
+use crate::lock::lock;
 use crate::package::{ask, content};
 
 const SITE: &str = "registry.npmjs.org";
@@ -173,7 +174,7 @@ fn load(
     language: Language,
     folder: &Path,
 ) -> Result<Arc<Vec<spellbook::Dictionary>>, OsError> {
-    let mut loaded = loaded.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut loaded = lock(&loaded);
     if let Some(dictionaries) = loaded.get(language.code()) {
         return Ok(dictionaries.clone());
     }

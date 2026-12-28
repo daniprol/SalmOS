@@ -12,13 +12,15 @@ use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::time::Duration;
 
 use keyring::Entry;
 use os_core::{OsError, tr, tr_with};
 use serde::{Deserialize, Serialize};
+
+use crate::lock::lock;
 
 /// The name of the program in the keyring.
 const SERVICE: &str = "SalmOS";
@@ -119,7 +121,7 @@ impl Keys {
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<String, String>> {
-        self.known.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.known)
     }
 
     fn load(&self) -> Result<Contents, OsError> {
