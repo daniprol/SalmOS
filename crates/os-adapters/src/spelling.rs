@@ -1,9 +1,11 @@
 //! The dictionaries, and how words are spelled.
 //!
-//! All of them are packages from the registry of npm, in the format of Hunspell. The four whose licence allows it are a
+//! All of them are packages from the registry of npm, in the format of Hunspell. Those whose licence allows it are a
 //! part of the program, exactly as they were published, with their licences in them. The others are GPL, so SalmOS
 //! doesn't give them out. The person can download them, and [`Package::sha512`] makes sure that it is the version that
 //! was tried here. See `dictionaries/licenses/README.md`.
+//!
+//! English has two, American and British. A word that one of them has is right.
 
 use std::collections::HashMap;
 use std::fs;
@@ -36,7 +38,7 @@ struct Package {
     bytes: Option<&'static [u8]>,
 }
 
-static PACKAGES: [Package; Language::ALL.len()] = [
+static PACKAGES: &[Package] = &[
     Package {
         language: Language::English,
         name: "dictionary-en",
@@ -45,6 +47,15 @@ static PACKAGES: [Package; Language::ALL.len()] = [
         kilobytes: 203,
         sha512: "3NHnE1uq33ZE/CIwaZ6gqxa4BnglHnxeAcTM0GJ7cmtRGcvX9InMK/IqLtYcUMFCUpUNgybH+DzkqdgAo3F1zg==",
         bytes: Some(include_bytes!("../dictionaries/dictionary-en-4.0.0.tgz")),
+    },
+    Package {
+        language: Language::English,
+        name: "dictionary-en-gb",
+        version: "3.0.0",
+        licence: "MIT AND BSD",
+        kilobytes: 198,
+        sha512: "gU/dwC9xGYPh/0CCcmGNXO8OwSgOySAqevcSXxADCsgUD+tr6OJ52u7XaC7No7dNssvdUSfVjkzcqLrRZq3kPA==",
+        bytes: Some(include_bytes!("../dictionaries/dictionary-en-gb-3.0.0.tgz")),
     },
     Package {
         language: Language::Spanish,
@@ -102,7 +113,7 @@ static PACKAGES: [Package; Language::ALL.len()] = [
     },
 ];
 
-type Loaded = Mutex<HashMap<&'static str, Arc<spellbook::Dictionary>>>;
+type Loaded = Mutex<HashMap<&'static str, Arc<Vec<spellbook::Dictionary>>>>;
 
 /// Keeps what the person downloads in `folder`.
 pub fn connect(folder: PathBuf) -> Speller {
@@ -117,36 +128,59 @@ pub fn connect(folder: PathBuf) -> Speller {
             package.keep(&get, &content(ask(&package.address())?, MOST_BYTES)?)
         }),
         check: Arc::new(move |language, words| {
-            let dictionary = load(&checked, language, &check_in)?;
-            Ok(words.iter().filter(|word| !dictionary.check(word)).cloned().collect())
+            let dictionaries = load(&checked, language, &check_in)?;
+            let is_wrong = |word: &&String| !dictionaries.iter().any(|it| it.check(word));
+            Ok(words.iter().filter(is_wrong).cloned().collect())
         }),
         suggest: Arc::new(move |language, word| {
-            let mut suggestions = Vec::new();
-            load(&loaded, language, &folder)?.suggest(word, &mut suggestions);
-            suggestions.truncate(MOST_SUGGESTIONS);
-            Ok(suggestions)
+            let dictionaries = load(&loaded, language, &folder)?;
+            Ok(in_turns(dictionaries.iter().map(|it| {
+                let mut suggestions = Vec::new();
+                it.suggest(word, &mut suggestions);
+                suggestions
+            })))
         }),
     }
 }
 
-fn package_of(language: Language) -> &'static Package {
-    let mut packages = PACKAGES.iter();
-    packages.find(|package| package.language == language).unwrap_or(&PACKAGES[0])
+fn packages_of(language: Language) -> impl Iterator<Item = &'static Package> {
+    PACKAGES.iter().filter(move |package| package.language == language)
 }
 
-/// The dictionary of a language. It is read once, and a second thread waits for that.
+/// The one that the person sees and gets. A second one of the same language is always here.
+fn package_of(language: Language) -> &'static Package {
+    packages_of(language).next().unwrap_or(&PACKAGES[0])
+}
+
+/// The best of each list first, and none twice.
+fn in_turns(lists: impl Iterator<Item = Vec<String>>) -> Vec<String> {
+    let lists: Vec<Vec<String>> = lists.collect();
+    let mut all: Vec<String> = Vec::new();
+    for at in 0..MOST_SUGGESTIONS {
+        for word in lists.iter().filter_map(|list| list.get(at)) {
+            if !all.contains(word) {
+                all.push(word.clone());
+            }
+        }
+    }
+    all.truncate(MOST_SUGGESTIONS);
+    all
+}
+
+/// The dictionaries of a language. They are read once, and a second thread waits for that.
 fn load(
     loaded: &Loaded,
     language: Language,
     folder: &Path,
-) -> Result<Arc<spellbook::Dictionary>, OsError> {
+) -> Result<Arc<Vec<spellbook::Dictionary>>, OsError> {
     let mut loaded = loaded.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(dictionary) = loaded.get(language.code()) {
-        return Ok(dictionary.clone());
+    if let Some(dictionaries) = loaded.get(language.code()) {
+        return Ok(dictionaries.clone());
     }
-    let dictionary = Arc::new(package_of(language).read(folder)?);
-    loaded.insert(language.code(), dictionary.clone());
-    Ok(dictionary)
+    let read = packages_of(language).map(|package| package.read(folder));
+    let dictionaries = Arc::new(read.collect::<Result<Vec<_>, _>>()?);
+    loaded.insert(language.code(), dictionaries.clone());
+    Ok(dictionaries)
 }
 
 impl Package {
@@ -267,11 +301,26 @@ mod tests {
             (Language::Portuguese, ["ficheiros", "coração", "fichieros"], "fichieros", "ficheiros"),
         ] {
             assert!((speller.about)(language).is_here);
-            assert!(package_of(language).bytes.is_some_and(|it| package_of(language).is_right(it)));
+            for package in packages_of(language) {
+                assert!(package.bytes.is_some_and(|it| package.is_right(it)), "{}", package.name);
+            }
             assert_eq!((speller.check)(language, &words.map(String::from)).unwrap(), [wrong]);
             let suggestions = (speller.suggest)(language, wrong).unwrap();
             assert!(suggestions.contains(&meant.to_string()), "{suggestions:?}");
         }
+    }
+
+    #[test]
+    fn british_and_american_english_are_both_right() {
+        let (_folder, speller) = speller();
+        let words = ["colour", "color", "organise", "organize", "neighbours", "centre", "colur"];
+        assert_eq!(
+            (speller.check)(Language::English, &words.map(String::from)).unwrap(),
+            ["colur"]
+        );
+        let suggestions = (speller.suggest)(Language::English, "colur").unwrap();
+        assert!(["colour", "color"].iter().all(|it| suggestions.iter().any(|word| word == it)));
+        assert!(suggestions.len() <= MOST_SUGGESTIONS);
     }
 
     #[test]
