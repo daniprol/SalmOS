@@ -115,10 +115,9 @@ fn files_with_key(folder: &Path) -> Vec<String> {
 fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
     let folder = tempfile::tempdir().unwrap();
     let (address, requests) = provider("Hello from the fake model.");
-    let (address, key) = (
-        format!("submit settings field:address {address}"),
-        format!("submit settings os.secret:own {KEY}"),
-    );
+    let server = address.trim_end_matches("/v1");
+    let key = format!("submit settings os.secret:own@{server} {KEY}");
+    let address = format!("submit settings field:address {address}");
     let text = run(
         &folder,
         &[
@@ -126,9 +125,9 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
             "pick settings tab 2",
             "assert The agent can change your apps",
             "pick settings provider 4",
+            &address,
             &key,
             "assert Saved in keys",
-            &address,
             "submit settings field:large_model qwen",
             "assert Ready.",
             "ask notes say hello",

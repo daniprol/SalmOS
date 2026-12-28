@@ -59,8 +59,9 @@ fn desk_with_choice() -> Desk {
         names: Vec::new(),
         place: Box::new(|| "a safe".into()),
         keep: Arc::new(move |name, key| {
-            assert_eq!(name, "cloud");
-            *keys.lock().unwrap() = !key.is_empty();
+            if name == "cloud" {
+                *keys.lock().unwrap() = !key.is_empty();
+            }
             Ok(())
         }),
     });
@@ -171,6 +172,31 @@ fn each_model_has_an_effort_and_another_address_can_have_the_same_models() {
     assert_eq!(agent(&desk).large_effort, "");
     desk.act("settings", "field:address", Interaction::Submit(String::new()));
     assert_eq!(agent(&desk).address, "");
+}
+
+#[test]
+fn a_key_is_only_for_the_server_whose_address_is_on_the_page() {
+    let mut desk = desk_with_choice();
+    let not_sent = "Your saved key is for another address";
+    desk.act("settings", "provider", Interaction::Pick(1));
+    desk.act("settings", "os.secret:cloud", Interaction::Submit("sk-123".into()));
+    shows(&mut desk, "Saved in a safe");
+
+    // The address is not saved yet, but the next key is already for that server.
+    desk.write("settings", "field:address", "https://other.example/v1");
+    shows(&mut desk, not_sent);
+    assert!(!page(&mut desk).contains("Get one at"), "that page has no keys for this server");
+    let other = "os.secret:cloud@https://other.example";
+    desk.act("settings", other, Interaction::Submit("sk-456".into()));
+    shows(&mut desk, "Saved in a safe");
+    assert_eq!(desk.os.system_info().secrets, ["cloud", "cloud@https://other.example"]);
+
+    desk.click("settings", "save");
+    desk.click("settings", "forget_key");
+    shows(&mut desk, not_sent);
+    assert_eq!(desk.os.system_info().secrets, ["cloud"], "the other one stays");
+    desk.act("settings", "field:address", Interaction::Submit(String::new()));
+    shows(&mut desk, "Saved in a safe");
 }
 
 #[test]

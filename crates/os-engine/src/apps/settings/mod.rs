@@ -5,6 +5,7 @@
 
 mod about;
 mod agent;
+mod agent_key;
 mod appearance;
 mod connections;
 mod display;

@@ -149,12 +149,15 @@ fn chosen(
     // Azure is a server of one's own for some people, and it has a format of its own all the same.
     let provider = if is_own { Provider::of_address(&settings.address) } else { id };
     let has_address = (is_own || id == Provider::OpenAi) && !settings.address.is_empty();
+    let key_name = describe(id, &variable).key_name(&settings.address);
     // The key of OpenAI in the environment is not for somebody else's server.
-    let in_environment = if is_own || !has_address { variable(key_variable(id)) } else { None };
-    let has_key = in_environment.is_some()
-        || keys.names().is_ok_and(|names| names.iter().any(|name| name == id.id()));
+    let is_for_it = is_own || key_name == id.id();
+    let in_environment = variable(key_variable(id)).filter(|_| is_for_it);
+    let has_key =
+        in_environment.is_some() || keys.names().is_ok_and(|names| names.contains(&key_name));
     let keys = keys.clone();
-    let key: ReadKey = Arc::new(move || Ok(keys.read(id.id())?.or_else(|| in_environment.clone())));
+    let key: ReadKey =
+        Arc::new(move || Ok(keys.read(&key_name)?.or_else(|| in_environment.clone())));
 
     let mut config = GatewayConfig {
         key,

@@ -1954,6 +1954,7 @@
   "Try the review again": "Tentar a revisão de novo",
   "With an agent, you can let it read the code. Choose one in Settings, on the page Agent.": "Com um agente, pode deixá-lo ler o código. Escolha um em Definições, na página Agente.",
   "Your agent can't review this app: it is a compiled program, and nothing proves that it was made from the code beside it.": "O seu agente não pode rever esta app: é um programa compilado, e nada prova que tenha sido feito com o código ao lado.",
+  "Your saved key is for another address, so it is not sent to this one.": "A tua chave guardada é para outro endereço, por isso não é enviada para este.",
   "by SalmOS": "pelo SalmOS",
   "change your mail": "alterar o seu correio",
   "change {path}": "alterar {path}",

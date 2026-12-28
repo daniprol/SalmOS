@@ -32,7 +32,7 @@ The models of OpenAI at Azure (Microsoft Foundry) work too:
    resource. `https://<resource>.services.ai.azure.com/openai/v1` is the same.
 2. Write the names of your deployments as the models. SalmOS can't check them before the first request, because Azure lists only the
    models that exist, and not those that you deployed.
-3. Enter the key of your resource. SalmOS never sends the key from `OPENAI_API_KEY` there.
+3. Enter the key of your resource. SalmOS never sends your key for OpenAI there, neither a saved one nor the one from `OPENAI_API_KEY`.
 
 ### Where your key is kept
 
@@ -45,6 +45,9 @@ The page says which one it is before you enter the key. SalmOS never shows the k
 windows, the history or a recording, and neither the agent nor the apps can read it. A shell command of
 an agent can't reach the file where SalmOS [confines it](../how-it-works/permissions.md#shell-commands). On other
 computers it can, if you allow the command.
+
+Each server has a key of its own. When you change the address, SalmOS doesn't send the saved key to the new server, and the page
+asks for another one. The old key is there again when you go back to the old address.
 
 `--keys <FILE>` keeps the keys in a file of your choice, also when there is a keyring.
 
