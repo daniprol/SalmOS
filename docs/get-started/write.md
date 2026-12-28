@@ -47,7 +47,7 @@ still there afterwards, also when Write doesn't show them. [Why it works like th
   Drawings in the formats of Windows (WMF, EMF) and groups of pictures are a name, `[Picture]`, and so are a footnote or an equation.
 - **Your changes are not tracked**, even when Word has that switched on for this file. What others have deleted that way doesn't show, and stays.
 - **What doesn't work yet:** a picture can't get larger or smaller here, and a Markdown page shows none. One in a narrow cell of a table
-  fits here and in the PDF, but another program can cut it off or make the column wider. columns of a table can't get wider, and in a table with merged cells they can't come or go. Files with a signature or a protection are only for reading.
+  fits here and in the PDF, but another program can cut it off or make the column wider. Columns of a table can't get wider, and in a table with merged cells they can't come or go. Files with a signature or a protection are only for reading.
 - **When a file doesn't open**, Write says why: it has a password, it is damaged, or it has the format of an Office before 2007 (`.doc`).
 
 ## Spelling
@@ -70,7 +70,7 @@ Everything happens on your computer: no word goes anywhere.
 - **An agent uses the same steps.** Ask it to write a first version, or select some lines and press ++ctrl+k++ to have them changed.
   You see its changes at once, and nothing that you typed gets lost.
 
-A Markdown file can have 10 MB, and a Word file 50 MB. New pictures, page numbers, comments and other fonts are not there yet.
+A Markdown file can have 10 MB, and a Word file 50 MB. Page numbers, new comments and other fonts are not there yet.
 
 Write is itself one Lua file, [`apps/write.lua`](https://github.com/daniprol/salmos/blob/main/apps/write.lua). You can tell the agent
 what you want to have different in it.
