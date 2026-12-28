@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
 use super::provider::{Answer, Tokens, count, marked_text};
-use super::{GatewayConfig, bouncer};
+use super::{GatewayConfig, Question, ideas};
 
 /// OpenAI must not keep the conversation (`store`). The thinking comes back encrypted, and goes
 /// with the next request.
@@ -36,18 +36,17 @@ pub(super) fn architect_body(
     })
 }
 
-pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
-    let (effort, room) = config.bouncer_effort();
+pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
     json!({
-        "model": config.bouncer_model,
+        "model": question.model,
         "store": false,
-        "max_output_tokens": room,
-        "reasoning": { "effort": effort },
+        "max_output_tokens": question.room,
+        "reasoning": { "effort": question.effort },
         "text": { "format": {
-            "type": "json_schema", "name": "decision", "strict": true, "schema": bouncer::schema()
+            "type": "json_schema", "name": "ideas", "strict": true, "schema": ideas::schema()
         } },
-        "instructions": config.bouncer_prompt,
-        "input": [{ "role": "user", "content": question }]
+        "instructions": config.ideas_prompt,
+        "input": [{ "role": "user", "content": question.text }]
     })
 }
 

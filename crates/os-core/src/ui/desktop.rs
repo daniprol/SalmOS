@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::{IconName, Notice, UiNode, WidgetMenu};
 use crate::branch::Branch;
 use crate::display::Sizes;
+use crate::idea::Ideas;
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
 
@@ -94,6 +95,9 @@ pub struct AgentStatus {
     /// The copies that these runs work on or that wait for the person.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub branches: Vec<Branch>,
+    /// What to do next, after the person asked for ideas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ideas: Option<Ideas>,
 }
 
 impl AgentStatus {

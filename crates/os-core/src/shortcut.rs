@@ -27,6 +27,11 @@ pub const ASK: &str = "ask:";
 /// The longest request that can have a shortcut.
 const MAX_REQUEST: usize = 1000;
 
+/// An input method for other scripts may take the first one, and so the second is there. On a Mac both Cmd and
+/// Ctrl with the space bar belong to the system.
+const SUGGEST_KEYS: &str =
+    if cfg!(target_os = "macos") { "ctrl+shift+space" } else { "ctrl+space ctrl+shift+space" };
+
 /// Something that can have keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Action {
@@ -63,7 +68,7 @@ const fn action(id: &'static str, name: &'static str, group: Group, keys: &'stat
     Action { id, name, group, keys }
 }
 
-pub const ACTIONS: [Action; 25] = {
+pub const ACTIONS: [Action; 26] = {
     use Group::{Agent, Apps, Editing, Windows};
     [
         action("switch", to_translate("Switch windows"), Windows, "alt+tab ctrl+tab f6"),
@@ -94,6 +99,7 @@ pub const ACTIONS: [Action; 25] = {
         action("smaller", to_translate("Make everything smaller"), Windows, "ctrl+-"),
         action("usual_size", to_translate("The size that suits the screen"), Windows, "ctrl+0"),
         action("ask", to_translate("Ask the agent, or find something"), Agent, "ctrl+k"),
+        action("suggest", to_translate("Suggest what to do next"), Agent, SUGGEST_KEYS),
         action("stop_agent", to_translate("Stop the agent"), Agent, "ctrl+shift+x"),
         action("menu", to_translate("Open the SalmOS menu"), Apps, "f10"),
         action("open:drawer", to_translate("Open App drawer"), Apps, "ctrl+shift+a"),

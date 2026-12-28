@@ -9,8 +9,8 @@ const WHAT_IT_IS: &str = to_translate(
                           agents read and use the same ones.",
 );
 /// The shortcuts that everybody needs first.
-const FIRST: [&str; 7] =
-    ["ask", "switch", "open:drawer", "undo", "close", "full_screen", "shortcuts"];
+const FIRST: [&str; 8] =
+    ["ask", "suggest", "switch", "open:drawer", "undo", "close", "full_screen", "shortcuts"];
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
     let logo = UiNode::Icon { id: "logo".into(), name: IconName::Salmos, label: String::new() };
@@ -24,8 +24,7 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
         let keys = system.shortcuts.hint(&it.action)?;
         Some(vec![keys, it.name.clone()])
     });
-    let mut rows: Vec<Vec<String>> = first.collect();
-    rows.push(vec![tr("Tab").into(), tr("Accept a suggestion").into()]);
+    let rows: Vec<Vec<String>> = first.collect();
     vec![
         row(vec![logo, column(vec![text("SalmOS", TextStyle::Heading), dim(version)])]),
         text(format!("{} {ask}", tr(WHAT_IT_IS)), TextStyle::Normal),

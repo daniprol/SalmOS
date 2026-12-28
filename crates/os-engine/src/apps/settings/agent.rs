@@ -136,7 +136,7 @@ pub(super) fn address<'a>(
 pub fn view(drafts: &Drafts, system: &SystemInfo) -> Vec<UiNode> {
     let mut parts = Vec::new();
     if let Some(why) = &system.suggestion_problem {
-        let words = tr_with("The last suggestion failed: {why}", &[("why", why)]);
+        let words = tr_with("The last suggestion for new mail failed: {why}", &[("why", why)]);
         parts.push(text(words, TextStyle::Error));
     }
     match &system.agent_setup {
@@ -228,7 +228,7 @@ fn models(drafts: &Drafts, now: &AgentSettings, provider: &Provider) -> Vec<UiNo
     let children = vec![
         field(tr("For your requests"), "large_model", drafts, &large, tr("Such as qwen3")),
         effort("effort:large", &now.large_effort, provider),
-        field(tr("For suggestions"), "small_model", drafts, &small, tr("The same one")),
+        field(tr("For small tasks"), "small_model", drafts, &small, tr("The same one")),
         effort("effort:small", &now.small_effort, provider),
     ];
     let mut parts = vec![UiNode::Grid { cols: 2, gap: Some(16), children, least: None }];

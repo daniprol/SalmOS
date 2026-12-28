@@ -1,7 +1,7 @@
 //! The agent of the demo. No language model is behind it: it knows the recorded answers, and tells
 //! whoever asks for something else.
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall};
+use os_core::{AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, ToolCall};
 use serde_json::Value;
 
 use crate::scenes::SCENES;
@@ -16,8 +16,8 @@ impl Brain for RecordedBrain {
         "a recording".into()
     }
 
-    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> Result<BouncerDecision, OsError> {
-        Ok(BouncerDecision::Ignore)
+    fn suggest(&mut self, _: IdeasAbout, _: &Value) -> Result<Vec<Idea>, OsError> {
+        Err(OsError::Brain(NO_ANSWER.into()))
     }
 
     fn reason(

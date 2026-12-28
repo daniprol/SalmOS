@@ -7,20 +7,18 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{
-    AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, Tier, ToolCall, Usage,
-};
+use os_core::{AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, Tier, ToolCall, Usage};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// Gives scripted answers in order. After the last one it has nothing more to say: tier 2
-/// ignores everything, and tier 3 is done.
+/// Gives scripted answers in order. After the last one it has nothing more to say: it
+/// has no ideas, and requests are done.
 #[derive(Default)]
 pub struct MockBrain {
     answers: VecDeque<Vec<ToolCall>>,
     /// The answers to each request, for several agents at once. Shared by all brains for them.
     scripts: Arc<Mutex<Vec<Script>>>,
-    decisions: VecDeque<Result<BouncerDecision, OsError>>,
+    ideas: VecDeque<Result<Vec<Idea>, OsError>>,
     /// What each call costs.
     usage: Option<Usage>,
     unpaid: Vec<Usage>,
@@ -34,7 +32,8 @@ type Script = (String, VecDeque<Vec<ToolCall>>);
 #[derive(Debug, Default)]
 pub struct Seen {
     pub requests: Vec<AgentRequest>,
-    pub events: Vec<(EventRecord, Value)>,
+    /// What it should have ideas for, with the state.
+    pub wishes: Vec<(IdeasAbout, Value)>,
 }
 
 impl MockBrain {
@@ -49,15 +48,15 @@ impl MockBrain {
         MockBrain { scripts: Arc::new(Mutex::new(scripts.collect())), ..MockBrain::default() }
     }
 
-    /// What tier 2 says next.
-    pub fn with_decisions(mut self, decisions: Vec<BouncerDecision>) -> Self {
-        self.decisions.extend(decisions.into_iter().map(Ok));
+    /// What it says when somebody wants ideas, one list for each time.
+    pub fn with_ideas(mut self, ideas: Vec<Vec<Idea>>) -> Self {
+        self.ideas.extend(ideas.into_iter().map(Ok));
         self
     }
 
-    /// Then tier 2 fails once like this.
+    /// After these ideas it fails once like this.
     pub fn with_failure(mut self, why: &str) -> Self {
-        self.decisions.push_back(Err(OsError::Brain(why.into())));
+        self.ideas.push_back(Err(OsError::Brain(why.into())));
         self
     }
 
@@ -82,15 +81,11 @@ impl Brain for MockBrain {
             .then(|| Box::new(MockBrain { scripts, seen, usage, ..MockBrain::default() }) as _)
     }
 
-    fn classify_event(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.events.push((event.clone(), state.clone()));
+        seen.wishes.push((about, state.clone()));
         self.unpaid.extend(self.usage.clone());
-        self.decisions.pop_front().unwrap_or(Ok(BouncerDecision::Ignore))
+        self.ideas.pop_front().unwrap_or(Ok(Vec::new()))
     }
 
     fn reason(
@@ -116,9 +111,9 @@ impl Brain for MockBrain {
 #[derive(Serialize, Deserialize)]
 struct Line {
     tier: Tier,
-    /// `{ event, state }` for the bouncer, an [`AgentRequest`] for the architect.
+    /// `{ about, state }` for the bouncer, an [`AgentRequest`] for the architect.
     request: Value,
-    /// A [`BouncerDecision`], or the architect's [`Answer`].
+    /// A list of [`Idea`]s, or the architect's [`Answer`].
     response: Value,
 }
 
@@ -156,21 +151,17 @@ impl Brain for RecordingBrain {
         self.inner.name()
     }
 
-    /// A decision that can't be written is not used: the trace must tell the whole story.
-    fn classify_event(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
-        let decision = self.inner.classify_event(event, state);
-        let request = json!({ "event": event, "state": state });
-        let answer = match &decision {
-            Ok(decision) => json!(decision),
+    /// Ideas that can't be written are not used: the trace must tell the whole story.
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+        let ideas = self.inner.suggest(about, state);
+        let request = json!({ "about": about, "state": state });
+        let answer = match &ideas {
+            Ok(ideas) => json!(ideas),
             Err(OsError::Brain(error)) => json!({ "error": error }),
             Err(error) => json!({ "error": error.to_string() }),
         };
         self.write(Tier::Bouncer, request, answer)?;
-        decision
+        ideas
     }
 
     fn reason(
@@ -199,14 +190,14 @@ impl Brain for RecordingBrain {
 
 /// Gives the answers of a recorded trace again, in order, without looking at the requests.
 pub struct ReplayBrain {
-    decisions: VecDeque<Result<BouncerDecision, OsError>>,
+    ideas: VecDeque<Result<Vec<Idea>, OsError>>,
     answers: VecDeque<Answer>,
 }
 
 impl ReplayBrain {
     pub fn from_file(path: &Path) -> Result<Self, OsError> {
         let text = fs::read_to_string(path).map_err(|error| trace_error(path, error))?;
-        let mut brain = ReplayBrain { decisions: VecDeque::new(), answers: VecDeque::new() };
+        let mut brain = ReplayBrain { ideas: VecDeque::new(), answers: VecDeque::new() };
         for (number, line) in (1..).zip(text.lines()).filter(|(_, line)| !line.trim().is_empty()) {
             brain
                 .add(line)
@@ -218,7 +209,7 @@ impl ReplayBrain {
     fn add(&mut self, line: &str) -> Result<(), OsError> {
         let Line { tier, response, .. } = serde_json::from_str(line)?;
         match tier {
-            Tier::Bouncer => self.decisions.push_back(match response["error"].as_str() {
+            Tier::Bouncer => self.ideas.push_back(match response["error"].as_str() {
                 Some(error) => Err(OsError::Brain(error.into())),
                 None => Ok(serde_json::from_value(response)?),
             }),
@@ -233,12 +224,8 @@ impl Brain for ReplayBrain {
         "a recording".into()
     }
 
-    fn classify_event(
-        &mut self,
-        _event: &EventRecord,
-        _state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
-        self.decisions.pop_front().unwrap_or(Ok(BouncerDecision::Ignore))
+    fn suggest(&mut self, _about: IdeasAbout, _state: &Value) -> Result<Vec<Idea>, OsError> {
+        self.ideas.pop_front().unwrap_or(Ok(Vec::new()))
     }
 
     fn reason(
@@ -260,7 +247,7 @@ fn trace_error(path: &Path, error: impl ToString) -> OsError {
 
 #[cfg(test)]
 mod tests {
-    use os_core::{Actor, Message, Mode};
+    use os_core::Mode;
 
     use super::*;
 
@@ -294,12 +281,11 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (first, second) = (folder.path().join("1.jsonl"), folder.path().join("2.jsonl"));
         let call = ToolCall::RunCommand { command: "ls".into(), network: false };
-        let decision = BouncerDecision::WakeLlm { prompt: "tidy up".into() };
-        let message = Message::new(Actor::Human, "notes", "save", json!({}));
-        let event = EventRecord { seq: 1, at_ms: 1, message };
+        let idea = Idea { label: "Save".into(), msg_type: "save".into(), payload: json!({}) };
+        let (about, ideas) = (IdeasAbout::Window, vec![idea]);
 
         let mock = MockBrain::new(vec![vec![call.clone()]])
-            .with_decisions(vec![decision.clone()])
+            .with_ideas(vec![ideas.clone()])
             .with_failure("HTTP 404");
         let mut brain: Box<dyn Brain> =
             Box::new(RecordingBrain::new(Box::new(mock), &first).unwrap());
@@ -310,9 +296,9 @@ mod tests {
             if path == Some(&first) {
                 brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
             }
-            assert_eq!(brain.classify_event(&event, &json!({})), Ok(decision.clone()));
+            assert_eq!(brain.suggest(about, &json!({})), Ok(ideas.clone()));
             let failure = Err(OsError::Brain("HTTP 404".into()));
-            assert_eq!(brain.classify_event(&event, &json!({})), failure);
+            assert_eq!(brain.suggest(about, &json!({})), failure);
             assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![call.clone()]));
             match path {
                 None => assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![])),

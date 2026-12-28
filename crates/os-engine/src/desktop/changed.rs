@@ -111,7 +111,7 @@ impl Runtime {
             self.record(seq, by, id, label, ChangeKind::App { before, after })?;
         }
         self.set_error(id, None);
-        self.set_hint(id, None);
+        self.forget_ideas(id);
         Ok(())
     }
 

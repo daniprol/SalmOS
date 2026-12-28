@@ -187,7 +187,7 @@ fn only_the_desktop_capability_reaches_other_windows() {
 
 #[test]
 fn no_app_can_answer_a_question_now_or_later() {
-    for msg_type in ["os.permit", "os.deny", "os.accept_ghost"] {
+    for msg_type in ["os.permit", "os.deny", "os.suggest", "os.accept_idea"] {
         let later =
             Command::Schedule { delay_ms: 1, msg_type: msg_type.into(), payload: Value::Null };
         for command in [send(None, msg_type), later] {

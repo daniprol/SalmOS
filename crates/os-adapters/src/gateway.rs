@@ -5,7 +5,7 @@
 //! - `provider`: the providers, their models, and what they have in common.
 //! - `anthropic`, `responses`, `chat`: the three JSON formats, as pure functions.
 //! - `conversation`: what was said in the current task, and the tool calls in it.
-//! - `bouncer`: the short question about one event.
+//! - `ideas`: the short question for what the person could do next.
 //! - `transport`: sends a request, and tries again when the server is busy. `failure` says when.
 //! - `stream`: reads an answer while it arrives, and tells what is new.
 //! - `prices`: what the tokens cost.
@@ -13,17 +13,17 @@
 use std::time::{Duration, Instant};
 
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Progress, Tier,
-    ToolCall, ToolResult, Usage,
+    AgentRequest, Brain, CallStatus, Idea, IdeasAbout, OsError, Progress, Tier, ToolCall,
+    ToolResult, Usage,
 };
 use serde_json::Value;
 
 mod anthropic;
-mod bouncer;
 mod chat;
 mod config;
 mod conversation;
 mod failure;
+mod ideas;
 mod prices;
 mod provider;
 mod responses;
@@ -32,6 +32,7 @@ mod transport;
 
 pub use config::{GatewayConfig, ReadKey};
 use conversation::Conversation;
+use ideas::Question;
 pub use prices::PRICES_CHECKED;
 pub use provider::Provider;
 use provider::{Answer, Tokens};
@@ -43,8 +44,8 @@ use crate::http::is_this_computer;
 /// How often one answer may be asked again because its tool calls can't be read.
 const MAX_CORRECTIONS: usize = 2;
 
-/// A hint that comes later than this is of no use to anybody.
-const BOUNCER_TIMEOUT: Duration = Duration::from_secs(30);
+/// Nobody waits longer than this for ideas.
+const IDEAS_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The connection to one provider.
 pub struct Gateway {
@@ -62,8 +63,8 @@ impl Gateway {
         Gateway { config, transport, conversation: None, usage: Vec::new() }
     }
 
-    /// Sends one question and writes down what it cost. Nobody watches the bouncer, so its short
-    /// answers come in one piece.
+    /// Sends one question and writes down what it cost. Ideas are no use before all of them
+    /// are there, so they come in one piece.
     fn ask(
         &mut self,
         tier: Tier,
@@ -78,9 +79,7 @@ impl Gateway {
         let start = Instant::now();
         let response = match tier {
             Tier::Architect => self.transport.post(key, body, timeout, &mut listener),
-            Tier::Bouncer => {
-                self.transport.post_once(key, body, timeout.min(BOUNCER_TIMEOUT), None)
-            }
+            Tier::Bouncer => self.transport.post_once(key, body, timeout.min(IDEAS_TIMEOUT), None),
         };
         let since_start = |at: Instant| at.duration_since(start).as_millis() as u64;
         let latency_ms = since_start(Instant::now());
@@ -148,15 +147,11 @@ impl Brain for Gateway {
         Ok(())
     }
 
-    fn classify_event(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
-        let question = bouncer::question(event, state);
-        let body = self.config.provider.bouncer_body(&self.config, &question);
-        let model = self.config.bouncer_model.clone();
-        bouncer::read_decision(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+        let question = Question::new(&self.config, about, state);
+        let body = self.config.provider.ideas_body(&self.config, &question);
+        let model = question.model.to_string();
+        ideas::read(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
     }
 
     /// A tool call that can't be read goes straight back to the model with an explanation, so

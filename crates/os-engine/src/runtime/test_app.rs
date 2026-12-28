@@ -332,7 +332,6 @@ impl TestDesk {
             clock: Box::new(move || clock.get()),
             brain,
             online,
-            ambient: true,
             formats: vec![toy_format()],
             ..RuntimeConfig::bare(folder.path(), store, registry)
         })

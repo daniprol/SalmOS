@@ -135,7 +135,8 @@ id of the copy.
 | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
 | `os.fix` | | Asks the agent to repair the error of the window |
 | `os.dismiss_error` | | Removes the error |
-| `os.dismiss_ghost` | | Removes the suggestion |
+| `os.suggest` | `selected?` | Asks a model for up to three [ideas](../agents/overview.md#suggestions) for the window, or for the text in `selected`. Only the person, here or at another computer of theirs. It is never stored, because it can have a private text in it |
+| `os.accept_idea` | `index` or `arg` | Does one of these ideas, as the agent would. The first is 0. Only the person, here or at another computer of theirs |
 
 ## Scheduled tasks
 
@@ -212,13 +213,12 @@ The person can also send these from another device:
 | `os.save_space` | `id`, `files?`, `talk?` | Writes [a workspace into one file](../sharing.md#a-workspace-as-one-file). `files` and `talk` say what goes along. Only the person |
 | `os.open_space` | `package`, `source` | Makes a workspace out of such a file. Only the App drawer sends it |
 | `os.put_card` | `app` | To the window Talk of a workspace: opens an app that has [a card](../apps/rules.md#a-card-in-a-talk), and shows the card between the messages |
-| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `suggestions` or `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
+| `os.setting` | `key`, `value` or `checked` | Changes a setting, such as `clipboard`. `language` is `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`, or null for the language of the computer. Only the person at this computer. `tools` says which tools of services are on. An agent can propose a [keyboard shortcut](#keyboard-shortcuts), and then SalmOS asks |
 | `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only the person at this computer |
 | `os.sign_in` | `service` | Opens the page of a [service](../get-started/connections.md) in your web browser, or tries its key again. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
-| `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
-No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines`, `os.learn_word` or `os.accept_ghost`, or show a button that does. Code from an
+No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines`, `os.learn_word`, `os.suggest` or `os.accept_idea`, or show a button that does. Code from an
 agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 

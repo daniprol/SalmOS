@@ -248,8 +248,6 @@ impl Runtime {
             trial: None,
             place: saved.place,
             error: saved.error,
-            hint: None,
-            hint_ends_ms: 0,
             is_closing: false,
             closes_for: None,
             history_seen: 0,

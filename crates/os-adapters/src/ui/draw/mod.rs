@@ -180,10 +180,6 @@ impl Painter<'_> {
             self.agent_marks(layout, frame);
         }
         self.ui.front = true;
-        if let Some(suggestion) = layout.suggestion.first() {
-            self.suggestion_ground(suggestion.rect);
-            self.boxes(&layout.suggestion);
-        }
         self.boxes(&layout.bar);
         self.boxes(&layout.dock);
         self.boxes(&layout.notices);

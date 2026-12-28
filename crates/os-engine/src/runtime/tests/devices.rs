@@ -144,7 +144,7 @@ fn a_window_is_on_one_screen_only() {
 fn settings_come_along_without_keys_and_without_replacing_anything() {
     let mut old = desk();
     old.person("desktop", "os.theme", json!({ "arg": "win95" }));
-    old.person("desktop", "os.setting", json!({ "key": "suggestions", "value": false }));
+    old.person("desktop", "os.setting", json!({ "key": "clipboard", "value": true }));
     old.write("plan.txt", "the plan");
     old.write("both.txt", "from the old one");
     old.write(".env", "KEY=secret");

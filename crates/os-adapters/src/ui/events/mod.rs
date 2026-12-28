@@ -76,6 +76,7 @@ mod shortcuts;
 mod sliding;
 mod staying;
 mod stray;
+mod suggesting;
 mod switching;
 mod terminal;
 #[cfg(test)]
@@ -358,9 +359,4 @@ fn message(desktop: &Desktop, key: &WidgetKey, interaction: Interaction) -> Mess
 /// A message to the OS itself.
 fn os_message(window_id: &str, msg_type: &str, payload: Value) -> Message {
     Message::new(Actor::Human, window_id, msg_type, payload)
-}
-
-/// A click on one of the OS's own widgets on a window.
-fn message_to_window(window_id: &str, widget: &str) -> Message {
-    Interaction::Click.into_message(Actor::Human, window_id, widget)
 }

@@ -5,18 +5,11 @@ use os_core::{SystemInfo, UiNode, tr};
 use crate::apps::widgets::{checkbox, dim, spaced};
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
-    let suggestions = switch(
-        "suggestions",
-        tr("Look at what I do and offer suggestions"),
-        system.settings.suggestions,
-        tr("After you do something in a window, the agent sees its content. Not in Files, \
-         Terminal, History and Settings."),
-    );
     let clipboard = switch(
         "clipboard",
         tr("Watch the clipboard"),
         system.settings.clipboard,
-        tr("Then the agent sees what you copy, in any program, and can offer to work with it. \
+        tr("Then the agent gets what you copied last, in any program, with what you ask it. \
          SalmOS leaves out what looks like a password, but it can miss one."),
     );
     let mail = switch(
@@ -28,7 +21,7 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
          each time. Mail finds codes, invoices and invitations without that.",
         ),
     );
-    vec![spaced(22, vec![suggestions, clipboard, mail])]
+    vec![spaced(22, vec![clipboard, mail])]
 }
 
 /// A setting that is on or off, and what it means.

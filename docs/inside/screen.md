@@ -14,7 +14,7 @@ Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (
 
 | Place | What it does |
 | :-- | :-- |
-| `os-engine/src/desktop/screen.rs` | Makes the `Desktop`: the view of every app, and what only the OS adds, such as errors, signs and suggestions |
+| `os-engine/src/desktop/screen.rs` | Makes the `Desktop`: the view of every app, and what only the OS adds, such as errors and signs |
 | `os-adapters/src/ui/layout/` | Gives every widget a box. Pure arithmetic |
 | `os-adapters/src/ui/draw/` | Goes through the boxes and calls the painters |
 | `os-adapters/src/ui/hit.rs`, `events/` | From the mouse and the keyboard to messages |

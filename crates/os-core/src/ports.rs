@@ -19,10 +19,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::agent::{AgentRequest, Progress, ToolCall};
-use crate::decision::BouncerDecision;
 use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
+use crate::idea::{Idea, IdeasAbout};
 use crate::language::tr;
 use crate::package::Package;
 use crate::remote::Welcome;
@@ -86,13 +86,10 @@ pub trait EventStore {
 
 /// The AI. Calls may take seconds, so the engine makes them on a background thread.
 pub trait Brain: Send {
-    /// `state` is `{ model, messages, fields }`: the window's model, the message types it understands, and
-    /// what belongs into them. An error is no reason to disturb the person, but they can look it up.
-    fn classify_event(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError>;
+    /// What the person could do next, best first. Nothing at all is a good answer too. `state` has what
+    /// `ideas_prompt.md` in the engine describes: the window's model, the message types that it
+    /// understands, what belongs into them, and more.
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError>;
     /// `tell` may be called with news while the answer is on its way. The answer itself is only the
     /// result.
     fn reason(

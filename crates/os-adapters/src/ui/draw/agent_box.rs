@@ -71,9 +71,11 @@ impl Painter<'_> {
         self.ui.icon(icon, placed.rect.into(), theme.agent_box.ink);
     }
 
-    /// A result of the search, or the row that asks the agent.
+    /// A result of the search, the row that asks the agent, or an idea.
     pub(super) fn found_row(&mut self, placed: &Placed) {
-        let UiNode::Button { id, label, icon, active, kind, .. } = &*placed.node else { return };
+        let UiNode::Button { id, label, icon, active, kind, tip, .. } = &*placed.node else {
+            return;
+        };
         let theme = self.ui.theme;
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
@@ -100,7 +102,8 @@ impl Painter<'_> {
         let detail = match found {
             Some(found) => &found.detail,
             None if *kind == ButtonKind::Plain => tr("How to connect one"),
-            None => "",
+            // What an idea asks the agent.
+            None => tip,
         };
         let left = x + size as i32 + 18;
         let room = x + w - 10 - left;
@@ -186,14 +189,5 @@ impl Painter<'_> {
             12.0,
             cross,
         );
-    }
-
-    /// What is behind the suggestion at the corner of a window, so that it can be read above
-    /// anything.
-    pub(super) fn suggestion_ground(&mut self, place: Rect) {
-        let theme = self.ui.theme;
-        let mut ground = theme.menu.clone();
-        ground.radius = theme.ghost.radius;
-        self.ui.canvas.skin(place.into(), &ground);
     }
 }

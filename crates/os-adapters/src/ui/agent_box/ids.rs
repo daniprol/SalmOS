@@ -28,16 +28,16 @@ pub const WIDGET: &str = "box.widget";
 pub const POINT: &str = "box.point";
 /// Shows the conversation about the window, or puts it away.
 pub const GROW: &str = "box.grow";
-pub const SUGGESTION: &str = "box.suggestion";
+/// Asks for ideas for what to do next.
+pub const IDEAS: &str = "box.ideas";
+/// One of them, with its number, such as `box.idea:0`.
+pub const IDEA: &str = "box.idea";
 /// A result of the search, with its number, such as `box.found:0`. A click opens it.
 pub const FOUND: &str = "box.found";
 /// The row that asks the agent instead of opening a result.
 pub const ASK_ROW: &str = "box.ask_row";
 /// The text of the answer, for scrolling.
 pub const ANSWER: &str = "box.answer";
-
-/// The suggestion at the corner of a window.
-pub const ACCEPT_SUGGESTION: &str = "os.accept_ghost";
 
 /// An id with a number after its prefix, such as `box.found:2` or `box.copy:3`.
 pub fn numbered(prefix: &str, number: usize) -> String {

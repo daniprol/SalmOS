@@ -79,7 +79,6 @@ pub fn start_runtime(
         theme_shelf: Some(theme_shelf(themes, &options.themes)),
         brain: agent.brain,
         agents: agent.agents,
-        ambient: !options.no_suggestions,
         browser: Some(browser::connect(options.browser.clone())),
         package_reader: Some(Arc::new(package::read)),
         fetcher: Some(Arc::new(package::fetch)),

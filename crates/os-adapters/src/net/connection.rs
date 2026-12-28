@@ -27,8 +27,8 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_PACKET_BYTES: usize = 1024 * 1024;
 
 /// Messages that only the person may send, here or at another computer of theirs: they answer the questions
-/// of the OS.
-const HUMAN_ONLY: [&str; 3] = ["os.permit", "os.deny", "os.accept_ghost"];
+/// of the OS, and what they want ideas for costs something.
+const HUMAN_ONLY: [&str; 4] = ["os.permit", "os.deny", "os.suggest", "os.accept_idea"];
 
 /// The goodbyes to somebody who may not be here, now or any more.
 pub(super) const NOT_INVITED: [&str; 3] = [WRONG_TOKEN, INVITATION_OVER, SHARING_STOPPED];

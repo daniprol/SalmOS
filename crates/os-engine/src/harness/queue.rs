@@ -93,7 +93,7 @@ impl Runtime {
     pub(crate) fn forget_window(&mut self, window_id: &str) {
         self.stop_runs(|run| run.window_id == window_id);
         self.forget_choices(window_id);
-        self.harness.noticed.take_if(|(_, event)| event.message.window_id == window_id);
+        self.forget_ideas(window_id);
     }
 
     /// The files that a run writes next, before it does anything else.

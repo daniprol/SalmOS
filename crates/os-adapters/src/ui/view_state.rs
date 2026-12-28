@@ -254,6 +254,17 @@ pub struct BoxState {
     pub found: Vec<Found>,
     /// The result that Enter opens. `None` means that Enter asks the agent.
     pub picked: Option<usize>,
+    /// Set while the box shows ideas, because the person asked for some on this screen.
+    pub ideas: Option<IdeasHere>,
+}
+
+/// How the box shows the ideas of [`os_core::AgentStatus`].
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct IdeasHere {
+    /// The number of the one that Enter chooses.
+    pub picked: usize,
+    /// What was selected in the window when the person asked.
+    pub selected: Option<String>,
 }
 
 impl ViewState {

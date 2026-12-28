@@ -18,21 +18,21 @@ use crate::runtime::test_app::{SharedStore, TestDesk};
 fn a_setting_lasts_and_must_exist_and_fit() {
     let store = SharedStore::default();
     let mut desk = TestDesk::with_store(Box::new(store.clone()));
-    assert!(desk.os.system_info().settings.suggestions);
-    desk.person("desktop", "os.setting", json!({ "arg": "suggestions", "checked": false }));
+    assert!(!desk.os.system_info().settings.clipboard);
+    desk.person("desktop", "os.setting", json!({ "arg": "clipboard", "checked": true }));
     drop(desk);
 
     let mut desk = TestDesk::with_store(Box::new(store));
-    assert!(!desk.os.system_info().settings.suggestions);
+    assert!(desk.os.system_info().settings.clipboard);
     for (payload, problem) in [
         (json!({ "key": "speed", "value": 1 }), "no setting `speed`"),
-        (json!({ "key": "suggestions", "value": "often" }), "`suggestions`: invalid type"),
-        (json!({ "key": "suggestions" }), "needs `value`"),
+        (json!({ "key": "clipboard", "value": "often" }), "`clipboard`: invalid type"),
+        (json!({ "key": "clipboard" }), "needs `value`"),
     ] {
         let error = desk.send(Actor::Human, "desktop", "os.setting", payload).unwrap_err();
         assert!(error.to_string().contains(problem), "{error}");
     }
-    assert!(!desk.os.system_info().settings.suggestions);
+    assert!(desk.os.system_info().settings.clipboard);
 }
 
 #[test]
@@ -56,14 +56,14 @@ fn the_language_changes_everything_at_once_and_lasts() {
 #[test]
 fn only_the_person_here_changes_settings_and_enters_keys() {
     let mut desk = TestDesk::new();
-    let payload = json!({ "key": "suggestions", "name": "anthropic", "value": false });
+    let payload = json!({ "key": "clipboard", "name": "anthropic", "value": true });
     for actor in [claude(), Actor::Remote("ana".into()), Actor::System] {
         for msg_type in ["os.setting", "os.secret"] {
             let result = desk.send(actor.clone(), "desktop", msg_type, payload.clone());
             assert!(matches!(result, Err(OsError::Denied(_))), "{actor} {msg_type}: {result:?}");
         }
     }
-    assert!(desk.os.system_info().settings.suggestions);
+    assert!(!desk.os.system_info().settings.clipboard);
 }
 
 /// Everything that a test kept, as `(name, key)`.

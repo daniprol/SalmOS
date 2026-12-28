@@ -1,7 +1,6 @@
 //! The open windows: their order, places and sizes.
 
 use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode, ViewOf};
-use serde_json::Value;
 
 use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
@@ -27,14 +26,6 @@ pub fn is_reserved(id: &str) -> bool {
     RESERVED.contains(&id)
 }
 
-/// A suggestion from the agent. Pressing it sends `msg_type` to the window.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Hint {
-    pub label: String,
-    pub msg_type: String,
-    pub payload: Value,
-}
-
 pub struct Window {
     pub id: String,
     pub app: Box<dyn App>,
@@ -46,9 +37,6 @@ pub struct Window {
     pub trial: Option<Trial>,
     pub place: Place,
     pub error: Option<String>,
-    pub hint: Option<Hint>,
-    /// When the hint goes away by itself.
-    pub hint_ends_ms: u64,
     /// Its app is doing what it still has to do before the window closes.
     pub is_closing: bool,
     /// Somebody closed it, and it waits until its app has saved everything.
@@ -203,8 +191,6 @@ impl Windows {
             trial: None,
             place: Place { rect, unzoomed: None, side: None, minimized: false, resized: false },
             error: None,
-            hint: None,
-            hint_ends_ms: 0,
             is_closing: false,
             closes_for: None,
             history_seen: 0,

@@ -3,8 +3,8 @@
 //!
 //! ```text
 //! SalmOS                                             whoever plays the model
-//! {"id":1,"tier":"bouncer","event":{},"state":{}} ──►
-//!                      ◄── {"id":1,"decision":"SHOW_GHOST_HINT","label":"Sum","msg_type":"sum"}
+//! {"id":1,"tier":"ideas","about":"window","state":{}} ──►
+//!                      ◄── {"id":1,"ideas":[{"label":"Sum","msg_type":"sum"}]}   the list can be empty
 //! {"id":2,"tier":"architect","request":{}}        ──►
 //!                      ◄── {"id":2,"tools":[{"tool":"inspect_ui"}]}   an empty list ends the task
 //!                          {"id":2,"error":"I give up"}
@@ -15,7 +15,7 @@ use std::io::Write;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall};
+use os_core::{AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, ToolCall};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -27,17 +27,17 @@ pub struct StdioBrain {
     questions: Box<dyn Write + Send>,
     answers: Receiver<String>,
     last_id: u64,
-    /// How long to wait for a bouncer answer. After that there is no suggestion.
-    pub bouncer_timeout: Duration,
+    /// How long to wait for ideas.
+    pub ideas_timeout: Duration,
     /// How long to wait for an architect answer. After that the task fails.
     pub architect_timeout: Duration,
 }
 
 #[derive(Serialize)]
-struct BouncerQuestion<'a> {
+struct IdeasQuestion<'a> {
     id: u64,
     tier: &'static str,
-    event: &'a EventRecord,
+    about: IdeasAbout,
     state: &'a Value,
 }
 
@@ -71,7 +71,7 @@ impl StdioBrain {
             questions,
             answers,
             last_id: 0,
-            bouncer_timeout: Duration::from_secs(60),
+            ideas_timeout: Duration::from_secs(60),
             architect_timeout: Duration::from_secs(10 * 60),
         }
     }
@@ -133,14 +133,13 @@ impl Brain for StdioBrain {
         "a program on this computer".into()
     }
 
-    fn classify_event(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
         let id = self.next_id();
-        self.write(&BouncerQuestion { id, tier: "bouncer", event, state })?;
-        self.wait_for(id, self.bouncer_timeout, BouncerDecision::read)
+        self.write(&IdeasQuestion { id, tier: "ideas", about, state })?;
+        self.wait_for(id, self.ideas_timeout, |answer| match read_error(answer) {
+            Some(reason) => Ok(Err(reason)),
+            None => Idea::read_all(answer).map(Ok),
+        })?
     }
 
     fn reason(
@@ -150,12 +149,17 @@ impl Brain for StdioBrain {
     ) -> Result<Vec<ToolCall>, OsError> {
         let id = self.next_id();
         self.write(&ArchitectQuestion { id, tier: "architect", request })?;
-        self.wait_for(id, self.architect_timeout, |answer| match answer.get("error") {
-            Some(Value::String(reason)) => Ok(Err(OsError::Brain(reason.clone()))),
-            Some(reason) => Ok(Err(OsError::Brain(reason.to_string()))),
+        self.wait_for(id, self.architect_timeout, |answer| match read_error(answer) {
+            Some(reason) => Ok(Err(reason)),
             None => read_tools(answer).map(Ok),
         })?
     }
+}
+
+/// Why the model gives no answer, when it says so.
+fn read_error(answer: &Value) -> Option<OsError> {
+    let reason = answer.get("error")?;
+    Some(OsError::Brain(reason.as_str().map_or_else(|| reason.to_string(), String::from)))
 }
 
 /// Reads the tool calls of an architect answer. The errors say what to correct.
