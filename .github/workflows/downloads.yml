@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SCRIPTS: https://raw.githubusercontent.com/daniprol/salmos/main
+
 concurrency:
   group: downloads-${{ github.ref }}
   cancel-in-progress: true
@@ -126,6 +129,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { pattern: salmos-*, path: releases/latest/download, merge-multiple: true }
+      # GitHub refuses a file at times (503), because many runners ask for it at once. That says nothing about
+      # SalmOS, so this waits until it answers.
+      - run: curl -fsS --retry 10 --retry-delay 20 "$SCRIPTS/install.{sh,ps1}" -o /dev/null -o /dev/null
+        shell: bash
       - run: ${{ matrix.install }}
       - run: packaging/test-from-public.sh releases
 
@@ -179,5 +186,7 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
+      - run: curl -fsS --retry 10 --retry-delay 20 "$SCRIPTS/install.{sh,ps1}" -o /dev/null -o /dev/null
+        shell: bash
       - run: ${{ matrix.install }}
       - run: ${{ matrix.salmos }} --headless --run "open notes" --run "assert Notes"
