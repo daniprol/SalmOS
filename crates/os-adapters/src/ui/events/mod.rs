@@ -20,6 +20,7 @@
 //! - [`focus`]: which widget has the keyboard, and what the keys do to it.
 //! - [`previews`]: the arrow keys on a page of themes.
 //! - [`tips`]: the label of a button that the mouse rests on.
+//! - [`outlining`]: when the outlines around what an agent changed come and go.
 //! - [`stray`]: keys that are not aimed at a widget.
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`selecting`]: several rows of a list.
@@ -64,6 +65,7 @@ mod keys;
 mod making;
 mod mouse;
 mod news;
+mod outlining;
 mod pressing;
 mod previews;
 mod program;
@@ -104,6 +106,7 @@ use follow::{Dropped, Question};
 pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use news::Conversation;
+use outlining::Outlining;
 use selecting::Chosen;
 use sliding::Slid;
 use staying::{SeenFeed, SeenInput};
@@ -190,6 +193,7 @@ pub struct Controller {
     offers_all: bool,
     /// The button that the mouse is on, if it has a tip.
     rest: Option<Rest>,
+    outlining: Outlining,
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions are kept.
     minimized: HashMap<String, u64>,
@@ -273,6 +277,7 @@ impl Controller {
             self.hide_tip();
         }
         self.leave_what_is_gone(scene);
+        self.end_outlines(&input, scene);
         let mut messages = match input {
             Input::MouseMove { x, y } => {
                 let messages = self.mouse_move(x, y, scene);

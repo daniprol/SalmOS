@@ -35,6 +35,10 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
   always be read. The tests check every theme.
 - **The OS draws what people must be able to trust.** The question before something dangerous, the signs below a title, the agent box and the
   mark of an agent at work are not widgets that an app can return. `Permission` is a widget, but SalmOS refuses it from an app.
+- **What an agent changed is outlined, and no app knows about it.** `patch_app` compares the view before and after (`desktop/differing.rs` in
+  `os-engine`), and `Desktop.outlined` has the ways to the parts. Each screen decides by itself when the outlines come and go (`events/outlining.rs`), and
+  draws them over the finished window (`draw/outlines.rs`), so nothing in it moves. There is no general system for animations: `view.outlined`
+  has one number for each window, and only while it changes the screen is drawn 30 times a second. In High Contrast they come and go at once.
 - **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the scale in percent. Only
   `os_look::Canvas` multiplies by it, and it rounds edges to real pixels, so any scale is sharp. Whoever draws makes the `Display` and tells the OS with
   `Runtime::set_display`. The wish of the person is in `Settings.scale`.

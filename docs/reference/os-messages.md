@@ -53,6 +53,7 @@ Only the person, here or at [another computer of theirs](../devices.md), can sen
 | :-- | :-- | :-- |
 | `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
 | `os.keep_changes` | `run?` | From now on, the installed app of the window opens with the [changes](../apps/patches.md#keep-a-change) that it has now. With `run`, the id of a request to the agent, these are all apps that it changed |
+| `os.show_changes` | | Each screen outlines what is different from the original app, for a moment. Guests who use the whole desktop can send it too |
 | `os.remove_changes` | | The installed app of the window is the original again, here and in each new window |
 | `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
 | `os.export_app` | `app`, `with_data?`, `as_folder?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it. `as_folder` writes the folder `apps/<app>/` for a repository, without data, and can say more about it in `version`, `about`, `news` and `tag` |

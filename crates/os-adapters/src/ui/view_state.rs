@@ -166,6 +166,8 @@ pub struct ViewState {
     pub beat: u8,
     /// The button whose tip is showing.
     pub tip: Option<WidgetKey>,
+    /// How strong the outlines around what an agent changed are, from 0 to 1, by the id of the window.
+    pub outlined: BTreeMap<String, f32>,
     /// What the mouse carries now.
     pub carried: Option<Carried>,
     /// A window that is being dragged, and where it is for now.

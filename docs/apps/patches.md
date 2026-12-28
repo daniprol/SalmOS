@@ -12,6 +12,20 @@ Open [Water](tutorial.md), press ++ctrl+k++ and write:
 
 A model answers with a patch like the one below. If you don't like it, press ++ctrl+z++.
 
+## See what changed
+
+When the agent changes an app, thin outlines show for about three seconds which parts are new or different. The title says
+the rest, such as `2 new, 1 removed`. They go away earlier when you click or type in the window.
+
+![A window with outlines around two new boxes, a new column of a table, a new chart and a changed line. The title says: 3 new, 1 changed, 1 removed](../images/outlines.png){ width="520" }
+
+- Click the small star behind the title to see them again, or right-click the title and choose **Show what changed**. This time
+  they show everything that is different from the original app.
+- A short line at the edge of the window means that the change is further up or down.
+- **Works differently now** means that everything looks as before, for example because the agent changed what a button does.
+
+Only what the agent changed in the app itself is outlined, and not what it writes into your documents and tables.
+
 ## Keep a change
 
 A small star behind the title of a window says that the agent changed this app. Rest the mouse on it to see for how long:

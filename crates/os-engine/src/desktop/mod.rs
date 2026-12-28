@@ -72,6 +72,7 @@
 //! | `os.dismiss_notice` | | Removes what the app of the window told the person. Only the person, see [`Actor::is_owner`] |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.keep_changes` | `run?` | From now on, the installed app of the window opens with what agents changed in it. With the id of a run, these are all the apps that it changed |
+//! | `os.show_changes` | | Each screen outlines what an agent changed in the app of the window, for a moment |
 //! | `os.remove_changes` | | The installed app of the window is the original again, here and whenever it opens |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
@@ -127,8 +128,10 @@ mod arranging;
 mod asking;
 mod cards;
 mod changed;
+mod differing;
 mod icons;
 mod notices;
+mod outlined;
 mod room;
 mod screen;
 mod session;
@@ -156,6 +159,7 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Cause, Runtime};
 
 pub(crate) use changed::KeptChanges;
+pub(crate) use outlined::Shown;
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
 pub(crate) use spaces::folder_of;
@@ -261,6 +265,7 @@ impl Runtime {
             "os.theme" => self.use_theme(text(message, "id")?)?,
             "os.save_app" => self.save_app(message)?,
             "os.keep_changes" => self.keep_changes(message, by)?,
+            "os.show_changes" => self.show_changes(id)?,
             "os.remove_changes" => self.remove_changes(id, by)?,
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,

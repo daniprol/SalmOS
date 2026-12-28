@@ -2824,5 +2824,14 @@
   "When it asks, you see all of what it would send.": "Cando pregunta, ves todo o que enviaría.",
   "Works · a program on this computer": "Funciona · un programa neste ordenador",
   "this connection can't come back. Add it again": "esta conexión non se pode recuperar. Engádea de novo",
-  "{name} says that it changes something, so it always asks.": "{name} di que cambia algo, así que sempre pregunta."
+  "{name} says that it changes something, so it always asks.": "{name} di que cambia algo, así que sempre pregunta.",
+  "Show what changed": "Amosar o que cambiou",
+  "New look": "Novo aspecto",
+  "Works differently now": "Agora funciona doutro xeito",
+  "parts|1 new": "1 nova",
+  "parts|{count} new": "{count} novas",
+  "parts|1 changed": "1 cambiada",
+  "parts|{count} changed": "{count} cambiadas",
+  "parts|1 removed": "1 quitada",
+  "parts|{count} removed": "{count} quitadas"
 }

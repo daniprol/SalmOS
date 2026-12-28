@@ -20,12 +20,15 @@ impl Painter<'_> {
         let icon = app_picture(icon);
         let hovered = self.view.hovered_title.as_ref();
         let mark = content.iter().find(|placed| placed.parts == Parts::TitleMark);
+        let strength = self.view.outlined.get(frame.window).copied();
+        let outlined = self.outlined.get(frame.window).zip(strength);
         let title = Title {
             text: title,
             icon,
             color: APPS.iter().position(|app| *app == icon).unwrap_or(title.len()),
             hovered: hovered.filter(|(window, _)| window == frame.window).map(|(_, act)| *act),
             mark: mark.map(|placed| placed.rect.into()),
+            news: outlined.map(|(outlined, strength)| (outlined.words.as_slice(), strength)),
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
         if let Some(sign) = &part.sign {
@@ -34,6 +37,9 @@ impl Painter<'_> {
         self.ui.inside(part.below_title().into());
         self.boxes(content);
         self.moving_line(content);
+        if let Some((outlined, strength)) = outlined {
+            self.outlines(outlined, strength, (frame, part), content);
+        }
         if let Some(area) = &part.scroll {
             self.scrollbar(area);
         }
