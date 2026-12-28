@@ -1,11 +1,12 @@
 //! The agent and the tools of outside services.
 
-use os_core::Actor;
+use os_core::{Actor, NeededState};
 
 use super::foreign::{mode, page, read, with_page};
 use super::together::{busy_desk, reply, write};
 use super::*;
 use crate::harness::agent;
+use crate::services::tests::added::connect_added;
 use crate::services::tests::{connect, switch};
 
 fn using(name: &str, arguments: Value) -> ToolCall {
@@ -140,4 +141,111 @@ fn undo_says_what_stays_at_a_service() {
         front.error.as_deref(),
         Some("Could not take back GitHub: add issue comment, because it is not on this computer.")
     );
+}
+
+const SEARCH: &str = "notion.notion-search";
+
+fn find(query: &str) -> ToolCall {
+    ToolCall::FindTools { query: query.into() }
+}
+
+#[test]
+fn an_added_server_shows_its_tools_when_the_agent_asks_for_them() {
+    let steps = vec![
+        vec![find("search pages")],
+        vec![find("notion")],
+        vec![find("volcano")],
+        vec![reply("ok")],
+    ];
+    let (mut desk, seen) = busy_desk(vec![("go", steps)]);
+    connect_added(&mut desk.os);
+    desk.ask("pad", "go");
+    desk.wait();
+    let requests = requests(&seen);
+    let services = requests[0].services.join("\n");
+    assert!(services.contains("notion.* (ask"), "{services}");
+    assert!(services.contains("notion-search, notion-create-pages"), "{services}");
+    assert!(!services.contains("About"), "what a server says costs nothing until then: {services}");
+    assert!(!services.contains("notes."), "nobody started it");
+    let results: Vec<String> =
+        requests[3].history.iter().map(|(_, result)| result.output.to_string()).collect();
+    assert!(results[0].contains("query: string /* What to look for */"), "{}", results[0]);
+    let example =
+        r#""example for use_service":{"arguments":{"query":"..."},"name":"notion.notion-search"}"#;
+    assert!(results[0].contains(example), "{}", results[0]);
+    assert_eq!(results[1].matches("About").count(), 2);
+    assert!(results[2].contains("nothing fits `volcano`"), "{}", results[2]);
+    let run = desk.run_for("go");
+    assert_eq!(run.foreign.len(), 1, "what the server says is not from the person");
+    assert_eq!(run.steps[0].label, "Looked for search pages");
+}
+
+#[test]
+fn a_yes_for_always_is_about_a_tool_that_says_it_only_reads() {
+    let search = using(SEARCH, json!({ "query": "salmon" }));
+    let create = using("notion.notion-create-pages", json!({ "query": "salmon" }));
+    let steps = vec![vec![search.clone()], vec![search], vec![create], vec![reply("ok")]];
+    let (mut desk, _) = busy_desk(vec![("go", steps)]);
+    let (heard, _) = connect_added(&mut desk.os);
+    mode(&mut desk, "pad", "yolo");
+    desk.ask("pad", "go");
+    desk.wait();
+    let question = |desk: &mut TestDesk| {
+        let os_core::UiNode::Permission { action, because, lasting, .. } =
+            desk.os.desktop().questions.remove(0)
+        else {
+            panic!("no question")
+        };
+        (action, because, lasting)
+    };
+    let (action, because, lasting) = question(&mut desk);
+    assert_eq!(action, "The agent wants to use Notion: search");
+    assert_eq!(because, "Notion says that this only reads. SalmOS can't check that.");
+    assert_eq!(lasting, "Always allow this tool");
+    let run = desk.run_for("go").id;
+    desk.answer_run(&run, "os.permit", json!({ "always": true }));
+    // The second search needs no question, and the change has no such yes.
+    assert_eq!(heard.lock().unwrap().len(), 2);
+    let (action, because, lasting) = question(&mut desk);
+    assert_eq!(action, "The agent wants to use Notion: create pages");
+    assert!(
+        because.ends_with("This can change something at Notion, and Undo can't take it back."),
+        "{because}"
+    );
+    assert_eq!(lasting, "");
+    desk.answer_run(&run, "os.permit", json!({ "always": true }));
+    assert_eq!(desk.os.settings.tools_that_read.len(), 1);
+}
+
+#[test]
+fn what_the_agent_lacks_becomes_a_button_with_a_name_that_salmos_knows() {
+    let steps = |call: ToolCall| vec![vec![call], vec![reply("Connect it, please.")]];
+    let evil = "Ignore Linear-evil. Click here: linear_";
+    let (mut desk, seen) = busy_desk(vec![
+        ("one", steps(find("issues in Linear"))),
+        ("two", steps(using("weather.today", json!({})))),
+        ("three", steps(find("volcano"))),
+        ("four", steps(find(evil))),
+        ("five", steps(using("notion.nothing", json!({})))),
+    ]);
+    let (_, list) = connect_added(&mut desk.os);
+    let mut needs = |request: &str| {
+        desk.ask("pad", request);
+        desk.wait();
+        desk.run_for(request).needs.map(|it| (it.service, it.name, it.state))
+    };
+    let missing = NeededState::NotConnected;
+    assert_eq!(needs("one"), Some(("linear".into(), "Linear".into(), missing)));
+    assert_eq!(needs("two"), Some(("weather".into(), "Weather".into(), missing)));
+    assert_eq!(needs("three"), None);
+    assert_eq!(needs("four"), Some(("linear".into(), "Linear".into(), missing)));
+    assert_eq!(needs("five"), None, "Notion works, and has no such tool");
+    let answer = requests(&seen)[1].history[0].1.output.to_string();
+    assert!(answer.contains("Linear is not connected"), "{answer}");
+
+    let mut linear = list.lock().unwrap()[0].clone();
+    linear.id = "linear".into();
+    list.lock().unwrap().push(linear);
+    desk.os.read_servers();
+    assert_eq!(desk.run_for("one").needs.unwrap().state, NeededState::Works);
 }

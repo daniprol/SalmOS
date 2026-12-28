@@ -3,6 +3,8 @@
 use os_core::package::Address;
 use os_core::{Capability, IconName, May, PackageSource, ServiceInfo, tr, tr_with, translation};
 
+use crate::services::title_of;
+
 /// What an app may do, in words that go on after "It can".
 pub fn abilities(may: &May) -> String {
     let words = may.capabilities.iter().map(|capability| match capability {
@@ -186,7 +188,7 @@ fn of_tool(tool: &str, services: &[ServiceInfo]) -> Permission {
             tr_with("after you connect {name}, and asks you each time", &[("name", &name)])
         }
     };
-    line(format!("{name}: {}", for_people(&tool.about)), limit)
+    line(format!("{name}: {}", title_of(&info.service, tool)), limit)
 }
 
 /// Where an app may use files.

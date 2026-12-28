@@ -1,9 +1,10 @@
 //! The answer in the agent box, and the buttons below it.
 
-use os_core::{ButtonKind, Desktop, Outcome, Run, UiNode, tr};
+use os_core::{ButtonKind, Desktop, NeededService, NeededState, Outcome, Run, UiNode, tr, tr_with};
 
 use super::{
-    KEEP, MAKE_APP, MAKE_SKILL, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of,
+    CONNECT, KEEP, MAKE_APP, MAKE_SKILL, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, SIGN_IN, STEPS,
+    UNDO, build_of,
 };
 use crate::ui::at_work::place_of;
 use crate::ui::card::short;
@@ -66,6 +67,18 @@ fn keep_button(run: &Run) -> Option<UiNode> {
     Some(button)
 }
 
+/// The agent couldn't go on without a service. The name on it is one that SalmOS knows, or the person's own.
+fn connect_button(needs: &NeededService) -> UiNode {
+    let name = [("name", &needs.name as &dyn std::fmt::Display)];
+    let with_id = |id: &str| format!("{id}:{}", needs.service);
+    let (id, label) = match needs.state {
+        NeededState::NotConnected => (with_id(CONNECT), tr_with("Connect {name}", &name)),
+        NeededState::SignInAgain => (with_id(SIGN_IN), tr_with("Sign in at {name}", &name)),
+        NeededState::Works => (RETRY.into(), tr("Try again").into()),
+    };
+    UiNode::button(&id, &label, ButtonKind::Primary)
+}
+
 /// `None` while the agent still works on it.
 pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
@@ -77,8 +90,12 @@ pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Op
     let mut buttons = Vec::new();
     if build_of(run).is_some() {
         buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
-    } else if failed {
+    } else if failed && run.needs.is_none() {
         buttons.push(UiNode::button(RETRY, tr("Try again"), ButtonKind::Normal));
+    }
+    // Only the person at this computer connects something.
+    if view.agent_box.can_search {
+        buttons.extend(run.needs.as_ref().map(connect_button));
     }
     if run.changed.is_some() && run.can_undo {
         buttons.push(UiNode::button(SHOW_CHANGES, tr("Show changes"), ButtonKind::Normal));

@@ -13,6 +13,8 @@ pub enum Shelf {
     All,
     /// What the agent knows how to do.
     Skills,
+    /// Services and programs that the agent and apps can use.
+    Connections,
     /// Those with a new version.
     Updates,
     /// Open windows with an app that the agent made and nobody saved.
@@ -84,8 +86,11 @@ impl Drawer {
             || self.system.skills.iter().any(is_shared);
         let updates = has_updates.then_some(Shelf::Updates);
         let agora = self.has_market().then_some(Shelf::Agora);
+        // Some computers can't reach any, such as the demo in a web page.
+        let connections = (!self.system.services.is_empty()).then_some(Shelf::Connections);
         let first = [Shelf::All, Shelf::Skills]
             .into_iter()
+            .chain(connections)
             .chain(updates)
             .chain(agora)
             .chain([Shelf::Unsaved]);
@@ -113,13 +118,18 @@ impl Drawer {
     }
 
     pub fn shown(&self) -> Vec<Item<'_>> {
+        self.items(&self.shelf())
+    }
+
+    /// What is on a shelf and has the words that the person is looking for.
+    pub fn items(&self, shelf: &Shelf) -> Vec<Item<'_>> {
         let apps = self.system.saved_apps.iter();
-        let items: Vec<Item> = match self.shelf() {
+        let items: Vec<Item> = match shelf {
             Shelf::All => apps.map(Item::App).collect(),
             Shelf::Updates => self.updatable().collect(),
             Shelf::Unsaved => self.unsaved().map(Item::Window).collect(),
-            Shelf::Agora | Shelf::Skills => Vec::new(),
-            Shelf::Tag(tag) => apps.filter(|app| app.tags.contains(&tag)).map(Item::App).collect(),
+            Shelf::Agora | Shelf::Skills | Shelf::Connections => Vec::new(),
+            Shelf::Tag(tag) => apps.filter(|app| app.tags.contains(tag)).map(Item::App).collect(),
         };
         let words = self.model.words.trim().to_lowercase();
         items.into_iter().filter(|item| item.has(&words)).collect()

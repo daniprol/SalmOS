@@ -9,9 +9,10 @@ use os_core::{
 use serde_json::json;
 
 use super::agent_key::key;
+use crate::apps::DRAWER_ID;
 use crate::apps::widgets::{
-    button, change_setting, checkbox, dim, forget_secret, input, press_to_ask, row, section,
-    spaced, text,
+    button, change_setting, checkbox, dim, forget_secret, input, open_app, press_to_ask, row,
+    section, spaced, text,
 };
 
 /// What the person wrote in a field, by its name, until it is saved.
@@ -45,6 +46,7 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
             }
             return vec![change_setting("agent", json!(agent))];
         }
+        "open_connections" => return vec![open_app(DRAWER_ID, "connection", json!({}), true)],
         "try_again" => return vec![change_setting("agent", json!(now))],
         "forget_key" => {
             let name = provider_of(system).map(|it| it.key_name(address(drafts, system, it)));
@@ -150,6 +152,12 @@ pub fn view(drafts: &Drafts, system: &SystemInfo) -> Vec<UiNode> {
                 )),
             ],
         )),
+    }
+    if !system.services.is_empty() {
+        parts.push(row(vec![
+            text(tr("Skills and connections are in the App drawer"), TextStyle::Normal),
+            button("open_connections", tr("Open"), true),
+        ]));
     }
     parts.push(limits(drafts, &system.settings.budget));
     if !drafts.is_empty() {

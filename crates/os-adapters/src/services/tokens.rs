@@ -80,7 +80,7 @@ pub fn access(answer: &Value) -> Option<(String, Duration)> {
 
 fn problem(service: &Service, what: &str) -> OsError {
     let what = fill(what, &[("service", &service.name)]);
-    let place = tr("The person can connect it in Settings, on the page Connections");
+    let place = tr("The person can connect it in the App drawer, under Connections");
     OsError::Web(format!("{what}. {place}"))
 }
 

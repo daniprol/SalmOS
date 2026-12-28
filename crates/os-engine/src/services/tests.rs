@@ -3,9 +3,10 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use os_core::{Actor, Message, Secrets};
+use os_core::{Actor, Message, Secrets, SignIn};
 use serde_json::Value;
 
+pub(crate) mod added;
 mod reading;
 
 use super::*;
@@ -41,6 +42,7 @@ pub(crate) fn connect_with(os: &mut Runtime, keys: &[&str]) -> Heard {
             sign_ins.lock().unwrap().push(("sign in".into(), json!(scopes)));
             Ok(())
         }),
+        servers: None,
     });
     os.secrets = Some(Secrets {
         names: keys.iter().map(|key| key.to_string()).collect(),

@@ -15,6 +15,7 @@
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
+//! - `servers`: the servers that the person adds, any that speaks MCP.
 //! - [`spelling`]: the dictionaries, and how words are spelled.
 //! - [`secrets`]: keeps the keys for all of them.
 //! - `http`: what every connection to a server shares.
@@ -50,6 +51,8 @@ pub mod package;
 pub mod picture;
 #[cfg(not(target_family = "wasm"))]
 pub mod secrets;
+#[cfg(not(target_family = "wasm"))]
+mod servers;
 #[cfg(not(target_family = "wasm"))]
 pub mod services;
 #[cfg(not(target_family = "wasm"))]

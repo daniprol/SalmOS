@@ -57,7 +57,7 @@ provider (`Provider::key_name` in `os-core`). So another address never gets it, 
 
 ## Services
 
-GitHub, Google Calendar, Gmail and Cloudflare, over the Model Context Protocol.
+GitHub, Google Calendar, Gmail and Cloudflare, over the Model Context Protocol. [Added servers](#added-servers) are below.
 
 - **SalmOS decides what a service may do.** Its tools are a fixed list in `os-engine/src/services/catalog/`, which also says which ones only read. Nobody asks the server for that.
 - Cloudflare's server usually has one tool that runs code of the caller. We use its other way, `codemode=false`, with one tool for each question, because
@@ -68,6 +68,22 @@ GitHub, Google Calendar, Gmail and Cloudflare, over the Model Context Protocol.
   the app brought along. It counts only for exactly this code, and not when something from elsewhere is in the window. An update keeps it for the old tools and asks
   about new ones. Changed code, another computer and somebody who gets the app start without it.
 - `services/` makes the calls and is the only place with their keys. An answer is never the person's words, so whoever gets one has a [mark](safety.md#foreign-words).
+
+### Added servers
+
+What the person adds in the App drawer or with `salmos mcp`. It is an `os_core::Service` too, with `SignIn::Added`, so everything above is also true for it.
+
+- `servers/` in `os-adapters` reaches them, with the library `rmcp` in one thread of its own. `pasted.rs` understands what a person pastes, `saved.rs` keeps it in `servers.json` beside
+  the keys, and every value that could be a secret goes to `secrets` instead. Without a yes nothing is reached and no program starts.
+- **A tool only reads when the person says so.** What the server says (`os_core::Said`) is shown and not believed. `Settings.tools_that_read` has the version of each tool that they said
+  yes to. `services/added.rs` puts it together, and the gate stays as it is: it sees a tool that reads, or one that asks each time.
+- **The version is checked at the call too.** `servers/session.rs` refuses a tool that is not the one that the person was asked about.
+- **What a server says is foreign.** Descriptions and errors mark whoever gets them. No text of a server is ever in the system prompt: SERVICES has only names, and `find_tools` in
+  `services/finding.rs` gives the rest as an answer. The list of the model's own tools never changes during a task.
+- **A program has the rights of the person**, but not the variables of SalmOS, and it can't be a file in the workspace, where an agent could write it (`servers/programs.rs`).
+- `services/needed.rs` finds which service a failed step needed, among names that SalmOS knows. The button in the agent box comes from there and never from words of the model.
+
+The screens are in `os-engine/src/apps/drawer/connections/`. Only the person at this computer moves there.
 
 ## Photos and PDFs
 

@@ -117,6 +117,7 @@ impl Runtime {
             ToolCall::UseService { name, arguments } => {
                 self.start_command(id, window_id, Command::UseService { tool: name, arguments })
             }
+            ToolCall::FindTools { query } => self.find_tools(id, &query).map(Ran::Now),
             ToolCall::AskPeople { people, question } => {
                 self.people_named(&people).map_err(|error| error.to_string())?;
                 if question.trim().is_empty() {

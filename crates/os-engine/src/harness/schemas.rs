@@ -105,6 +105,14 @@ pub fn tool_schemas() -> Value {
             &["name"],
         ),
         tool(
+            "find_tools",
+            "Tells you the arguments of tools that SERVICES has only by name, such as `notion.*`. Use it \
+             once before `use_service` with one of those. The answer has an example call.",
+            json!({ "query": text("What you want to do, the name of a tool, or the name of a service \
+                                   for all that it has") }),
+            &["query"],
+        ),
+        tool(
             "read_page",
             "Reads a web page in the background, as Markdown, without a window. Give one of the three. \
              A new address waits until the person allows it, the links of a page don't.",
@@ -262,6 +270,7 @@ mod tests {
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
             json!({ "name": "github.get_me", "arguments": {} }),
+            json!({ "query": "issues" }),
             json!({ "url": "a.example", "link": 12, "part": 2 }),
             json!({ "people": ["@marta"], "question": "When are you free?" }),
             json!({ "steps": [{ "text": "Draw", "done": true }] }),

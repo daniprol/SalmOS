@@ -11,6 +11,7 @@
 //! - `skills`: what the agent knows how to do. `adding_skills` has the ways to a new one, and `skill_page` its page
 //!   before the person gets it.
 //! - `sharing`: the ways in which an app leaves this computer.
+//! - `connections`: the shelf with services and programs that the agent and apps can use.
 //! - `market`, `agora` and `publish`: Agora, the marketplace.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
@@ -19,6 +20,7 @@ mod adding_skills;
 mod agora;
 mod checked;
 mod choosing;
+mod connections;
 pub(crate) mod importing;
 mod looked;
 mod market;
@@ -48,6 +50,7 @@ use crate::lua::LuaHooks;
 use crate::skills::is_place;
 use agora::Agora;
 use choosing::{Item, Shelf};
+use connections::Connections;
 use importing::{Importing, is_answer};
 use publish::Publish;
 use sharing::Sharing;
@@ -85,6 +88,7 @@ struct Model {
     /// The person puts the selected app into Agora.
     publishing: Option<Publish>,
     agora: Agora,
+    connections: Connections,
     skills: Skills,
     /// The new version that the person looks at.
     update: Option<Updating>,
@@ -130,6 +134,7 @@ impl App for Drawer {
             "source",
             "publish",
             "review",
+            "connection",
             "pick_skill",
             "skill_on",
             "remove_skill",
@@ -145,7 +150,9 @@ impl App for Drawer {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
         }
-        self.handle(&msg)
+        let commands = self.handle(&msg);
+        self.mark_connections();
+        commands
     }
 
     fn view(&self) -> UiNode {
@@ -182,6 +189,7 @@ impl App for Drawer {
         }
         self.system = system.clone();
         self.learn_times();
+        self.observe_connections();
     }
 }
 
@@ -191,6 +199,9 @@ impl Drawer {
         let is_answer = is_answer(&msg.msg_type);
         if !is_answer {
             self.model.news.clear();
+        }
+        if let Some(commands) = self.use_connections(msg) {
+            return commands;
         }
         if let Some(commands) = self.use_market(msg).or_else(|| self.use_skills(msg)) {
             return commands;
@@ -203,6 +214,9 @@ impl Drawer {
                 self.model.selected = None;
                 if self.shelf() == Shelf::Agora {
                     return self.model.agora.open();
+                }
+                if self.shelf() == Shelf::Connections {
+                    return self.open_connections();
                 }
                 if self.shelf() == Shelf::Skills {
                     return self.open_skills();

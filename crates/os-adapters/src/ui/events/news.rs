@@ -123,5 +123,6 @@ impl Controller {
 
 /// Words and problems stay until the person closes them, and so does what waits on a copy.
 pub(super) fn is_worth_reading(run: &Run) -> bool {
-    !run.reply.is_empty() || run.branch.is_some() || matches!(run.outcome, Outcome::Failed(_))
+    let is_waiting = run.branch.is_some() || run.needs.is_some();
+    !run.reply.is_empty() || is_waiting || matches!(run.outcome, Outcome::Failed(_))
 }

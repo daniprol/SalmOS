@@ -26,6 +26,20 @@ For people who write [an app that others can install](../apps/packages.md#make-o
 | `salmos app check` | Run the app and its tests, and compare what it may do with its `salmos.json`. Without a folder it is the current one. A folder with many apps works too, and so does an [address](../apps/packages.md#addresses) such as `ana/apps/trips@v1`. It ends with code 1 when something is wrong, so it works in a GitHub action too |
 | `salmos app pack` | Write the package to one file here, such as `coffee-list.salmos`. It takes a folder or an address too |
 
+## Connections
+
+The [connections](../get-started/connections.md) in the App drawer, for people who are in a terminal. Nothing is reached or started here: you do that in SalmOS.
+
+| Command | |
+| :-- | :-- |
+| `salmos mcp add https://mcp.linear.app/mcp` | Add a server with an address. A name can stand before it, and `--header 'Authorization: Bearer <key>'` after it |
+| `salmos mcp add files -- npx -y @modelcontextprotocol/server-filesystem ~/notes` | Add a program. `--env NAME=value` gives it a variable |
+| `salmos mcp add '{ "mcpServers": { … } }'` | Add what is in the JSON for another program |
+| `salmos mcp list` | Show which ones there are, and what they need |
+| `salmos mcp remove files` | Forget one, with its keys |
+
+If you start SalmOS with `--keys`, write the same after `mcp`: `salmos mcp --keys <FILE> list`. A running SalmOS sees a new one when you open the shelf.
+
 ## Skills
 
 For the [skills](../agents/skills.md) of your agent. A SalmOS that is open sees each change at once.
