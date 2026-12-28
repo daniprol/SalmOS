@@ -117,6 +117,9 @@ Lua 5.4 with the libraries `string`, `table`, `math` and `utf8`, and two functio
 `os.time`, in the time zone of the computer. There is no `io`, `require`, `print`, `load`,
 `setmetatable` or `coroutine`. Everything that reaches outside is a [command](commands.md).
 
+`tonumber(text:gsub(",", "."))` works here, and is an error in other Lua: `gsub` also returns how often it replaced something, and
+`tonumber` takes that for a base.
+
 A window is drawn again only after a message. An app that shows the time sends itself one with
 `cmd.schedule`.
 

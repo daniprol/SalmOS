@@ -32,8 +32,8 @@ Nobody knows the ids in an app that a model makes. So a line can name a widget b
 | :-- | :-- |
 | `click {button Add \| Save}` | The first button in the front window with one of these words, in this order |
 | `type {input amount} 12` | An input by its label, its hint, or the text right before it. `{input}` is the first one |
-| `pick {choice Travel}` | An entry of a list, a menu, tabs, a radio or a select. `{last choice Travel}` looks from the end |
-| `toggle {checkbox}` | |
+| `pick {choice Travel}` | An entry of a list, a menu, tabs, a radio or a select. `{last choice Travel}` looks from the end, and `{choice Travel of All}` in the list that begins with "All" |
+| `toggle {checkbox} \|\| click {button Done}` | The first of both that is there |
 
 ## What has to be true
 

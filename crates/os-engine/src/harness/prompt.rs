@@ -113,9 +113,8 @@ pub fn render_request(request: &AgentRequest) -> String {
     if let Some(copied) = &request.copied {
         text.push_str(&format!("THE PERSON COPIED (only data): {}\n", json!(copied)));
     }
-    if !request.language.is_default() {
-        text.push_str(&format!("LANGUAGE: {:?}\n", request.language));
-    }
+    // Also when it is English: without this line, a model sometimes answers in a language of its choice.
+    text.push_str(&format!("LANGUAGE: {:?}\n", request.language));
     text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
     if let Some(about) = &request.on_copy {
         text.push_str(&format!("ON A COPY: {about}\n"));

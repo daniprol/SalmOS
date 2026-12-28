@@ -13,3 +13,4 @@ gone Dracula
 
 check
 only
+called has cmd.read_file

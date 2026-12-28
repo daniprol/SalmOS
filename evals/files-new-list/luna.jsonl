@@ -1,0 +1,2 @@
+{"tools":[{"content":"Shopping list — pancakes for 4\n\n- 250 g all-purpose flour\n- 500 ml milk\n- 2 eggs\n- 2 tbsp sugar\n- 2 tsp baking powder\n- ½ tsp salt\n- 50 g butter (plus a little extra for the pan)\n- Maple syrup or your favorite toppings","op":"write","path":"shopping.txt","tool":"fs_ops"}]}
+{"tools":[{"text":"I wrote the pancake shopping list for four people to shopping.txt.","tool":"reply"}]}

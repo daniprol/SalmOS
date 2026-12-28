@@ -6,7 +6,7 @@ install
 type {input} Read a book
 click {button Add}
 assert Read a book
-toggle {checkbox}
+toggle {checkbox} || click {button Done | Mark | Tick | Check | Today}
 assert 1
 
 check

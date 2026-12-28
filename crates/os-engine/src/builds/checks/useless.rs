@@ -5,7 +5,7 @@
 pub fn useless_functions(source: &str, patch: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for (name, is_local) in functions(patch) {
-        if words(patch).filter(|word| *word == name).count() > 1 {
+        if uses(patch, name) > 1 {
             continue;
         }
         let in_app = functions(source).find(|(it, _)| *it == name);
@@ -35,6 +35,12 @@ fn functions(code: &str) -> impl Iterator<Item = (&str, bool)> {
     })
 }
 
+/// How often a name is in the patch. `local old = total` only keeps the old function, and that calls nobody.
+fn uses(patch: &str, name: &str) -> usize {
+    let keeps = |line: &&str| line.starts_with("local ") && !line.contains(['(', '{']);
+    patch.lines().filter(|line| !keeps(line)).flat_map(words).filter(|word| *word == name).count()
+}
+
 fn words(code: &str) -> impl Iterator<Item = &str> {
     code.split(|letter: char| !letter.is_alphanumeric() && letter != '_')
 }
@@ -51,6 +57,8 @@ mod tests {
             problem("local function total(m) return 1 end").contains("a patch can't replace it")
         );
         assert!(problem("function total(m) return 1 end").contains("such as `view`"));
+        let kept = "local old_total = total\nfunction total(m) return 1 end";
+        assert!(problem(kept).contains("a patch can't replace it"));
         assert!(problem("local function row(m) end").contains("without `local`"));
         assert!(problem("local function other() end").contains("Nothing in the patch"));
         for good in [

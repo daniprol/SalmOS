@@ -6,4 +6,5 @@ install
 type {input word | spanish} perro
 type {input translation | english | meaning} dog
 click {button Add | Save}
+click {button Start | Practi | Add}
 assert perro

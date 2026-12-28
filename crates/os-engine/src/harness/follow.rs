@@ -11,6 +11,10 @@ use super::tools::Ran;
 use crate::effects::Request;
 use crate::runtime::Runtime;
 
+/// A model that begins to click in Files needs twenty turns for what `fs_ops` does in two.
+const NOT_FOR_AGENTS: &str = "This app is for the person. If you have to do something with files, use `fs_ops`: \
+                              all of it in one answer, with one call for each file";
+
 /// A message from the agent to an app, until everything that followed from it is done.
 pub(super) struct Followed {
     window_id: String,
@@ -36,6 +40,9 @@ impl Runtime {
             };
             let mut output = json!({ "opened": opened });
             self.add_look(&opened, &mut output);
+            if self.windows.get(&opened).is_some_and(|window| window.app_id == "files") {
+                output["note"] = json!(NOT_FOR_AGENTS);
+            }
             return Ok(Ran::Now(output));
         }
         let seq = self.last_seq() + 1;

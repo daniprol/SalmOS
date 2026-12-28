@@ -13,6 +13,6 @@ submit expenses amount 10
 assert 25.00
 ask expenses Let me choose above the table which kind I want to see: all, food, travel or fun. The total should be only of those.
 allow
-pick {last choice Travel}
+pick {choice Travel of All}
 assert 3.00
 gone Pizza

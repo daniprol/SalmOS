@@ -7,9 +7,30 @@ Each task happens in the real program. A script plays the person: it opens an ap
 questions, and sometimes types while the agent works. Then the result is checked: the files, the numbers that a table shows, what the
 agent said, and that nothing else has changed. For code, its tests run.
 
-## Results
+## Everyday requests
 
-Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task.
+Changing an app that is open should take 15 seconds at most, and a small new app must be right at the first try. These twenty tasks were done
+by GPT-6 Luna, a small and cheap model, over the API of its provider. Each ran three times in December 2026, before and after SalmOS got the changes below.
+
+RESULTS_TABLE
+
+Nearly all of the time is the model. SalmOS itself needs less than half a second for a request, with every try on a copy. What made the difference:
+
+- **The agent sees the code of the app, and the names of files and windows, with the request.** Before, it had to ask for each, and every question is a round of
+  about two seconds.
+- **The last call can have the answer in it**, so a request can be over after one round.
+- **SalmOS tries every change on a copy first**, and uses each widget there. The model repairs what it broke before you see it. Before, you found out.
+- **An error says what to do instead**, and only the wrong part of the code is written again.
+- **Files are moved, copied and searched with one call.** Before, the model clicked through the Files app for that.
+- **SalmOS accepts what every model gets wrong the same way**, when it is clear what was meant, such as an icon that doesn't exist, or
+  [`tonumber` after `gsub`](../apps/rules.md#what-is-there-and-what-is-not).
+
+What still goes wrong: once in 60 runs the list of a person was in another folder than asked. A small model also decides differently each time, so one app has a
+list with checkboxes, and the next one has buttons.
+
+## Larger tasks
+
+Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task, and before the changes above.
 
 | Task | Model | Asked the model | Calls | Asked the person | Read |
 | :-- | :-- | --: | --: | --: | --: |
@@ -65,11 +86,11 @@ In Ask mode, an agent asks before it changes each file. In the task with six fil
 
 ## What this doesn't say
 
-- One run for each task shows that a model *can* do it, not how often. The same model can fail tomorrow.
+- One run for each of the larger tasks shows that a model *can* do it, not how often. Three runs say a little more, but the same model can fail tomorrow.
 - Some checks refused a right answer at first, such as `7,995.70` for `7995.70`. We corrected those checks, and did not count that as a mistake.
 - The texts in SalmOS were changed after the mistakes above, and then the same tasks ran again. New tasks can find new mistakes.
-- The tasks are small, and in English. Nobody has tried them with models of other companies.
-- The models answered as [another program](programs.md#as-the-model). The way over an API key has tests of its own, but not with a real model.
+- The tasks are small, and in English.
+- The seconds are those of one provider on one evening. Another model, or the same one on a busy day, can need much longer.
 - The orders for AI assistants were simple ones. For better ones, SalmOS has [rules that no model can get around](modes.md).
 
 ## Run it again
@@ -87,6 +108,15 @@ line to stdout. The first line that it gets is the question of the first turn. I
 SALMOS_EVAL_MODEL="python3 my-model.py" SALMOS_EVAL=sheets SALMOS_EVAL_KEEP=/tmp/runs \
   cargo test -p os-bin --no-default-features --test evals -- --nocapture
 ```
+
+To ask a model over its API, as SalmOS does it on your desktop, use `gateway` and the [variables for a model](../get-started/models.md). This costs money:
+
+```bash
+SALMOS_EVAL_MODEL=gateway SALMOS_EVAL_TIMES=3 SALMOS_EVAL=change- SALMOS_BRAIN_URL=https://api.openai.com/v1 \
+  SALMOS_BRAIN_KEY=... SALMOS_MODEL=gpt-6-luna cargo test -p os-bin --no-default-features --test evals -- --nocapture
+```
+
+It does one task after the other, each as often as `SALMOS_EVAL_TIMES` says, and prints the seconds, tokens and dollars.
 
 `SALMOS_EVAL` chooses the tasks with this word in their name. `SALMOS_EVAL_KEEP` keeps the files of each task, a log of all that happened, and
 the answers in `answers.jsonl`. Put that file beside the task, with the name of the model, and it is a recording.

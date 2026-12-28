@@ -4,8 +4,11 @@
 use serde_json::Value;
 
 /// Puts the ids in the place of the words, as in `click {button Add}` or `type {input Amount | Bill} 40`.
-/// `desktop` is what the command `json` prints.
+/// `desktop` is what the command `json` prints. After ` || ` is what to do when the first is not there.
 pub fn with_ids(line: &str, desktop: &Value) -> Result<String, String> {
+    if let Some((first, other)) = line.split_once(" || ") {
+        return with_ids(first, desktop).or_else(|_| with_ids(other, desktop));
+    }
     let Some((before, rest)) = line.split_once('{') else { return Ok(line.into()) };
     let (words, after) = rest.split_once('}').ok_or("a `{` without a `}`")?;
     let (kind, names) = words.split_once(' ').unwrap_or((words, ""));
@@ -63,11 +66,12 @@ fn collect(
         *above = word("content").unwrap_or_default();
     } else if kind == "choice" {
         let lists = ["options", "items", "labels"].iter().filter_map(|name| node[*name].as_array());
-        for (index, entry) in lists.flatten().enumerate() {
-            let words = entry.as_str().unwrap_or_default().to_lowercase();
-            if node["id"].is_string() {
-                found.push((vec![words], format!("{} {index}", place())));
-            }
+        let word = |entry: &Value| entry.as_str().unwrap_or_default().to_lowercase();
+        let entries: Vec<_> = lists.flatten().map(word).collect();
+        for (index, entry) in entries.iter().enumerate().filter(|_| node["id"].is_string()) {
+            // `Travel of All` is in the list that begins with "All", when there are two with "Travel".
+            let words = vec![entry.clone(), format!("{entry} of {}", entries[0])];
+            found.push((words, format!("{} {index}", place())));
         }
     } else if tag == kind && node["disabled"] != true {
         let mut words: Vec<_> =
@@ -102,5 +106,7 @@ fn a_widget_is_found_by_what_a_person_reads() {
     assert_eq!(line("click {button}").unwrap(), "click tip go");
     assert_eq!(line("pick {choice 10}").unwrap(), "pick tip rate 1");
     assert_eq!(line("pick {last choice %}").unwrap(), "pick tip rate 1");
-    assert!(line("click {button Save}").is_err());
+    assert_eq!(line("pick {choice 10 % of 5}").unwrap(), "pick tip rate 1");
+    assert_eq!(line("toggle {checkbox} || click {button Work}").unwrap(), "click tip go");
+    assert!(line("pick {choice 10 % of all}").is_err() && line("click {button Save}").is_err());
 }

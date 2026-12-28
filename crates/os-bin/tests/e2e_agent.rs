@@ -257,9 +257,28 @@ fn haiku_accepts_a_no() {
 }
 
 #[test]
-fn haiku_repairs_the_app_that_it_wrote() {
+fn an_app_with_a_mistake_never_opens() {
     let mut desk = Desk::with_haiku(OLD_APPS, "mood_calendar.jsonl");
     desk.person("desktop", "os.ask", json!({ "prompt": "make a mood calendar" }));
+    assert!(desk.os.app("mood").is_none(), "its list with gaps is found in the copy");
+}
+
+/// Such an app opened when nothing was tried first, and some mistakes still need a person to be seen.
+#[test]
+fn haiku_repairs_the_app_that_it_wrote() {
+    let recording = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/haiku/mood_calendar.jsonl");
+    let recording = std::fs::read_to_string(recording).unwrap();
+    // It wrote the app and said so. The rest is the repair.
+    let answers: Vec<_> = recording.lines().filter(|line| !line.is_empty()).collect();
+    let first: Value = serde_json::from_str(answers[0]).unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let code = first["response"][0]["lua"].as_str().unwrap();
+    std::fs::write(folder.path().join("mood.lua"), code).unwrap();
+    std::fs::write(folder.path().join("repair.jsonl"), answers[2..].join("\n")).unwrap();
+    let brain = ReplayBrain::from_file(&folder.path().join("repair.jsonl")).unwrap();
+    let mut desk = Desk::with_apps(folder.path().to_str().unwrap(), brain);
+
+    desk.open("mood");
     desk.person("mood", "set_bad", json!({}));
     assert!(desk.has_error(), "its first version has a list with gaps");
     desk.person("mood", "os.fix", json!({}));

@@ -15,7 +15,8 @@ pub fn tool_schemas() -> Value {
     });
     let reply = text(
         "Words for the person that end the request, as in the tool `reply`. Only in the last call of an \
-         answer. They get them when all calls worked. Leave it out when you have to see the result first",
+         answer. They get them when all calls worked. Say what is done, and never what you will do: nothing \
+         happens after it. Leave it out while something is still to do, or when you have to see the result",
     );
     let msg_type = text("One of the window's messages, or an `os.` message");
     json!([
@@ -211,7 +212,7 @@ pub fn tool_schemas() -> Value {
         tool(
             "reply",
             "Says something to the person: the answer to a question, or in one sentence what you \
-             changed. Put it last, because it ends the request.",
+             changed. It ends the request, so put it last, and never say that you are still doing something.",
             json!({ "text": text("Plain text, as short as possible") }),
             &["text"],
         ),

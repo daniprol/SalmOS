@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -56,18 +56,21 @@ pub struct Report {
     pub replies: Vec<String>,
     /// The letters of all questions for the model, without its instructions.
     letters: usize,
+    /// How many seconds the person waited for the agent, with the time of SalmOS itself.
+    waited: f64,
     /// What a live model needed, without the time of SalmOS itself.
     pub spent: Option<Spent>,
 }
 
 impl Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Report { rounds, calls, failed, questions, letters, .. } = self;
+        let Report { rounds, calls, failed, questions, letters, waited, .. } = self;
         let (calls, failed, questions) = (calls.len(), failed.len(), questions.len());
         let size = letters / 1000;
         write!(
             f,
-            "{rounds} rounds, {calls} calls, {failed} failed, {questions} questions, {size} kB read"
+            "{rounds} rounds, {calls} calls, {failed} failed, {questions} questions, {size} kB read, \
+             {waited:.1} s in all"
         )?;
         let Some(Spent { seconds, input, cached, output, dollars }) = self.spent else {
             return Ok(());
@@ -134,6 +137,15 @@ impl Salmos {
             return self.step(&with_ids(line, &desktop)?);
         }
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let begin = Instant::now();
+        let done = self.do_step(line, word, rest);
+        if ["ask", "allow", "allow-all"].contains(&word) {
+            self.report.waited += begin.elapsed().as_secs_f64();
+        }
+        done
+    }
+
+    fn do_step(&mut self, line: &str, word: &str, rest: &str) -> Result<(), String> {
         match word {
             "allow" => self.answer_questions("permit", rest),
             "allow-all" => self.answer_questions("permit always", rest),

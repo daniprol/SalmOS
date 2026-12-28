@@ -195,6 +195,17 @@ mod tests {
     }
 
     #[test]
+    fn a_number_can_be_read_right_after_gsub() {
+        assert_eq!(run("return tonumber(('4,50'):gsub(',', '.')) + 1").unwrap(), "5.5");
+        assert_eq!(
+            run("return tonumber(('9'):gsub(',', '.')) + tonumber('ff', 16)").unwrap(),
+            "264"
+        );
+        assert_eq!(run("return tostring(tonumber(('x'):gsub('x', 'y')))").unwrap(), "nil");
+        assert!(run("return tonumber()").is_err());
+    }
+
+    #[test]
     fn of_the_system_only_the_clock_is_there() {
         let names = "local names = {} for name in pairs(os) do names[#names + 1] = name end
             table.sort(names) return table.concat(names, ' ')";
