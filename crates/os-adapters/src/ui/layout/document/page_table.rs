@@ -2,6 +2,7 @@
 //! selected work there as everywhere else.
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use os_core::Line;
 use os_core::document::cells::CELL;
@@ -36,7 +37,7 @@ fn inner(w: i32) -> i32 {
 pub fn rows_in_cells(
     index: usize,
     line: &Line,
-    letters: &Letters,
+    letters: &Rc<Letters>,
     look: &LineLook,
     room: i32,
 ) -> (Vec<DocumentRow>, i32) {

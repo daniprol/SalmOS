@@ -92,7 +92,9 @@ fn named(name: NamedKey) -> Option<Key> {
 pub fn composed(ime: Ime) -> Option<Input> {
     match ime {
         Ime::Commit(text) => Some(Input::Text(text)),
-        _ => None,
+        Ime::Preedit(text, _) => Some(Input::Composing(text)),
+        Ime::Disabled => Some(Input::Composing(String::new())),
+        Ime::Enabled => None,
     }
 }
 

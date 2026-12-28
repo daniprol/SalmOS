@@ -292,7 +292,14 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             shown.sheet = Sheet::new(w, h, scale);
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
+        let before = shown.sheet.caret;
         paint(&desktop, &self.themes, &self.controller.view, &mut shown.sheet);
+        if let Some(caret) = shown.sheet.caret.filter(|_| shown.sheet.caret != before) {
+            // The list of an input method opens at the top of this area, so it has only the lower edge.
+            let place = |length: i32| f64::from(length) * f64::from(scale);
+            let corner = PhysicalPosition::new(place(caret.x), place(caret.bottom()));
+            shown.window.set_ime_cursor_area(corner, PhysicalSize::new(place(caret.w), 1.0));
+        }
 
         shown.surface.resize(width, height).map_err(screen_error)?;
         let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;

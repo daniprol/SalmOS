@@ -4,6 +4,7 @@
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
 //! - [`words`]: texts and links.
 //! - [`controls`], [`inputs`], [`rows`], [`feed`], [`terminal`], [`chat_log`]: what a person uses.
+//! - [`composing`]: the letters that an input method, such as one for Japanese, has not finished.
 //! - [`bar`], [`agent_box`], [`notices`]: what only the OS shows.
 //! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
@@ -11,6 +12,7 @@
 mod agent_box;
 mod bar;
 mod chat_log;
+mod composing;
 mod containers;
 mod controls;
 mod diff;
@@ -62,13 +64,15 @@ pub struct Sheet {
     wall: Option<(Wall, Arc<Pixmap>)>,
     previews: Previews,
     photos: Vec<Photo>,
+    /// Where the person types, so that the window can say it to an input method.
+    pub caret: Option<Rect>,
 }
 
 impl Sheet {
     /// `width` by `height` logical pixels, with `scale` screen pixels for each.
     pub fn new(width: i32, height: i32, scale: f32) -> Self {
         let canvas = Canvas::new(width as f32, height as f32, scale);
-        Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new() }
+        Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new(), caret: None }
     }
 
     pub fn size(&self) -> (i32, i32) {
@@ -144,8 +148,10 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     sheet.wallpaper(theme);
     let Sheet { canvas, previews, photos, .. } = sheet;
     let ui = Ui { c: canvas, t: theme, front: true };
-    let mut painter = Painter { ui, view, previews, photos, news: &desktop.news };
+    let mut painter = Painter { ui, view, previews, photos, news: &desktop.news, caret: None };
     painter.layout(&layout);
+    painter.composing(&layout);
+    sheet.caret = painter.caret;
     sheet.canvas.finish();
 }
 
@@ -157,6 +163,8 @@ struct Painter<'a> {
     photos: &'a [Photo],
     /// See [`Desktop::news`].
     news: &'a BTreeMap<String, usize>,
+    /// Where the person types.
+    caret: Option<Rect>,
 }
 
 impl Painter<'_> {
@@ -185,9 +193,10 @@ impl Painter<'_> {
             let view = with_answer_focused(self.view, layout);
             let Painter { ui, previews, news, .. } = self;
             let ui = Ui { c: &mut *ui.c, t: ui.t, front: true };
-            let mut painter = Painter { ui, view: &view, previews, photos: &[], news };
+            let mut painter = Painter { ui, view: &view, previews, photos: &[], news, caret: None };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
+            self.caret = None;
         }
         if let Some(switcher) = &layout.switcher {
             self.switcher(switcher);

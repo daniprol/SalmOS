@@ -55,7 +55,7 @@ impl Painter<'_> {
             }
         }
         if let Some(caret) = area.caret {
-            self.ui.caret(caret.into());
+            self.caret_at(caret);
         }
     }
 }

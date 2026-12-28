@@ -82,6 +82,7 @@ impl Painter<'_> {
         if !self.is_focused(placed) {
             return self.ui.c.ring(place, [0.0; 4], 1.0, &colors.text.into());
         }
+        self.caret = Some(caret);
         self.ui.c.rect(place, colors.text);
         let row = part.shown_rows().find(|(_, y)| (*y..*y + part.line_h).contains(&caret.y));
         if let Some((row, y)) = row {

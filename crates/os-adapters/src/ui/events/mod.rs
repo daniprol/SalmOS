@@ -144,6 +144,8 @@ pub enum Input {
     Mods(Mods),
     /// Typed characters, after the keyboard layout. A space is text too.
     Text(String),
+    /// What an input method shows before it is sure. Empty when it is done.
+    Composing(String),
     /// The person did nothing, but the desktop looks different now. A page may have to know its size.
     News,
 }
@@ -283,6 +285,10 @@ impl Controller {
             Input::Key { key, mods } => self.key(key, mods, scene),
             Input::Mods(mods) => self.hold_keys(mods),
             Input::Text(text) => self.text(&text, scene),
+            Input::Composing(text) => {
+                self.view.composing = text;
+                Vec::new()
+            }
             Input::News => Vec::new(),
         };
         messages.extend(self.tell_size(scene));

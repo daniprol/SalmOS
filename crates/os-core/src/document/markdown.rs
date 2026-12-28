@@ -144,8 +144,9 @@ fn closed(
 
 /// `[name](address)`, also with a `!` for a picture: where the name is, and how long all of it is.
 fn link(rest: &str) -> Option<(Range<usize>, usize)> {
-    let start = if rest.starts_with("![") { 2 } else { usize::from(rest.starts_with('[')) };
-    let middle = rest.find("](").filter(|middle| start > 0 && *middle > start)?;
+    // First, because looking through the rest of a long line for each letter takes seconds.
+    let start = if rest.starts_with("![") { 2 } else { rest.starts_with('[').then_some(1)? };
+    let middle = rest.find("](").filter(|middle| *middle > start)?;
     let end = middle + rest[middle..].find(')')? + 1;
     Some((start..middle, end))
 }
