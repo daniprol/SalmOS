@@ -27,6 +27,36 @@ pub struct Newcomer<'a> {
     pub receivers: Vec<&'a str>,
 }
 
+/// What a conversation keeps besides its letters, the columns of `threads`.
+pub struct ThreadInfo {
+    pub account: String,
+    /// Away from the inbox until then.
+    pub snoozed_ms: Option<i64>,
+    /// When it came back from being snoozed, to be on top.
+    pub back_ms: Option<i64>,
+    /// What the small model suggested (an `os_core::mail::HintAction`), or empty for nothing.
+    pub suggested: String,
+    /// The letter that was the latest when it suggested it.
+    pub suggested_for: Option<i64>,
+}
+
+impl ThreadInfo {
+    /// `None` when the conversation is gone.
+    pub fn read(db: &Connection, thread: i64) -> Result<Option<ThreadInfo>, OsError> {
+        let sql = "SELECT account, snoozed_ms, back_ms, suggested, suggested_for FROM threads
+             WHERE id = ?1";
+        row(db, sql, [thread], |row| {
+            Ok(ThreadInfo {
+                account: row.get(0)?,
+                snoozed_ms: row.get(1)?,
+                back_ms: row.get(2)?,
+                suggested: row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                suggested_for: row.get(4)?,
+            })
+        })
+    }
+}
+
 /// The conversation of a new letter: one that is there, or a new one.
 pub fn thread_for(db: &Connection, new: &Newcomer) -> Result<i64, OsError> {
     let count = new.references.len();

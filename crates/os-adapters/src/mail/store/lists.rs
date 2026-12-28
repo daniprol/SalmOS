@@ -10,6 +10,7 @@ use rusqlite::{Connection, params, params_from_iter};
 use super::letters::Receivers;
 use super::search;
 use super::shelves::{SNOOZED, bit, shelf};
+use super::threads::ThreadInfo;
 use super::{drafts, from_word, integer, row, rows, unsigned};
 
 /// A code to sign in is of no use for longer.
@@ -105,7 +106,8 @@ fn found(
     Ok((found.len(), page))
 }
 
-struct Line {
+/// One letter of a conversation, as much as a list needs of it.
+struct LetterRow {
     id: i64,
     at_ms: u64,
     from: Person,
@@ -129,14 +131,26 @@ pub fn row_of(
     place: MailPlace,
     now_ms: u64,
 ) -> Result<Option<MailRow>, OsError> {
-    let mut lines = rows(
+    let letters = shown_letters(read_letters(db, thread)?, place);
+    let Some(info) = ThreadInfo::read(db, thread)? else {
+        return Ok(None);
+    };
+    if letters.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(make_row(thread, place, &letters, info, now_ms)))
+}
+
+/// All the letters of a conversation, the oldest first.
+fn read_letters(db: &Connection, thread: i64) -> Result<Vec<LetterRow>, OsError> {
+    rows(
         db,
         "SELECT id, at_ms, from_name, from_address, receivers, subject, start, unread, starred,
             answered, has_files, is_own, hint, reply, seen_in
          FROM letters WHERE thread = ?1 ORDER BY at_ms, id",
         [thread],
         |row| {
-            Ok(Line {
+            Ok(LetterRow {
                 id: row.get(0)?,
                 at_ms: unsigned(row, 1)?,
                 from: Person { name: row.get(2)?, address: row.get(3)? },
@@ -153,64 +167,65 @@ pub fn row_of(
                 seen_in: row.get(14)?,
             })
         },
-    )?;
+    )
+}
+
+/// The letters that the list of `place` shows.
+fn shown_letters(mut letters: Vec<LetterRow>, place: MailPlace) -> Vec<LetterRow> {
     let wanted = match place {
         MailPlace::Spam => bit::SPAM,
         MailPlace::Trash => bit::TRASH,
         _ => bit::KEPT,
     };
     // A search with `in:trash` finds letters that nothing else shows.
-    if lines.iter().any(|line| line.seen_in & wanted != 0) {
-        lines.retain(|line| line.seen_in & wanted != 0);
+    if letters.iter().any(|letter| letter.seen_in & wanted != 0) {
+        letters.retain(|letter| letter.seen_in & wanted != 0);
     } else {
-        lines.retain(|line| line.seen_in != 0);
+        letters.retain(|letter| letter.seen_in != 0);
     }
-    let about = row(
-        db,
-        "SELECT account, snoozed_ms, back_ms, suggested, suggested_for FROM threads WHERE id = ?1",
-        [thread],
-        |row| {
-            let suggested = row.get::<_, Option<String>>(3)?.unwrap_or_default();
-            let times = (row.get::<_, Option<i64>>(1)?, row.get::<_, Option<i64>>(2)?);
-            Ok((row.get::<_, String>(0)?, times, suggested, row.get::<_, Option<i64>>(4)?))
-        },
-    )?;
-    let (Some(last), Some((account, (snoozed_ms, back_ms), suggested, suggested_for))) =
-        (lines.last(), about)
-    else {
-        return Ok(None);
-    };
+    letters
+}
+
+/// The row of a conversation with at least one letter.
+fn make_row(
+    thread: i64,
+    place: MailPlace,
+    letters: &[LetterRow],
+    info: ThreadInfo,
+    now_ms: u64,
+) -> MailRow {
+    let last = &letters[letters.len() - 1];
     let is_sent = place == MailPlace::Sent;
-    let shown = if is_sent { lines.iter().rev().find(|line| line.is_own) } else { None };
-    let shown = shown.unwrap_or(last);
-    let received = lines.iter().rev().find(|line| !line.is_own);
-    let back_ms = back_ms.and_then(|at| u64::try_from(at).ok()).unwrap_or(0);
-    let suggested = suggested_for.filter(|letter| *letter == last.id).map(|_| suggested);
-    Ok(Some(MailRow {
+    // In the list of sent letters, the latest letter of the person; elsewhere the latest one.
+    let mut shown = last;
+    if is_sent && let Some(own) = letters.iter().rev().find(|letter| letter.is_own) {
+        shown = own;
+    }
+    let received = letters.iter().rev().find(|letter| !letter.is_own);
+    let back_ms = info.back_ms.and_then(|at| u64::try_from(at).ok()).unwrap_or(0);
+    // A suggestion counts only while the letter that it was for is still the latest.
+    let suggested = if info.suggested_for == Some(last.id) { Some(info.suggested) } else { None };
+    let subject = letters.iter().map(|letter| &letter.subject).find(|it| !it.is_empty());
+    MailRow {
         problem: String::new(),
         thread,
-        account,
-        people: if is_sent { receivers(shown) } else { writers(&lines) },
-        letters: lines.len(),
-        subject: lines
-            .iter()
-            .map(|line| &line.subject)
-            .find(|it| !it.is_empty())
-            .cloned()
-            .unwrap_or_default(),
+        account: info.account,
+        people: if is_sent { receivers(shown) } else { writers(letters) },
+        letters: letters.len(),
+        subject: subject.cloned().unwrap_or_default(),
         start: shown.start.clone(),
         at_ms: if place == MailPlace::Inbox { shown.at_ms.max(back_ms) } else { shown.at_ms },
-        unread: lines.iter().any(|line| line.unread),
-        starred: lines.iter().any(|line| line.starred),
-        answered: received.is_some_and(|line| line.answered),
-        has_files: lines.iter().any(|line| line.has_files),
-        due_ms: snoozed_ms.and_then(|at| u64::try_from(at).ok()),
+        unread: letters.iter().any(|letter| letter.unread),
+        starred: letters.iter().any(|letter| letter.starred),
+        answered: received.is_some_and(|letter| letter.answered),
+        has_files: letters.iter().any(|letter| letter.has_files),
+        due_ms: info.snoozed_ms.and_then(|at| u64::try_from(at).ok()),
         hint: hint(last, suggested.as_deref(), now_ms),
-    }))
+    }
 }
 
 /// What the fixed rules saw in a new letter, or what the small model suggested for it.
-fn hint(last: &Line, suggested: Option<&str>, now_ms: u64) -> Option<MailHint> {
+fn hint(last: &LetterRow, suggested: Option<&str>, now_ms: u64) -> Option<MailHint> {
     let age = now_ms.saturating_sub(last.at_ms);
     let fixed = last.hint.as_ref().filter(|_| last.unread || age < NEW_MS);
     let fixed = fixed.and_then(|hint| serde_json::from_str::<MailHint>(hint).ok());
@@ -226,19 +241,19 @@ fn hint(last: &Line, suggested: Option<&str>, now_ms: u64) -> Option<MailHint> {
 }
 
 /// Who wrote in it, each once, at the place of their latest letter.
-fn writers(lines: &[Line]) -> Vec<Person> {
+fn writers(letters: &[LetterRow]) -> Vec<Person> {
     let mut people: Vec<Person> = Vec::new();
-    for line in lines.iter().rev() {
-        let is_known = |known: &Person| known.address.eq_ignore_ascii_case(&line.from.address);
+    for letter in letters.iter().rev() {
+        let is_known = |known: &Person| known.address.eq_ignore_ascii_case(&letter.from.address);
         if people.len() < MOST_PEOPLE && !people.iter().any(is_known) {
-            people.push(line.from.clone());
+            people.push(letter.from.clone());
         }
     }
     people.reverse();
     people
 }
 
-fn receivers(line: &Line) -> Vec<Person> {
-    let all: Receivers = serde_json::from_str(&line.receivers).unwrap_or_default();
+fn receivers(letter: &LetterRow) -> Vec<Person> {
+    let all: Receivers = serde_json::from_str(&letter.receivers).unwrap_or_default();
     all.to.into_iter().chain(all.cc).take(MOST_PEOPLE).collect()
 }
