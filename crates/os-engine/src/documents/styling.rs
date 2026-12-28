@@ -45,21 +45,20 @@ impl Runtime {
 impl Documents {
     /// What somebody has selected in a window. An agent and an app mean what the person has.
     pub(super) fn selected_by(&self, window_id: &str, path: &str, who: &Actor) -> Selection {
-        let by = |who: &Actor| {
-            let who = who.to_string();
-            let mut looks = self.looks.iter();
-            looks.find(|(it, look)| it.window == window_id && it.who == who && look.path == path)
-        };
-        by(who).or_else(|| by(&Actor::Human)).map(|(_, look)| look.selection).unwrap_or_default()
+        let look = self.look_at_path(window_id, path, who);
+        let look = look.or_else(|| self.look_at_path(window_id, path, &Actor::Human));
+        look.map(|look| look.selection).unwrap_or_default()
     }
 
     /// Moves what the person has selected in a window. A style has signs, and the words are beside them now.
     pub(super) fn select(&mut self, window_id: &str, path: &str, selection: Selection) {
+        // The person can have the file in more than one widget of the window.
         let who = Actor::Human.to_string();
-        let looks = self.looks.iter_mut();
-        looks
-            .filter(|(it, look)| it.window == window_id && it.who == who && look.path == path)
-            .for_each(|(_, look)| look.selection = selection);
+        for (place, look) in &mut self.looks {
+            if place.window == window_id && place.who == who && look.path == path {
+                look.selection = selection;
+            }
+        }
     }
 }
 

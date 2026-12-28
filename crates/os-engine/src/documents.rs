@@ -56,7 +56,7 @@ pub(crate) mod tracing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use os_core::{Line, OsError, Selection, tr};
+use os_core::{Actor, Line, OsError, Selection, tr};
 
 pub(crate) use calculating::is_table;
 use document::Document;
@@ -141,5 +141,22 @@ impl Documents {
     fn windows_of(&self, path: &str) -> Vec<String> {
         let opened = self.opened.iter().filter(|(_, it)| it == path);
         opened.map(|(window, _)| window.clone()).collect()
+    }
+
+    /// What somebody looks at in one widget of a window.
+    fn look_in_widget(&self, window_id: &str, widget: &str, who: &Actor) -> Option<&Look> {
+        let place = Place { window: window_id.into(), widget: widget.into(), who: who.to_string() };
+        self.looks.get(&place)
+    }
+
+    /// What somebody looks at in a window, in the first of its widgets that shows this path.
+    fn look_at_path(&self, window_id: &str, path: &str, who: &Actor) -> Option<&Look> {
+        let who = who.to_string();
+        for (place, look) in &self.looks {
+            if place.window == window_id && place.who == who && look.path == path {
+                return Some(look);
+            }
+        }
+        None
     }
 }

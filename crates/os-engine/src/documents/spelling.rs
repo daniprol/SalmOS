@@ -5,7 +5,7 @@ use os_core::spelling::{WordHere, words_in};
 use os_core::{Actor, DocumentLook, Language, Seen, Selection, Spot, UiNode};
 
 use super::showing::WHOLE;
-use super::{Document, Look, Place, plain};
+use super::{Document, plain};
 use crate::runtime::Runtime;
 use crate::spelling::Spelled;
 
@@ -37,7 +37,7 @@ impl Runtime {
                 let path = plain(&self.whole_path(window, path));
                 let Ok(document) = self.documents.opened_by(window, &path) else { return };
                 if *look != DocumentLook::Table && self.spelling.can_check(*language) {
-                    let look = self.look_of_person(window, id);
+                    let look = self.documents.look_in_widget(window, id, &Actor::Human);
                     checked.push(Checked {
                         window: window.clone(),
                         widget: id.clone(),
@@ -64,7 +64,7 @@ impl Runtime {
     /// Only a wrong word that the person went to needs suggestions. While somebody writes, every word is wrong until it
     /// ends.
     fn suggest_here(&mut self, at: &Checked) {
-        let look = self.look_of_person(&at.window, &at.widget);
+        let look = self.documents.look_in_widget(&at.window, &at.widget, &Actor::Human);
         if look.is_none_or(|look| look.is_typing) {
             return;
         }
@@ -78,12 +78,6 @@ impl Runtime {
         }
     }
 
-    fn look_of_person(&self, window: &str, widget: &str) -> Option<&Look> {
-        let who = Actor::Human.to_string();
-        let place = Place { window: window.into(), widget: widget.into(), who };
-        self.documents.looks.get(&place)
-    }
-
     /// Marks the wrong words in the lines that a widget gets. The one that the person is writing just now has none.
     pub(super) fn mark_wrong(
         &self,
@@ -94,7 +88,7 @@ impl Runtime {
         if !self.spelling.can_check(language) {
             return;
         }
-        let look = self.look_of_person(window, widget);
+        let look = self.documents.look_in_widget(window, widget, &Actor::Human);
         let selection = look.map(|look| look.selection);
         let is_typing = look.is_some_and(|look| look.is_typing);
         let wrong = self.wrong_in_lines(&seen.lines, &seen.kinds, &seen.colors, language);

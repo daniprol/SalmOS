@@ -9,7 +9,7 @@ use super::calculating::is_table;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::table::{Table, mark_cells};
-use super::{DOCUMENT, Document, Look, Place, plain};
+use super::{DOCUMENT, Document, Look, plain};
 use crate::runtime::{Origin, Runtime};
 
 /// A document that is not longer than this is in the widget as a whole, so that most of them never have to
@@ -164,12 +164,7 @@ impl Runtime {
                 about["refused"] = json!(reason);
             }
         }
-        let human = Actor::Human.to_string();
-        let mut looks = self.documents.looks.iter();
-        let look = looks.find(|(place, look)| {
-            place.window == window_id && place.who == human && look.path == path
-        });
-        let mut look = look.map(|(_, look)| look.clone());
+        let mut look = self.documents.look_at_path(window_id, path, &Actor::Human).cloned();
         if is_book(document.lines()) {
             let sheet = self.sheet_shown(window_id, path).unwrap_or_default();
             // Nobody has looked at another sheet that the app has just begun to show.
@@ -226,12 +221,8 @@ impl Runtime {
                     |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
                 let path = plain(&self.whole_path(window_id, text("path")));
                 let sheet = text("sheet").to_string();
-                let human = Actor::Human.to_string();
-                let is_here = |place: &Place| {
-                    place.window == window_id && place.widget == text("id") && place.who == human
-                };
-                let look = self.documents.looks.iter().find(|(place, _)| is_here(place));
-                let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
+                let look = self.documents.look_in_widget(window_id, text("id"), &Actor::Human);
+                let selection = look.map(|look| look.selection).unwrap_or_default();
                 if !self.documents.may_use(window_id, &path) {
                     return;
                 }
