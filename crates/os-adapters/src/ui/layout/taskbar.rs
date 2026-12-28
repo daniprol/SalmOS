@@ -54,7 +54,7 @@ pub fn taskbar<'a>(
     let (windows, others): (Vec<_>, Vec<_>) = children.partition(|child| is_window_button(child));
     let (left, others) = place_start_and_choice(&mut placer, &others, inner, inside, is_wide);
     let tool_side = px(theme.bar_tool(boxes.inner));
-    let right = place_right_items(&mut placer, others, inner, left, own.left_of, tool_side, inside);
+    let right = place_right_items(&mut placer, others, inner, left, own.start, tool_side, inside);
     let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
     if theme.bar_style != Bar::Dock {
         let row = Rect::from(theme.task_box(row.into()));
@@ -71,8 +71,8 @@ pub fn taskbar<'a>(
 /// The clock, the Ask button and the button that leaves full screen, from the right end of the bar.
 struct OwnPart<'a> {
     placed: Vec<Placed<'a>>,
-    /// Where the rest of the bar ends.
-    left_of: i32,
+    /// Where this part starts, and so the rest of the bar ends.
+    start: i32,
 }
 
 fn place_own_part<'a>(
@@ -108,7 +108,7 @@ fn place_own_part<'a>(
         let rect = Rect::new(right, inner.y + centered(inner.h, side), side, side);
         placed.push(add_own(&leave_button(desktop), rect, inside, Parts::None));
     }
-    OwnPart { placed, left_of: right }
+    OwnPart { placed, start: right }
 }
 
 /// The menu at the start of the bar, and a choice beside it, such as that of the workspaces. Returns
