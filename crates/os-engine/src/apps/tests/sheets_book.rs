@@ -22,6 +22,7 @@ fn format() -> FileFormat {
             Ok(FileLines { lines: serde_json::from_slice(bytes)?, read_only: None })
         }),
         write: Arc::new(|_, lines| Ok(serde_json::to_vec(lines)?)),
+        pictures: None,
     }
 }
 

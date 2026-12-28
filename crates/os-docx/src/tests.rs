@@ -6,7 +6,7 @@ use os_core::document::objects::Object;
 use os_core::{Align, Line, LineKind, Mark, MarkLook, OsError};
 use os_office::package::Package;
 
-use crate::{blank, read, write};
+use crate::{blank, pictures, read, write};
 
 const SECTION: &str = "<w:sectPr><w:pgSz w:w=\"1\"/></w:sectPr>";
 
@@ -288,4 +288,24 @@ fn some_files_can_only_be_read() {
     for broken in [&b"PK"[..], b"text", b"\xd0\xcf\x11\xe0"] {
         assert!(read(broken).is_err());
     }
+}
+
+#[test]
+fn a_picture_is_found_by_its_letter() {
+    let drawn = |id: &str| {
+        format!(
+            r#"<w:r><w:drawing><wp:inline><wp:extent cx="95250" cy="190500"/><pic:pic ><a:blip r:embed="{id}"/></pic:pic></wp:inline></w:drawing></w:r>"#
+        )
+    };
+    let of = |id| format!("<w:p>{}</w:p>", drawn(id));
+    let bytes = file(&[of("missing"), p("a"), of("rId77"), of("rId77")].concat());
+    let names = "word/_rels/document.xml.rels";
+    let relation = r#"<Relationship Id="rId77" Type="http://x/image" Target="media/one.png"/></Relationships>"#;
+    let relations = part(&bytes, names).replace("</Relationships>", relation);
+    let bytes = with_part(&with_part(&bytes, names, &relations), "word/media/one.png", "pixels");
+    let found = pictures(&bytes).unwrap();
+    let letters: Vec<String> = found.iter().map(|it| it.letter.to_string()).collect();
+    assert_eq!(letters, texts(&bytes)[2..]);
+    assert_eq!((found[0].w, found[0].h, found[0].file.as_slice()), (10, 20, &b"pixels"[..]));
+    assert_eq!(pictures(&[]).unwrap(), []);
 }

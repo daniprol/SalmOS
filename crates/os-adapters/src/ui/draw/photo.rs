@@ -1,11 +1,11 @@
-//! Pictures that are as large as their space allows, such as a photo or a page. Making one smaller
+//! Pictures that are as large as their space allows, such as a photo or a page, and those in documents. Making one smaller
 //! takes some milliseconds, so the sheet keeps the result while the picture is on the screen.
 
 use std::sync::Arc;
 
 use image::RgbaImage;
 use image::imageops::{FilterType, resize};
-use os_core::{PictureFit, UiNode};
+use os_core::{Picture, PictureFit, PictureInText, UiNode};
 use os_look::Canvas;
 use vello_cpu::peniko::ImageAlphaType;
 use vello_cpu::{PixelMetadata, Pixmap};
@@ -21,24 +21,65 @@ const LEFT_OVER: f32 = 2.0;
 
 /// A picture in the size that it has on the screen.
 pub struct Photo {
-    pixels: Vec<u32>,
+    pixels: Pixels,
     size: (u32, u32),
     drawn: Arc<Pixmap>,
 }
 
+/// What it was made from.
+enum Pixels {
+    Copied(Vec<u32>),
+    /// Those of a document don't change.
+    Shared(Arc<Picture>),
+}
+
+/// What to draw.
+struct Wanted<'a> {
+    pixels: &'a [u32],
+    /// How many there are.
+    whole: (u32, u32),
+    place: Rect,
+    /// How many pixels of the screen to prepare for it.
+    size: (u32, u32),
+    shared: Option<&'a Arc<Picture>>,
+}
+
 impl Painter<'_> {
     pub(super) fn photo(&mut self, placed: &Placed) {
-        let Some((pixels, place, size)) = to_draw(placed, self.ui.c.scale) else { return };
-        if let Some(photo) = self.photos.iter().find(|photo| photo.is(pixels, size)) {
-            self.ui.picture_edge(place.into());
-            self.ui.c.stamp(exact(place, size, self.ui.c.scale), &photo.drawn, true);
+        let Some(wanted) = on_its_own(placed, self.ui.c.scale) else { return };
+        if self.photos.iter().any(|photo| photo.is(&wanted)) {
+            self.ui.picture_edge(wanted.place.into());
+            self.stamp(&wanted);
+        }
+    }
+
+    pub(super) fn photo_in_text(&mut self, picture: &PictureInText, place: Rect) {
+        self.stamp(&in_text(picture, place, self.ui.c.scale));
+    }
+
+    fn stamp(&mut self, wanted: &Wanted) {
+        if let Some(photo) = self.photos.iter().find(|photo| photo.is(wanted)) {
+            let place = exact(wanted.place, wanted.size, self.ui.c.scale);
+            self.ui.c.stamp(place, &photo.drawn, true);
         }
     }
 }
 
 impl Photo {
-    fn is(&self, pixels: &[u32], size: (u32, u32)) -> bool {
-        self.size == size && self.pixels == pixels
+    fn is(&self, wanted: &Wanted) -> bool {
+        let is_same = || match (&self.pixels, wanted.shared) {
+            (Pixels::Shared(mine), Some(shared)) => Arc::ptr_eq(mine, shared) || mine == shared,
+            (Pixels::Copied(mine), None) => mine == wanted.pixels,
+            _ => false,
+        };
+        self.size == wanted.size && is_same()
+    }
+
+    fn new(wanted: &Wanted) -> Option<Self> {
+        let drawn = Arc::new(shrink(wanted.pixels, wanted.whole, wanted.size)?);
+        let copied = || Pixels::Copied(wanted.pixels.to_vec());
+        let pixels = wanted.shared.map_or_else(copied, |it| Pixels::Shared(it.clone()));
+        Some(Photo { pixels, size: wanted.size, drawn })
     }
 }
 
@@ -46,31 +87,58 @@ impl Photo {
 pub fn prepare(photos: &mut Vec<Photo>, layout: &ScreenLayout, canvas: &Canvas) {
     let mut known = std::mem::take(photos);
     for placed in layout.windows.iter().flatten() {
-        let Some((pixels, _, size)) = to_draw(placed, canvas.scale) else { continue };
-        let old = known.iter().position(|photo| photo.is(pixels, size));
-        let photo = old.map(|index| known.swap_remove(index));
-        photos.extend(photo.or_else(|| {
-            let drawn = Arc::new(shrink(pixels, whole_size(placed)?, size)?);
-            Some(Photo { pixels: pixels.to_vec(), size, drawn })
-        }));
+        let of_document = in_document(placed).map(|(it, place)| in_text(it, place, canvas.scale));
+        for wanted in on_its_own(placed, canvas.scale).into_iter().chain(of_document) {
+            // A document can have the same picture many times.
+            if photos.iter().any(|photo| photo.is(&wanted)) {
+                continue;
+            }
+            let old = known.iter().position(|photo| photo.is(&wanted));
+            let photo = old.map(|index| known.swap_remove(index));
+            photos.extend(photo.or_else(|| Photo::new(&wanted)));
+        }
     }
 }
 
-fn whole_size(placed: &Placed) -> Option<(u32, u32)> {
-    let UiNode::BitmapBox { w, h, .. } = *placed.node else { return None };
-    Some((w, h))
-}
-
-/// The pixels of a picture, its place, and how many pixels of the screen to prepare for it.
-fn to_draw<'a>(placed: &'a Placed, scale: f32) -> Option<(&'a [u32], Rect, (u32, u32))> {
+fn on_its_own<'a>(placed: &'a Placed, scale: f32) -> Option<Wanted<'a>> {
     let UiNode::BitmapBox { w, h, pixels, .. } = &*placed.node else { return None };
     let place = picture_place(placed)?;
+    let whole = (*w, *h);
+    Some(Wanted { pixels, whole, place, size: on_screen(place, whole, scale), shared: None })
+}
+
+fn in_text(it: &PictureInText, place: Rect, scale: f32) -> Wanted<'_> {
+    let whole = (it.picture.w, it.picture.h);
+    let (pixels, size) = (&it.picture.pixels, on_screen(place, whole, scale));
+    Wanted { pixels, whole, place, size, shared: Some(&it.picture) }
+}
+
+/// How many pixels of the screen to prepare for a picture.
+fn on_screen(place: Rect, whole: (u32, u32), scale: f32) -> (u32, u32) {
     let side = |shown: i32, whole: u32| match shown as f32 * scale {
         // The canvas enlarges by itself. The last pixel of a page can be only partly there.
         side if side > whole as f32 - LEFT_OVER => whole,
         side => side.max(1.0) as u32,
     };
-    Some((pixels, place, (side(place.w, *w), side(place.h, *h))))
+    (side(place.w, whole.0), side(place.h, whole.1))
+}
+
+/// The pictures of a document that show, and where.
+fn in_document<'a>(placed: &'a Placed) -> impl Iterator<Item = (&'a PictureInText, Rect)> {
+    let part = match &placed.parts {
+        Parts::Document(part) => Some(part),
+        _ => None,
+    };
+    let pictures = match &*placed.node {
+        UiNode::Document { seen: Some(seen), .. } => &*seen.pictures,
+        _ => &[],
+    };
+    let rows = part.into_iter().flat_map(|part| part.rows.iter().map(move |row| (part, row)));
+    let shown = rows
+        .filter(|(part, row)| row.rect.bottom() > part.view.y && row.rect.y < part.view.bottom());
+    shown
+        .flat_map(|(_, row)| row.pictures())
+        .filter_map(|(at, place)| Some((pictures.get(at)?, place)))
 }
 
 /// The place in which each prepared pixel is one of the screen, so that letters stay sharp. When the picture

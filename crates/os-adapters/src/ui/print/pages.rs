@@ -25,8 +25,18 @@ struct Block {
 /// The rows of each page, with their places on it from the corner of the text.
 pub fn pages(seen: &Seen, theme: &Theme, w: i32, h: i32) -> Vec<Vec<DocumentRow>> {
     let (total, look) = (seen.total, DocumentLook::Page);
-    let paper =
-        Paper { seen, look, theme, total, written: None, wrap_w: Some(w), pad: 0, is_print: true };
+    let paper = Paper {
+        seen,
+        look,
+        theme,
+        total,
+        written: None,
+        wrap_w: Some(w),
+        pad: 0,
+        is_print: true,
+        // With the space that a cell has around it.
+        most_h: (h - 40).max(1) as f32,
+    };
     let mut pages: Vec<Vec<DocumentRow>> = vec![Vec::new()];
     let mut y = 0;
     let mut ends_page = false;

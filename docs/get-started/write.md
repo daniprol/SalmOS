@@ -38,10 +38,12 @@ still there afterwards, also when Write doesn't show them. [Why it works like th
 
 - **When something can't be saved without a loss, it isn't saved.** The line at the bottom says why, and your file stays as it was. Press ++ctrl+z++, or
   change something else, and it tries again.
-- **What you see is the text, not the page as Word prints it.** It has the letters and colors of SalmOS. A picture, a footnote or an equation is a name, such as
-  `[Picture]`. You can move or delete it like a letter. Headers, footers, comments and text boxes don't show.
+- **What you see is the text, not the page as Word prints it.** It has the letters and colors of SalmOS. Headers, footers, comments and text boxes don't show.
+- **Pictures show in the text and in the PDF.** You can move or delete one like a letter. One that words flow around in Word has a row of its own here.
+  Drawings in the formats of Windows (WMF, EMF) and groups of pictures are a name, `[Picture]`, and so are a footnote or an equation.
 - **Your changes are not tracked**, even when Word has that switched on for this file. What others have deleted that way doesn't show, and stays.
-- **What doesn't work yet:** columns of a table can't come, go or get wider. Files with a password or a signature can't be changed.
+- **What doesn't work yet:** columns of a table can't come, go or get wider. Files with a signature or a protection are only for reading.
+- **When a file doesn't open**, Write says why: it has a password, it is damaged, or it has the format of an Office before 2007 (`.doc`).
 
 ## Good to know
 

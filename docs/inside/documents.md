@@ -72,11 +72,14 @@ second kind of document. A widget shows the rows from one title to the next (`do
   it. `rows.rs` only takes care that the cells stay.
 - **What is no text is a letter.** A picture, a note or an equation is one letter that no text has (`objects.rs`). Somebody can move or delete it, and it is always clear which one
   it is. An agent sees `[picture 1]` instead (`plain.rs`), and its steps are read back the same way.
+- **Pictures come after the lines** (`os-engine/src/documents/pictures.rs`). `FileFormat.pictures` finds them in a run of its own, so one that is broken or slow keeps no file from
+  opening, and until then its name shows. `Seen.pictures` has those of its lines, shared and not copied. On the page, a picture is a letter that is as wide as the picture, and it makes
+  its row higher. The PDF asks again, for more pixels.
 - **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
   is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused.
 - **Numbers are never in the text.** `lists.rs` counts them again for each picture, from `Line.list`.
 - **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
-- `os-adapters/src/office.rs` starts a second program, `salmos word`, to read and to write. The work is in [`os-docx`](outside.md#word-files).
+- `os-adapters/src/office.rs` starts a second program, `salmos word`, to read, to write and to find pictures. The work is in [`os-docx`](outside.md#word-files).
 
 ## Where it is
 
@@ -101,6 +104,7 @@ second kind of document. A widget shows the rows from one title to the next (`do
 | `os-core/src/document/rich.rs`, `lists.rs`, `rows.rs` | The same without signs, the numbers of lists, and typing in the rows of a table |
 | `os-core/src/document/plain.rs`, `objects.rs`, `pasting.rs` | A Word file as plain words and back, what is no text, and copies with looks |
 | `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
+| `os-engine/src/documents/pictures.rs`, `os-adapters/src/picture/in_text.rs` | The pictures of a Word file: when they are looked for, and their pixels |
 | `os-adapters/src/ui/print/` | The PDF. It has the same layout as the page on the screen, cut into sheets of paper |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
 | `os-adapters/src/ui/layout/document/` | Which lines show, and where. It starts from the first line that shows |
@@ -148,4 +152,6 @@ as what is in them, up to 40 letters, until the person drags their edge. An Exce
 A copy of more rows than the screen has takes the results of formulas along, not the formulas.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.
-A PDF has no pictures, and only links to web pages. A page of a Word file shows no pictures, no headers and no fonts of the file, and a justified line stands at the left.
+A PDF has only links to web pages. A page of a Word file shows no headers and no fonts of the file, and a justified line stands at the left.
+All pictures of a document together have 5 million pixels on the screen and 24 million in a PDF, and get less sharp when there are many. Somebody at another computer sees the pictures of
+the documents in front, up to 7.5 million pixels, because each change of the desktop has to fit into one packet (`net/light.rs`). No picture turns, and what is transparent is white.

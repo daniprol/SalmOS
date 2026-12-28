@@ -1,12 +1,12 @@
 //! The lines of a document as rows, and how far up they are. Only the lines around the view are looked at.
 
-use os_core::{Align, DocumentLook, Line, LineKind, MarkLook, Seen, Spot};
+use os_core::{Align, DocumentLook, Line, LineKind, MarkLook, PictureInText, Seen, Spot};
 use os_look::Theme;
 
 use super::letters::Signs;
 use super::look::{LineLook, inset_of, rich_indent};
-use super::page_table::rows_in_cells;
-use super::{DocumentPlace, DocumentRow, Letters, row_of};
+use super::page_table::{rooms_in_cells, rows_in_cells};
+use super::{DocumentPlace, DocumentRow, Letters, PictureSize, row_of};
 use crate::ui::rect::{Rect, px};
 
 /// What the rows are made of.
@@ -24,6 +24,8 @@ pub(in crate::ui) struct Paper<'a> {
     pub pad: i32,
     /// Whether it is for a printer.
     pub is_print: bool,
+    /// No picture is higher.
+    pub most_h: f32,
 }
 
 impl Paper<'_> {
@@ -49,14 +51,23 @@ impl Paper<'_> {
     fn gone_rows(&self, at: usize, view: Rect, y: i32) -> impl Iterator<Item = DocumentRow> {
         let look = LineLook::of(LineKind::Plain, self.look, self.theme);
         self.gone(at).iter().enumerate().map(move |(row, text)| {
-            let letters =
-                Letters::new(&Line::from(&**text), &[], Signs::Shown, |looks| look.font_of(looks));
+            let letters = Letters::plain(text, |looks| look.font_of(looks));
             let rect = Rect::new(view.x, y + row as i32 * look.row_h, view.w, look.row_h);
             let range = 0..letters.text.len();
             let letters = Some(letters);
             let font = look.font;
-            DocumentRow { line: at, letters, range, rect, is_last: true, font, cell: None }
+            let words_h = rect.h;
+            DocumentRow { line: at, letters, range, rect, words_h, is_last: true, font, cell: None }
         })
+    }
+
+    /// The picture of a letter as large as the file says, or smaller so that it fits.
+    fn picture(&self, letter: char, room: f32) -> Option<PictureSize> {
+        let at = self.seen.pictures.iter().position(|picture| picture.letter == letter)?;
+        let PictureInText { w, h, is_alone, .. } = self.seen.pictures[at];
+        let (w, h) = (w.max(1) as f32, h.max(1) as f32);
+        let scale = (room / w).min(self.most_h / h).min(1.0);
+        Some(PictureSize { at, w: w * scale, h: h * scale, is_alone })
     }
 
     /// The rows of a line, with `rect.y` from its top, and its height.
@@ -83,8 +94,15 @@ impl Paper<'_> {
             true => Signs::Shown,
             false => Signs::Hidden,
         };
-        let letters =
-            line.map(|line| Letters::new(line, colors, signs, |looks| look.font_of(looks)));
+        let cells = line.filter(|_| kind == LineKind::Row && !self.seen.pictures.is_empty());
+        let cells = cells.zip(self.wrap_w);
+        let rooms = cells.map_or(Vec::new(), |(line, room)| rooms_in_cells(line, &look, room));
+        let picture_of = |letter, cell: usize| {
+            let room = self.wrap_w.map_or(f32::MAX, |width| (width - look.indent).max(1) as f32);
+            self.picture(letter, rooms.get(cell).copied().unwrap_or(room))
+        };
+        let letters = line
+            .map(|line| Letters::new(line, colors, signs, |looks| look.font_of(looks), picture_of));
         let above = look.above + self.gone_h(index) + if index == 0 { self.pad } else { 0 };
         let below = if index + 1 == self.total { self.pad } else { 0 } + self.gone_below(index);
         if let (LineKind::Row, true, Some(width)) = (kind, self.seen.is_rich, self.wrap_w)
@@ -121,13 +139,15 @@ impl Paper<'_> {
             let aligned = letters.as_ref().zip(width);
             let aligned = aligned.map_or(0, |(it, width)| it.space_before(&range, width, align));
             let left = look.indent + aligned - if at == 0 { px(hangs) } else { 0 };
-            let rect = Rect::new(left, y, 0, look.row_h);
-            y += look.row_h;
+            let row_h = look.row_with(letters.as_ref().map_or(0.0, |it| it.picture_h(&range)));
+            let rect = Rect::new(left, y, 0, row_h);
+            y += row_h;
             DocumentRow {
                 line: index,
                 letters: letters.clone(),
                 range,
                 rect,
+                words_h: look.row_h,
                 is_last,
                 font: look.font,
                 cell: None,
@@ -227,7 +247,7 @@ impl Paper<'_> {
     ) -> DocumentPlace {
         let line = spot.line.min(self.total.saturating_sub(1));
         let (rows, _) = self.rows(line);
-        let row = row_of(&rows, spot.letter).map_or(Rect::default(), |at| rows[at].rect);
+        let row = row_of(&rows, spot.letter).map_or(Rect::default(), |at| rows[at].words());
         let least_h = LineLook::of(LineKind::Plain, self.look, self.theme).row_h;
         let is_far = line.abs_diff(place.line) as i64 * i64::from(least_h) > i64::from(view_h) * 2;
         let in_middle = || {

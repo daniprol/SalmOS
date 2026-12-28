@@ -94,7 +94,9 @@ to calculate with IronCalc.
   goes with them only if it was about them. Otherwise it moves to the neighbor (`tidying.rs`, `layout/keeping.rs`).
 - **It reads the new file again** and compares it with the lines that it should have (`comparing.rs`). When one is different, nobody gets the file.
 - **A new paragraph looks like one of its kind nearby.** Only when the file has none, it gets one of the styles that every Word knows, and a new list gets its numbering.
-- **What it refuses:** files with a password, a signature or protection, and those that it can't read whole. Tracked changes are kept, and new ones are not tracked.
+- **What it refuses:** files with a password, a signature or protection, and those that it can't read whole. The reader gets a reason: a password, an older format, damage, or no Word file at all. Tracked changes are kept, and new ones are not tracked.
+- **It only says which part each picture is** (`pictures.rs`), how large it is on the page and what is cut off. `os-adapters/src/picture/in_text.rs` makes pixels of it, without what
+  the author has cut off, also in the same second program.
 - `os-office` has what Excel files need too: the archive (`package.rs`), the way through XML that remembers where each element was (`xml.rs`), and which part belongs to which
   (`relations.rs`).
 

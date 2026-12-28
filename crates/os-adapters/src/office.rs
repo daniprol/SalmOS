@@ -7,13 +7,16 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{FileFormat, FileLines, Language, Line, OsError, language, tr};
+use os_core::document::PictureFinder;
+use os_core::{FileFormat, FileLines, Language, Line, OsError, PictureInText, language, tr};
 use os_xlsx::Calculator;
 
 use crate::apart;
+use crate::picture::in_text;
 use crate::table::{reading, writing};
 
 type Writes = fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError>;
+type Pictures = fn(&[u8], u32) -> Result<Vec<PictureInText>, OsError>;
 
 /// One kind of files. The program gets its name as the first argument, then what to do, and then the language of its
 /// errors.
@@ -22,6 +25,8 @@ struct Kind {
     endings: &'static [&'static str],
     read: fn(&[u8]) -> Result<FileLines, OsError>,
     write: Writes,
+    /// The pictures in its text, with at most so many pixels.
+    pictures: Option<Pictures>,
     /// A way to write that does less, for when the other one is too much for this computer.
     write_less: Option<Writes>,
 }
@@ -32,6 +37,7 @@ const KINDS: [Kind; 2] = [
         endings: &["xlsx", "xlsm"],
         read: reading::read,
         write: |original, lines| writing::write(original, lines, Calculator::IronCalc),
+        pictures: None,
         // Without the results of formulas, which Excel finds when it opens the file.
         write_less: Some(|original, lines| writing::write(original, lines, Calculator::Excel)),
     },
@@ -40,12 +46,14 @@ const KINDS: [Kind; 2] = [
         endings: os_docx::ENDINGS,
         read: os_docx::read,
         write: os_docx::write,
+        pictures: Some(in_text::read),
         write_less: None,
     },
 ];
 
 const READ: &str = "read";
 const WRITE: &str = "write";
+const PICTURES: &str = "pictures";
 const WRITE_LESS: &str = "write-less";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MOST_BYTES: u64 = 1024 * 1024 * 1024;
@@ -56,7 +64,7 @@ pub fn formats(program: PathBuf) -> Vec<FileFormat> {
 }
 
 fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
-    let writer = program.clone();
+    let (writer, finder) = (program.clone(), program.clone());
     FileFormat {
         endings: kind.endings,
         read: Arc::new(move |bytes| {
@@ -70,6 +78,13 @@ fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
                 return answer.ok_or_else(broken)?;
             };
             answer
+        }),
+        pictures: kind.pictures.map(|_| -> PictureFinder {
+            Arc::new(move |bytes, most| {
+                let input = [&most.to_le_bytes(), bytes].concat();
+                let answer = ask(&finder, kind, PICTURES, input).ok_or_else(broken)??;
+                Ok(serde_json::from_slice(&answer)?)
+            })
         }),
     }
 }
@@ -118,6 +133,13 @@ fn work(kind: &Kind, what: &str, spoken: &str) -> std::io::Result<()> {
     let input = apart::input()?;
     let done = match what {
         READ => (kind.read)(&input).and_then(|read| Ok(serde_json::to_vec(&read)?)),
+        PICTURES => {
+            let (find, (most, file)) = kind
+                .pictures
+                .zip(input.split_first_chunk())
+                .ok_or_else(|| std::io::Error::other("there are no pictures"))?;
+            find(file, u32::from_le_bytes(*most)).and_then(|found| Ok(serde_json::to_vec(&found)?))
+        }
         _ => {
             let write = kind.write_less.filter(|_| what == WRITE_LESS).unwrap_or(kind.write);
             let (original, lines) = taken_apart(&input)

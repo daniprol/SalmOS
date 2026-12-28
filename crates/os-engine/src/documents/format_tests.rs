@@ -4,7 +4,10 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Actor, Command, FileFormat, FileLines, Line, LineKind, OsError};
+use os_core::document::objects::Object;
+use os_core::{
+    Actor, Command, FileFormat, FileLines, Line, LineKind, OsError, Picture, PictureInText, Seen,
+};
 use serde_json::json;
 
 use super::tests::step;
@@ -38,6 +41,18 @@ pub fn toy_format() -> FileFormat {
             };
             Ok(lines.iter().map(line).collect::<String>().into_bytes())
         }),
+        // Each one is as wide as the place of its line, and has one pixel.
+        pictures: Some(Arc::new(|bytes, _| {
+            let text = String::from_utf8_lossy(bytes);
+            let pixel = Arc::new(Picture { w: 1, h: 1, pixels: vec![0xff0000] });
+            let picture = |(at, line): (usize, &str)| {
+                let is_picture = |it: &char| Object::of(*it) == Some(Object::Picture);
+                let (letter, w) = (line.chars().find(is_picture)?, at as u32 + 1);
+                let (picture, h) = (pixel.clone(), 1);
+                Some(PictureInText { letter, w, h, is_alone: false, is_photo: false, picture })
+            };
+            Ok(text.lines().enumerate().filter_map(picture).collect())
+        })),
     }
 }
 
@@ -308,4 +323,46 @@ fn its_lines_say_themselves_what_they_are() {
     desk.run("one", Command::OutlineDocument { path: "a.toy".into() });
     let outline = desk.result("one").1;
     assert_eq!(outline["titles"], json!([{ "line": 0, "level": 1, "text": "Trip" }]));
+}
+
+#[test]
+fn its_pictures_come_after_its_lines_and_go_with_them() {
+    let [one, two] = [0, 1].map(|number| Object::Picture.letter(number).unwrap());
+    let mut desk = TestDesk::with_toy(&format!("red|a\nblue|{one}\ngreen|b{two}\n"));
+    let widths = |desk: &mut TestDesk, window: &str| -> Vec<u32> {
+        desk.seen(window).pictures.iter().map(|picture| picture.w).collect()
+    };
+    assert_eq!(widths(&mut desk, "one"), [2, 3]);
+    let pixels = Arc::downgrade(&desk.seen("one").pictures[0].picture);
+    assert!(pixels.upgrade().is_some(), "it is shared and not copied for each look at it");
+
+    desk.types(step(1, &[&one.to_string()], &[]));
+    assert_eq!(widths(&mut desk, "one"), [3]);
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(widths(&mut desk, "one"), [3], "also after it is saved");
+    desk.undo();
+    assert_eq!(widths(&mut desk, "one"), [2, 3]);
+    desk.open("two");
+    desk.person("two", "show", json!({ "path": "a.toy" }));
+    assert_eq!(widths(&mut desk, "two"), [2, 3]);
+
+    // Another program puts something else into the file.
+    desk.write("a.toy", &format!("red|{two}\n"));
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(widths(&mut desk, "one"), [1]);
+}
+
+#[test]
+fn a_printer_gets_the_pictures_also_when_no_window_has_them_yet() {
+    let picture = Object::Picture.letter(0).unwrap();
+    let mut desk = TestDesk::with_document("a.toy", &format!("red|{picture}\n"));
+    desk.os.printer =
+        Some(Arc::new(|seen: &Seen| Ok(seen.pictures.len().to_string().into_bytes())));
+    desk.settles();
+    let (path, new_path) = ("a.toy".into(), "a.pdf".into());
+    desk.run("one", Command::ExportDocument { path, new_path });
+    desk.settles();
+    assert_eq!(desk.read("a.pdf").unwrap(), "1");
 }

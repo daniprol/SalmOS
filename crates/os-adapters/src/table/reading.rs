@@ -69,6 +69,10 @@ pub(super) fn in_words(refused: Refused) -> OsError {
         Refused::Broken(reason) => {
             tr_with("this is not an Excel file, or it is broken: {reason}", &[("reason", &reason)])
         }
+        Refused::Password => tr("the file has a password, and can't be opened here").into(),
+        Refused::Old => {
+            tr("the file has the format of an older Office. Save it there in the new one").into()
+        }
         Refused::TooLarge => tr("the file is too large").into(),
         Refused::Signed => tr("the file has a signature, which every change would break").into(),
         Refused::NoSheet(name) => tr_with("there is no sheet called “{name}”", &[("name", &name)]),

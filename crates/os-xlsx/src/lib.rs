@@ -144,6 +144,10 @@ pub enum Step {
 pub enum Refused {
     #[error("this is not an Excel file, or it is broken: {0}")]
     Broken(String),
+    #[error("the file has a password")]
+    Password,
+    #[error("the file has the format of an older Office")]
+    Old,
     #[error("the file is too large")]
     TooLarge,
     #[error("the file has a signature, which every change would break")]
@@ -167,7 +171,9 @@ pub enum Refused {
 impl From<Unreadable> for Refused {
     fn from(error: Unreadable) -> Self {
         match error {
-            Unreadable::Broken(reason) => Refused::Broken(reason),
+            Unreadable::Broken(reason) | Unreadable::Damaged(reason) => Refused::Broken(reason),
+            Unreadable::Password => Refused::Password,
+            Unreadable::Old => Refused::Old,
             Unreadable::TooLarge => Refused::TooLarge,
         }
     }

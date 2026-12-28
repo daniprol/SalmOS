@@ -1,8 +1,10 @@
 use hayro::hayro_syntax::Pdf;
 use os_core::document::markdown::read_line;
-use os_core::{Line, Seen};
+use os_core::document::objects::Object;
+use os_core::{Line, Picture, PictureInText, Seen};
 
 use super::*;
+use crate::picture::decode::decode;
 
 fn seen(text: &str) -> Seen {
     let lines: Vec<Line> = text.lines().map(Line::from).collect();
@@ -74,4 +76,35 @@ fn smaller_titles_are_below_larger_ones() {
 fn the_paper_is_that_of_the_country() {
     let papers = ["en-US", "en_CA.UTF-8", "es-ES", "gl", ""].map(Paper::usual_in);
     assert_eq!(papers, [Paper::Letter, Paper::Letter, Paper::A4, Paper::A4, Paper::A4]);
+}
+
+#[test]
+fn a_picture_is_on_the_page_once_and_is_never_larger_than_it() {
+    let letter = Object::Picture.letter(0).unwrap();
+    let pixels = Arc::new(Picture { w: 40, h: 90, pixels: vec![0xcc3300; 3600] });
+    let of = |w, h, text: String, is_photo| {
+        let picture = pixels.clone();
+        let picture = PictureInText { letter, w, h, is_alone: false, is_photo, picture };
+        let lines: Vec<Line> = text.lines().map(Line::from).collect();
+        let pictures = vec![picture];
+        Seen { total: lines.len(), lines, is_rich: true, pictures, ..Seen::default() }
+    };
+    let count = |pdf: &[u8]| pdf.windows(14).filter(|part| part == b"/Subtype/Image").count();
+    let has_red = |pdf: Vec<u8>| {
+        decode(pdf, 0)
+            .unwrap()
+            .picture
+            .pixels
+            .iter()
+            .filter(|pixel| **pixel >> 16 > 0xb0 && *pixel & 0xff < 0x40)
+            .count()
+    };
+    for is_photo in [false, true] {
+        let twice = print(&of(80, 180, format!("a {letter}\n{letter}"), is_photo), Paper::A4);
+        let twice = twice.unwrap();
+        assert_eq!((count(&twice), pages_of(twice.clone())), (1, 1));
+        assert!(has_red(twice) > 1000);
+        let huge = print(&of(4000, 4000, format!("a\n{letter}\nb"), is_photo), Paper::A4).unwrap();
+        assert!(pages_of(huge) <= 3);
+    }
 }

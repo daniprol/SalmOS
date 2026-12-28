@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::branches::{Compared, Made};
 use crate::builds::Report;
-use crate::documents::{ReadFile, WrittenFile};
+use crate::documents::{FoundPictures, ReadFile, WrittenFile};
 use crate::effects::{Latest, Outcome, Request};
 use crate::harness::News;
 use crate::people::PeopleNews;
@@ -71,6 +71,8 @@ pub enum JobResult {
     DocumentRead(Box<ReadFile>),
     /// What will be in such a file after it is saved.
     DocumentWritten(Box<WrittenFile>),
+    /// The pictures of such a file.
+    PicturesFound(FoundPictures),
     /// Everything in the workspace that a search can find.
     Files(Vec<FileName>),
     /// What the formulas in a version of a document show.

@@ -16,6 +16,12 @@ use thiserror::Error;
 pub enum Unreadable {
     #[error("this is not an Office file, or it is broken: {0}")]
     Broken(String),
+    #[error("the archive is damaged: {0}")]
+    Damaged(String),
+    #[error("the file has a password")]
+    Password,
+    #[error("the file has the format of an older Office")]
+    Old,
     #[error("the file is too large")]
     TooLarge,
 }

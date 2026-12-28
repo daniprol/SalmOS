@@ -24,7 +24,8 @@ pub struct Package<'a> {
 
 impl<'a> Package<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, Unreadable> {
-        let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(broken)?;
+        let mut archive =
+            ZipArchive::new(Cursor::new(bytes)).map_err(|error| no_archive(bytes, error))?;
         if archive.len() > MAX_PARTS {
             return Err(Unreadable::TooLarge);
         }
@@ -32,7 +33,7 @@ impl<'a> Package<'a> {
         for number in 0..archive.len() {
             let entry = archive.by_index_raw(number).map_err(broken)?;
             if entry.encrypted() {
-                return Err(broken("it has a password"));
+                return Err(Unreadable::Password);
             }
             let name = entry.name().map_err(broken)?;
             // With two parts of one name, each program could read another one.
@@ -49,9 +50,9 @@ impl<'a> Package<'a> {
     fn check_sizes(&mut self) -> Result<(), Unreadable> {
         let mut rest = MAX_ALL_PARTS;
         for number in 0..self.archive.len() {
-            let entry = self.archive.by_index(number).map_err(broken)?;
+            let entry = self.archive.by_index(number).map_err(damaged)?;
             let size = std::io::copy(&mut entry.take(MAX_PART + 1), &mut std::io::sink());
-            let size = size.map_err(broken)?;
+            let size = size.map_err(damaged)?;
             rest = rest.checked_sub(size).ok_or(Unreadable::TooLarge)?;
             if size > MAX_PART {
                 return Err(Unreadable::TooLarge);
@@ -83,13 +84,21 @@ impl<'a> Package<'a> {
         if let Some(part) = self.changed.get(&name) {
             return part.clone().ok_or_else(missing);
         }
-        let number = *self.index.get(&name).ok_or_else(missing)?;
-        let mut bytes = Vec::new();
-        self.archive.by_index(number).map_err(broken)?.read_to_end(&mut bytes).map_err(broken)?;
+        let mut bytes = self.read_bytes(&name)?;
         if bytes.starts_with(b"\xef\xbb\xbf") {
             bytes.drain(..3);
         }
         String::from_utf8(bytes).map_err(|_| broken(format!("`{name}` is not in UTF-8")))
+    }
+
+    /// A part that is no text, as it was in the file.
+    pub fn read_bytes(&mut self, name: &str) -> Result<Vec<u8>, Unreadable> {
+        let name = plain(name);
+        let number =
+            *self.index.get(&name).ok_or_else(|| broken(format!("`{name}` is missing")))?;
+        let mut bytes = Vec::new();
+        self.archive.by_index(number).map_err(broken)?.read_to_end(&mut bytes).map_err(broken)?;
+        Ok(bytes)
     }
 
     pub fn write(&mut self, name: &str, part: String) -> Result<(), Unreadable> {
@@ -133,6 +142,25 @@ impl<'a> Package<'a> {
     }
 }
 
+fn damaged(error: impl ToString) -> Unreadable {
+    Unreadable::Damaged(error.to_string())
+}
+
+/// What a file is that is no archive. One with a password is a file in the old format, with the real one in it.
+fn no_archive(bytes: &[u8], error: impl ToString) -> Unreadable {
+    let has = |name: &str| {
+        let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        bytes.windows(name.len()).any(|part| part == name)
+    };
+    if bytes.starts_with(b"PK") {
+        return damaged(error);
+    }
+    if !bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]) {
+        return broken(error);
+    }
+    if has("EncryptedPackage") { Unreadable::Password } else { Unreadable::Old }
+}
+
 /// A new file with these parts, by name. The same parts always give the same file.
 pub fn archive(parts: &[(&str, String)]) -> Result<Vec<u8>, Unreadable> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
@@ -147,4 +175,25 @@ pub fn archive(parts: &[(&str, String)]) -> Result<Vec<u8>, Unreadable> {
 /// The name of a part as it is compared: some programs write `/xl\Workbook.xml` for `xl/workbook.xml`.
 pub fn plain(name: &str) -> String {
     name.replace('\\', "/").trim_start_matches('/').to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_does_not_open_says_what_it_is() {
+        let why = |bytes: &[u8]| Package::open(bytes).err().unwrap();
+        let old = |name: &str| {
+            let mut bytes = vec![0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0];
+            bytes.extend(name.encode_utf16().flat_map(u16::to_le_bytes));
+            bytes
+        };
+        assert_eq!(why(&old("EncryptedPackage")), Unreadable::Password);
+        assert_eq!(why(&old("WordDocument")), Unreadable::Old);
+        assert!(matches!(why(b"a text"), Unreadable::Broken(_)));
+        let whole = archive(&[("a.xml", "<a/>".repeat(99))]).unwrap();
+        assert!(Package::open(&whole).is_ok());
+        assert!(matches!(why(&whole[..whole.len() / 2]), Unreadable::Damaged(_)));
+    }
 }

@@ -21,6 +21,17 @@ const LETTER_SIZE: f32 = 14.0;
 /// No cell gets smaller than so many letters, whatever the file says.
 const LEAST_LETTERS: f32 = 3.0;
 
+/// How wide the words of each cell can be, for a line that is a row of a table.
+pub fn rooms_in_cells(line: &Line, look: &LineLook, room: i32) -> Vec<f32> {
+    let count = line.text.matches(CELL).count() + 1;
+    let places = places(line, count, look, room as f32);
+    places.into_iter().map(|(_, w)| inner(w) as f32).collect()
+}
+
+fn inner(w: i32) -> i32 {
+    (w - px(BESIDE * 2.0)).max(1)
+}
+
 /// The rows of a line that is a row of a table, with their places from its top left corner, and its height.
 pub fn rows_in_cells(
     index: usize,
@@ -34,20 +45,21 @@ pub fn rows_in_cells(
     let mut h = 0;
     let places = places(line, cells.len(), look, room as f32);
     for (column, (cell, (x, w))) in cells.into_iter().zip(places).enumerate() {
-        let inner = (w - px(BESIDE * 2.0)).max(1);
+        let inner = inner(w);
         let mut y = px(ABOVE);
         let align = share_of(side_of(line, column));
         let ranges = letters.wrap(cell, inner as f32, 0.0);
         for (range, is_last) in ranges {
             let left = letters.space_before(&range, inner as f32, align);
-            let rect =
-                Rect::new(x + px(BESIDE) + left, y, inner - left + px(BESIDE) - 1, look.row_h);
-            y += look.row_h;
+            let row_h = look.row_with(letters.picture_h(&range));
+            let rect = Rect::new(x + px(BESIDE) + left, y, inner - left + px(BESIDE) - 1, row_h);
+            y += row_h;
             rows.push(DocumentRow {
                 line: index,
                 letters: Some(letters.clone()),
                 range,
                 rect,
+                words_h: look.row_h,
                 is_last,
                 font: look.font,
                 cell: Some(Rect::new(x, 0, w, 0)),

@@ -5,8 +5,10 @@
 //!
 //! - this file: starts the reader and waits for its answer.
 //! - [`decode`]: what the reader does.
+//! - [`in_text`]: the same for the pictures in a Word file.
 
-mod decode;
+pub(crate) mod decode;
+pub mod in_text;
 #[cfg(test)]
 mod tests;
 

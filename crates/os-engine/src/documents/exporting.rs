@@ -31,10 +31,12 @@ impl Runtime {
         let (kinds, colors) = document.page(0..lines.len()).unwrap_or_default();
         let is_rich = document.is_rich();
         let numbers = if is_rich { numbers_of(&lines) } else { Vec::new() };
+        let pictures = document.original.as_ref().and_then(|it| it.for_paper(&lines));
         let total = lines.len();
-        let seen = Seen { lines, kinds, colors, total, is_rich, numbers, ..Seen::default() };
+        let mut seen = Seen { lines, kinds, colors, total, is_rich, numbers, ..Seen::default() };
         let workspace = self.workspace.clone();
         Ok(move || {
+            seen.pictures = pictures.map(|find| find()).unwrap_or_default();
             let made_folder = workspace.missing_folder(&new_path);
             let (new_path, change) = workspace.make_file(&new_path, &print(&seen)?)?;
             Ok(Outcome {

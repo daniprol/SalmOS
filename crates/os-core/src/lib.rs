@@ -109,7 +109,7 @@ pub use online::{
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, Fetched, Fetcher, Page, PageAction, PagePart};
 pub use people::{AnswerRule, Card, Contact, PeerMessage, Person};
-pub use picture::{OpenedPicture, Picture, PictureReader};
+pub use picture::{OpenedPicture, Picture, PictureInText, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, Computer, Job, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
 pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome, clean_name};

@@ -61,7 +61,7 @@ mod view;
 mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
-pub use files::{FileFormat, FileLines, FileReader, FileWriter, Printer};
+pub use files::{FileFormat, FileLines, FileReader, FileWriter, PictureFinder, Printer};
 pub use line::{Align, Line, LineKind, Mark, MarkLook, lines_of, rewritten, text_of};
 pub use pasting::{insert, selected_lines};
 pub use results::Calculator;

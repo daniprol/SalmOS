@@ -4,6 +4,7 @@ use os_core::UiNode;
 use os_core::document::column_name;
 
 use super::{CELL_W, Grid, draw_scroll};
+use crate::ui::layout::document::PICTURE;
 use crate::ui::layout::{DocumentPart, Placed, Sheet};
 
 pub(super) fn draw_document(grid: &mut Grid, placed: &Placed, part: &DocumentPart) {
@@ -30,7 +31,10 @@ pub(super) fn draw_document(grid: &mut Grid, placed: &Placed, part: &DocumentPar
         let number = if row.range.start == 0 { seen.number(row.line) } else { "" };
         grid.text(row.rect.x - number.len() as i32 * CELL_W, y, number);
         match &row.letters {
-            Some(letters) => grid.text(row.rect.x, y, &letters.text[row.range.clone()]),
+            Some(letters) => {
+                let words = letters.text[row.range.clone()].replace(PICTURE, "[=]");
+                grid.text(row.rect.x, y, &words);
+            }
             None => grid.text(row.rect.x, y, "..."),
         }
     }

@@ -3,6 +3,7 @@ use std::io::Write as _;
 use image::{ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 
 use super::decode::decode;
+use super::in_text::shown;
 
 fn encoded(image: impl Into<image::DynamicImage>, format: ImageFormat) -> Vec<u8> {
     let mut file = std::io::Cursor::new(Vec::new());
@@ -135,4 +136,31 @@ mod reader {
         let error = open(Command::new("/bin/sh"), Path::new("/"), TIMEOUT).unwrap_err();
         assert!(error.to_string().contains("not a file"));
     }
+}
+
+#[test]
+fn a_picture_in_a_text_has_the_pixels_that_it_shows() {
+    let mut photo = RgbImage::from_pixel(400, 200, Rgb([200, 100, 0]));
+    (0..200).for_each(|y| photo.put_pixel(0, y, Rgb([0, 0, 255])));
+    let found = |file: Vec<u8>, cut| os_docx::Found {
+        letter: 'a',
+        w: 50,
+        h: 25,
+        is_alone: true,
+        cut,
+        file,
+    };
+    let file = encoded(photo.clone(), ImageFormat::Png);
+    let it = shown(&found(file.clone(), [0.0; 4]), 2.0).unwrap();
+    assert_eq!((it.w, it.h, it.picture.w, it.picture.h), (50, 25, 100, 50));
+    assert_eq!((it.is_alone, it.is_photo), (true, false));
+
+    // What the author has cut off is not in it.
+    let cut = shown(&found(file.clone(), [0.5, 0.0, 0.25, 0.5]), 100.0).unwrap();
+    assert_eq!((cut.picture.w, cut.picture.h), (100, 100));
+    assert!(cut.picture.pixels.iter().all(|pixel| *pixel == 0xc86400));
+    assert!(shown(&found(file, [0.6, 0.0, 0.6, 0.0]), 2.0).is_none());
+
+    assert!(shown(&found(encoded(photo, ImageFormat::Jpeg), [0.0; 4]), 2.0).unwrap().is_photo);
+    assert!(shown(&found(b"a drawing of Windows".to_vec(), [0.0; 4]), 2.0).is_none());
 }

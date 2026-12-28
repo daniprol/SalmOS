@@ -75,6 +75,7 @@ SalmOS starts more programs when it needs them, and only then:
 | A shell | Each command in the terminal or of an agent | On Linux, the system keeps those that you didn't type yourself in your SalmOS folder |
 | Chromium | Web pages. One for all windows, without a window of its own | It ends with the last page. A page that crashes takes nothing else with it |
 | `salmos read-picture` | One photo or PDF | A broken file ends this small program and not the desktop |
+| `salmos word`, `salmos book` | One Word or Excel file, to read it or to save it | The same |
 
 Inside of `salmos`, the loop has one thread for itself. So two things never happen at once, and nobody has to think about
 that when they write an app. Everything slow is on other threads: models, the network, searching in files.

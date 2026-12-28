@@ -13,6 +13,7 @@
 //! - [`formats`]: files that are no text, such as those of other office programs.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
+//! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
 //! - [`styling`]: styles from buttons, and what is in a document.
@@ -35,6 +36,7 @@ mod format_tests;
 mod formats;
 mod keeping;
 mod languages;
+mod pictures;
 mod showing;
 mod styling;
 mod table;
@@ -54,6 +56,7 @@ use document::Document;
 pub(crate) use format_tests::toy_format;
 pub(crate) use formats::{ReadFile, WrittenFile};
 pub(crate) use keeping::in_copy;
+pub(crate) use pictures::FoundPictures;
 
 /// This message tells an app about a document that it has open, whenever something about it changes:
 /// `{ path, lines, version, saved, problem?, selection? }`

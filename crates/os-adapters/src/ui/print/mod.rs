@@ -3,10 +3,11 @@
 //!
 //! - this file: the paper and its letters.
 //! - [`pages`]: which rows go on which page.
-//! - [`pen`]: what is on a page.
+//! - [`pen`]: what is on a page, and [`picture`] for its pictures.
 
 mod pages;
 mod pen;
+mod picture;
 #[cfg(test)]
 mod tests;
 
