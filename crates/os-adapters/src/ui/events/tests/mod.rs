@@ -16,6 +16,7 @@ mod keys;
 mod making;
 mod mouse;
 mod news;
+mod outlining;
 mod parts;
 mod previews;
 mod program;
@@ -88,6 +89,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
         shortcuts: Default::default(),
         changed: Default::default(),
+        outlined: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }

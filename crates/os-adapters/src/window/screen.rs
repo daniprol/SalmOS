@@ -241,6 +241,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         }
     }
 
+    fn outline_due(&self) -> Option<Instant> {
+        self.controller.outline_due_ms().map(|due| self.opened_at + Duration::from_millis(due))
+    }
+
     fn now_ms(&self) -> u64 {
         self.opened_at.elapsed().as_millis() as u64
     }
@@ -387,6 +391,13 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
 
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            // Only the outlines go on. The apps wait for the next tick.
+            if self.outline_due().is_some_and(|due| due <= Instant::now()) {
+                self.request_redraw();
+                if Instant::now() < self.next_tick {
+                    return;
+                }
+            }
             let ticked = self.tick();
             self.check(event_loop, ticked);
         }
@@ -410,7 +421,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
         // A tip that is due does not wait for the next tick.
         let tip = self.controller.tip_due_ms().filter(|due| *due > self.now_ms());
         let tip = tip.map(|due| self.opened_at + Duration::from_millis(due));
-        let next = tip.map_or(self.next_tick, |tip| tip.min(self.next_tick));
+        let frame = self.outline_due().filter(|due| *due > Instant::now());
+        let next = [tip, frame].into_iter().flatten().fold(self.next_tick, Instant::min);
         event_loop.set_control_flow(ControlFlow::WaitUntil(next));
     }
 }

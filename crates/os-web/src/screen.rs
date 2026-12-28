@@ -137,6 +137,7 @@ impl Screen {
         }
         let is_new = |due: u64| self.passed_ms < due && due <= now_ms;
         self.is_stale |= self.controller.tip_due_ms().is_some_and(is_new);
+        self.is_stale |= self.controller.outline_due_ms().is_some_and(|due| due <= now_ms);
         self.is_stale |= self.look_at_clock();
         self.passed_ms = now_ms;
         if now_ms < self.next_tick_ms {

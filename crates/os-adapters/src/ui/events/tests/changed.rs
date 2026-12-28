@@ -51,7 +51,7 @@ fn the_mark_has_a_tip_and_the_title_works_as_before() {
     person.now_ms += 600;
     let tip = person.see(|_, _, layout| layout.tooltip.as_ref().map(|tip| tip.text.clone()));
     assert_eq!(tip.as_deref(), Some("Changed by the agent"));
-    assert_sent(&person.clicks_at(x, y), &[]);
+    assert_sent(&person.clicks_at(x, y), &["notes os.show_changes {}"]);
 
     // Not a double click.
     person.now_ms += 5_000;

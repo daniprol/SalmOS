@@ -89,7 +89,9 @@ impl Runtime {
     fn put_on_bus(&mut self, message: Message) -> Result<EventRecord, OsError> {
         let is_routine =
             message.actor == Actor::System && UNLOGGED.contains(&message.msg_type.as_str());
-        if matches!(message.msg_type.as_str(), "os.look" | "os.suggest") || is_routine {
+        if matches!(message.msg_type.as_str(), "os.look" | "os.suggest" | "os.show_changes")
+            || is_routine
+        {
             return Ok(self.unlogged(message));
         }
         self.log_without_words(message)

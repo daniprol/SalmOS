@@ -1,10 +1,12 @@
 //! What letting go of the mouse button does: a click, or the end of a drag.
 
 use os_core::{Interaction, Message};
+use serde_json::json;
 
 use super::mouse::Grab;
-use super::{Controller, Scene, find, message};
+use super::{Controller, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit};
+use crate::ui::layout::CHANGED_MARK;
 
 impl Controller {
     pub(super) fn mouse_up(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
@@ -33,6 +35,11 @@ impl Controller {
                 self.press_title_button(button, scene.now_ms)
             }
             Grab::Answer(answer) if hit == Some(Hit::Answer(answer)) => self.answer(answer, scene),
+            Grab::Window { id, resize: false, .. }
+                if !press.moved && is_on_mark(&id, x, y, scene) =>
+            {
+                Some(os_message(&id, "os.show_changes", json!({})))
+            }
             Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
             Grab::Cross { key, index } => {
                 let cross = Hit::Cross { key: key.clone(), index };
@@ -81,4 +88,10 @@ impl Controller {
             }
         }
     }
+}
+
+/// Whether the mouse is on the star in the title of a window whose app an agent changed.
+fn is_on_mark(window: &str, x: i32, y: i32, scene: Scene) -> bool {
+    let mark = scene.layout.find(window, CHANGED_MARK);
+    scene.desktop.changed.contains_key(window) && mark.is_some_and(|it| it.rect.contains(x, y))
 }

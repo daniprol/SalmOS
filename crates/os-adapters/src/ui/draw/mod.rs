@@ -2,6 +2,7 @@
 //! which state.
 //!
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
+//! - [`outlines`]: the outlines around what an agent changed.
 //! - [`words`]: texts and links.
 //! - [`controls`], [`inputs`], [`rows`], [`feed`], [`terminal`], [`chat_log`]: what a person uses.
 //! - [`composing`]: the letters that an input method, such as one for Japanese, has not finished.
@@ -20,6 +21,7 @@ mod document;
 mod feed;
 mod inputs;
 mod notices;
+mod outlines;
 mod overlay;
 mod photo;
 mod rows;
@@ -37,7 +39,7 @@ use std::sync::Arc;
 
 pub use containers::status_letters;
 pub use controls::progress_share;
-use os_core::{Desktop, IconName, OsError, PictureFit, TextAlign, TextStyle, UiNode, tr};
+use os_core::{Desktop, IconName, OsError, Outlined, PictureFit, TextAlign, TextStyle, UiNode, tr};
 use os_look::skin::{BLACK, Rgba};
 use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
@@ -148,7 +150,15 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     sheet.wallpaper(theme);
     let Sheet { canvas, previews, photos, .. } = sheet;
     let ui = Ui { canvas, theme, front: true };
-    let mut painter = Painter { ui, view, previews, photos, news: &desktop.news, caret: None };
+    let mut painter = Painter {
+        ui,
+        view,
+        previews,
+        photos,
+        news: &desktop.news,
+        outlined: &desktop.outlined,
+        caret: None,
+    };
     painter.layout(&layout);
     painter.composing(&layout);
     sheet.caret = painter.caret;
@@ -163,6 +173,8 @@ struct Painter<'a> {
     photos: &'a [Photo],
     /// See [`Desktop::news`].
     news: &'a BTreeMap<String, usize>,
+    /// See [`Desktop::outlined`].
+    outlined: &'a BTreeMap<String, Outlined>,
     /// Where the person types.
     caret: Option<Rect>,
 }
@@ -187,9 +199,10 @@ impl Painter<'_> {
         if !layout.permission.is_empty() {
             self.dim(layout);
             let view = with_answer_focused(self.view, layout);
-            let Painter { ui, previews, news, .. } = self;
+            let Painter { ui, previews, news, outlined, .. } = self;
             let ui = Ui { canvas: &mut *ui.canvas, theme: ui.theme, front: true };
-            let mut painter = Painter { ui, view: &view, previews, photos: &[], news, caret: None };
+            let mut painter =
+                Painter { ui, view: &view, previews, photos: &[], news, outlined, caret: None };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
             self.caret = None;

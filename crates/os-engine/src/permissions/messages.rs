@@ -50,8 +50,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.suggest" | "os.accept_idea" => actor.is_owner(),
         // Nobody else says which words are right.
         "os.learn_word" => actor.is_owner(),
-        "os.edit" | "os.look" | "os.open_path" | "os.undo" | "os.undo_run" | "os.redo"
-        | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+        "os.edit" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo" | "os.undo_run"
+        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {

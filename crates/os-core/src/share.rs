@@ -181,6 +181,7 @@ impl Scope {
             signs: _,
             // It says what the person here can do about it.
             changed: _,
+            outlined,
             news,
             // They call the person here back to a window.
             notices: _,
@@ -200,6 +201,7 @@ impl Scope {
                 .filter(|it| it.id().is_some_and(is_in))
                 .map(for_a_guest)
                 .collect(),
+            outlined: outlined.into_iter().filter(|(id, _)| is_in(id)).collect(),
             news: news.into_iter().filter(|(id, _)| is_in(id)).collect(),
             focused: focused.filter(|id| is_in(id)),
             ..Desktop::default()

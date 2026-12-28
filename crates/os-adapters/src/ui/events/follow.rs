@@ -46,6 +46,7 @@ impl Controller {
         self.follow_dropped_window(desktop, now_ms);
         self.follow_slider(desktop, now_ms);
         self.follow_tip(now_ms);
+        self.follow_outlined(desktop, now_ms);
         let desktop = self.with_typed_text(desktop, now_ms);
         self.follow_text(&desktop);
         let desktop = self.with_typed_lines(desktop, now_ms);
