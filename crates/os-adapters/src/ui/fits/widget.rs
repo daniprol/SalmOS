@@ -8,7 +8,7 @@ use crate::ui::draw::status_letters;
 use crate::ui::font::text_width;
 use crate::ui::layout::rows::CELL_MARGIN;
 use crate::ui::layout::{
-    Parts, Placed, RowsPart, label_width, natural_size, text_font, text_margin,
+    Parts, Placed, RowsPart, error_padding, label_width, natural_size, text_font,
 };
 use crate::ui::rect::{Rect, px};
 
@@ -124,7 +124,7 @@ fn ink(placed: &Placed, theme: &Theme) -> Rect {
     if content.trim().is_empty() {
         return Rect::default();
     }
-    let (aside, above) = text_margin(*style);
+    let (aside, above) = error_padding(*style);
     let font = text_font(theme, *style);
     let longest = lines.iter().map(|line| text_width(font, &content[line.clone()])).max();
     let w = longest.unwrap_or(0) + aside * 2;

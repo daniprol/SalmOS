@@ -7,7 +7,7 @@ use os_look::canvas::rect;
 use os_look::skin::Rgba;
 
 use super::Painter;
-use crate::ui::layout::{Fragment, Placed, Surface, line_height, text_font, text_margin};
+use crate::ui::layout::{Fragment, Placed, Surface, error_padding, line_height, text_font};
 
 impl Painter<'_> {
     pub(super) fn text(
@@ -25,7 +25,7 @@ impl Painter<'_> {
             TextStyle::Dim => self.dim_ink(placed),
             _ => self.ink(placed),
         };
-        let (aside, above) = text_margin(style);
+        let (aside, above) = error_padding(style);
         let (x, y) = ((placed.rect.x + aside) as f32, (placed.rect.y + above) as f32);
         let w = (placed.rect.w - aside * 2) as f32;
         let align = if align == TextAlign::Right { 1.0 } else { 0.0 };

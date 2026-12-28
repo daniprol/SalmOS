@@ -23,7 +23,7 @@ use self::look::{LineLook, page_width};
 pub(in crate::ui) use self::paper::Paper;
 pub use self::row::DocumentRow;
 pub use self::sheet::{CELL_MARGIN, CellText, HANDLE, LEAST_W, Sheet, column_count, line_count};
-use super::flush::{page_top, text_margin};
+use super::flush::{page_margin, page_top};
 use super::rows::list_edge;
 use super::scroll::ScrollArea;
 use crate::ui::font::text_width;
@@ -130,7 +130,7 @@ impl DocumentPart {
                 (numbers, text, None, px(theme.gap / 2.0))
             }
             DocumentLook::Page => {
-                let beside = text_margin(theme).max(px(theme.space(BESIDE_PAGE)));
+                let beside = page_margin(theme).max(px(theme.space(BESIDE_PAGE)));
                 let w = page_width(room.w - beside * 2, theme).max(0);
                 let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
                 (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)

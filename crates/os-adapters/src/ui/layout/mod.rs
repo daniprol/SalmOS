@@ -75,8 +75,8 @@ pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
-    bar_height, chart_of, group_inside, label_width, line_height, natural_size, row_height,
-    text_font, text_margin,
+    bar_height, chart_of, error_padding, group_inside, label_width, line_height, natural_size,
+    row_height, text_font,
 };
 pub use slider::SliderPart;
 pub use switcher::{SwitcherPart, Tile};
