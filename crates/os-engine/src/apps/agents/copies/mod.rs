@@ -10,7 +10,7 @@ use os_core::{Actor, Branch, BranchChange, BranchFile, BranchState, Command, Mes
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::{open_app, send};
+use crate::apps::widgets::{open_app, send};
 
 /// `branch_read` has the files, and with `files_changed` they may be different now. All others come from
 /// the page.

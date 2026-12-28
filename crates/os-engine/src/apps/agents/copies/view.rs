@@ -6,7 +6,7 @@ use os_core::{
 };
 
 use super::{Copies, state_of};
-use crate::apps::builds::ALL_STEPS;
+use crate::apps::agents::builds::ALL_STEPS;
 use crate::apps::history::ago;
 use crate::apps::widgets::{
     button, checkbox, dim, note, row, scroll, shorten, spaced, split, table, text,

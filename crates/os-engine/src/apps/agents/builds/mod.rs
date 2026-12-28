@@ -14,7 +14,7 @@ use os_core::{Actor, AppInfo, Build, BuildState, Command, Message, SystemInfo, t
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::send;
+use crate::apps::widgets::send;
 use code::Code;
 
 const GO_ON: &str = to_translate("Go on");

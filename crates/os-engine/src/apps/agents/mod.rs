@@ -4,6 +4,10 @@
 //!
 //! The OS gives this app the long inputs and outputs of the steps, and only while its window shows.
 
+// Only this app shows builds and copies, so their pages live inside it. The builds themselves are in
+// `crate::builds`.
+mod builds;
+mod copies;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -16,8 +20,9 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::builds::{self, Builds};
-use super::copies::{self, Copies};
+use builds::Builds;
+use copies::Copies;
+
 use super::widgets::{open_app, send};
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
