@@ -38,7 +38,7 @@ impl Painter<'_> {
         self.grounds(part, sheet, &shown);
         let chosen = part.chosen_cells();
         if let Some(chosen) = chosen {
-            self.ui.c.rect(chosen.into(), theme.accent.a(22));
+            self.ui.c.rect(chosen.into(), theme.accent.alpha(22));
         }
         for (row, cells) in part.rows.iter().zip(&sheet.cells) {
             let Some(cells) = cells else {
@@ -126,7 +126,7 @@ impl Painter<'_> {
             );
             self.ui.c.rect(inside, ground);
             if part.chosen_cells().is_some() && block.touches(&sheet.block) {
-                self.ui.c.rect(inside, theme.accent.a(22));
+                self.ui.c.rect(inside, theme.accent.alpha(22));
             }
             // In the middle, like in Excel with several rows.
             let lines = cell.text.lines().count().max(1) as i32;
@@ -181,7 +181,7 @@ impl Painter<'_> {
     fn name_of(&mut self, place: Rect, name: &str, align: f32, is_chosen: bool) {
         let theme = self.ui.t;
         if is_chosen {
-            self.ui.c.rect(place.into(), theme.accent.a(22));
+            self.ui.c.rect(place.into(), theme.accent.alpha(22));
         }
         let ink = if is_chosen { theme.text } else { theme.dim };
         self.ui.c.label(place.into(), name, theme.small, ink, align);

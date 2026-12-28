@@ -6,7 +6,7 @@ pub fn theme() -> Theme {
     let (ink, dim, water) = (hex(0x123a38), hex(0x4b6b68), hex(0x1f5f5a));
     let (soft, line, stone) = (hex(0xeaf2ef), hex(0xdfe9e6), hex(0xc5d6d2));
     let (salmon, blush, on_blush) = (hex(0xff8066), hex(0xffe3da), hex(0x4a160b));
-    let shadow = |percent: u32| hex(0x0f4740).a(percent);
+    let shadow = |percent: u32| hex(0x0f4740).alpha(percent);
     let near = drop(1., 3., 0., shadow(15));
     let paper = skin(WHITE, ink).round(18.).line(1., hex(0xe3ecea));
     let quiet = |radius: f32| {
@@ -53,7 +53,7 @@ pub fn theme() -> Theme {
         icons: Icons::Pebble,
         bar_style: Bar::Floating,
         wall: Wall::River,
-        focus: Focus::Ring { gap: 0., width: 3., color: salmon.a(45) },
+        focus: Focus::Ring { gap: 0., width: 3., color: salmon.alpha(45) },
         window: paper.clone().shade(drop(28., 56., -18., shadow(38))).shade(drop(
             6.,
             16.,
@@ -82,7 +82,7 @@ pub fn theme() -> Theme {
         field: States::new(skin(WHITE, ink).round(11.).line(1., stone)).on(skin(WHITE, ink)
             .round(11.)
             .line(1.5, salmon)
-            .shade(Shadow { blur: 0., spread: 4., ..drop(0., 0., 0., salmon.a(22)) })),
+            .shade(Shadow { blur: 0., spread: 4., ..drop(0., 0., 0., salmon.alpha(22)) })),
         list: skin(WHITE, ink).round(13.).line(1., line),
         head: none().ink(dim),
         check_box: States::new(mark(6.)).on(skin(water, WHITE).round(6.)),
@@ -103,7 +103,7 @@ pub fn theme() -> Theme {
         menu: skin(WHITE, ink).round(14.).line(1., line).shade(drop(14., 30., -12., shadow(36))),
         menu_on: skin(blush, on_blush).round(9.),
         tip: skin(ink, WHITE).round(8.),
-        bar: skin(WHITE.a(94), ink).round(20.).line(1., WHITE).shade(drop(
+        bar: skin(WHITE.alpha(94), ink).round(20.).line(1., WHITE).shade(drop(
             18.,
             40.,
             -16.,

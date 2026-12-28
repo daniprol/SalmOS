@@ -223,7 +223,7 @@ impl Painter<'_> {
     /// What is behind can't be used now.
     fn dim(&mut self, layout: &ScreenLayout) {
         let screen = Rect::new(0, 0, layout.width, layout.height);
-        self.ui.c.rect(screen.into(), BLACK.a(28));
+        self.ui.c.rect(screen.into(), BLACK.alpha(28));
     }
 
     fn boxes(&mut self, boxes: &[Placed]) {
@@ -380,7 +380,7 @@ impl Painter<'_> {
         match placed.surface {
             Surface::Side => self.ui.t.side_ink(),
             Surface::MenuBar | Surface::Desktop => self.ink(placed),
-            Surface::Card => self.ink(placed).a(75),
+            Surface::Card => self.ink(placed).alpha(75),
             _ => self.ui.t.dim,
         }
     }

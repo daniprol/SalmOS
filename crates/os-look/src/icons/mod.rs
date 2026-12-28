@@ -180,7 +180,7 @@ pub fn picture(c: &mut Canvas, t: &Theme, name: &str, x: f32, y: f32, size: f32)
         Icons::Line if size < 28. => sign(c, &icon, t.stroke * size / 18., hex(0x3f3f46)),
         Icons::Line => {
             let ground = rect(x, y, size, size);
-            let shade = drop(1., 3., 0., BLACK.a(8));
+            let shade = drop(1., 3., 0., BLACK.alpha(8));
             let look = skin(WHITE, BLACK).round(size * 0.24).line(1., hex(0xe4e4e7)).shade(shade);
             c.skin(ground, &look);
             let size = (size * 0.54).round();

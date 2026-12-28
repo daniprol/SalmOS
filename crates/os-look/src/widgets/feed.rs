@@ -86,8 +86,8 @@ impl Ui<'_> {
         let color = match t.family {
             Family::Win95 => return,
             Family::Xp => hex(0xe6e2d0),
-            Family::Contrast => t.line.a(45),
-            Family::Pop | Family::Manga => t.line.a(18),
+            Family::Contrast => t.line.alpha(45),
+            Family::Pop | Family::Manga => t.line.alpha(18),
             _ => t.line,
         };
         self.c.rect(rect(x, y, w, self.c.hair(1.)), color);
@@ -112,7 +112,7 @@ impl Ui<'_> {
             self.tick(r, look.ink);
         }
         if is_hovered && !is_marked {
-            self.tick(r, self.t.dim.a(60));
+            self.tick(r, self.t.dim.alpha(60));
         }
     }
 
@@ -130,7 +130,13 @@ impl Ui<'_> {
             (t.ghost.fill.clone(), t.agent)
         };
         self.c.skin(r, &skin(ground, ink).round(radius));
-        self.c.dashed(r, radius, 1., [3., 2.], if t.is_bold() { t.agent } else { t.agent.a(65) });
+        self.c.dashed(
+            r,
+            radius,
+            1.,
+            [3., 2.],
+            if t.is_bold() { t.agent } else { t.agent.alpha(65) },
+        );
         let icon = t.hint_icon();
         let y = (r.y + (r.h - icon) / 2.).round();
         line_icon(self.c, t, "sparkles", r.x + HINT_PAD, y, icon, ink);
@@ -143,7 +149,7 @@ impl Ui<'_> {
     pub fn feed_bar(&mut self, r: Rect) {
         let t = self.t;
         let round = if t.is_classic() { 0. } else { (r.h / 2.).min(4.) };
-        let ink = t.text.a(if t.family == Family::Contrast { 35 } else { 9 });
+        let ink = t.text.alpha(if t.family == Family::Contrast { 35 } else { 9 });
         self.c.skin(r, &skin(ink, ink).round(round));
     }
 }

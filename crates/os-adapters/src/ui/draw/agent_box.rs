@@ -78,7 +78,7 @@ impl Painter<'_> {
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
             self.ui.c.skin(placed.rect.into(), &theme.menu_on);
-            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.a(75));
+            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.alpha(75));
         } else if self.is_hovered(placed) {
             self.ui.c.skin(placed.rect.into(), &theme.hover);
         }
@@ -130,7 +130,7 @@ impl Painter<'_> {
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
             self.ui.c.skin(placed.rect.into(), &theme.menu_on);
-            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.a(75));
+            (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.alpha(75));
         } else if self.is_hovered(placed) {
             self.ui.c.skin(placed.rect.into(), &theme.hover);
         }
@@ -177,7 +177,7 @@ impl Painter<'_> {
         }
         let word = rect(left, y, x + w - 22.0 - left, h);
         self.ui.c.label_cut(word, label, theme.small, ink, 0.0);
-        let cross = if self.is_hovered(placed) { ink } else { ink.a(70) };
+        let cross = if self.is_hovered(placed) { ink } else { ink.alpha(70) };
         icons::tool(self.ui.c, theme, "x", x + w - 18.0, y + (h / 2.0).round() - 6.0, 12.0, cross);
     }
 

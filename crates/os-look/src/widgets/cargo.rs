@@ -33,7 +33,7 @@ impl Ui<'_> {
     pub fn drop_row(&mut self, r: Rect) {
         let t = self.t;
         let radius = t.select.radius[0];
-        self.c.skin(r, &skin(t.accent.a(12), t.text).round(radius));
+        self.c.skin(r, &skin(t.accent.alpha(12), t.text).round(radius));
         self.c.ring(r.inset(1.), [(radius - 1.).max(0.); 4], 2., &Fill::Solid(t.accent));
     }
 }

@@ -73,7 +73,7 @@ impl Theme {
 impl Ui<'_> {
     /// `ink` is the color of the text beside it.
     pub fn stage(&mut self, r: Rect, stage: Stage, ink: Rgba) {
-        let quiet = ink.a(55);
+        let quiet = ink.alpha(55);
         match stage {
             Stage::Waiting => self.circle(r, 0., TAU, quiet),
             Stage::Working(at) => self.turning(r, at % TURNS, ink),
@@ -90,7 +90,7 @@ impl Ui<'_> {
         if self.t.is_classic() || self.is(Family::Mac) {
             return self.spokes(r, at, ink);
         }
-        self.circle(r, 0., TAU, ink.a(20));
+        self.circle(r, 0., TAU, ink.alpha(20));
         self.circle(r, from, TAU * 0.3, ink);
     }
 
@@ -117,7 +117,14 @@ impl Ui<'_> {
             line.move_to((cos * 3., sin * 3.));
             line.line_to((cos * 6., sin * 6.));
             let age = (at + TURNS - spoke) % TURNS;
-            self.c.stroke(&line, cx, cy, self.t.sizes.icons, 1.6, ink.a(100 - u32::from(age) * 11));
+            self.c.stroke(
+                &line,
+                cx,
+                cy,
+                self.t.sizes.icons,
+                1.6,
+                ink.alpha(100 - u32::from(age) * 11),
+            );
         }
     }
 

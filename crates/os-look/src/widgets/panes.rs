@@ -113,12 +113,12 @@ impl Ui<'_> {
         let look = if self.front { &t.select } else { &t.select_off };
         let ink = if on { look.ink } else { t.text };
         if t.is_classic() {
-            return self.dotted(r, ink.a(80));
+            return self.dotted(r, ink.alpha(80));
         }
         // Some themes have a line around chosen rows already.
         let inside = 1. + t.select.border.0;
         let radius = (t.select.radius[0] - inside).max(0.);
-        self.c.ring(r.inset(inside), [radius; 4], 1., &Fill::Solid(ink.a(45)));
+        self.c.ring(r.inset(inside), [radius; 4], 1., &Fill::Solid(ink.alpha(45)));
     }
 
     /// Between two rows of a table.

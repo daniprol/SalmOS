@@ -84,7 +84,7 @@ impl Painter<'_> {
                     self.chat_letters(part, row, range.clone(), link);
                     let (left, right) = (part.x_of(row, range.start), part.x_of(row, range.end));
                     let y = (row.y + part.line_h - 3) as f32;
-                    self.ui.c.rect(rect(left, y, right - left, 1.0), link.a(50));
+                    self.ui.c.rect(rect(left, y, right - left, 1.0), link.alpha(50));
                 }
             }
             at = range.end;

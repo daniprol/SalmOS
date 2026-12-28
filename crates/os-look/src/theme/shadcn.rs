@@ -4,9 +4,9 @@ use super::*;
 
 pub fn theme() -> Theme {
     let (ink, muted, soft, line) = (hex(0x18181b), hex(0x696972), hex(0xf4f4f5), hex(0xe4e4e7));
-    let xs = drop(1., 2., 0., BLACK.a(6));
+    let xs = drop(1., 2., 0., BLACK.alpha(6));
     let ring =
-        Shadow { x: 0., y: 0., blur: 0., spread: 3., color: hex(0xa1a1aa).a(45), inset: false };
+        Shadow { x: 0., y: 0., blur: 0., spread: 3., color: hex(0xa1a1aa).alpha(45), inset: false };
     let card = skin(WHITE, ink).round(12.).line(1., line);
     Theme {
         id: "shadcn".into(),
@@ -31,14 +31,14 @@ pub fn theme() -> Theme {
         accent: ink,
         agent: ink,
         wall: Wall::Grid,
-        focus: Focus::Ring { gap: 0., width: 3., color: hex(0xa1a1aa).a(55) },
-        window: card.clone().shade(drop(20., 50., -12., BLACK.a(28))).shade(drop(
+        focus: Focus::Ring { gap: 0., width: 3., color: hex(0xa1a1aa).alpha(55) },
+        window: card.clone().shade(drop(20., 50., -12., BLACK.alpha(28))).shade(drop(
             4.,
             12.,
             -2.,
-            BLACK.a(8),
+            BLACK.alpha(8),
         )),
-        window_off: card.clone().shade(drop(8., 24., -8., BLACK.a(14))),
+        window_off: card.clone().shade(drop(8., 24., -8., BLACK.alpha(14))),
         min: States::new(none().ink(muted).round(6.)).hover(skin(soft, ink).round(6.)),
         close: States::new(none().ink(muted).round(6.)).hover(skin(soft, ink).round(6.)),
         button: States::new(skin(WHITE, ink).round(7.).line(1., line).shade(xs))
@@ -53,7 +53,7 @@ pub fn theme() -> Theme {
             .hover(skin(soft, ink).round(6.))
             .down(skin(line, ink).round(6.))
             .off(none().ink(hex(0xc4c4c8))),
-        ghost: skin(WHITE, ink).round(7.).shade(drop(4., 12., -2., BLACK.a(12))),
+        ghost: skin(WHITE, ink).round(7.).shade(drop(4., 12., -2., BLACK.alpha(12))),
         fix: skin(hex(0xfef3c7), hex(0x78350f)).round(5.).line(1., hex(0xfcd34d)),
         field: States::new(skin(WHITE, ink).round(7.).line(1., line).shade(xs)).on(skin(
             WHITE, ink,
@@ -79,7 +79,7 @@ pub fn theme() -> Theme {
             1.,
             3.,
             0.,
-            BLACK.a(12),
+            BLACK.alpha(12),
         ))),
         tab_strip: skin(soft, ink).round(9.),
         page: none(),
@@ -89,10 +89,10 @@ pub fn theme() -> Theme {
         select: skin(soft, ink).round(6.),
         hover: skin(hex(0xfafafa), ink).round(6.),
         scroll_thumb: skin(hex(0xd4d4d8), ink).round(4.),
-        menu: skin(WHITE, ink).round(8.).line(1., line).shade(drop(10., 24., -6., BLACK.a(18))),
+        menu: skin(WHITE, ink).round(8.).line(1., line).shade(drop(10., 24., -6., BLACK.alpha(18))),
         menu_on: skin(soft, ink).round(5.),
         tip: skin(ink, WHITE).round(6.),
-        bar: skin(WHITE.a(86), ink).line(0., CLEAR),
+        bar: skin(WHITE.alpha(86), ink).line(0., CLEAR),
         start: States::new(none().ink(ink).round(7.))
             .hover(skin(soft, ink).round(7.))
             .on(skin(soft, ink).round(7.)),
@@ -105,8 +105,8 @@ pub fn theme() -> Theme {
         agent_box: skin(WHITE, ink)
             .round(14.)
             .line(1., line)
-            .shade(drop(24., 60., -12., BLACK.a(35)))
-            .shade(drop(4., 14., -2., BLACK.a(10))),
+            .shade(drop(24., 60., -12., BLACK.alpha(35)))
+            .shade(drop(4., 14., -2., BLACK.alpha(10))),
         chip: skin(soft, ink).round(6.),
         key: skin(soft, muted).round(4.).line(1., line),
         ..base()

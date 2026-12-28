@@ -41,7 +41,7 @@ impl Ui<'_> {
     /// The ground of a line that is for the person at this computer.
     pub fn called(&mut self, r: Rect) {
         let accent = self.t.accent;
-        self.c.rect(r, accent.a(10));
+        self.c.rect(r, accent.alpha(10));
         self.c.rect(rect(r.x, r.y, 3.0, r.h), accent);
     }
 }

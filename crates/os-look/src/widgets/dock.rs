@@ -46,7 +46,7 @@ impl Ui<'_> {
     /// Behind the picture that the keyboard is on. It goes before the picture.
     pub fn dock_chosen(&mut self, r: Rect) {
         let ground = rect(r.x - 4., r.y + 2., r.w + 8., r.h - 4.);
-        self.c.skin(ground, &skin(BLACK.a(45), WHITE).round(12.));
+        self.c.skin(ground, &skin(BLACK.alpha(45), WHITE).round(12.));
     }
 
     /// A picture in the dock. A dot says that the app runs.

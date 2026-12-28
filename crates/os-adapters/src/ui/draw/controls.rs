@@ -171,9 +171,9 @@ impl Painter<'_> {
         if selected {
             self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent));
         } else if self.is_hovered(placed) || self.is_focused(placed) {
-            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent.a(45)));
+            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent.alpha(45)));
         }
-        self.ui.c.ring(around(0), radii, 1.0, &Fill::Solid(BLACK.a(25)));
+        self.ui.c.ring(around(0), radii, 1.0, &Fill::Solid(BLACK.alpha(25)));
         let font = if selected { theme.strong } else { theme.body };
         self.ui.c.label_cut(name.into(), label, font, theme.text, 0.5);
     }
