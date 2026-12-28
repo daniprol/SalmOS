@@ -2,12 +2,17 @@
 
 # SalmOS
 
-![The SalmOS desktop in its first theme, with Notes, Files and Terminal open](docs/images/desktop.png)
+![The SalmOS desktop in its first theme, with a Word file, an Excel file and a program open](docs/images/desktop.png)
 
 SalmOS is a desktop where every window is live data: you see widgets, and AI agents read and use the same
 widgets, without screenshots. Tell any window what to change, and the agent rewrites the running app while
 you watch. No agent deletes a file or runs a command without your yes, and one history takes back
 what went wrong.
+
+Its apps work on normal files: **Write** for documents, **Sheets** for tables with formulas and **Code** for programs. They open and save Word
+and Excel files, and change only the places that you changed. An agent can work in the same file while you type.
+
+![Sheets with an Excel file, its sheets, a chart and a comment](docs/images/sheets.png)
 
 ## Quick start
 
@@ -41,6 +46,9 @@ For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key th
 The documentation is at **[daniprol.github.io/SalmOS](https://daniprol.github.io/SalmOS/)**. Good places to start:
 
 - [A five minute tour](https://daniprol.github.io/SalmOS/get-started/tour/)
+- [Documents](https://daniprol.github.io/SalmOS/get-started/write/), [tables](https://daniprol.github.io/SalmOS/get-started/sheets/) and
+  [programs](https://daniprol.github.io/SalmOS/get-started/code/): Write, Sheets and Code
+- [Get more apps](https://daniprol.github.io/SalmOS/apps/drawer/), such as those of [salmos-apps](https://github.com/daniprol/salmos-apps)
 - [Build the demo for a web page](https://daniprol.github.io/SalmOS/get-started/demo/), with recorded answers
 - [Browse the web](https://daniprol.github.io/SalmOS/get-started/browser/) with native widgets
 - [Read and write mail](https://daniprol.github.io/SalmOS/get-started/mail/) from all your accounts

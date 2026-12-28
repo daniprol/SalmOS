@@ -5,7 +5,7 @@
 SalmOS is a desktop where every window is live data. You see widgets, and AI agents read and use
 the same widgets. You can tell any window what to change, and it changes while it is running.
 
-![The SalmOS desktop in its first theme, with Notes, Files and Terminal open](images/desktop.png)
+![The SalmOS desktop in its first theme, with a Word file, an Excel file and a program open](images/desktop.png)
 
 ## Why "UI as live data" matters
 

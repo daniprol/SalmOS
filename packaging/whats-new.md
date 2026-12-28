@@ -1,46 +1,54 @@
 Get it with `salmos update`, or install it with the command in the
 [README](https://github.com/daniprol/salmos#quick-start). Your files, open windows and settings stay.
 
-This version connects SalmOS with other people and with your other computers.
+This version brings apps for real work: documents, tables and programs, on the files that you have.
 
-**If you share with somebody, update both computers.** Version 0.3.0 can't open what 0.4.0 shares, and only says that the
-connection is closed.
+**If you share with somebody, or use several computers, update all of them.** Version 0.4.0 can't show the new apps of another computer, and only says
+that the connection is closed. Messages between people go on working.
 
-## New
+## New apps
 
-- **[People](https://daniprol.github.io/SalmOS/get-started/people/)**: choose a @name and find others by name, by @name or by
-  their GitHub account. You can write to each other, and your agents can ask theirs. Signing in with GitHub is optional.
-- **[Share a window or a workspace](https://daniprol.github.io/SalmOS/sharing/)** with one link, instead of the whole desktop.
-  A workspace has windows, files and a talk of its own, and can be saved as one file.
-- **[Your other computers](https://daniprol.github.io/SalmOS/devices/)**: join them with three words. Open the desktop of one
-  from the other, answer its agent, use a laptop as a second screen, or take your settings along.
-- **[Discover](https://daniprol.github.io/SalmOS/apps/drawer/#discover)** in the App drawer lists apps that people published,
-  and you can publish yours from a repository on GitHub. The list is still empty.
-- **[Apps from others](https://daniprol.github.io/SalmOS/apps/packages/)** show what they may do before you get them, stay in
-  their folders and websites, and can be updated. You decide about each update.
-- **[Work on a copy](https://daniprol.github.io/SalmOS/agents/copies/)**: the agent tries something risky on a copy of your
-  files, and you choose what to keep.
-- **[Make an app](https://daniprol.github.io/SalmOS/apps/builds/#make-an-app-from-a-task)** from something that the agent has
-  done for you, to do it again without a model.
-- **[Apps in WebAssembly](https://daniprol.github.io/SalmOS/apps/webassembly/)**, with a kit for Rust and the example Earth.
-- A new **logo**: a salmon in the shape of an S.
+- **[Write](https://daniprol.github.io/SalmOS/get-started/write/)** for documents, as Markdown or Word files. With styles, lists, tables, pictures, PDF, and
+  spelling in seven languages.
+- **[Sheets](https://daniprol.github.io/SalmOS/get-started/sheets/)** for tables, as CSV or Excel files. With about 500 functions, sorting, charts and
+  comments.
+- **[Code](https://daniprol.github.io/SalmOS/get-started/code/)** for programs and other texts, with folders, tabs, colors, and find and replace in all files.
 
-## Fixed
+Write and Sheets change only the places of a Word or Excel file that you changed. What they can't show, such as a pivot table or a footnote, stays in the
+file. When something can't be saved without a loss, they say so and leave your file as it was.
 
-- Guests who share a desktop can go back in its history, but can't end for good what somebody else did.
+An agent works in the same open file while you type, and you can go through what it did on a copy, line by line.
+
+## More apps to get
+
+Open the App drawer and paste one of these addresses. You see what an app may do before you get it.
+
+- `daniprol/salmos-apps/dataquery` asks large CSV, Parquet and SQLite files, in SQL or through your agent.
+- `daniprol/salmos-apps/feeds` reads the news and blogs that you choose.
+- `daniprol/salmos-apps/pulse` is a focus timer that tells you when to rest.
+- `daniprol/salmos-apps/cloud-status` shows your Cloudflare Workers, their errors, databases and storage.
+
+## Also new
+
+- **[Agora](https://daniprol.github.io/SalmOS/apps/drawer/#agora)** is the new name of Discover, the list of apps that people publish. One repository
+  can have many apps now, and an address can name a folder, a branch, a tag or a commit.
+- **One question with a list**: when an app reads at a service such as Cloudflare, you see everything that it reads and answer once. Changes there still ask each time.
+- **Apps can tell you something** with a notification, and add websites that you name, after your yes.
+- **Large files**: 10 MB of text and 50 MB of Excel or Word, instead of 1 MB. DataQuery takes much larger ones.
+- **An app that crashes** no longer takes the desktop with it. Word and Excel files are read in a small program of their own.
+- **Chinese, Japanese and other input methods** show what you type at the caret, with their list below it.
 
 ## Good to know
 
-- People and Discover use a [small server](https://daniprol.github.io/SalmOS/reference/server/) on the internet. It doesn't know who
-  you are until you choose a @name, sign in or publish. Everybody can see your card. Messages are sealed on your
-  computer: the server sees who writes to whom and when, but not what. You can also use a server of your own, or none.
-- The server doesn't connect computers. Between two homes, sharing needs a VPN or an open port.
+- Apps in Agora that are in a folder of a repository need this version. 0.4.0 doesn't show them.
+- `.md` files open in Write now, tables in Sheets, and other texts in Code. `.txt` files still open in Notes.
 - The programs are not signed, so Windows or a virus scanner may ask about them.
 
 ## Not tested yet
 
-- Signing in with a real GitHub account to the end, and publishing an app from a real repository. GitHub was replaced by
-  a stand-in in our tests.
-- Sharing and devices between two physical computers. We used two networks inside one computer.
-- The new parts by hand on Windows, where only automatic tests ran, and macOS at all.
-- Agents that ask each other with a real model.
+- The files that Write and Sheets save, in Word and Excel themselves. LibreOffice and other libraries read them well.
+- The new apps by hand on Windows, where only automatic tests ran, and macOS at all.
+- Cloud Status with a real Cloudflare account.
+- Agents in the new apps with a key of your own. They were tried with real Claude models over another connection.
+
+[What it can't do yet](https://daniprol.github.io/SalmOS/how-it-works/limits/) has the whole list.
