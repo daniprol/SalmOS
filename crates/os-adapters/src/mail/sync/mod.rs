@@ -61,7 +61,7 @@ pub fn start(engine: &Arc<Engine>, account: &str) {
 
 fn work(engine: &Arc<Engine>, office: &Arc<Office>) {
     let mut tries = 0;
-    let mut has_hurried = false;
+    let mut has_reconnected_at_once = false;
     while !office.is_stopped() {
         engine.speak();
         let began = Instant::now();
@@ -73,10 +73,11 @@ fn work(engine: &Arc<Engine>, office: &Arc<Office>) {
         if office.is_stopped() {
             return;
         }
-        // Connections break all the time, such as after the computer slept. That is no news.
-        has_hurried &= began.elapsed() < SHORT;
-        if was_connected && !has_hurried && matches!(trouble, Trouble::Offline(_)) {
-            has_hurried = true;
+        // Connections break all the time, such as after the computer slept. That is no news: it tries again
+        // at once, but not twice in a row for connections that break soon.
+        has_reconnected_at_once &= began.elapsed() < SHORT;
+        if was_connected && !has_reconnected_at_once && matches!(trouble, Trouble::Offline(_)) {
+            has_reconnected_at_once = true;
             tries = 0;
             continue;
         }
@@ -96,21 +97,26 @@ fn work(engine: &Arc<Engine>, office: &Arc<Office>) {
         let wait = if is_refused { ALL_FOLDERS.as_secs() * 12 } else { WAITS[tries] };
         tries = (tries + 1).min(WAITS.len() - 1);
         let until = Instant::now() + Duration::from_secs(wait);
-        loop {
-            let wishes = office.wait(until.saturating_duration_since(Instant::now()));
-            // Changes wait for the connection, but somebody who looks at the screen does not. A
-            // refused password is not tried again only because of a letter.
-            let is_wanted = wishes.all || !is_refused && !wishes.fetch.is_empty();
-            for fetch in wishes.fetch {
-                if is_refused {
-                    let _ = fetch.answer.send(Err(OsError::Web(problem.clone())));
-                } else {
-                    office.wish(|wishes| wishes.fetch.push(fetch));
-                }
+        wait_before_retry(office, until, is_refused, &problem);
+    }
+}
+
+/// Waits until `until`, or until somebody wants something that is worth another try now.
+fn wait_before_retry(office: &Office, until: Instant, is_refused: bool, problem: &str) {
+    loop {
+        let wishes = office.wait(until.saturating_duration_since(Instant::now()));
+        // Changes wait for the connection, but somebody who looks at the screen does not. A
+        // refused password is not tried again only because of a letter.
+        let is_wanted = wishes.all || !is_refused && !wishes.fetch.is_empty();
+        for fetch in wishes.fetch {
+            if is_refused {
+                let _ = fetch.answer.send(Err(OsError::Web(problem.to_string())));
+            } else {
+                office.wish(|wishes| wishes.fetch.push(fetch));
             }
-            if is_wanted || office.is_stopped() || Instant::now() >= until {
-                break;
-            }
+        }
+        if is_wanted || office.is_stopped() || Instant::now() >= until {
+            break;
         }
     }
 }

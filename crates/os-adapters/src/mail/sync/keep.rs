@@ -9,9 +9,10 @@ use rusqlite::{Connection, params};
 use super::Visit;
 use super::folder::is_told;
 use crate::mail::imap::{Fetched, flag};
+use crate::mail::letters::read::ReadLetter;
 use crate::mail::office::Fetch;
 use crate::mail::store::accounts::{self, Folder};
-use crate::mail::store::letters::{self, Arrived};
+use crate::mail::store::letters::{self, Added, Arrived};
 use crate::mail::store::{marks, row, rows, run, shelves, tasks};
 use crate::mail::tools::read_letter;
 use crate::mail::trouble::Trouble;
@@ -32,35 +33,18 @@ impl Visit {
         let (id, own) = (self.account.id.clone(), self.own.clone());
         let saves_sent = super::super::saves_sent(&self.account);
         let news = self.write(|db| {
-            let has_labels = accounts::has_labels(db, &id)?;
+            let heads = HeadsOf {
+                account: &id,
+                own: &own,
+                folder,
+                has_labels: accounts::has_labels(db, &id)?,
+                saves_sent,
+                now_ms,
+            };
             let (mut news, mut threads) = (Vec::new(), BTreeSet::new());
             for (read, head) in &read {
-                let (_, known) = letters::key_of(db, &id, read, &head.bytes)?;
-                // What the person did with it counts, and the server doesn't know that yet.
-                if let Some((letter, _)) = known
-                    && is_leaving(db, letter, folder.id, has_labels)?
-                {
-                    continue;
-                }
-                if saves_sent && shelves::bit_of(folder.role) == shelves::bit::SENT {
-                    letters::follow_new_id(db, &id, folder.id, read, &head.bytes)?;
-                }
-                let arrived = Arrived {
-                    account: &id,
-                    folder: folder.id,
-                    uid: Some(head.uid),
-                    flags: head.flags,
-                    at_ms: head.at_ms,
-                    size: head.size,
-                    bytes: &head.bytes,
-                    is_whole: false,
-                };
-                let added = letters::add(db, &own, &arrived, read, now_ms)?;
+                let Some(added) = keep_one_head(db, &heads, read, head)? else { continue };
                 threads.insert(added.thread);
-                let is_junk = shelves::bit_of(folder.role) & !shelves::bit::KEPT != 0;
-                if added.is_new && !is_junk {
-                    letters::note_people(db, &id, &own, read, now_ms)?;
-                }
                 let is_own = own.contains(&read.letter.from.address.to_lowercase());
                 if is_told(folder) && added.is_new && !is_own && is_news(head.uid) {
                     if head.flags & flag::READ == 0 && !news.contains(&added.thread) {
@@ -181,6 +165,54 @@ impl Visit {
         self.engine.tell(MailNews::Changed);
         self.engine.tell(MailNews::Accounts);
     }
+}
+
+/// What every head of one folder needs to be kept.
+struct HeadsOf<'a> {
+    account: &'a str,
+    /// The addresses of the person.
+    own: &'a [String],
+    folder: &'a Folder,
+    has_labels: bool,
+    /// The server keeps a copy of what the person sends, see `saves_sent`.
+    saves_sent: bool,
+    now_ms: u64,
+}
+
+/// Keeps one letter of which only the head is here yet. `None` when the person has moved it away already.
+fn keep_one_head(
+    db: &Connection,
+    heads: &HeadsOf,
+    read: &ReadLetter,
+    head: &Fetched,
+) -> Result<Option<Added>, OsError> {
+    let (_, known) = letters::key_of(db, heads.account, read, &head.bytes)?;
+    // What the person did with it counts, and the server doesn't know that yet.
+    if let Some((letter, _)) = known
+        && is_leaving(db, letter, heads.folder.id, heads.has_labels)?
+    {
+        return Ok(None);
+    }
+    let bit = shelves::bit_of(heads.folder.role);
+    if heads.saves_sent && bit == shelves::bit::SENT {
+        letters::follow_new_id(db, heads.account, heads.folder.id, read, &head.bytes)?;
+    }
+    let arrived = Arrived {
+        account: heads.account,
+        folder: heads.folder.id,
+        uid: Some(head.uid),
+        flags: head.flags,
+        at_ms: head.at_ms,
+        size: head.size,
+        bytes: &head.bytes,
+        is_whole: false,
+    };
+    let added = letters::add(db, heads.own, &arrived, read, heads.now_ms)?;
+    let is_junk = bit & !shelves::bit::KEPT != 0;
+    if added.is_new && !is_junk {
+        letters::note_people(db, heads.account, heads.own, read, heads.now_ms)?;
+    }
+    Ok(Some(added))
 }
 
 /// Whether the person moved a letter out of a folder, and the server doesn't know it yet.
