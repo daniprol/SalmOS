@@ -5,6 +5,7 @@ mod desktop;
 mod grants;
 mod mail;
 mod people;
+mod read;
 mod reading;
 mod words;
 
@@ -271,6 +272,7 @@ impl Runtime {
             settings: &self.settings,
             display: &self.display,
             circle: &self.circle,
+            skills: &self.skill_shelf,
         };
         let view = |question: &Question| {
             let from_site = tr("Always from this website");

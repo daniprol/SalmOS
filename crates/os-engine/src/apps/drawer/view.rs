@@ -50,10 +50,10 @@ impl Drawer {
 
     fn side(&self) -> UiNode {
         let shelves = self.shelves();
-        // Another app or theme is on none of the shelves yet. A skill came from the shelf with the ways to one.
+        // Another app or theme is on none of the shelves yet. A skill is on the one that Back leads to.
         let shelf = match &self.model.importing {
             None => Some(self.shelf()),
-            Some(importing) => importing.is_skill().then_some(Shelf::Skills),
+            Some(importing) => importing.is_skill().then(|| self.shelf()),
         };
         let chosen = shelves.iter().position(|it| Some(it) == shelf.as_ref());
         let row = |shelf: &Shelf| match shelf {

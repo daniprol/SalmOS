@@ -215,7 +215,7 @@ async fn app(
     );
     let app = Card::new(&found);
     let about =
-        About::new(format!("{} for SalmOS", package.name), &package.about, app.link.clone());
+        About::new(format!("{} for SalmOS", package.name), package.short_about(), app.link.clone());
     let of_kind = Search { kind: Some(package.kind), ..Search::default() };
     let tags = package.tags.iter().map(|tag| Category::of_tag(tag));
     page(&App {

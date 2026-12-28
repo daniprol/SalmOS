@@ -245,7 +245,8 @@ fn the_way_to_the_skills_of_others_is_on_the_shelf() {
     desk.choose("drawer", "shelf", "Skills");
     desk.click("drawer", "skills_in_agora");
     settle(&mut desk);
-    assert!(desk.text("drawer").contains("Plans a trip"));
+    let page = desk.text("drawer");
+    assert!(page.contains("Plans a trip") && page.contains("2 apps"), "{page}");
     assert_eq!(asked.lock().unwrap().len(), 1);
 }
 

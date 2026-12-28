@@ -39,7 +39,8 @@ Before you add one, you see all that is in it: the text that your agent would re
 a `SKILL.md` that want to allow some tools without a question, such as `allowed-tools`, do nothing here.
 
 **The words of somebody else stay theirs.** When your agent reads a skill that isn't yours, that counts like
-[reading a web page](modes.md#when-it-asks-in-every-mode): before it then changes something, it asks you, in every mode. If you have read the
+[reading a web page](modes.md#when-it-asks-in-every-mode): before it then changes something, it asks you, in every mode. The question says which skill it is
+and whose. If you have read the
 skill and trust it, set the box **I have read it, and it counts like my own words**. That is for exactly these files. An update takes it back.
 
 **Its scripts are commands like any other.** They run only after your yes, and stay [confined to your folder](../how-it-works/permissions.md#shell-commands).

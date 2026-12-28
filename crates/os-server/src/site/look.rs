@@ -131,7 +131,7 @@ impl Card {
         let (color, ink) = category.map_or(("#9fc9d0", INK), |it| (it.color, it.ink));
         Card {
             name: app.package.name.clone(),
-            about: app.package.about.clone(),
+            about: app.package.short_about().into(),
             owner: app.repo.split('/').next().unwrap_or_default().into(),
             link: format!("/agora/{}", address.map_or_else(|| app.repo.clone(), |it| it.place())),
             icon: app.package.icon.map_or_else(|| usual.into(), icon_name),

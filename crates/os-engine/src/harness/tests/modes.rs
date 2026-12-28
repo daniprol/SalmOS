@@ -37,7 +37,7 @@ impl TestDesk {
     }
 
     /// `because`, `lasting` and `trust` of the first question.
-    fn reasons(&mut self) -> (String, String, String) {
+    pub(super) fn reasons(&mut self) -> (String, String, String) {
         match self.os.desktop().questions.remove(0) {
             UiNode::Permission { because, lasting, trust, .. } => (because, lasting, trust),
             other => panic!("{other:?}"),

@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::foreign::Source;
-use crate::skill::{SKILL_FILE, SkillHead};
+use crate::skill::{SKILL_FILE, SkillHead, about_parts};
 use crate::ui::IconName;
 pub use address::{Address, Moment};
 pub use may::May;
@@ -295,6 +295,11 @@ impl Package {
     /// The package as the text of one file, which people can read in an editor.
     pub fn to_file(&self) -> Result<String, OsError> {
         Ok(serde_json::to_string_pretty(self)? + "\n")
+    }
+
+    /// What it does, for a card.
+    pub fn short_about(&self) -> &str {
+        if self.kind == PackageKind::Skill { about_parts(&self.about).0 } else { &self.about }
     }
 
     /// Whether it is more than a plain file, see [`Package::of_file`].

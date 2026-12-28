@@ -11,7 +11,6 @@ use serde::Serialize;
 use super::checked::CHECKED;
 use crate::apps::widgets::{button, column, count, dim, row, scroll, shorten, spaced, split, text};
 use crate::question::visible;
-use crate::search::skills::first_sentence;
 
 /// Its name for people, and what the server calls it: a tag, or a kind.
 const PAGES: [(&str, &str, Option<PackageKind>); 8] = [
@@ -160,14 +159,13 @@ impl Agora {
     }
 
     pub fn status(&self) -> String {
-        match self.apps.as_ref().map(Vec::len) {
-            None => String::new(),
-            Some(number) if PAGES[self.page].2 == Some(PackageKind::Skill) => {
-                count(number, tr("1 skill"), tr("{count} skills"))
-            }
-            Some(1) => tr("1 app").into(),
-            Some(count) => tr_with("{count} apps", &[("count", &count)]),
-        }
+        let Some(found) = &self.apps else { return String::new() };
+        let skills = found.iter().filter(|it| it.package.kind == PackageKind::Skill).count();
+        let apps = found.len() - skills;
+        let skills = (skills > 0).then(|| count(skills, tr("1 skill"), tr("{count} skills")));
+        let apps =
+            (apps > 0 || skills.is_none()).then(|| count(apps, tr("1 app"), tr("{count} apps")));
+        apps.into_iter().chain(skills).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -179,7 +177,7 @@ fn large_card(app: &Listing) -> UiNode {
     let title = text(line(&app.package.name), TextStyle::Heading);
     let names = spaced(2, vec![title, dim(by), dim(note(app))]);
     let about = vec![
-        text(about(app), TextStyle::Normal),
+        text(line(app.package.short_about()), TextStyle::Normal),
         row(vec![UiNode::button(&look, tr("Look at it"), ButtonKind::Primary)]),
     ];
     group(vec![split(0.5, row(vec![icon, names]), column(about))])
@@ -193,14 +191,9 @@ pub fn card(app: &Listing) -> UiNode {
     let by = tr_with("by {name}", &[("name", &owner(app))]);
     group(vec![
         row(vec![icon, spaced(2, vec![name, dim(by)])]),
-        text(about(app), TextStyle::Normal),
+        text(line(app.package.short_about()), TextStyle::Normal),
         dim(note(app)),
     ])
-}
-
-fn about(app: &Listing) -> String {
-    let about = line(&app.package.about);
-    if app.package.kind == PackageKind::Skill { first_sentence(&about) } else { about }
 }
 
 fn group(children: Vec<UiNode>) -> UiNode {

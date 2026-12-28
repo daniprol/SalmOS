@@ -6,7 +6,7 @@
 
 pub mod files;
 mod people;
-pub(crate) mod skills;
+mod skills;
 mod words;
 
 use std::cmp::Reverse;
