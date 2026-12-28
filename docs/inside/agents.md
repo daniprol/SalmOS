@@ -151,6 +151,9 @@ it what went wrong. This is the list that we go through when a task is slow or f
 What is always needed is in the instructions, because they are nearly free: a provider keeps them, and reads them again for a tenth of the price. What only one app needs is
 a note below its code (`code.rs`) or comes with an error. What is long and rare belongs into a skill, which costs one more round when it is used.
 
+A skill has to earn its place. We tried two to come with SalmOS. With the one for a weekly review, each review has the same form and place. The one for tidying a folder made a
+small model worse: without it, the model read all files and sorted them right, and with it, it followed the steps, read less and left files behind. So only the first one is there.
+
 ## What the model learns
 
 `system_prompt.md` is the text that teaches a model SalmOS. The list of widgets and commands in it comes from `lua/dsl.lua`, so a new widget is
