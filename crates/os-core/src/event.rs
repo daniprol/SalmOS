@@ -274,6 +274,11 @@ pub enum Command {
     ///
     /// `=> document_exported { path, new_path }`
     ExportDocument { path: String, new_path: String },
+    /// Puts a picture into a Word file that is open in this window, in the place of what the person has selected. It
+    /// is as large as it says itself, and at most as wide as the text.
+    ///
+    /// `=> picture_inserted { path, selection }`, with what is selected now
+    InsertPicture { path: String, picture: String },
     /// Tells whether there is a dictionary for a language, or for that of the person when it names none. With `get` it is
     /// downloaded when it isn't here. Its licence doesn't allow SalmOS to have it from the beginning, so
     /// whoever offers it says how large it is, where it comes from and which licence it has.

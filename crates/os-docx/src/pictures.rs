@@ -12,7 +12,7 @@ use crate::props::attribute_of;
 use crate::word::Word;
 
 /// So many of these units are a pixel, of which an inch has 96.
-const UNITS_IN_PIXEL: f32 = 9525.0;
+pub const UNITS_IN_PIXEL: f32 = 9525.0;
 /// Files count the parts that are cut off in these units.
 const WHOLE: f32 = 100_000.0;
 /// No page is wider or higher, in pixels.

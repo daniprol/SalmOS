@@ -11,7 +11,7 @@ use crate::runtime::Runtime;
 /// something else.
 fn steps_of(kind: &ChangeKind, path: &str) -> Option<Vec<Step>> {
     match kind {
-        ChangeKind::Edited { path: edited, steps } if edited == path => Some(steps.clone()),
+        ChangeKind::Edited { path: edited, steps, .. } if edited == path => Some(steps.clone()),
         ChangeKind::Reverted { change, .. } => Some(turned(&steps_of(change, path)?)),
         _ => None,
     }

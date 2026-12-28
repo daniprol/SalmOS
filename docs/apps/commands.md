@@ -168,6 +168,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one, and its `sheet` in an Excel file |
 | `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, and `titles`, each with `line`, `level` and `text` |
 | `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
+| `cmd.insert_picture(path, picture)` | `fs_write` | `picture_inserted` | Puts the file `picture` into the open Word file `path`, where the person is. `path`, `selection` for the field `show` |
 | `cmd.dictionary(language, get)` | | `dictionary` | `language`, `name`: as its speakers write it, `is_here`, `kilobytes`, `licence`, `site`. For `spelling` of a `Document` |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.

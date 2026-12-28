@@ -26,6 +26,11 @@ pub type FileWriter = Arc<dyn Fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError> + S
 pub type PictureFinder =
     Arc<dyn Fn(&[u8], u32) -> Result<Vec<PictureInText>, OsError> + Send + Sync>;
 
+/// A file with one more picture, which is at its end, and the letter that stands for it. Gets the file and that of the
+/// picture. All other lines and letters are the same as before, so an open document can go on with the new file, and
+/// has the picture where somebody wants it.
+pub type PictureAdder = Arc<dyn Fn(&[u8], &[u8]) -> Result<(Vec<u8>, char), OsError> + Send + Sync>;
+
 /// How one kind of file becomes lines, and lines that file. Both can take seconds, and the files come from
 /// anywhere, so they are called on a background thread, and nothing in a file may stop them for ever.
 #[derive(Clone)]
@@ -37,6 +42,8 @@ pub struct FileFormat {
     /// They come after the lines, because they can take longer and somebody may want more pixels than others.
     /// `None` for files that show no pictures.
     pub pictures: Option<PictureFinder>,
+    /// `None` for files where nobody can put a picture.
+    pub add_picture: Option<PictureAdder>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

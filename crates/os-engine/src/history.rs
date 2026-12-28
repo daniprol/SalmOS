@@ -290,14 +290,16 @@ impl History {
         store: &mut dyn EventStore,
         next: &Change,
     ) -> Result<bool, OsError> {
-        let ChangeKind::Edited { path, steps } = &next.kind else { return Ok(false) };
+        let ChangeKind::Edited { path, steps, file } = &next.kind else { return Ok(false) };
         let ([step], false) = (&steps[..], self.is_in_the_past()) else { return Ok(false) };
         let Some(last) = self.changes.last_mut() else { return Ok(false) };
         let is_same = (&last.actor, &last.window_id, &last.run)
             == (&next.actor, &next.window_id, &next.run)
             && next.at_ms <= last.at_ms + TYPING_PAUSE_MS;
         match &mut last.kind {
-            ChangeKind::Edited { path: edited, steps } if is_same && edited == path => {
+            ChangeKind::Edited { path: edited, steps, file: of }
+                if is_same && (&*edited, &*of) == (path, file) =>
+            {
                 let [typed] = &mut steps[..] else { return Ok(false) };
                 if !typed.join(step) {
                     return Ok(false);

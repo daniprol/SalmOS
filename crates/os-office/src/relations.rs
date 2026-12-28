@@ -24,16 +24,13 @@ pub fn add_part(
     from: &str,
     name: &str,
     [relation, content]: [&str; 2],
-    xml: String,
+    part: impl Into<Vec<u8>>,
 ) -> Result<String, Unreadable> {
-    package.write(name, xml)?;
+    package.write(name, part)?;
     let types = package.read(TYPES)?;
-    let entry = find_all(&types, "Types")?.first().map(|types| types.tag.sibling("Override"));
-    let entry = Tag::new(&entry.unwrap_or("Override".into()))
-        .with("PartName", format!("/{name}"))
-        .with("ContentType", content);
-    let types = xml::insert_after(&types, &["Default", "Override"], &entry.around(""))?;
-    package.write(TYPES, types)?;
+    if let Some(types) = with_type(&types, name, content)? {
+        package.write(TYPES, types)?;
+    }
 
     let list = relations_of(from);
     let nothing = || format!("<Relationships xmlns=\"{NAMES}\"></Relationships>");
@@ -50,6 +47,45 @@ pub fn add_part(
         .with("Target", format!("/{name}"));
     package.write(&list, xml::insert_after(&old, &["Relationship"], &entry.around(""))?)?;
     Ok(id)
+}
+
+/// The list of types with that of a new part. `None` when it says that already. Everything but XML gets its type from
+/// the ending of its name, as Office does it.
+fn with_type(types: &str, name: &str, content: &str) -> Result<Option<String>, Unreadable> {
+    let all = find_all(types, "Types")?;
+    let tag = |name: &str| Tag::new(&all.first().map_or(name.into(), |it| it.tag.sibling(name)));
+    let ending = name.rsplit('.').next().unwrap_or_default();
+    let usual = find_all(types, "Default")?;
+    let mut usual = usual
+        .iter()
+        .filter(|it| it.tag.get("Extension").is_some_and(|it| it.eq_ignore_ascii_case(ending)));
+    let usual = usual.next().and_then(|it| it.tag.get("ContentType"));
+    if ending != "xml" && usual == Some(content) {
+        return Ok(None);
+    }
+    if ending != "xml" && usual.is_none() {
+        let entry = tag("Default").with("Extension", ending).with("ContentType", content);
+        return xml::insert_after(types, &["Default"], &entry.around("")).map(Some);
+    }
+    let entry = tag("Override").with("PartName", format!("/{name}")).with("ContentType", content);
+    xml::insert_after(types, &["Default", "Override"], &entry.around("")).map(Some)
+}
+
+/// Takes away a part that only `from` uses, by the id of the relation.
+pub fn remove_part(package: &mut Package, from: &str, id: &str) -> Result<(), Unreadable> {
+    let part = relations(package, from)?.into_iter().find(|it| it.id == id);
+    let Some(name) = part.and_then(|it| it.part) else { return Ok(()) };
+    let without = |xml: &str, entry: &str, is_it: &dyn Fn(&Tag) -> bool| {
+        xml::replace(xml, entry, |it| Ok::<_, Unreadable>(is_it(&it.tag).then(String::new)))
+    };
+    let list = relations_of(from);
+    let xml = package.read(&list)?;
+    package.write(&list, without(&xml, "Relationship", &|tag| tag.get("Id") == Some(id))?)?;
+    let types = package.read(TYPES)?;
+    let is_type = |tag: &Tag| tag.get("PartName").is_some_and(|it| plain(it) == name);
+    package.write(TYPES, without(&types, "Override", &is_type)?)?;
+    package.remove(&name);
+    Ok(())
 }
 
 /// The part that says what `part` uses.

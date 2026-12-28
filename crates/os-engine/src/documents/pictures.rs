@@ -2,10 +2,16 @@
 //! any other, and one that nobody can read keeps no file from opening. Until then, and where there is none, the
 //! name of what stands there shows.
 
+use std::sync::Arc;
+
 use os_core::document::objects::Object;
-use os_core::{Line, OsError, PictureInText};
+use os_core::document::put;
+use os_core::{ChangeKind, Command, Line, OsError, PictureInText, Selection, Spot, Step, tr};
+use serde_json::json;
 
 use super::formats::Original;
+use super::plain;
+use crate::effects::{Outcome, Request};
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
@@ -22,7 +28,90 @@ pub struct FoundPictures {
     pictures: Vec<PictureInText>,
 }
 
+/// The bytes of a document that has one more picture, which is in none of its lines yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AddedPicture {
+    /// The bytes without it, and that of the picture. The document can have others by now.
+    before: Arc<Vec<u8>>,
+    picture: Vec<u8>,
+    bytes: Vec<u8>,
+    letter: char,
+}
+
 impl Runtime {
+    /// The work that puts a picture into the file of a document. [`Runtime::put_picture`] goes on with it.
+    pub(crate) fn picture_to_insert(
+        &self,
+        request: &Request,
+    ) -> Result<impl FnOnce() -> Result<Outcome, OsError> + Send + 'static, OsError> {
+        let Command::InsertPicture { path, picture } = &request.command else {
+            return Err(OsError::Invalid("this command has no picture".into()));
+        };
+        let document = self.documents.opened_by(&request.window_id, &plain(path))?;
+        let original = document.original.as_ref();
+        let found =
+            original.and_then(|it| Some((it.format.add_picture.clone()?, it.bytes.clone())));
+        let no_place = || OsError::File(tr("only a Word file can have pictures").into());
+        let (add, before) = found.ok_or_else(no_place)?;
+        document.can_change()?;
+        let (workspace, inside) = self.place_of(picture)?;
+        let (workspace, inside) = (workspace.clone(), inside.to_string());
+        Ok(move || {
+            let picture = workspace.read_whole_document(&inside)?;
+            let (bytes, letter) = add(&before, &picture)?;
+            let added = AddedPicture { before, picture, bytes, letter };
+            Ok(Outcome { picture: Some(Box::new(added)), ..Outcome::default() })
+        })
+    }
+
+    /// Puts the picture where the person is by now. Every other outcome stays as it is.
+    pub(crate) fn put_picture(
+        &mut self,
+        request: &Request,
+        mut outcome: Outcome,
+    ) -> Result<Outcome, OsError> {
+        let (Some(added), Command::InsertPicture { path, .. }) =
+            (outcome.picture.take(), &request.command)
+        else {
+            return Ok(outcome);
+        };
+        let AddedPicture { before, picture, mut bytes, mut letter } = *added;
+        let (window, path) = (&request.window_id, plain(path));
+        let document = self.documents.opened_by(window, &path)?;
+        document.can_change()?;
+        if let Some(original) =
+            document.original.as_ref().filter(|it| !Arc::ptr_eq(&it.bytes, &before))
+            && let Some(add) = &original.format.add_picture
+        {
+            // Another picture was faster, or another program.
+            (bytes, letter) = add(&original.bytes, &picture)?;
+        }
+        let selection = self.documents.selected_by(window, &path, &request.actor);
+        let lines = document.lines();
+        let end = Selection::caret(Spot { line: lines.len() - 1, letter: 0 });
+        let place = |selection| put(lines, 0, selection, &letter.to_string());
+        let gone = || OsError::Invalid("the document has no lines".into());
+        let (step, caret) = place(selection).or_else(|| place(end)).ok_or_else(gone)?;
+        if let Some(original) =
+            self.documents.loaded.get_mut(&path).and_then(|it| it.original.as_mut())
+        {
+            original.bytes = Arc::new(bytes);
+        }
+        let steps = self.edit_document(&path, &request.acting_as(), &[step], None)?;
+        self.go_on_at(window, &path, Selection::caret(caret));
+        if let Some(original) =
+            self.documents.loaded.get_mut(&path).and_then(|it| it.original.as_mut())
+        {
+            original.has_looked = false;
+        }
+        self.find_pictures(&path);
+        self.save_documents();
+        let file = self.documents.loaded.get(&path).and_then(|it| it.file());
+        let payload = json!({ "path": path, "selection": Selection::caret(caret) });
+        let change = Some(ChangeKind::Edited { path, steps, file });
+        Ok(Outcome { msg_type: "picture_inserted", payload, change, ..outcome })
+    }
+
     /// Looks for the pictures of a document in the background, once.
     pub(super) fn find_pictures(&mut self, path: &str) {
         let Some(document) = self.documents.loaded.get_mut(path) else { return };
@@ -84,6 +173,17 @@ impl Original {
         let shown = self.pictures.iter().filter(|picture| letters.contains(&picture.letter));
         shown.cloned().collect()
     }
+}
+
+/// Whether a step puts pictures or the like into a document that were not in the lines that it replaces.
+pub(super) fn brings_objects(step: &Step) -> bool {
+    let Step::Lines { old, new, .. } = step;
+    let objects = |lines: &[Line]| -> Vec<char> {
+        let letters = lines.iter().flat_map(|line| line.text.chars());
+        letters.filter(|letter| Object::of(*letter).is_some()).collect()
+    };
+    let old = objects(old);
+    objects(new).iter().any(|letter| !old.contains(letter))
 }
 
 fn letters_in(lines: &[Line]) -> Vec<char> {

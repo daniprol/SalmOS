@@ -16,6 +16,7 @@ use os_core::{Actor, FileFormat, FileLines, Line, OsError, PictureInText, Step, 
 
 use super::Document;
 use super::keeping::in_words;
+use super::pictures::brings_objects;
 use crate::effects::Stamp;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
@@ -278,6 +279,11 @@ impl Document {
         self.original.is_some() && !is_book(self.lines())
     }
 
+    /// The number of the bytes that its lines came from, when it is no text.
+    pub(super) fn file(&self) -> Option<u64> {
+        self.original.as_ref().map(|original| original.file)
+    }
+
     /// Begins with what is in the file now. What was typed and is not in it yet is typed again, and the
     /// answer is whether that was possible.
     fn begin_again(&mut self, original: Original, lines: Vec<Line>) -> bool {
@@ -288,6 +294,11 @@ impl Document {
         // These steps look for their lines, because those of the older file are not the same ones.
         let mut is_all_there = true;
         for step in self.take_unsaved() {
+            // The new file can have another picture for the same letter.
+            if brings_objects(&step) {
+                is_all_there = false;
+                continue;
+            }
             is_all_there &= self.edit(&Actor::System, &[step], None).is_ok();
         }
         is_all_there

@@ -62,6 +62,7 @@ impl Runtime {
             files_changed: true,
             change: Some(ChangeKind::PathMade { path: path.into(), kept: None }),
             made_folder,
+            ..Outcome::default()
         })
     }
 }

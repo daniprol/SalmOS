@@ -100,6 +100,15 @@ impl Document {
         self.colors.borrow_mut().of_page(&self.lines, range)
     }
 
+    /// Fails with the reason when nobody can change it.
+    pub(super) fn can_change(&self) -> Result<(), OsError> {
+        let read_only = self.original.as_ref().and_then(|it| it.read_only.clone());
+        match read_only.or_else(|| Some(self.problem.clone()).filter(|it| !it.is_empty())) {
+            Some(reason) => Err(OsError::File(reason)),
+            None => Ok(()),
+        }
+    }
+
     /// Does some steps, one after the other. All of them happen, or none. `seen` is the version that
     /// `by` had on the screen, where they know that. Returns the steps as they were really done.
     pub fn edit(
@@ -108,12 +117,7 @@ impl Document {
         steps: &[Step],
         seen: Option<u64>,
     ) -> Result<Vec<Step>, OsError> {
-        if !self.problem.is_empty() {
-            return Err(OsError::File(self.problem.clone()));
-        }
-        if let Some(reason) = self.original.as_ref().and_then(|it| it.read_only.clone()) {
-            return Err(OsError::File(reason));
-        }
+        self.can_change()?;
         let mut others = self.since(seen.unwrap_or(self.version), by);
         let mut done: Vec<Step> = Vec::new();
         for step in steps {

@@ -108,6 +108,7 @@ impl Runtime {
                 if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
                     self.running.swap_remove(index);
                 }
+                let result = result.and_then(|outcome| self.put_picture(&request, outcome));
                 self.mark_answer(&request, &result);
                 let touched = self.program_ended(&request);
                 // Before some of it is left out of the history: the files are there all the same.
