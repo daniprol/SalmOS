@@ -1,17 +1,19 @@
 //! The mark "Checked by SalmOS" beside an app from a repository. Most apps don't have it, and nothing is wrong with
-//! them, so their page says that in quiet words. Also the dates that go with it.
+//! them, so their page says that in quiet words. Also the dates that go with it. Its row is in `looked`.
 
 use std::collections::BTreeSet;
 
 use os_core::checks::{Mark, mark_of};
 use os_core::{
-    CheckWish, Command, IconName, Installed, MarketAction, Message, PackageSource, TextStyle,
-    UiNode, to_translate, tr, tr_with,
+    CheckWish, Command, Installed, MarketAction, Message, PackageSource, TextStyle, UiNode,
+    to_translate, tr, tr_with,
 };
 
 use super::Drawer;
 use super::importing::Candidate;
-use crate::apps::widgets::{button, dim, row, spaced, text};
+use super::page::MAX_VERSION;
+use crate::apps::file_manager::day_text;
+use crate::apps::widgets::shorten;
 use crate::lua::local_times;
 use crate::question::visible;
 
@@ -28,31 +30,30 @@ impl Drawer {
         !app.is_changed && matches!(self.mark(&app.source), Some(Mark::Checked(_)))
     }
 
-    /// The lines about the mark of this version.
-    pub fn about_mark(&self, source: &PackageSource) -> Option<UiNode> {
-        Some(match self.mark(source)? {
-            Mark::Checked(check) => {
-                let words = tr_with(
-                    "Exactly this code, on {date}. What it may do is still up to you.",
-                    &[("date", &self.date(check.at_ms))],
-                );
-                let mark =
-                    UiNode::Icon { id: "mark".into(), name: IconName::Check, label: String::new() };
-                row(vec![mark, spaced(2, vec![text(tr(CHECKED), TextStyle::Strong), dim(words)])])
+    /// What SalmOS did with this version, in a few words. Nobody can mark a file, so it is like most apps.
+    /// `None` when there is no server, or it never said what is checked.
+    pub fn about_mark(&self, source: &PackageSource) -> Option<String> {
+        let mark = match source {
+            PackageSource::Repo { .. } => self.mark(source)?,
+            _ => self.has_market().then_some(Mark::None)?,
+        };
+        Some(match mark {
+            Mark::Checked(check) => tr_with("checked {date}", &[("date", &self.date(check.at_ms))]),
+            Mark::Other(check) => {
+                let number = shorten(&visible(&check.version), MAX_VERSION);
+                tr_with("only version {number}", &[("number", &number)])
             }
-            Mark::Other(check) => dim(tr_with(
-                "This version is not checked yet. Version {number} was, on {date}.",
-                &[("number", &visible(&check.version)), ("date", &self.date(check.at_ms))],
-            )),
-            Mark::None => dim(tr("Not checked by SalmOS, like most apps.")),
+            Mark::None => tr("not checked, like most").into(),
         })
     }
 
     /// Only for the account that may give the mark, which the server decides.
-    pub fn check_button(&self, app: &Candidate) -> Option<UiNode> {
+    pub fn check_link(&self, app: &Candidate) -> Option<UiNode> {
         let is_checked = self.wish_for(app)?.is_checked;
         let label = if is_checked { tr("Mark as checked") } else { tr("Take the mark back") };
-        Some(button("check", label, true))
+        let (id, label) = ("check".into(), label.into());
+        let link = UiNode::Link { id, label, style: TextStyle::Normal };
+        Some(UiNode::Flow { children: vec![link] })
     }
 
     /// The person gives this version the mark, or takes it back.
@@ -90,10 +91,10 @@ impl Drawer {
         }
     }
 
-    /// Such as `2026-12-24`.
-    pub fn date(&self, at_ms: u64) -> &str {
-        let time = self.times.get(&at_ms).map_or("", String::as_str);
-        time.split(' ').next().unwrap_or_default()
+    /// Such as `24 Dec 2026`.
+    pub fn date(&self, at_ms: u64) -> String {
+        let day = day_text(self.times.get(&at_ms).map_or("", String::as_str));
+        day.split(',').next().unwrap_or_default().into()
     }
 
     /// The server did it, or said why not.

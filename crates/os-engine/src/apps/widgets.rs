@@ -85,6 +85,17 @@ pub fn icon_list(
     }
 }
 
+/// Rows with a picture, some words, and quiet ones at the right end. A row cuts off what doesn't fit.
+pub fn noted_list(rows: impl IntoIterator<Item = (IconName, String, String)>) -> UiNode {
+    let (rows, words): (Vec<_>, Vec<_>) =
+        rows.into_iter().map(|(icon, item, note)| ((icon, item), note)).unzip();
+    let mut list = icon_list("", rows, None);
+    if let UiNode::List { notes, .. } = &mut list {
+        *notes = words;
+    }
+    list
+}
+
 /// Keeps the selected rows as long as they are there. When all of them are gone, the next one is selected, so
 /// that the keyboard can go on from there.
 /// `old` are the rows as they were, and `is_there` says whether a row is there now.

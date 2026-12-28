@@ -7,6 +7,7 @@
 //! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
 //! - `updates`: new versions of the apps.
 //! - `checked` and `reviewed`: the mark of SalmOS on a version, and what the person's agent found in its code.
+//! - `looked`: two short lists with both of them, and with what an app may do.
 //! - `sharing`: the ways in which an app leaves this computer.
 //! - `market`, `agora` and `publish`: Agora, the marketplace.
 //!
@@ -16,6 +17,7 @@ mod agora;
 mod checked;
 mod choosing;
 mod importing;
+mod looked;
 mod market;
 mod mine;
 mod page;
@@ -267,8 +269,11 @@ impl Drawer {
         Vec::new()
     }
 
-    /// Opens the selected app, or shows its window.
+    /// Opens the selected app, or shows its window. On the page of an app that the person has, it is that one.
     fn open(&self) -> Vec<Command> {
+        if let Some(app) = self.replaced() {
+            return vec![send("os.open", json!({ "app": app.info.id, "reuse": true }))];
+        }
         match self.selected() {
             Some(Item::Window(window)) => vec![send_to(&window.id, "os.focus", json!({}))],
             _ => self.about_app("os.open", json!({ "reuse": true })),

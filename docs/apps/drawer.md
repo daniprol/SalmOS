@@ -43,8 +43,8 @@ SalmOS looks once a day if the apps that you got from a repository or a link hav
 open **Updates** at the left. Nothing updates itself. For each app you see:
 
 - **It wants more than before**, when it does: each new thing, where, and how it was until now.
-- If this version is [checked by SalmOS](#checked-by-salmos).
 - What the author says about the new version.
+- [Who looked at this version](#checked-by-salmos).
 - What changed in the code, line by line. [Your agent](#a-review-by-your-agent) can read that for you.
 
 **Update** puts the new version in the place of the old one. Its data and your tags stay, windows that are
@@ -85,12 +85,13 @@ the code says, the app gets nothing that is not in it.
 
 ![An app from somebody else: what it may do and where, before you get it](../images/import.png)
 
-You see where the app is from, each thing that it may do and where, and its code. **Try it first** opens it in a window
+You see where the app is from, and two short lists: **What it may do** and where, and
+[who looked at this version](#checked-by-salmos). Below them is its code. **Try it first** opens the app in a window
 with practice files, where it can't reach anything of yours. Nothing is kept until you press **Get it**. After that,
 the app never gets more than you saw.
 
 If you have this app already, the version that you get takes its place, and your data and tags stay. When you or the agent changed
-the code, the new one goes beside it instead.
+the code, the new one goes beside it instead. When you have exactly this version, its page offers **Open**.
 
 The app stays somebody else's work:
 
@@ -108,8 +109,8 @@ A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes i
 
 ### Checked by SalmOS
 
-The maker of SalmOS looks at some apps, and marks them as **Checked by SalmOS**. You see the mark on the page of an app, also when
-you paste a link, in Agora, on the website, and in the list of your apps.
+The maker of SalmOS looks at some apps, and marks them as **Checked by SalmOS**. You see it on the page of an app under
+**Who looked at version …**, also when you paste a link, and in Agora, on the website, and in the list of your apps.
 
 - **It is for exactly this code.** SalmOS compares the files that it got with those that were checked. When one letter is
   different, there is no mark. The next version has none either until somebody looks at it, and its page says which version was checked.
@@ -124,9 +125,10 @@ from a link outside of GitHub can't have a mark.
 **Review with my agent** lets your own agent read the code before or after you get an app. It starts only when you press it, and
 uses the model that you chose in Settings. You see:
 
+- each odd place, with the lines of the code. This comes first, right below the name of the app, and **Get it** or **Update** is
+  then no longer the highlighted button,
 - what the app does,
-- whether it needs what it wants to do,
-- each odd place, with the lines of the code.
+- whether it needs what it wants to do.
 
 ![What the agent found in the code of an app: it sends a diary to a website](../images/app-review.png)
 

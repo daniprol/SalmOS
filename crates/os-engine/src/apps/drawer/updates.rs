@@ -123,7 +123,7 @@ impl Drawer {
 }
 
 impl Candidate {
-    /// Everything about it but the code. What it wants comes first, so that nobody misses it.
+    /// Everything about it but the code. What the agent found and what it wants come first, so that nobody misses them.
     fn as_update(&self, app: &SavedApp, drawer: &Drawer) -> Vec<UiNode> {
         let may = match &self.about {
             Ok(About::App(_, may)) => may,
@@ -134,11 +134,14 @@ impl Candidate {
         };
         let more = more_than_before(may, &app.asks, &drawer.system.services);
         let take = if more.is_empty() { tr("Update") } else { tr("Update and allow this") };
-        let mut parts: Vec<UiNode> = drawer.about_mark(&self.source).into_iter().collect();
-        parts.push(row(vec![
-            UiNode::button("update", take, ButtonKind::Primary),
+        let subject = self.into();
+        let findings = drawer.findings(&subject);
+        let kind = if findings.is_some() { ButtonKind::Normal } else { ButtonKind::Primary };
+        let mut parts = vec![row(vec![
+            UiNode::button("update", take, kind),
             button("skip", tr("Skip this version"), true),
-        ]));
+        ])];
+        parts.extend(findings);
         if !more.is_empty() {
             // Not a table: it would cut off the end of a long name of a website.
             let things = more.into_iter().map(|(line, until_now)| {
@@ -164,7 +167,8 @@ impl Candidate {
             parts.push(titled(tr("What the author says"), vec![news]));
         }
         parts.push(dim(tr("Its data stay. Undo brings the old version back.")));
-        parts.extend(drawer.about_review(&self.into()));
+        parts.push(drawer.who_looked(&self.package.version, Some(&self.source), &subject, None));
+        parts.extend(drawer.agent_says(&subject));
         parts
     }
 }

@@ -101,7 +101,7 @@ impl Drawer {
             return self.model.news.clone();
         }
         if let Some(importing) = &self.model.importing {
-            return importing.status().into();
+            return importing.status(self).into();
         }
         if let Some(publishing) = &self.model.publishing {
             return publishing.status();

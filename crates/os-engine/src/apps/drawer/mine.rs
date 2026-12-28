@@ -9,8 +9,13 @@ use serde_json::json;
 use super::Drawer;
 use super::choosing::Item;
 use crate::apps::app_words::{permissions, version_in};
-use crate::apps::widgets::{button, checkbox, dim, input, row, scroll, spaced, table, text};
+use crate::apps::widgets::{
+    button, checkbox, dim, input, row, scroll, shorten, spaced, table, text,
+};
 use crate::question::visible;
+
+/// How long an address can be here.
+const MAX_ADDRESS: usize = 100;
 
 impl Drawer {
     pub fn table(&self, selected: &Item) -> UiNode {
@@ -61,13 +66,15 @@ impl Drawer {
         {
             nodes.push(text(visible(about), TextStyle::Normal));
         }
-        // The mark is not for what somebody changed in it later.
-        let source = app.installed.as_ref().filter(|it| !it.is_changed).map(|it| &it.source);
-        nodes.extend(source.and_then(|source| self.about_mark(source)));
+        let subject = app.into();
+        nodes.extend(self.findings(&subject));
         nodes.push(titled(tr("What it may do"), self.allowed(app)));
         // Whatever the person's own agent made needs no review of the same agent.
-        if app.installed.is_some() {
-            nodes.extend(self.about_review(&app.into()));
+        if let Some(installed) = &app.installed {
+            // The mark is not for what somebody changed in it later.
+            let source = (!installed.is_changed).then_some(&installed.source);
+            nodes.push(self.who_looked(&installed.version, source, &subject, None));
+            nodes.extend(self.agent_says(&subject));
         }
         if !app.holds.is_empty() {
             nodes.push(titled(tr("What is in it"), vec![dim(app.holds.clone())]));
@@ -182,6 +189,8 @@ fn origin(app: &SavedApp) -> String {
 pub fn names_of(sources: &[Source]) -> String {
     let name = |source: &Source| match source {
         Source::Guest { name } => name.clone(),
+        // All of the address, because the end of it is what tells two apps apart.
+        Source::Page { site } => shorten(&visible(site), MAX_ADDRESS),
         other => other.to_string(),
     };
     let names: Vec<String> = sources.iter().map(name).collect();

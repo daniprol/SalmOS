@@ -2,8 +2,7 @@
 //! [`crate::reviews`].
 
 use os_core::{
-    Command, Message, Odd, PackageSource, Review, ReviewState, SavedApp, TextStyle, UiNode, tr,
-    tr_with,
+    Command, Message, PackageSource, Review, ReviewState, SavedApp, TextStyle, UiNode, tr, tr_with,
 };
 use serde_json::json;
 
@@ -11,7 +10,7 @@ use super::Drawer;
 use super::choosing::{Item, Shelf};
 use super::importing::Candidate;
 use super::mine::titled;
-use crate::apps::widgets::{button, dim, row, send, spaced, text};
+use crate::apps::widgets::{button, count, dim, row, send, text};
 use crate::question::visible;
 
 /// The app that the review is or would be about.
@@ -51,75 +50,93 @@ impl Drawer {
         self.system.reviews.iter().any(is_other)
     }
 
-    /// The button that lets the agent look at the code, how far it is, or what it found.
-    pub fn about_review(&self, app: &Subject) -> Vec<UiNode> {
+    /// What came out of the review, in a few words.
+    pub fn about_review(&self, app: &Subject) -> String {
+        if app.code.is_empty() {
+            return tr("can't read it").into();
+        }
+        match self.review_of(app).map(|review| &review.state) {
+            None => tr("not yet").into(),
+            Some(ReviewState::Working { .. }) => tr("reads the code…").into(),
+            Some(ReviewState::Failed { .. }) => tr("it didn't work").into(),
+            Some(ReviewState::Done { odd, .. }) if odd.is_empty() => tr("found nothing odd").into(),
+            Some(ReviewState::Done { odd, .. }) => {
+                count(odd.len(), tr("found 1 thing"), tr("found {count} things"))
+            }
+        }
+    }
+
+    /// The button that lets the agent look at the code, or stops it. Nothing once it is done.
+    pub fn review_buttons(&self, app: &Subject) -> Vec<UiNode> {
         if app.code.is_empty() {
             return vec![dim(tr(
                 "Your agent can't review this app: it is a compiled program, and nothing proves that it was made from the code beside it.",
             ))];
         }
-        let start = |label: &str| button("review", label, self.system.agent.is_some());
-        let Some(review) = self.review_of(app) else {
-            let label = if self.reviewed_before(app) {
-                tr("Review the changes with my agent")
-            } else {
-                tr("Review with my agent")
-            };
-            let hint = if self.system.agent.is_some() {
-                tr("Your agent can read the code and tell you what it does. It uses your model.")
-            } else {
-                tr(
+        let has_agent = self.system.agent.is_some();
+        let start = |label: &str| button("review", label, has_agent);
+        match self.review_of(app).map(|review| &review.state) {
+            None => {
+                let label = if self.reviewed_before(app) {
+                    tr("Review the changes with my agent")
+                } else {
+                    tr("Review with my agent")
+                };
+                if has_agent {
+                    return vec![row(vec![start(label)]), dim(tr("It uses your model."))];
+                }
+                let hint = tr(
                     "With an agent, you can let it read the code. Choose one in Settings, on the page Agent.",
-                )
-            };
-            return vec![start(label), dim(hint)];
-        };
-        match &review.state {
-            ReviewState::Working { run } => vec![row(vec![
-                dim(tr("Your agent reads the code…")),
-                button(&format!("stop_review:{run}"), tr("Stop"), true),
-            ])],
-            ReviewState::Failed { problem } => {
+                );
+                vec![row(vec![start(label)]), dim(hint)]
+            }
+            Some(ReviewState::Working { run }) => {
+                vec![row(vec![button(&format!("stop_review:{run}"), tr("Stop"), true)])]
+            }
+            Some(ReviewState::Failed { problem }) => {
                 let words =
                     tr_with("The review didn't work: {problem}", &[("problem", &visible(problem))]);
-                vec![start(tr("Try the review again")), dim(words)]
+                vec![row(vec![start(tr("Try the review again"))]), dim(words)]
             }
-            ReviewState::Done { does, fits, odd } => {
-                let found = self.findings(review, [does, fits], odd);
-                vec![titled(tr("What your agent found"), found), start(tr("Review it again"))]
-            }
+            Some(ReviewState::Done { .. }) => Vec::new(),
         }
     }
 
-    fn findings(&self, review: &Review, [does, fits]: [&String; 2], odd: &[Odd]) -> Vec<UiNode> {
-        let normal = |words: &str| text(words, TextStyle::Normal);
-        let mut found = vec![
-            spaced(2, vec![dim(tr("What it does")), normal(does)]),
-            spaced(2, vec![dim(tr("Does it need what it wants to do?")), normal(fits)]),
-        ];
-        if odd.is_empty() {
-            found.push(normal(tr("It found nothing odd.")));
-        }
-        found.extend(odd.iter().map(|odd| {
+    /// The odd places in the code. They stand above everything else, so that nobody misses them.
+    pub fn findings(&self, app: &Subject) -> Option<UiNode> {
+        let ReviewState::Done { odd, .. } = &self.review_of(app)?.state else { return None };
+        let children = odd.iter().flat_map(|odd| {
             let numbered = (odd.line..).zip(&odd.code);
             let lines: Vec<String> =
                 numbered.map(|(number, line)| format!("{number:>4}  {line}")).collect();
-            UiNode::Group {
-                label: tr("Look at this").into(),
-                children: vec![normal(&odd.what), text(lines.join("\n"), TextStyle::Mono)],
-            }
-        }));
+            [text(&odd.what, TextStyle::Normal), text(lines.join("\n"), TextStyle::Mono)]
+        });
+        let label = tr("Your agent found something to look at").into();
+        (!odd.is_empty()).then(|| UiNode::Group { label, children: children.collect() })
+    }
+
+    /// What the app does and whether it needs what it wants, in the words of the agent.
+    pub fn agent_says(&self, app: &Subject) -> Option<UiNode> {
+        let review = self.review_of(app)?;
+        let ReviewState::Done { does, fits, .. } = &review.state else { return None };
+        let mut parts = vec![text(does, TextStyle::Normal), text(fits, TextStyle::Normal)];
         if !review.since.is_empty() {
-            found.push(dim(tr_with(
+            parts.push(dim(tr_with(
                 "It went on from its review of version {number}.",
                 &[("number", &visible(&review.since))],
             )));
         }
-        found.push(dim(tr_with(
+        let advice = tr_with(
             "{model} read it on {date}. It can miss something, and code can try to fool it. So this is advice and no proof.",
             &[("model", &visible(&review.by)), ("date", &self.date(review.at_ms))],
-        )));
-        found
+        );
+        let mut words = vec![dim(advice + " ")];
+        if self.system.agent.is_some() {
+            let (id, label) = ("review".into(), tr("Review it again").into());
+            words.push(UiNode::Link { id, label, style: TextStyle::Normal });
+        }
+        parts.push(UiNode::Flow { children: words });
+        Some(titled(tr("What your agent says"), parts))
     }
 
     /// The person starts it for the app on the screen.
