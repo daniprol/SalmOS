@@ -108,7 +108,7 @@ An app says only `spelling = "es"` in its widget. The rest is in one place for a
 | File | What it does |
 | :-- | :-- |
 | `os-core/src/document/` | `Line`, `Step`, what a key does to lines, and `Seen`: the part that a widget has |
-| `os-core/src/document/cells.rs`, `block.rs` | A line as cells, and a block of cells that is copied or replaced |
+| `os-core/src/document/cells.rs`, `block.rs`, `put_cells.rs` | A line as cells, and a block of cells that is copied or replaced |
 | `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
