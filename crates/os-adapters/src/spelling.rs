@@ -174,7 +174,7 @@ fn load(
     language: Language,
     folder: &Path,
 ) -> Result<Arc<Vec<spellbook::Dictionary>>, OsError> {
-    let mut loaded = lock(&loaded);
+    let mut loaded = lock(loaded);
     if let Some(dictionaries) = loaded.get(language.code()) {
         return Ok(dictionaries.clone());
     }
