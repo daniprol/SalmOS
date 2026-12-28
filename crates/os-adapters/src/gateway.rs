@@ -1,5 +1,5 @@
 //! The gateway: every question to a language model goes through here. It speaks to Anthropic, OpenAI,
-//! Gemini, or any server with the OpenAI chat format, such as Ollama on your own computer. It counts
+//! Azure, Gemini, or any server with the OpenAI chat format, such as Ollama on your own computer. It counts
 //! what each call costs, and it is the only part of the OS that reads a key.
 //!
 //! - `provider`: the providers, their models, and what they have in common.
@@ -122,17 +122,6 @@ impl Gateway {
         }
         prices::estimate(self.config.provider, tokens)
     }
-
-    fn ask_bouncer(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
-        let question = bouncer::question(event, state);
-        let body = self.config.provider.bouncer_body(&self.config, &question);
-        let model = self.config.bouncer_model.clone();
-        bouncer::read_decision(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
-    }
 }
 
 impl Brain for Gateway {
@@ -152,15 +141,22 @@ impl Brain for Gateway {
         let key = (self.config.key)()?;
         let key = key.as_deref().filter(|key| !key.is_empty());
         self.transport.check(key, &self.config.architect_model)?;
-        // An own server is only asked whether it is there.
-        if self.config.provider != Provider::OwnServer {
+        // Without a list of its models, a server is only asked whether it is there and takes the key.
+        if self.config.provider.knows_models(&self.config.base_url) {
             self.transport.check(key, &self.config.bouncer_model)?;
         }
         Ok(())
     }
 
-    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
-        self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
+    fn classify_event(
+        &mut self,
+        event: &EventRecord,
+        state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
+        let question = bouncer::question(event, state);
+        let body = self.config.provider.bouncer_body(&self.config, &question);
+        let model = self.config.bouncer_model.clone();
+        bouncer::read_decision(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
     }
 
     /// A tool call that can't be read goes straight back to the model with an explanation, so
@@ -171,11 +167,8 @@ impl Brain for Gateway {
         tell: &mut dyn FnMut(Progress),
     ) -> Result<Vec<ToolCall>, OsError> {
         let provider = self.config.provider;
-        let model = if request.small_model {
-            self.config.bouncer_model.clone()
-        } else {
-            self.config.architect_model.clone()
-        };
+        let (model, effort) = self.config.worker(request.small_model);
+        let (model, effort) = (model.to_string(), effort.map(String::from));
         let resumed = self.conversation.take().and_then(|it| it.resume(provider, &model, request));
         let mut messages = match resumed {
             Some(messages) => messages,
@@ -184,7 +177,7 @@ impl Brain for Gateway {
 
         let mut problem = String::new();
         for _ in 0..=MAX_CORRECTIONS {
-            let body = provider.architect_body(&self.config, &model, &messages);
+            let body = provider.architect_body(&self.config, &model, effort.as_deref(), &messages);
             let answer = self.ask(Tier::Architect, &model, &body, tell)?;
             messages.extend(answer.messages);
 

@@ -32,6 +32,18 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
                 json!(AgentSettings { provider, ..Default::default() }),
             )];
         }
+        "effort" => {
+            let efforts = provider_of(system).map_or(&[][..], |provider| &provider.efforts);
+            let place = msg.index("index").unwrap_or_default().checked_sub(1);
+            let effort = place.and_then(|place| efforts.get(place)).cloned().unwrap_or_default();
+            let mut agent = now.clone();
+            match msg.text("arg") {
+                Some("large") => agent.large_effort = effort,
+                Some("small") => agent.small_effort = effort,
+                _ => return Vec::new(),
+            }
+            return vec![change_setting("agent", json!(agent))];
+        }
         "try_again" => return vec![change_setting("agent", json!(now))],
         "forget_key" => return vec![forget_secret(&now.provider)],
         "field" => {
@@ -59,12 +71,13 @@ fn save(drafts: &mut Drafts, system: &SystemInfo) -> Vec<Command> {
     };
     let new_agent = AgentSettings {
         provider: agent.provider.clone(),
-        address: match written("address", &agent.address, "") {
-            address if address.is_empty() => usual.address.clone(),
+        address: match written("address", &agent.address, &usual.address) {
+            address if address.is_empty() && is_own(&usual) => usual.address.clone(),
             address => address,
         },
         large_model: written("large_model", &agent.large_model, &usual.large_model),
         small_model: written("small_model", &agent.small_model, &usual.small_model),
+        ..agent.clone()
     };
     drafts.clear();
     let mut commands = Vec::new();
@@ -100,15 +113,26 @@ fn provider_of(system: &SystemInfo) -> Option<&Provider> {
     providers.iter().find(|provider| provider.id == system.settings.agent.provider)
 }
 
+/// A server of the person's own has no page where one gets a key.
+fn is_own(provider: &Provider) -> bool {
+    provider.key_page.is_empty()
+}
+
 pub fn view(drafts: &Drafts, system: &SystemInfo) -> Vec<UiNode> {
     let mut parts = Vec::new();
+    if let Some(why) = &system.suggestion_problem {
+        let words = tr_with("The last suggestion failed: {why}", &[("why", why)]);
+        parts.push(text(words, TextStyle::Error));
+    }
     match &system.agent_setup {
         Some(setup) => parts.extend(choice(drafts, system, setup)),
         None => parts.push(section(
             tr("Who answers"),
             vec![
                 text(system.agent.as_deref().unwrap_or(tr("Nobody")), TextStyle::Normal),
-                dim(tr("This was chosen with --brain. Start SalmOS without it to choose here.")),
+                dim(tr(
+                    "This was chosen with --brain or --env-file. Start SalmOS without them to choose here.",
+                )),
             ],
         )),
     }
@@ -160,11 +184,19 @@ fn choice(drafts: &Drafts, system: &SystemInfo, setup: &AgentSetup) -> Vec<UiNod
         return parts;
     };
     let now = &system.settings.agent;
-    let is_own = !provider.address.is_empty();
-    if is_own {
+    let is_own = is_own(provider);
+    if !provider.address.is_empty() {
         let address = if now.address.is_empty() { &provider.address } else { &now.address };
         first.push(field(tr("Address"), "address", drafts, address, "http://…/v1"));
-        first.push(dim(tr("Ollama, LM Studio, or any server with the chat format of OpenAI.")));
+        first.push(dim(if is_own {
+            tr("Ollama, LM Studio, or any server with the chat format of OpenAI.").to_string()
+        } else {
+            let address = "https://<resource>.openai.azure.com/openai/v1";
+            tr_with(
+                "For Azure, write {address} and the names of your deployments as the models.",
+                &[("address", &address)],
+            )
+        }));
     }
     parts.push(section(tr("Who answers"), first));
 
@@ -180,7 +212,9 @@ fn models(drafts: &Drafts, now: &AgentSettings, provider: &Provider) -> Vec<UiNo
     let small = name(&now.small_model, &provider.small_model);
     let children = vec![
         field(tr("For your requests"), "large_model", drafts, &large, tr("Such as qwen3")),
+        effort("effort:large", &now.large_effort, provider),
         field(tr("For suggestions"), "small_model", drafts, &small, tr("The same one")),
+        effort("effort:small", &now.small_effort, provider),
     ];
     let mut parts = vec![UiNode::Grid { cols: 2, gap: Some(16), children, least: None }];
     if !provider.models.is_empty() {
@@ -192,10 +226,22 @@ fn models(drafts: &Drafts, now: &AgentSettings, provider: &Provider) -> Vec<UiNo
     parts
 }
 
+/// How much a model thinks. The names are those of the providers, like the names of the models.
+fn effort(id: &str, now: &str, provider: &Provider) -> UiNode {
+    let place = provider.efforts.iter().position(|effort| effort == now);
+    let select = UiNode::Select {
+        id: id.into(),
+        options: [tr("Usual").to_string()].into_iter().chain(provider.efforts.clone()).collect(),
+        selected_index: place.map_or(0, |place| place + 1),
+    };
+    spaced(6, vec![dim(tr("How much it thinks")), select])
+}
+
 /// The key is only ever in an input that shows stars and belongs to the OS.
 fn key(system: &SystemInfo, setup: &AgentSetup, provider: &Provider) -> Vec<UiNode> {
     let is_saved = system.secrets.contains(&provider.id);
-    let is_needed = !provider.key_page.is_empty();
+    let is_needed = !is_own(provider);
+    let is_elsewhere = is_needed && !system.settings.agent.address.is_empty();
     let example = match (is_saved, is_needed) {
         (true, _) => tr("Paste another key to replace it"),
         (_, true) => tr("Paste the key here and press Enter"),
@@ -211,7 +257,9 @@ fn key(system: &SystemInfo, setup: &AgentSetup, provider: &Provider) -> Vec<UiNo
         return vec![row(vec![words, button("forget_key", tr("Remove"), true)]), field];
     }
     let mut words = Vec::new();
-    if !provider.key_variable.is_empty() {
+    if is_elsewhere {
+        // Neither the variable nor the page of the provider is for that server.
+    } else if !provider.key_variable.is_empty() {
         words
             .push(tr_with("The key in {place} is used now.", &[("place", &provider.key_variable)]));
     } else if is_needed {

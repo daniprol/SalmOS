@@ -1,4 +1,4 @@
-//! The JSON of the OpenAI Responses API.
+//! The JSON of the OpenAI Responses API, at OpenAI itself and at Azure.
 //! See <https://developers.openai.com/api/docs/guides/migrate-to-responses>.
 
 use os_core::{OsError, ToolResult, tr, tr_with};
@@ -10,7 +10,12 @@ use super::{GatewayConfig, bouncer};
 
 /// OpenAI must not keep the conversation (`store`). The thinking comes back encrypted, and goes
 /// with the next request.
-pub(super) fn architect_body(config: &GatewayConfig, model: &str, input: &[Value]) -> Value {
+pub(super) fn architect_body(
+    config: &GatewayConfig,
+    model: &str,
+    effort: Option<&str>,
+    input: &[Value],
+) -> Value {
     let tools = config.tools.as_array().into_iter().flatten().map(|tool| {
         json!({
             "type": "function",
@@ -23,8 +28,8 @@ pub(super) fn architect_body(config: &GatewayConfig, model: &str, input: &[Value
     json!({
         "model": model,
         "store": false,
-        "max_output_tokens": config.max_tokens,
-        "reasoning": { "effort": "medium" },
+        "max_output_tokens": config.room(effort),
+        "reasoning": { "effort": effort },
         "instructions": config.system_prompt,
         "tools": tools.collect::<Vec<_>>(),
         "input": input
@@ -32,11 +37,12 @@ pub(super) fn architect_body(config: &GatewayConfig, model: &str, input: &[Value
 }
 
 pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
+    let (effort, room) = config.bouncer_effort();
     json!({
         "model": config.bouncer_model,
         "store": false,
-        "max_output_tokens": bouncer::MAX_TOKENS,
-        "reasoning": { "effort": "low" },
+        "max_output_tokens": room,
+        "reasoning": { "effort": effort },
         "text": { "format": {
             "type": "json_schema", "name": "decision", "strict": true, "schema": bouncer::schema()
         } },

@@ -7,7 +7,7 @@
 //! unasked would take the control away from the person, and spend their money.
 
 use os_core::language::spoken;
-use os_core::{Actor, BouncerDecision, Capability, EventRecord};
+use os_core::{Actor, BouncerDecision, Capability, EventRecord, OsError, tr};
 use serde_json::{Value, json};
 
 use super::connection::SharedBrain;
@@ -62,6 +62,9 @@ impl Runtime {
             return;
         };
         let mut state = json!({ "model": look.state, "messages": look.messages });
+        if !look.fields.is_empty() {
+            state["fields"] = json!(look.fields);
+        }
         if !spoken().is_default() {
             state["language"] = json!(format!("{:?}", spoken()));
         }
@@ -69,20 +72,50 @@ impl Runtime {
             let Some(copied) = self.copied_text() else { return };
             state["copied"] = json!(copied);
         }
-        let window_id = event.message.window_id.clone();
+        let (agent, window_id) = (self.harness.brain_number, event.message.window_id.clone());
         self.jobs.spawn(
             move || brain.call(|brain| (brain.classify_event(&event, &state), brain.take_usage())),
             move |answer| {
-                let (decision, usage) = answer.unwrap_or((BouncerDecision::Ignore, Vec::new()));
-                JobResult::Decision { window_id, decision, usage }
+                let (decision, usage) =
+                    answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
+                JobResult::Decision { agent, window_id, decision, usage }
             },
         );
     }
 
-    /// The brain for a suggestion about a new letter, when the person wants these and can pay for them.
-    pub(crate) fn brain_for_mail(&mut self) -> Option<SharedBrain> {
+    /// The brain for a suggestion about a new letter and its number, when the person wants these and can
+    /// pay for them.
+    pub(crate) fn brain_for_mail(&mut self) -> Option<(u64, SharedBrain)> {
         let is_wanted = self.settings.mail_hints && self.check_budget().is_ok();
-        self.harness.brain.clone().filter(|_| is_wanted)
+        let brain = self.harness.brain.clone().filter(|_| is_wanted)?;
+        Some((self.harness.brain_number, brain))
+    }
+
+    /// Remembers whether the small model of this brain could answer, for the settings. A note says it only
+    /// once, because the next click would fail in the same way.
+    pub(crate) fn note_suggestion(
+        &mut self,
+        agent: u64,
+        window_id: &str,
+        problem: Option<&OsError>,
+    ) {
+        let harness = &mut self.harness;
+        if agent != harness.brain_number {
+            return;
+        }
+        let problem = problem.map(|problem| match problem {
+            OsError::Brain(why) => why.clone(),
+            other => other.to_string(),
+        });
+        if problem != harness.suggestion_problem {
+            harness.suggestion_problem = problem.clone();
+            self.version += 1;
+        }
+        if problem.is_some() && !std::mem::replace(&mut self.harness.told_problem, true) {
+            let text = tr("The small model gave no answer. The page Agent in Settings says why.");
+            // The window can be gone by now, and then the settings are enough.
+            let _ = self.notify(window_id, tr("No suggestions at the moment"), text);
+        }
     }
 
     /// Shows what the small model suggests, unless the person already went on.

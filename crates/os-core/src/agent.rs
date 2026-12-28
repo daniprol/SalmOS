@@ -8,24 +8,6 @@ use crate::language::Language;
 use crate::mode::Mode;
 use crate::run::{Outcome, PlanItem};
 
-/// Tier 2, intuition: what a small, fast model says about an event.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "decision", rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum BouncerDecision {
-    Ignore,
-    /// Offers the person a dotted button. Pressing it sends `msg_type` to the window.
-    ShowGhostHint {
-        label: String,
-        msg_type: String,
-        #[serde(default)]
-        payload: Value,
-    },
-    /// Hands the event to the large model with this prompt.
-    WakeLlm {
-        prompt: String,
-    },
-}
-
 /// Tier 3, architect: one question to a large model.
 ///
 /// The model answers with tool calls. Their results come back in `history` of the next
@@ -261,12 +243,6 @@ mod tests {
 
     #[test]
     fn answers_use_the_documented_json() {
-        let hint: BouncerDecision = serde_json::from_value(json!({
-            "decision": "SHOW_GHOST_HINT", "label": "Summarize", "msg_type": "summarize"
-        }))
-        .unwrap();
-        assert!(matches!(hint, BouncerDecision::ShowGhostHint { .. }));
-
         let call: ToolCall = serde_json::from_value(json!({
             "tool": "patch_window", "window_id": "notes", "lua": "function view(m) end"
         }))

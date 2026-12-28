@@ -16,8 +16,8 @@ const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 struct Named(String);
 
 impl Brain for Named {
-    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
-        BouncerDecision::Ignore
+    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> Result<BouncerDecision, OsError> {
+        Ok(BouncerDecision::Ignore)
     }
     fn reason(
         &mut self,
@@ -44,6 +44,8 @@ fn desk_with_choice() -> Desk {
         large_model: "big".into(),
         small_model: "tiny".into(),
         key_page: "cloud.example/keys".into(),
+        address: "https://cloud.example/v1".into(),
+        efforts: vec!["low".into(), "high".into()],
         ..Provider::default()
     };
     let own = Provider {
@@ -147,6 +149,32 @@ fn a_server_of_ones_own_needs_an_address_and_a_model() {
 }
 
 #[test]
+fn each_model_has_an_effort_and_another_address_can_have_the_same_models() {
+    let mut desk = desk_with_choice();
+    desk.act("settings", "provider", Interaction::Pick(1));
+    desk.act("settings", "os.secret:cloud", Interaction::Submit("sk-123".into()));
+    desk.write("settings", "field:small_model", "mini");
+    desk.act("settings", "effort:large", Interaction::Pick(2));
+    desk.act("settings", "effort:small", Interaction::Pick(1));
+    shows(&mut desk, "Not saved yet");
+    let agent = |desk: &Desk| desk.os.system_info().settings.agent;
+    let now = agent(&desk);
+    assert_eq!((now.large_effort.as_str(), now.small_effort.as_str()), ("high", "low"));
+    assert_eq!(now.small_model, "", "it is not saved yet");
+
+    desk.click("settings", "save");
+    let now = agent(&desk);
+    assert_eq!((now.small_model.as_str(), now.large_effort.as_str()), ("mini", "high"));
+    assert_eq!(now.address, "", "a new version of SalmOS can know a better one");
+    desk.act("settings", "field:address", Interaction::Submit("https://other.example/v1".into()));
+    assert_eq!(agent(&desk).address, "https://other.example/v1");
+    desk.act("settings", "effort:large", Interaction::Pick(0));
+    assert_eq!(agent(&desk).large_effort, "");
+    desk.act("settings", "field:address", Interaction::Submit(String::new()));
+    assert_eq!(agent(&desk).address, "");
+}
+
+#[test]
 fn news_about_an_old_agent_do_not_count() {
     let mut desk = desk_with_choice();
     desk.act("settings", "provider", Interaction::Pick(2));
@@ -176,7 +204,7 @@ fn an_agent_from_the_command_line_can_only_be_looked_at() {
     let mut desk = desk_with(&[], Some(Box::new(Named("claude-opus-5-6".into()))));
     open_agent_page(&mut desk);
     shows(&mut desk, "claude-opus-5-6");
-    shows(&mut desk, "chosen with --brain");
+    shows(&mut desk, "chosen with --brain or --env-file");
     assert!(desk.window("settings").find("provider").is_none());
 }
 

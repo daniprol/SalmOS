@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::*;
 
+mod effort;
 mod provider_json;
 mod round_trip;
 pub(crate) mod server;

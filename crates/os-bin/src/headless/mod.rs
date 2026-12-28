@@ -52,7 +52,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const SHARP: f32 = 2.0;
 
 pub fn run(options: &Options) -> Result<ExitCode, OsError> {
-    let has_stdio_brain = options.brain == BrainChoice::Stdio;
+    let has_stdio_brain = options.brain() == BrainChoice::Stdio;
     let is_script = !options.run.is_empty();
     let is_person = !is_script && !has_stdio_brain && std::io::stdin().is_terminal();
 
@@ -143,7 +143,7 @@ impl Headless {
         let size = options.size.unwrap_or(start::DESKTOP_SIZE);
         let display = display(size, &runtime);
         start::fit_to_screen(&mut runtime, &themes, display);
-        let json_lines = options.brain == BrainChoice::Stdio;
+        let json_lines = options.brain() == BrainChoice::Stdio;
         // Whoever answers as the model also types the commands, so they are not the person.
         let is_guest = json_lines && !options.allow_permit;
         let guest_files = is_guest.then(|| Workspace::open(&options.workspace)).transpose()?;

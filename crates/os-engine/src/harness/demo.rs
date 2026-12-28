@@ -74,19 +74,23 @@ impl Brain for DemoBrain {
         "the demo".into()
     }
 
-    fn classify_event(&mut self, _event: &EventRecord, state: &Value) -> BouncerDecision {
+    fn classify_event(
+        &mut self,
+        _event: &EventRecord,
+        state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
         let model = &state["model"];
         let text = model["body"].as_str().unwrap_or_default();
         let is_counted = model["counts_words"] == true;
         if self.suggested || is_counted || text.split_whitespace().count() < 5 {
-            return BouncerDecision::Ignore;
+            return Ok(BouncerDecision::Ignore);
         }
         self.suggested = true;
-        BouncerDecision::ShowGhostHint {
+        Ok(BouncerDecision::ShowGhostHint {
             label: tr("Count the words").into(),
             msg_type: "os.ask".into(),
             payload: json!({ "prompt": tr(COUNT_WORDS) }),
-        }
+        })
     }
 
     fn reason(
@@ -157,6 +161,6 @@ mod tests {
         let message = Message::new(Actor::Human, "notes", "body", json!({}));
         let event = EventRecord { seq: 1, at_ms: 1, message };
         let state = json!({ "model": app.state_json(), "messages": app.available_messages() });
-        DemoBrain::default().classify_event(&event, &state) != BouncerDecision::Ignore
+        DemoBrain::default().classify_event(&event, &state) != Ok(BouncerDecision::Ignore)
     }
 }

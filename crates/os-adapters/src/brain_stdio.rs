@@ -27,7 +27,7 @@ pub struct StdioBrain {
     questions: Box<dyn Write + Send>,
     answers: Receiver<String>,
     last_id: u64,
-    /// How long to wait for a bouncer answer. After that the event is ignored.
+    /// How long to wait for a bouncer answer. After that there is no suggestion.
     pub bouncer_timeout: Duration,
     /// How long to wait for an architect answer. After that the task fails.
     pub architect_timeout: Duration,
@@ -126,18 +126,6 @@ impl StdioBrain {
             self.write(&Correction { id, error: format!("{problem}. Send the answer again") })?;
         }
     }
-
-    fn ask_bouncer(
-        &mut self,
-        event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
-        let id = self.next_id();
-        self.write(&BouncerQuestion { id, tier: "bouncer", event, state })?;
-        self.wait_for(id, self.bouncer_timeout, |answer| {
-            serde_json::from_value(answer.clone()).map_err(|error| error.to_string())
-        })
-    }
 }
 
 impl Brain for StdioBrain {
@@ -145,8 +133,14 @@ impl Brain for StdioBrain {
         "a program on this computer".into()
     }
 
-    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
-        self.ask_bouncer(event, state).unwrap_or(BouncerDecision::Ignore)
+    fn classify_event(
+        &mut self,
+        event: &EventRecord,
+        state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
+        let id = self.next_id();
+        self.write(&BouncerQuestion { id, tier: "bouncer", event, state })?;
+        self.wait_for(id, self.bouncer_timeout, BouncerDecision::read)
     }
 
     fn reason(

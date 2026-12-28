@@ -197,7 +197,10 @@ fn check_workspace(options: &Options) -> Result<(), OsError> {
         ("--themes", &options.themes),
         ("--data", &options.data),
         ("--keys", &keys),
-    ] {
+    ]
+    .into_iter()
+    .chain(options.env_file.iter().map(|file| ("--env-file", file)))
+    {
         if real_path(path).starts_with(&workspace) {
             return Err(OsError::Invalid(format!(
                 "the workspace {} contains {}, and agents can write everywhere in the workspace. \

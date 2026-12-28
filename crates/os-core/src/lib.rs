@@ -4,7 +4,7 @@
 //! 1. [`ui`]: what a window can contain (the widget tree).
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is, and [`system`]: what system apps see of the OS.
-//! 4. [`agent`]: what an AI agent sees and the tools it has.
+//! 4. [`agent`]: what an AI agent sees and the tools it has, and [`decision`]: what a small model suggests.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
@@ -50,6 +50,7 @@ pub mod calendar;
 pub mod chat;
 pub mod checks;
 pub mod circle;
+pub mod decision;
 pub mod diff;
 pub mod display;
 pub mod document;
@@ -85,7 +86,7 @@ pub mod ui;
 pub mod usage;
 
 pub use activity::{Gauge, Own, Reading, Share, Work, WorkItem, WorkKind};
-pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
+pub use agent::{AgentRequest, Progress, ToolCall, ToolResult};
 pub use app::{App, AppState, CARD, Capability, MessageFields, message_fields};
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
@@ -96,6 +97,7 @@ pub use chat::{
 };
 pub use checks::{Check, CheckWish};
 pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
+pub use decision::BouncerDecision;
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use document::{

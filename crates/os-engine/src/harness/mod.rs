@@ -126,6 +126,10 @@ pub(crate) struct Harness {
     brain_number: u64,
     /// Whether the brain could be reached.
     pub connection: Connection,
+    /// Why the small model gave no answer the last time.
+    pub suggestion_problem: Option<String>,
+    /// Whether the person got a note about that already.
+    told_problem: bool,
     /// Whether tier 2 may look at what the person does.
     ambient: bool,
     /// Why all agents are paused.
@@ -155,6 +159,8 @@ impl Harness {
             brain_name: None,
             brain_number: 0,
             connection: Connection::Untried,
+            suggestion_problem: None,
+            told_problem: false,
             ambient,
             paused: None,
             tasks: Vec::new(),

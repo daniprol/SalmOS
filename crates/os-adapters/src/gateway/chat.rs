@@ -7,7 +7,7 @@ use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
-use super::provider::{Answer, Provider, Tokens, count, marked_text};
+use super::provider::{Answer, Tokens, count, marked_text};
 use super::{GatewayConfig, bouncer};
 
 /// Google's word for calls that Gemini did not make in this conversation.
@@ -17,7 +17,12 @@ pub(super) fn headers(api_key: Option<&str>) -> Vec<(&'static str, String)> {
     api_key.map(|key| ("authorization", format!("Bearer {key}"))).into_iter().collect()
 }
 
-pub(super) fn architect_body(config: &GatewayConfig, model: &str, messages: &[Value]) -> Value {
+pub(super) fn architect_body(
+    config: &GatewayConfig,
+    model: &str,
+    effort: Option<&str>,
+    messages: &[Value],
+) -> Value {
     let tools: Vec<Value> = config
         .tools
         .as_array()
@@ -36,18 +41,28 @@ pub(super) fn architect_body(config: &GatewayConfig, model: &str, messages: &[Va
         .collect();
     let mut all_messages = vec![json!({ "role": "system", "content": config.system_prompt })];
     all_messages.extend_from_slice(messages);
-    json!({
+    let body = json!({
         "model": model,
-        "max_tokens": config.max_tokens,
+        "max_tokens": config.room(effort),
         "tools": tools,
         "messages": all_messages
-    })
+    });
+    with_effort(body, effort)
+}
+
+/// Not every server knows the word, so it is only there when somebody wants it.
+fn with_effort(mut body: Value, effort: Option<&str>) -> Value {
+    if let Some(effort) = effort {
+        body["reasoning_effort"] = effort.into();
+    }
+    body
 }
 
 pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
-    let mut body = json!({
+    let (effort, room) = config.bouncer_effort();
+    let body = json!({
         "model": config.bouncer_model,
-        "max_tokens": bouncer::MAX_TOKENS,
+        "max_tokens": room,
         "response_format": {
             "type": "json_schema",
             "json_schema": { "name": "decision", "strict": true, "schema": bouncer::schema() }
@@ -57,11 +72,7 @@ pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
             { "role": "user", "content": question }
         ]
     });
-    // Other servers may not know the word.
-    if config.provider == Provider::Gemini {
-        body["reasoning_effort"] = json!("low");
-    }
-    body
+    with_effort(body, effort)
 }
 
 pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {

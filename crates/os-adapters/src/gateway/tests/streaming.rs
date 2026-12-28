@@ -163,7 +163,7 @@ fn before_the_first_piece_it_tries_again() {
 #[test]
 fn the_bouncer_gets_its_answer_in_one_piece() {
     let (url, server) = serve(vec![("200 OK", json!({}))]);
-    brain(Provider::OwnServer, url).classify_event(&event(), &json!({}));
+    brain(Provider::OwnServer, url).classify_event(&event(), &json!({})).unwrap_err();
     assert!(server.join().unwrap()[0].body["stream"].is_null());
 }
 

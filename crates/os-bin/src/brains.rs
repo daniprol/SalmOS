@@ -13,6 +13,7 @@ use os_core::{AgentRequest, AgentSettings, Brain, ChatConnect, OsError, Secrets,
 use os_engine::harness::{DemoBrain, RecordingBrain, ReplayBrain, prompt};
 use os_engine::runtime::Agents;
 
+use crate::env_file::EnvFile;
 use crate::options::{BrainChoice, Options};
 
 /// What the runtime needs to know about agents and services. Either `brain` or `agents` and `services` are
@@ -37,13 +38,15 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
         keys: Some(keys.clone()),
         ..AgentParts::default()
     };
-    let brain: Box<dyn Brain> = match &options.brain {
-        BrainChoice::Settings => return Ok(from_settings(keys, safe)),
+    let file = options.env_file.as_deref().map(EnvFile::read).transpose()?.unwrap_or_default();
+    let variable = move |name: &str| variable(name).or_else(|| file.get(name));
+    let brain: Box<dyn Brain> = match options.brain() {
+        BrainChoice::Settings => return Ok(from_settings(keys, safe, variable)),
         BrainChoice::None => return Ok(safe),
         BrainChoice::Demo => Box::new(DemoBrain::default()),
         BrainChoice::Stdio => Box::new(StdioBrain::new(Box::new(std::io::stdout()), answers)),
         BrainChoice::Http => Box::new(Gateway::new(from_environment(variable)?)),
-        BrainChoice::Replay(path) => Box::new(ReplayBrain::from_file(path)?),
+        BrainChoice::Replay(path) => Box::new(ReplayBrain::from_file(&path)?),
     };
     let brain = match &options.record_brain {
         Some(path) => Box::new(RecordingBrain::new(brain, path)?),
@@ -90,12 +93,16 @@ fn secrets(keys: &Arc<Keys>) -> Secrets {
 }
 
 /// The person chooses the agent on the screen, and enters the key there.
-fn from_settings(keys: Arc<Keys>, safe: AgentParts) -> AgentParts {
+fn from_settings(
+    keys: Arc<Keys>,
+    safe: AgentParts,
+    variable: impl Fn(&str) -> Option<String> + Send + 'static,
+) -> AgentParts {
     let services = services::connect(keys.clone());
     let agents = Agents {
-        providers: Provider::ALL.map(describe).to_vec(),
+        providers: Provider::ALL.map(|provider| describe(provider, &variable)).to_vec(),
         connect: Box::new(move |settings| {
-            let config = chosen(settings, &keys, variable)?;
+            let config = chosen(settings, &keys, &variable)?;
             Some(Box::new(Gateway::new(config)))
         }),
     };
@@ -113,9 +120,9 @@ fn key_variable(provider: Provider) -> &'static str {
 }
 
 /// The provider as the settings show it.
-fn describe(provider: Provider) -> os_core::Provider {
+fn describe(provider: Provider, variable: impl Fn(&str) -> Option<String>) -> os_core::Provider {
     let (large_model, small_model) = provider.default_models().unwrap_or_default();
-    let is_own = provider == Provider::OwnServer;
+    let has_address = matches!(provider, Provider::OpenAi | Provider::OwnServer);
     let name = key_variable(provider);
     os_core::Provider {
         id: provider.id().into(),
@@ -125,7 +132,8 @@ fn describe(provider: Provider) -> os_core::Provider {
         small_model: small_model.into(),
         key_page: provider.key_page().into(),
         key_variable: variable(name).map(|_| name.into()).unwrap_or_default(),
-        address: if is_own { provider.base_url().into() } else { String::new() },
+        address: if has_address { provider.base_url().into() } else { String::new() },
+        efforts: provider.efforts().iter().map(|effort| effort.to_string()).collect(),
     }
 }
 
@@ -136,30 +144,38 @@ fn chosen(
     keys: &Arc<Keys>,
     variable: impl Fn(&str) -> Option<String>,
 ) -> Option<GatewayConfig> {
-    let provider = Provider::from_id(&settings.provider)?;
-    let in_environment = variable(key_variable(provider));
+    let id = Provider::from_id(&settings.provider)?;
+    let is_own = id == Provider::OwnServer;
+    // Azure is a server of one's own for some people, and it has a format of its own all the same.
+    let provider = if is_own { Provider::of_address(&settings.address) } else { id };
+    let has_address = (is_own || id == Provider::OpenAi) && !settings.address.is_empty();
+    // The key of OpenAI in the environment is not for somebody else's server.
+    let in_environment = if is_own || !has_address { variable(key_variable(id)) } else { None };
     let has_key = in_environment.is_some()
-        || keys.names().is_ok_and(|names| names.iter().any(|name| name == provider.id()));
+        || keys.names().is_ok_and(|names| names.iter().any(|name| name == id.id()));
     let keys = keys.clone();
-    let key: ReadKey =
-        Arc::new(move || Ok(keys.read(provider.id())?.or_else(|| in_environment.clone())));
+    let key: ReadKey = Arc::new(move || Ok(keys.read(id.id())?.or_else(|| in_environment.clone())));
 
-    let mut config = GatewayConfig { key, ..new_config(provider) };
-    if !settings.large_model.is_empty() {
+    let mut config = GatewayConfig {
+        key,
+        architect_effort: settings.large_effort.clone(),
+        bouncer_effort: settings.small_effort.clone(),
+        ..new_config(provider)
+    };
+    if has_address {
+        config.base_url = settings.address.clone();
+    }
+    if is_own || !settings.large_model.is_empty() {
         config.architect_model = settings.large_model.clone();
+    }
+    if is_own {
+        config.bouncer_model = settings.large_model.clone();
     }
     if !settings.small_model.is_empty() {
         config.bouncer_model = settings.small_model.clone();
     }
-    if provider == Provider::OwnServer {
-        config.base_url = settings.address.clone();
-        if config.bouncer_model.is_empty() {
-            config.bouncer_model = config.architect_model.clone();
-        }
-        return (!config.base_url.is_empty() && !config.architect_model.is_empty())
-            .then_some(config);
-    }
-    has_key.then_some(config)
+    let is_ready = if is_own { has_address && !config.architect_model.is_empty() } else { has_key };
+    is_ready.then_some(config)
 }
 
 /// Everything but the key.
@@ -173,33 +189,67 @@ fn new_config(provider: Provider) -> GatewayConfig {
     }
 }
 
-/// `--brain http`: which server to ask, from the environment variables that `--help` describes.
+/// `--brain http`: which server to ask, from the variables that `--help` describes.
 fn from_environment(variable: impl Fn(&str) -> Option<String>) -> Result<GatewayConfig, OsError> {
-    let missing = |text: &str| OsError::Brain(text.into());
-    let model = variable("SALMOS_MODEL");
-    let (mut config, key) = if let Some(url) = variable("SALMOS_BRAIN_URL") {
-        let model = model.ok_or_else(|| {
-            missing("SALMOS_BRAIN_URL also needs SALMOS_MODEL, the name of a model on that server")
-        })?;
-        let config = GatewayConfig {
-            base_url: url,
-            bouncer_model: model.clone(),
-            architect_model: model,
-            ..new_config(Provider::OwnServer)
-        };
-        (config, variable("SALMOS_BRAIN_KEY"))
-    } else if let Some(key) = variable("ANTHROPIC_API_KEY") {
-        let mut config = new_config(Provider::Anthropic);
-        config.architect_model = model.unwrap_or(config.architect_model);
-        (config, Some(key))
+    let problem = |text: String| OsError::Brain(text);
+    let url = variable("SALMOS_BRAIN_URL");
+    let provider = match (variable("SALMOS_PROVIDER"), &url) {
+        (Some(id), _) => Provider::from_id(&id).ok_or_else(|| {
+            let ids = Provider::ALL.map(Provider::id).join(", ");
+            problem(format!("SALMOS_PROVIDER is one of {ids}"))
+        })?,
+        (None, Some(url)) => Provider::of_address(url),
+        (None, None) => {
+            let mut with_page = Provider::ALL.into_iter().filter(|it| *it != Provider::OwnServer);
+            with_page.find(|it| variable(key_variable(*it)).is_some()).ok_or_else(|| {
+                problem(
+                    "--brain http needs ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY, or \
+                     SALMOS_BRAIN_URL and SALMOS_MODEL for another server. Start SalmOS without it \
+                     to choose an agent in Settings"
+                        .into(),
+                )
+            })?
+        }
+    };
+
+    let mut config = new_config(provider);
+    let key = if let Some(url) = url {
+        config.base_url = url;
+        // Nobody knows the names there, and the key of a provider must not go to another server.
+        (config.architect_model, config.bouncer_model) = Default::default();
+        variable("SALMOS_BRAIN_KEY")
     } else {
-        return Err(missing(
-            "--brain http needs ANTHROPIC_API_KEY, or SALMOS_BRAIN_URL and SALMOS_MODEL for \
-             another server. Start SalmOS without it to choose an agent in Settings",
-        ));
+        let name = key_variable(provider);
+        let key = variable(name);
+        if key.is_none() && provider != Provider::OwnServer {
+            return Err(problem(format!("SALMOS_PROVIDER={} needs {name}", provider.id())));
+        }
+        key
     };
     config.key = Arc::new(move || Ok(key.clone()));
-    config.bouncer_model = variable("SALMOS_BOUNCER_MODEL").unwrap_or(config.bouncer_model);
+
+    if let Some(model) = variable("SALMOS_MODEL") {
+        config.architect_model = model;
+    }
+    if let Some(model) = variable("SALMOS_BOUNCER_MODEL") {
+        config.bouncer_model = model;
+    }
+    if config.architect_model.is_empty() {
+        return Err(problem(
+            "another server also needs SALMOS_MODEL, the name of a model on it".into(),
+        ));
+    }
+    if config.bouncer_model.is_empty() {
+        config.bouncer_model = config.architect_model.clone();
+    }
+    let effort = |name: &str| match variable(name) {
+        Some(effort) if !provider.efforts().contains(&effort.as_str()) => {
+            Err(problem(format!("{name} is one of {}", provider.efforts().join(", "))))
+        }
+        effort => Ok(effort.unwrap_or_default()),
+    };
+    config.architect_effort = effort("SALMOS_EFFORT")?;
+    config.bouncer_effort = effort("SALMOS_BOUNCER_EFFORT")?;
     Ok(config)
 }
 

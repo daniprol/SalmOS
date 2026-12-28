@@ -93,12 +93,16 @@ pub struct Icons {
 pub struct AgentSettings {
     /// The `id` of a [`Provider`]. Without one there is no agent.
     pub provider: String,
-    /// Where the provider is, when the person has to say it.
+    /// Where the provider is, when the person has to say it or wants another place.
     pub address: String,
     /// The model that works on requests. Empty for the usual one of the provider.
     pub large_model: String,
+    /// How much that model thinks. Empty for the usual effort.
+    pub large_effort: String,
     /// The model that offers suggestions. Empty for the usual one.
     pub small_model: String,
+    /// Like `large_effort`.
+    pub small_effort: String,
 }
 
 /// How much the agent may use. A limit of zero is no limit. The money is an estimate, so a limit
@@ -160,11 +164,13 @@ pub struct Provider {
     pub models: Vec<String>,
     pub large_model: String,
     pub small_model: String,
+    /// How much its models can think, the least first.
+    pub efforts: Vec<String>,
     /// The web page where people get a key. Empty when it works without one.
     pub key_page: String,
     /// The environment variable that has a key now. Empty when there is none.
     pub key_variable: String,
-    /// What to write as the address, when the person has to say it. Empty when it is known.
+    /// The usual address, when the person can write another one. Empty when they can't.
     pub address: String,
 }
 

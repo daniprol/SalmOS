@@ -68,6 +68,32 @@ fn suggestions_that_make_no_sense_are_not_shown() {
 }
 
 #[test]
+fn a_small_model_that_fails_says_so_once_and_the_settings_say_why() {
+    let brain = MockBrain::new(vec![])
+        .with_failure("HTTP 404: no such model")
+        .with_failure("HTTP 401: wrong key")
+        .with_decisions(vec![BouncerDecision::Ignore, suggest("clear", json!({}))]);
+    let mut desk = desk_with(brain);
+    let look = |desk: &mut TestDesk| {
+        desk.person("pad", "clear", json!({}));
+        desk.wait();
+        let notes = desk.os.desktop().notices.len();
+        (desk.os.system_info().suggestion_problem, notes)
+    };
+    let (problem, notes) = look(&mut desk);
+    assert_eq!((problem.as_deref(), notes), (Some("HTTP 404: no such model"), 1));
+    assert_eq!(desk.hint("pad"), None);
+    assert!(!format!("{:?}", desk.window("pad")).contains("404"), "it is in nobody's way");
+
+    desk.person("pad", "os.dismiss_notice", json!({}));
+    let (problem, notes) = look(&mut desk);
+    assert_eq!((problem.as_deref(), notes), (Some("HTTP 401: wrong key"), 0));
+    assert_eq!(look(&mut desk), (None, 0));
+    look(&mut desk);
+    assert_eq!(desk.hint("pad").as_deref(), Some("Do it"));
+}
+
+#[test]
 fn a_guest_gets_suggestions_and_an_agent_does_not() {
     let brain = MockBrain::new(vec![]).with_decisions(vec![suggest("clear", json!({}))]);
     let seen = brain.seen();

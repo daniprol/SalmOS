@@ -16,6 +16,7 @@ Examples:
   salmos --server quic://0.0.0.0:7070       The same, encrypted
   salmos --connect 'ws://host:7070/?token=...'
                                             Use the desktop that is shared there
+  salmos --env-file azure.env               Take the model and its key from a file
   salmos --headless --run 'open notes' --run tree
   salmos app new coffee-list                Start an app that you can share
   salmos update                             Look for a new version, and install it after a yes
@@ -25,13 +26,20 @@ Without quic:// sharing is not encrypted. Then use it only in a network that you
 an SSH tunnel.
 
 Without --brain, choose the agent in Settings, on the page Agent, and enter its key there.
---brain http is for scripts. It reads its settings from the environment:
-  ANTHROPIC_API_KEY     Your key for the Anthropic API
-  SALMOS_BRAIN_URL      Another server with the OpenAI chat format, for example
-                        http://localhost:11434/v1 for Ollama. It wins over Anthropic
+--brain http takes it from environment variables, and --env-file from a file with lines such as
+SALMOS_MODEL=gpt-6-luna. A variable of the environment wins over the same one in the file.
+  ANTHROPIC_API_KEY     Your key for Claude
+  OPENAI_API_KEY        Your key for OpenAI
+  GEMINI_API_KEY        Your key for Gemini
+  SALMOS_PROVIDER       anthropic, openai, gemini, or own for any server with the OpenAI chat
+                        format. Without it, the address or the first of the keys above decides
+  SALMOS_BRAIN_URL      The address of another server, such as http://localhost:11434/v1 for
+                        Ollama, or https://<resource>.openai.azure.com/openai/v1 for Azure
   SALMOS_BRAIN_KEY      The key for SALMOS_BRAIN_URL, if it needs one
-  SALMOS_MODEL          The large model, which works on requests
+  SALMOS_MODEL          The large model, which works on requests. At Azure, the deployment
+  SALMOS_EFFORT         How much it thinks, such as low, medium or high
   SALMOS_BOUNCER_MODEL  The small model, which offers suggestions
+  SALMOS_BOUNCER_EFFORT How much that one thinks
 
 The stdio brain is for a model that plays both sides over one pipe. Every line on stdout is JSON:
   {\"id\":1,\"tier\":\"architect\",\"request\":{...}}   a question. Answer {\"id\":1,\"tools\":[...]}.
@@ -65,9 +73,13 @@ pub struct Options {
     pub film: Option<PathBuf>,
 
     /// The agent: settings (choose it on the screen), none, demo (knows a few requests), http,
-    /// stdio or replay:<PATH>
-    #[arg(long, value_name = "BRAIN", default_value = "settings", value_parser = parse_brain)]
-    pub brain: BrainChoice,
+    /// stdio or replay:<PATH>. The default is settings, and http with --env-file
+    #[arg(long, value_name = "BRAIN", value_parser = parse_brain)]
+    pub brain: Option<BrainChoice>,
+
+    /// Read the variables for --brain http, which are listed below, from this file
+    #[arg(long, value_name = "FILE")]
+    pub env_file: Option<PathBuf>,
 
     /// Keep the keys for language models in this file, and not in the keyring of the computer
     #[arg(long, value_name = "FILE")]
@@ -94,7 +106,7 @@ pub struct Options {
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
         "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
-        "data", "apps", "drawer", "builds", "browser", "keys",
+        "data", "apps", "drawer", "builds", "browser", "keys", "env_file",
     ])]
     pub connect: Option<String>,
 
@@ -215,8 +227,15 @@ impl Options {
         options
     }
 
+    /// The agent that the flags ask for.
+    pub fn brain(&self) -> BrainChoice {
+        let usual = if self.env_file.is_some() { BrainChoice::Http } else { BrainChoice::Settings };
+        self.brain.clone().unwrap_or(usual)
+    }
+
     fn check(&self) -> Result<(), &'static str> {
-        let uses_stdio = self.brain == BrainChoice::Stdio;
+        let brain = self.brain();
+        let uses_stdio = brain == BrainChoice::Stdio;
         if !self.run.is_empty() && !self.headless {
             return Err("--run needs --headless");
         }
@@ -229,10 +248,12 @@ impl Options {
         if self.allow_permit && !uses_stdio {
             return Err("--allow-permit is only for --brain stdio");
         }
-        if self.record_brain.is_some()
-            && matches!(self.brain, BrainChoice::Settings | BrainChoice::None)
+        if self.record_brain.is_some() && matches!(brain, BrainChoice::Settings | BrainChoice::None)
         {
             return Err("--record-brain needs a --brain to record");
+        }
+        if self.env_file.is_some() && !matches!(brain, BrainChoice::Settings | BrainChoice::Http) {
+            return Err("--env-file is only for --brain http or settings");
         }
         Ok(())
     }
@@ -269,12 +290,14 @@ mod tests {
         assert_eq!(problem(&[]), None);
         assert_eq!(problem(&["--headless", "--brain", "stdio", "--allow-permit"]), None);
         assert_eq!(problem(&["--brain", "replay:a.jsonl", "--record-brain", "b.jsonl"]), None);
+        assert_eq!(problem(&["--env-file", "a.env", "--record-brain", "b.jsonl"]), None);
         for (flags, reason) in [
             (vec!["--run", "tree"], "--run needs --headless"),
             (vec!["--film", "shots"], "--film needs --headless"),
             (vec!["--brain", "stdio"], "--brain stdio needs --headless"),
             (vec!["--headless", "--allow-permit"], "only for --brain stdio"),
             (vec!["--record-brain", "a.jsonl"], "needs a --brain"),
+            (vec!["--env-file", "a.env", "--brain", "demo"], "only for --brain http"),
             (vec!["--brain", "gpt"], "choose settings, none, demo"),
             (vec!["--brain", "replay:"], "choose settings, none"),
         ] {
@@ -300,6 +323,14 @@ mod tests {
         let job = Options::parse_from(["salmos", "uninstall"]).job;
         assert_eq!(job, Some(Job::Uninstall { keep_files: false, delete_files: false }));
         assert!(problem(&["uninstall", "--keep-files", "--delete-files"]).is_some());
+    }
+
+    #[test]
+    fn a_file_with_variables_is_enough_to_choose_the_agent() {
+        let brain = |flags: &[&str]| Options::parse_from([&["salmos"], flags].concat()).brain();
+        assert_eq!(brain(&[]), BrainChoice::Settings);
+        assert_eq!(brain(&["--env-file", "a.env"]), BrainChoice::Http);
+        assert_eq!(brain(&["--env-file", "a.env", "--brain", "settings"]), BrainChoice::Settings);
     }
 
     #[test]

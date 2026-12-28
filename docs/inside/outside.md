@@ -11,9 +11,14 @@ like every other, and its words are data that a stranger may have written.
 `gateway.rs` is the only part of SalmOS that speaks to providers of language models and reads their keys.
 
 - It knows three formats: Anthropic, OpenAI's Responses, and OpenAI's chat format, which Gemini and most servers at home speak too. Each is a file with pure functions,
-  tested without a network.
+  tested without a network. Azure speaks Responses, and `Provider::of_address` knows it by its address.
+- The large and the small model each have an effort (`gateway/config.rs`). Without one, a server at home doesn't even hear the word, because it may refuse it.
 - It streams answers, tries again when a server is busy, and counts tokens and money (`gateway/prices.rs`).
 - The engine sees a `Brain` with two questions: `classify_event` for the small model and `reason` for the large one.
+- **What a small model may answer is in three places that must agree:** `harness/bouncer_prompt.md`, the schema in `gateway/bouncer.rs`, and
+  `BouncerDecision::read` in `os-core`, which reads it for every brain. The schema has only required texts, because OpenAI and Azure allow no other fields in
+  a strict one. So the `payload` of a message is an object written as a text.
+- **A small model that fails disturbs nobody.** `Runtime::note_suggestion` keeps the reason for Settings and shows one note for each connected brain. No other model is asked.
 - The person chooses it in Settings, and `os-engine/src/harness/connection.rs` puts it in the place of the old one without a restart.
 
 ## Keys

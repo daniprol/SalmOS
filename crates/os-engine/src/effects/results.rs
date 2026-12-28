@@ -1,7 +1,9 @@
 //! What happens after a command: the window or the agent that waits hears of it, and the history gets
 //! what changed. Also takes in what the background jobs bring back.
 
-use os_core::{Actor, ChangeKind, Command, MarketAction, Message, OsError, ToolResult};
+use os_core::{
+    Actor, BouncerDecision, ChangeKind, Command, MarketAction, Message, OsError, ToolResult,
+};
 use serde_json::{Value, json};
 
 use super::{NEWS, Outcome, Request, command_name, copies, is_slow_change};
@@ -127,11 +129,15 @@ impl Runtime {
                 self.take_answer(&task_id, answer);
             }
             JobResult::Progress { task_id, news } => self.take_progress(&task_id, &news),
-            JobResult::Decision { window_id, decision, usage } => {
+            JobResult::Decision { agent, window_id, decision, usage } => {
                 self.note_costs(&window_id, None, usage);
-                self.take_decision(&window_id, decision);
+                self.note_suggestion(agent, &window_id, decision.as_ref().err());
+                self.take_decision(&window_id, decision.unwrap_or(BouncerDecision::Ignore));
             }
-            JobResult::Costs { window_id, usage } => self.note_costs(&window_id, None, usage),
+            JobResult::LetterRead { agent, window_id, problem, usage } => {
+                self.note_costs(&window_id, None, usage);
+                self.note_suggestion(agent, &window_id, problem.as_ref());
+            }
             JobResult::BuildChecked { build, version, report, ticket } => {
                 let result = ticket.map(|ticket| (ticket, ToolResult::ok(report.for_agent())));
                 self.results.extend(result);
