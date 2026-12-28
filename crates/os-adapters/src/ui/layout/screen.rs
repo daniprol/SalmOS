@@ -14,7 +14,7 @@ use super::popup::{Popup, context_popup, popup_of};
 use super::shortcut_list::{ShortcutList, shortcut_list};
 use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
-use super::taskbar::{taskbar, work_area};
+use super::taskbar::{taskbar, window_of_button, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::{WindowPart, sign_height, split_content};
 use super::{Placed, Surface};
@@ -166,7 +166,7 @@ pub fn layout_desktop<'a>(
 fn icon_names(desktop: &Desktop) -> Vec<(&str, IconName)> {
     let buttons = desktop.bar.iter().flat_map(UiNode::children);
     let names = buttons.filter_map(|button| match button {
-        UiNode::Button { id, icon: Some(icon), .. } => Some((id.strip_prefix("window:")?, *icon)),
+        UiNode::Button { icon: Some(icon), .. } => Some((window_of_button(button)?, *icon)),
         _ => None,
     });
     names.collect()

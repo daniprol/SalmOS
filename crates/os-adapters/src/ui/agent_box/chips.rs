@@ -1,6 +1,7 @@
 //! The chips of the agent box: what the next request is about, such as the window, the widget
 //! that the person points at, and the copy that the agent works on.
 
+use os_core::ui::window_button_id;
 use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr};
 
 use super::{WIDGET, WINDOW};
@@ -54,7 +55,7 @@ pub fn title_of(window: &UiNode) -> Option<String> {
 
 /// The taskbar knows the icons of the windows.
 fn icon_of(desktop: &Desktop, window: Option<&UiNode>) -> Option<IconName> {
-    let id = format!("window:{}", window?.id()?);
+    let id = window_button_id(window?.id()?);
     match desktop.bar.as_ref()?.find(&id)? {
         UiNode::Button { icon, .. } => *icon,
         _ => None,

@@ -1,6 +1,7 @@
 //! The bar at the edge of the screen: the app `os_bar`, and at its end the Ask button and the clock,
 //! which are the OS's own.
 
+use os_core::ui::WINDOW_BUTTON;
 use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::theme::Bar;
@@ -175,7 +176,7 @@ pub fn is_window_button(node: &UiNode) -> bool {
 /// The id of the window that a button of the bar is for.
 pub fn window_of_button(node: &UiNode) -> Option<&str> {
     match node {
-        UiNode::Button { id, .. } => id.strip_prefix("window:"),
+        UiNode::Button { id, .. } => id.strip_prefix(WINDOW_BUTTON),
         _ => None,
     }
 }
