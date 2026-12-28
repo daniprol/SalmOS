@@ -85,7 +85,7 @@ impl Candidate {
                 let check = drawer.check_link(self);
                 let looked = drawer.who_looked(version, Some(&self.source), &subject, check);
                 let children = vec![what_it_may_do(may, &drawer.system.services), looked];
-                parts.push(UiNode::Grid { cols: 2, gap: Some(24), children });
+                parts.push(UiNode::Grid { cols: 2, least: None, gap: Some(24), children });
                 parts.extend(drawer.agent_says(&subject));
             }
             Ok(About::Theme(id, _)) => parts.extend([
