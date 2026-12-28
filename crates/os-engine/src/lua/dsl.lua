@@ -62,7 +62,9 @@
 --                                             add_sheet { name }, rename_sheet { sheet, name } and
 --                                             remove_sheet { sheet }, which leaves #REF! in formulas. There
 --                                             `at`, `from` and `by` name the first sheet, or another one as
---                                             in "Prices!B2" and "'My prices'!B2"
+--                                             in "Prices!B2" and "'My prices'!B2". In a Word file, only insert
+--                                             and remove work, for the table where the person is, whose
+--                                             first cell is "A1" -> document_styled { path, selection }
 --     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
 --                                             cells such as "B2:C9", "B:B" or "Prices!B:B", also those that formulas
 --                                             give. Each of `rows` is a list. The file must be open

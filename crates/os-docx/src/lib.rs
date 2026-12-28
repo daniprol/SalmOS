@@ -16,10 +16,14 @@
 //! - [`writing`]: the whole file, and [`comparing`] it with what should be in it.
 //! - [`mod@pictures`]: the pictures in the text.
 //! - [`rows`]: the same for the cells of a row.
+//! - [`columns`]: columns that come and go in a table.
 //! - [`mod@blank`]: a new file.
 
 mod blank;
 mod changing;
+mod columns;
+#[cfg(test)]
+mod columns_tests;
 mod comparing;
 mod differing;
 mod flow;

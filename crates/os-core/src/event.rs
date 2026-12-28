@@ -206,7 +206,7 @@ pub enum Command {
     /// `=> document { path, lines, version, saved, problem?, selection?, style? }`, where `lines` is how many it
     /// has, and `style` a [`crate::document::StyleHere`] when the file can have styles. For a CSV file
     /// also `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the keyboard, and
-    /// `numbers? { count, sum, average, min, max }`
+    /// `numbers? { count, sum, average, min, max }`. In a table of a Word file, there is only `cells`
     OpenDocument { path: String },
     /// This window doesn't need a document any more. What was typed is saved first.
     CloseDocument { path: String },
@@ -222,14 +222,16 @@ pub enum Command {
     /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, `table`,
     /// `take_back` or `style`, the OS makes the steps, before it asks anybody.
     ///
-    /// `=> document_styled { path, selection }` after `style`, with what is selected now
+    /// `=> document_styled { path, selection }` after `style`, and after `table` in a Word file, with what is
+    /// selected now
     EditDocument {
         path: String,
         #[serde(default)]
         steps: Vec<Step>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replace: Option<Replace>,
-        /// For the lines of a CSV file, as a table.
+        /// For the lines of a CSV or Excel file, as a table. In a Word file, for the rows and columns of the
+        /// table with the caret.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         table: Vec<TableChange>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

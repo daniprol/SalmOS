@@ -1,6 +1,7 @@
 //! `fs_ops edit`: an agent puts a text in the place of another one in a file. It knows only the text that it read, also of
 //! a Word file, so everything else about the lines stays as it is.
 
+use os_core::document::columns::table_around;
 use os_core::document::{lines_of, text_of};
 use os_core::{Command, Line, LineKind, OsError, Step};
 
@@ -65,10 +66,12 @@ fn edit_of_lines(path: String, lines: &[Line], old: &str, new: &str) -> Result<C
         return Ok(edit(path, step));
     }
     let cells = |line: &Line| line.text.matches('\t').count() + 1;
-    let wanted = cells(&old[0]);
+    // Whoever writes all rows of a table can give it other columns.
+    let is_all = table_around(lines, *at) == Some(*at..*at + old.len());
+    let wanted = if is_all && !new.is_empty() { cells(&new[0]) } else { cells(&old[0]) };
     match new.iter().find(|line| cells(line) != wanted) {
         Some(line) => Err(format!(
-            "a row of this table has {wanted} cells, with a tab between them, and `{}` has {}",
+            "a row of this table has {wanted} cells, with a tab between them, and `{}` has {}. For other columns, write all rows of the table at once",
             line.text,
             cells(line)
         )),
@@ -127,6 +130,9 @@ mod tests {
     fn a_row_has_as_many_cells_as_the_others() {
         let refused = after("All\t61", "June\t34\t1\nAll\t95").unwrap_err();
         assert!(refused.contains("has 2 cells") && refused.contains("has 3"), "{refused}");
+        let lines = after("May\t61\nAll\t61", "May\t61\t2\nAll\t61\t2").unwrap();
+        assert_eq!(text_of(&lines).replace(CELL, "|"), "61 people\nMay|61|2\nAll|61|2");
+        assert!(after("May\t61\nAll\t61", "May\t61\t2\nAll\t61").is_err());
         assert!(after("61", "95").unwrap_err().contains("3 times"));
     }
 }

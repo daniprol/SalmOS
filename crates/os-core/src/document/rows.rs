@@ -2,11 +2,9 @@
 //! changes how many cells it has.
 
 use super::cells::{CELL, PARAGRAPH, cells_of, rows_of};
+use super::columns::MOST_COLUMNS;
 use super::typing::put as put_in_text;
 use super::{Line, LineKind, Selection, Spot, Step, lines_of};
-
-/// More cells than this beside each other are no table for a page.
-const MOST_COLUMNS: usize = 60;
 
 /// Like [`super::put`], for lines of which the first or the last one is a row. The cells between both ends become
 /// empty, and other lines there go away.

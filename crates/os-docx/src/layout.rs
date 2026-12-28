@@ -8,9 +8,9 @@ use std::collections::HashMap;
 use os_core::{Line, LineKind};
 
 use crate::Refused;
+use crate::columns::{Changed, change_table, table_of};
 use crate::comparing::is_same;
 use crate::flow::{Block, BlockKind, Container, Flow, outside_of_tables};
-
 use crate::maker::{Maker, Sample};
 use crate::paragraph::{Item, Paragraph, Run};
 use crate::rows;
@@ -43,6 +43,8 @@ struct Layout<'m, 'f, 'x> {
     placed: Vec<Placed>,
     /// Half of a field, which waits for the next paragraph.
     waiting: Vec<(Item, Option<Run>)>,
+    /// The tables that have other columns now, by their container.
+    columns: HashMap<usize, Changed>,
     /// Sections that are gone, and how much of the text is before them.
     sections: Vec<(usize, String)>,
 }
@@ -65,9 +67,11 @@ pub fn put_together(
         containers,
         placed: Vec::new(),
         waiting: Vec::new(),
+        columns: HashMap::new(),
         sections: Vec::new(),
     };
     let origins: Vec<Option<usize>> = new.iter().map(|line| layout.origin_of(line)).collect();
+    layout.find_columns(new, &origins)?;
     let stays = in_order(&origins);
     let mut used = vec![false; layout.leaves.len()];
     origins.iter().flatten().for_each(|leaf| used[*leaf] = true);
@@ -110,6 +114,25 @@ impl Layout<'_, '_, '_> {
         (is_row == (line.kind == LineKind::Row) && !is_table).then_some(leaf)
     }
 
+    /// Finds the tables with other columns than in the file, and gives them their widths.
+    fn find_columns(&mut self, new: &[Line], origins: &[Option<usize>]) -> Result<(), Refused> {
+        let mut tables: HashMap<usize, Vec<(&Line, &Line)>> = HashMap::new();
+        for (line, leaf) in new.iter().zip(origins) {
+            let Some(leaf) = leaf.filter(|_| line.kind == LineKind::Row) else { continue };
+            let inside = self.flow.blocks[self.leaves[leaf]].inside;
+            if let Some(table) = table_of(&self.containers, inside) {
+                tables.entry(table).or_default().push((&self.old[leaf], line));
+            }
+        }
+        for (table, rows) in tables {
+            if let Some((changed, open)) = change_table(&self.containers[table].open, &rows)? {
+                self.containers[table].open = open;
+                self.columns.insert(table, changed);
+            }
+        }
+        Ok(())
+    }
+
     /// Puts a line of the file into the text. `is_first` when it is there for the first time, and not a copy.
     fn place(
         &mut self,
@@ -121,6 +144,8 @@ impl Layout<'_, '_, '_> {
         let block: &Block = &self.flow.blocks[self.leaves[leaf]];
         let old = &self.old[leaf];
         let kind = block.kind;
+        let table = table_of(&self.containers, block.inside);
+        let columns = table.and_then(|table| self.columns.get(&table));
         let body = match kind {
             BlockKind::Paragraph if !is_first => {
                 let mut paragraph = self.maker.read(block.raw, &old.text)?;
@@ -130,13 +155,18 @@ impl Layout<'_, '_, '_> {
                 paragraph.open = Paragraph::empty(&self.maker.prefix).open;
                 Body::Made(Box::new(self.maker.change(paragraph, line, None)?))
             }
+            BlockKind::Row if columns.is_some() => {
+                Body::Raw(rows::change(self.maker, block.raw, old, line, columns)?, leaf)
+            }
             _ if is_same(old, line) => Body::Raw(block.raw.into(), leaf),
             BlockKind::Paragraph => {
                 let paragraph = self.maker.read(block.raw, &old.text)?;
                 let run = self.sample(line, leaf, leaf + 1)?.run;
                 Body::Made(Box::new(self.maker.change(paragraph, line, run)?))
             }
-            BlockKind::Row => Body::Raw(rows::change(self.maker, block.raw, old, line)?, leaf),
+            BlockKind::Row => {
+                Body::Raw(rows::change(self.maker, block.raw, old, line, None)?, leaf)
+            }
             _ => Body::Raw(block.raw.into(), leaf),
         };
         self.add(Placed { kind, inside, body })
@@ -156,15 +186,24 @@ impl Layout<'_, '_, '_> {
                 .rev()
                 .take(MOST_AROUND)
                 .chain(near..self.leaves.len().min(near + MOST_AROUND));
+            let table = table_of(&self.containers, inside);
+            let columns = table.and_then(|table| self.columns.get(&table));
+            if columns.is_some_and(|columns| columns.like.len() != cells) {
+                return Err(Refused::Cells);
+            }
             let is_like = |leaf: &usize| {
-                let old = &self.old[*leaf];
-                old.kind == LineKind::Row && rows::cells_in(old) == cells
+                let (old, block) = (&self.old[*leaf], &self.flow.blocks[self.leaves[*leaf]]);
+                old.kind == LineKind::Row
+                    && match columns {
+                        Some(_) => table_of(&self.containers, block.inside) == table,
+                        None => rows::cells_in(old) == cells,
+                    }
             };
             let like = around
                 .into_iter()
                 .find(is_like)
                 .map(|leaf| self.flow.blocks[self.leaves[leaf]].raw);
-            let row = rows::new(self.maker, like, line)?;
+            let row = rows::new(self.maker, like, line, columns)?;
             // It has no line in the file, but nothing ever asks for that of a row.
             return self.add(Placed {
                 kind: BlockKind::Row,

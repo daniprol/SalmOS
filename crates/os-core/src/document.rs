@@ -10,6 +10,7 @@
 //! - [`cells`]: the lines of a CSV file as the cells of a table.
 //! - [`block`]: how a block of cells is copied, and how others take its place.
 //! - [`charts`]: the charts that an Excel file has.
+//! - [`mod@columns`]: columns that come and go in the tables of a page.
 //! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
 //! - [`large`]: cells that are several in one.
 //! - [`lists`]: the numbers of the lines in lists.
@@ -34,6 +35,7 @@
 mod block;
 pub mod cells;
 pub mod charts;
+pub mod columns;
 pub mod content;
 mod dates;
 mod files;

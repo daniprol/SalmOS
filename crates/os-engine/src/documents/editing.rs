@@ -227,6 +227,8 @@ impl Runtime {
                 self.note_own_steps(request.run(), path, &steps);
                 if let Some(after) = style.as_ref().and_then(|style| style.at) {
                     self.documents.select(&request.window_id, path, after);
+                    // The app heard of the change with what was selected before it.
+                    self.tell_about_document(&request.window_id, path);
                 }
                 // Only what a person types is saved a moment later.
                 let is_typed = seen.is_some();
