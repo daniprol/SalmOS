@@ -61,7 +61,7 @@ impl Question {
         };
         let mut because = match self.foreign.is_empty() {
             true => String::new(),
-            false if self.is_reason => {
+            false if self.asks_only_for_foreign => {
                 tr_with("It has read {read}, so it asks first.", &[("read", &read)])
             }
             false => tr_with("It has read {read}.", &[("read", &read)]),
@@ -111,7 +111,7 @@ impl Question {
 
     /// Only an agent has a conversation to trust something in, and the person has to see all of it.
     pub(super) fn can_be_trusted(&self) -> bool {
-        self.is_reason
+        self.asks_only_for_foreign
             && self.request.run().is_some()
             && (1..=MAX_NAMED).contains(&self.foreign.len())
     }
@@ -448,7 +448,7 @@ mod tests {
                 before,
                 diff,
                 foreign: Vec::new(),
-                is_reason: true,
+                asks_only_for_foreign: true,
                 is_private: false,
             };
             let view = question.view(

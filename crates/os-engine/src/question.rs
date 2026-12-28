@@ -36,8 +36,8 @@ pub struct Question {
     diff: Vec<DiffLine>,
     /// What the agent has read that is not from the person.
     foreign: Vec<Source>,
-    /// It asks only because of that.
-    is_reason: bool,
+    /// It asks only because of `foreign`: without it, the command would be allowed.
+    asks_only_for_foreign: bool,
     /// It is about a file that probably has keys or passwords.
     is_private: bool,
 }
@@ -75,8 +75,8 @@ impl Runtime {
             }
             // The person may have edited a file while the question was open.
             if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-                let Question { request, also, foreign, is_reason, .. } = question;
-                let question = self.question(request, also, foreign, is_reason);
+                let Question { request, also, foreign, asks_only_for_foreign, .. } = question;
+                let question = self.question(request, also, foreign, asks_only_for_foreign);
                 self.questions.push_front(question);
                 return Ok(());
             }
@@ -147,17 +147,22 @@ impl Runtime {
     /// person sees them all at once, and is asked once.
     ///
     /// `foreign` is what the agent has read, and whether that is the only reason to ask.
-    pub(crate) fn ask_person(&mut self, request: Request, foreign: Vec<Source>, is_reason: bool) {
+    pub(crate) fn ask_person(
+        &mut self,
+        request: Request,
+        foreign: Vec<Source>,
+        asks_only_for_foreign: bool,
+    ) {
         if let Some(last) = self.questions.pop_back_if(|last| is_same_delete(last, &request)) {
-            let Question { request: first, mut also, foreign, is_reason, .. } = last;
+            let Question { request: first, mut also, foreign, asks_only_for_foreign, .. } = last;
             also.push(request);
             // It has a new id, so an answer to the shorter list does not count for this one.
-            let question = self.question(first, also, foreign, is_reason);
+            let question = self.question(first, also, foreign, asks_only_for_foreign);
             self.questions.push_back(question);
             return;
         }
-        let also = self.next_writes(&request, is_reason);
-        let question = self.question(request, also, foreign, is_reason);
+        let also = self.next_writes(&request, asks_only_for_foreign);
+        let question = self.question(request, also, foreign, asks_only_for_foreign);
         self.questions.push_back(question);
     }
 
@@ -166,14 +171,22 @@ impl Runtime {
         request: Request,
         also: Vec<Request>,
         foreign: Vec<Source>,
-        is_reason: bool,
+        asks_only_for_foreign: bool,
     ) -> Question {
         let id = self.next_id();
         let (before, diff) = (Vec::new(), Vec::new());
         let workspace = self.workspace_of(&request);
         let is_private = workspace.is_ok_and(|it| it.reach(&request.command).is_private);
-        let mut question =
-            Question { id, request, also, before, diff, foreign, is_reason, is_private };
+        let mut question = Question {
+            id,
+            request,
+            also,
+            before,
+            diff,
+            foreign,
+            asks_only_for_foreign,
+            is_private,
+        };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
         for (request, before) in question.requests().zip(&question.before) {
