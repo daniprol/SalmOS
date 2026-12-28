@@ -69,6 +69,8 @@ impl App for TestApp {
             // Opens a file and shows it in the widget `doc`.
             "show" => {
                 self.model["shown"] = msg.payload["path"].clone();
+                self.model["spelling"] = msg.payload["spelling"].clone();
+                self.model["look"] = msg.payload["look"].clone();
                 let path = msg.text("path").unwrap_or_default().into();
                 return vec![Command::OpenDocument { path }];
             }
@@ -98,9 +100,10 @@ impl App for TestApp {
             let look = match path.rsplit('.').next() {
                 Some("csv") => "table",
                 Some("toy") => "page",
-                _ => "code",
+                _ => self.model["look"].as_str().unwrap_or("code"),
             };
-            let document = json!({ "type": "document", "id": "doc", "path": path, "look": look });
+            let document = json!({ "type": "document", "id": "doc", "path": path, "look": look,
+                "spelling": self.model["spelling"] });
             children.push(serde_json::from_value(document).unwrap());
         }
         if self.id == super::BAR_ID {

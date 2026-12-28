@@ -12,7 +12,7 @@ use os_adapters::store_sqlite::SqliteEventStore;
 use os_adapters::ui::print::{self, Paper};
 use os_adapters::ui::{Themes, fit_check, theme_shelf, work_area};
 use os_adapters::watch::watch;
-use os_adapters::{browser, gauge, mail, office, online, package, picture, table};
+use os_adapters::{browser, gauge, mail, office, online, package, picture, spelling, table};
 use os_core::{Actor, Display, Heard, Mail, Message, OsError, Rect, Sizes, Transport, tr, tr_with};
 use os_engine::desktop::DESKTOP_ID;
 use os_engine::effects::Workspace;
@@ -87,6 +87,7 @@ pub fn start_runtime(
         calculator: std::env::current_exe().ok().map(table::connect),
         printer: Some(print::connect(paper())),
         formats: std::env::current_exe().map(office::formats).unwrap_or_default(),
+        speller: Some(spelling::connect(options.data.with_file_name("dictionaries"))),
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,

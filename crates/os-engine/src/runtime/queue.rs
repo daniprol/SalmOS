@@ -77,6 +77,7 @@ impl Runtime {
         }
         self.depth = 0;
         self.calculate_documents();
+        self.check_spelling();
         result
     }
 

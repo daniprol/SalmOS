@@ -87,6 +87,10 @@
 --                                             each title with line, level and text
 --     cmd.export_document(path, new_path)  -> document_exported { path, new_path }, which makes a PDF of an
 --                                             open document. When the name is taken, it gets another one
+--     cmd.dictionary(language, get)        -> dictionary { language, name, is_here, kilobytes, licence, site },
+--                                             for `spelling` of a Document. Without a language it is that of
+--                                             the person. `get = true` downloads one that isn't here,
+--                                             after a click. Show its size, site and licence before
 --     cmd.find_in_document(path, words, from, back) -> document_found { path, words, total, index,
 --                                             selection }: the next place after the selection
 --                                             `from`, or the one before it when `back` is true. Give
@@ -342,7 +346,9 @@ define_widget("Feed", "feed", { "id", "rows" },
 -- the sheet of an Excel file, or the first one shows. When `show` changes, it goes there, as in
 -- `show = { from = { line = 3, letter = 1 }, to = { line = 3, letter = 5 } }`, which selects four letters.
 -- In a table `letter` is the column, so B3 is `{ line = 3, letter = 2 }`. `find` marks these words.
--- `against = "old.txt"` shows what is different from this other open file
+-- `against = "old.txt"` shows what is different from this other open file. `spelling = "es"` marks words that
+-- are spelled wrong in this language, and a right click on them has suggestions, see `cmd.dictionary`
+local languages = { "en", "es", "fr", "it", "de", "pt", "gl" }
 local spot = check.record({ line = position }, { letter = position })
 local selection = check.record({ from = spot }, { to = spot })
 local level, simple_kind = check.whole(1), one_of { "plain", "bullet", "numbered", "quote" }
@@ -375,7 +381,7 @@ local function with_end(it)
 end
 define_widget("Document", "document", { "id", "path", "look" }, { id = text, path = text },
   { look = one_of { "code", "page", "table" }, sheet = text, show = selection, find = text,
-    against = text },
+    against = text, spelling = one_of(languages) },
   function(document) with_end(document.show) end)
 
 -- Commands
@@ -406,6 +412,8 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
 define_command("outline_document", "outline_document", { "path" }, { path = text }, {})
 define_command("export_document", "export_document", { "path", "new_path" },
   { path = text, new_path = text }, {})
+define_command("dictionary", "dictionary", { "language", "get" }, {},
+  { language = one_of(languages), get = flag })
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
   { path = text }, { words = text, against = text, from = selection, back = flag },
   function(command) with_end(command.from) end)

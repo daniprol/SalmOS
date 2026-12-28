@@ -55,6 +55,7 @@
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 //! | `os.stop` | `id?` | Stops the shell commands that the window runs, or the one with this number. Only a person, here or remote |
 //! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
+//! | `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person here |
 //! | `os.copy_lines` | `id` of a widget, `selection` | Copies lines of a long document that the screen doesn't have. Only the person here |
 //! | `os.edit` | `id` of a widget, `version`, `steps`, `selection?`, `put?` | What somebody typed in a document. It goes through the gate as a command of the window. Only a person, here or remote |
 //! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
@@ -262,6 +263,7 @@ impl Runtime {
             }
             "os.edit" => self.type_in_document(message)?,
             "os.copy_lines" => self.copy_lines(message)?,
+            "os.learn_word" => self.learn_word(message)?,
             "os.look" => self.look_at_document(message)?,
             "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,

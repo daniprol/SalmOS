@@ -37,7 +37,7 @@ pub fn read(words: &str) -> Result<(Package, PackageSource), OsError> {
 
 /// Goes wherever the address leads, but only over a safe connection. It has no key with it. An answer
 /// with an error is an answer too.
-fn ask(address: &str) -> Result<Response<Body>, OsError> {
+pub(crate) fn ask(address: &str) -> Result<Response<Body>, OsError> {
     ask_through(address, MAX_REDIRECTS)
 }
 
@@ -66,7 +66,7 @@ fn site_of(answer: &Response<Body>) -> String {
 }
 
 /// What an address gives, or why it gives nothing.
-fn content(mut answer: Response<Body>, max_bytes: u64) -> Result<Vec<u8>, OsError> {
+pub(crate) fn content(mut answer: Response<Body>, max_bytes: u64) -> Result<Vec<u8>, OsError> {
     let site = site_of(&answer);
     if !answer.status().is_success() {
         let code = answer.status().as_u16();

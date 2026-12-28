@@ -57,4 +57,5 @@ The documentation is at **[daniprol.github.io/SalmOS](https://daniprol.github.io
 
 This is a first version. It is developed on Linux and tested on Linux and Windows.
 
-[MIT license](LICENSE). The fonts and line icons have [their own licenses](crates/os-look/licenses/README.md).
+[MIT license](LICENSE). The fonts and line icons have [their own licenses](crates/os-look/licenses/README.md),
+and so do [the dictionaries](crates/os-adapters/dictionaries/licenses/README.md).

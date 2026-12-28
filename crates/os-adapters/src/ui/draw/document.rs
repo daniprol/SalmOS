@@ -146,7 +146,7 @@ impl Painter<'_> {
                 self.ui.through_letters(place, color);
             }
             if has(MarkLook::Problem) {
-                self.ui.under_letters(place, theme.warn);
+                self.ui.dots_under_letters(place, theme.warn);
             }
         }
     }

@@ -4,7 +4,7 @@
 //! The items are made from the latest desktop for each picture, so a choice is always about what the
 //! person sees.
 
-use os_core::{Desktop, IconName, Keys, MenuItem, TITLE_MENU, UiNode, WidgetMenu, tr};
+use os_core::{Desktop, IconName, Keys, MenuItem, TITLE_MENU, UiNode, WidgetMenu, WordHere, tr};
 use os_look::widgets::Act;
 
 use super::events::find;
@@ -50,6 +50,13 @@ pub enum Does {
     Copy,
     Paste,
     SelectAll,
+    /// Takes the place of a word that is spelled wrong.
+    Spell(String),
+    /// From now on this word is right, or with `forget` not any more.
+    Learn {
+        word: String,
+        forget: bool,
+    },
     /// Brings a minimized window back.
     Show,
     Minimize,
@@ -89,6 +96,7 @@ pub fn entries(
     let mut parts = Vec::new();
     match about {
         About::Widget(key) => {
+            parts.push(spelling_entries(key, desktop, view));
             parts.push(app_entries(desktop, &key.window, &key.widget));
             parts.push(text_entries(key, desktop, view, layout));
         }
@@ -256,6 +264,30 @@ fn text_entries(
     }
     let with = if is_input { "ctrl+a" } else { "" };
     all.push(entry(tr("Select everything"), None, with, Does::SelectAll).enabled(!text.is_empty));
+    all
+}
+
+/// What somebody could have meant with the word where they are. It comes a moment after the menu.
+fn spelling_entries(key: &WidgetKey, desktop: &Desktop, view: &ViewState) -> Vec<Entry> {
+    let Some(UiNode::Document { id, seen: Some(seen), .. }) = find::node(desktop, key) else {
+        return Vec::new();
+    };
+    let at = view.document(&key.window, id).selection.to;
+    let is_here = |word: &&WordHere| {
+        word.from.line == at.line && (word.from.letter..=word.to).contains(&at.letter)
+    };
+    let Some(here) = seen.word.as_ref().filter(is_here) else { return Vec::new() };
+    let entry = |label: &str, does| Entry::new(label, None, String::new(), does);
+    let learn = |forget| Does::Learn { word: here.word.clone(), forget };
+    if here.is_own {
+        return vec![entry(tr("Remove from my words"), learn(true))];
+    }
+    let mut all: Vec<Entry> = match &here.suggestions {
+        Some(words) if words.is_empty() => vec![entry(tr("No suggestions"), Does::Nothing)],
+        Some(words) => words.iter().map(|word| entry(word, Does::Spell(word.clone()))).collect(),
+        None => vec![entry(tr("Looking for suggestions…"), Does::Nothing)],
+    };
+    all.push(entry(tr("Add to my words"), learn(false)));
     all
 }
 

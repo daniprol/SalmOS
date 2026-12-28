@@ -16,6 +16,8 @@ There is nothing to save: a second after the last key, the file is written. ++ct
 | Make a list or a quote | The buttons at the top, or write `- `, `1. ` or `> ` at the start of a line. ++enter++ goes on with a list |
 | Go to a part of the document | Its title at the left |
 | Find and replace words | ++ctrl+f++ and ++ctrl+h++. **Replace all** is one step for undo |
+| Correct a word | A right click on one with dots below it. **Add to my words** leaves it as it is, in every document |
+| Check the spelling in another language | ++f7++ |
 | Give it to somebody | **PDF**, or ++ctrl+p++. The file goes beside the document, and never takes the place of another one |
 | Rename or delete it | ++f2++, or a right click. What you delete goes to the [bin](files.md#the-bin) |
 
@@ -45,6 +47,19 @@ still there afterwards, also when Write doesn't show them. [Why it works like th
 - **What doesn't work yet:** columns of a table can't come, go or get wider. Files with a signature or a protection are only for reading.
 - **When a file doesn't open**, Write says why: it has a password, it is damaged, or it has the format of an Office before 2007 (`.doc`).
 
+## Spelling
+
+Words that are not in the dictionary have dots below them. Write begins with the language of SalmOS, and remembers what you choose for each document.
+Everything happens on your computer: no word goes anywhere.
+
+- **English, Spanish, French and Portuguese** are there from the beginning.
+- **German, Italian and Galician** have a licence, the GPL, that keeps them out of SalmOS. Write offers to download the dictionary once, and says before how
+  large it is, where it comes from and which licence it has. **Not now** means that it doesn't ask again. ++f7++ still has the language.
+- **The English is that of the United States**, and the Portuguese that of Portugal. So *neighbours* gets its dots.
+- **Not checked** are addresses, code, words in capitals and words with numbers in them. Nothing checks the grammar.
+
+[Who made the dictionaries](https://github.com/daniprol/salmos/blob/main/crates/os-adapters/dictionaries/licenses/README.md), and their licences.
+
 ## Good to know
 
 - **The signs of Markdown** show only in the line that you are writing in, such as `**` around bold words.
@@ -52,7 +67,7 @@ still there afterwards, also when Write doesn't show them. [Why it works like th
 - **An agent uses the same steps.** Ask it to write a first version, or select some lines and press ++ctrl+k++ to have them changed.
   You see its changes at once, and nothing that you typed gets lost.
 
-A Markdown file can have 10 MB, and a Word file 50 MB. New pictures, page numbers, comments and other fonts are not there yet, and nothing checks your spelling.
+A Markdown file can have 10 MB, and a Word file 50 MB. New pictures, page numbers, comments and other fonts are not there yet.
 
 Write is itself one Lua file, [`apps/write.lua`](https://github.com/daniprol/salmos/blob/main/apps/write.lua). You can tell the agent
 what you want to have different in it.

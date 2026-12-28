@@ -18,6 +18,7 @@ cp "$program" "$work/salmos/salmos"
 cp -R "$root/apps" "$root/LICENSE" "$root/install.sh" "$work/salmos"
 cp "$root/packaging/salmos.svg" "$root/packaging/salmos.desktop" "$work/salmos"
 cp "$root"/crates/os-look/licenses/* "$root/target/THIRD-PARTY.txt" "$work/salmos/licenses"
+cp -R "$root/crates/os-adapters/dictionaries/licenses" "$work/salmos/licenses/dictionaries"
 
 mkdir -p "$(dirname "$archive")"
 tar -czf "$archive" --owner=0 --group=0 -C "$work" salmos

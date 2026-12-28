@@ -49,6 +49,7 @@ notify-rust = { workspace = true, optional = true }
 arboard = { workspace = true, optional = true }
 hayro.workspace = true
 krilla.workspace = true
+spellbook.workspace = true
 sysinfo.workspace = true
 mail-parser.workspace = true
 html5ever.workspace = true

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
-use os_core::{BouncerDecision, Heard, OsError, ToolCall, Transport, Usage};
+use os_core::{BouncerDecision, Heard, Language, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -77,6 +77,10 @@ pub enum JobResult {
     Files(Vec<FileName>),
     /// What the formulas in a version of a document show.
     Calculated { path: String, version: u64, result: Result<Results, OsError> },
+    /// The words of a language that were looked up, and which of them are wrong.
+    WordsChecked { language: Language, result: Result<(Vec<String>, Vec<String>), OsError> },
+    /// What somebody could have meant with a wrong word.
+    Suggested { language: Language, word: String, suggestions: Vec<String> },
     /// The texts that the search with this number found.
     Lines { number: u64, lines: Vec<FileHit> },
 }

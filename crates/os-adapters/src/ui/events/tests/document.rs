@@ -359,3 +359,37 @@ fn lines_that_are_gone_stand_between_the_others_and_nobody_can_write_in_them() {
     ana.types_text("x");
     assert_eq!(ana.page(), "one\nx|two\nthree");
 }
+
+#[test]
+fn a_right_click_on_a_wrong_word_offers_others_and_to_keep_it() {
+    let mut person = document("The cta sat");
+    let at = person.letter_at(0, 5);
+    person.right_clicks_at(at);
+    assert_eq!(person.menu()[0], "(Cut)");
+    // The OS says now what is wrong with the word, and a moment later what it could be.
+    let word = |suggestions: Value| {
+        let from = json!({ "line": 0, "letter": 4 });
+        let word = json!({ "from": from, "to": 7, "word": "cta", "suggestions": suggestions });
+        Some(serde_json::from_value(word).unwrap())
+    };
+    person.seen_mut().word = word(Value::Null);
+    assert_eq!(person.menu()[..3], ["(Looking for suggestions…)", "Add to my words", "-"]);
+    person.seen_mut().word = word(json!(["cat", "act"]));
+    assert_eq!(person.menu()[..4], ["cat", "act", "Add to my words", "-"]);
+    let sent = person.chooses("cat");
+    assert_eq!(sent.last().unwrap().msg_type, "os.edit");
+    person.os_hears(&sent);
+    assert_eq!(person.page(), "The cat| sat");
+
+    person.seen_mut().word = word(json!([]));
+    let at = person.letter_at(0, 5);
+    person.right_clicks_at(at);
+    assert_eq!(person.menu()[0], "(No suggestions)");
+    let sent = person.chooses("Add to my words");
+    assert_eq!((&*sent[0].msg_type, &sent[0].payload["word"]), ("os.learn_word", &json!("cta")));
+
+    // Somewhere else, the menu is not about it.
+    let at = person.letter_at(0, 9);
+    person.right_clicks_at(at);
+    assert_eq!(person.menu()[0], "(Cut)");
+}

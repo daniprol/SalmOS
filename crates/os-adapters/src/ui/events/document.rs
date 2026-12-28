@@ -121,6 +121,21 @@ impl Controller {
         Some(self.finish(&id, open, done, scene))
     }
 
+    /// Puts a suggestion in the place of the word where the person is.
+    pub(super) fn spell_word(
+        &mut self,
+        id: &WidgetKey,
+        word: &str,
+        scene: Scene,
+    ) -> Option<Message> {
+        let open = open_document(scene, id)?;
+        let here = open.seen.word.as_ref()?;
+        let to = Spot { letter: here.to, ..here.from };
+        let selection = Selection { from: here.from, to };
+        let done = Editing { selection, ..self.editing(id, open) }.put(word);
+        self.finish(id, open, done, scene).pop()
+    }
+
     fn editing<'s>(&self, id: &WidgetKey, open: Open<'s>) -> Editing<'s> {
         let selection = self.view.document(&id.window, &id.widget).selection;
         Editing::new(open.seen, open.look, selection)

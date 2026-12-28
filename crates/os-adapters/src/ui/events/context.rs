@@ -192,6 +192,11 @@ impl Controller {
             Does::Cut | Does::Copy | Does::Paste | Does::SelectAll => {
                 self.edit_from_menu(does, &key, scene)
             }
+            Does::Spell(word) => self.spell_word(&key, word, scene),
+            Does::Learn { word, forget } => {
+                let payload = json!({ "word": word, "forget": forget });
+                Some(os_message(&key.window, "os.learn_word", payload))
+            }
             Does::Show => to_window("os.focus", json!({})),
             Does::Zoom => to_window("os.zoom", json!({})),
             Does::LeftHalf => to_window("os.snap", json!({ "side": "left" })),

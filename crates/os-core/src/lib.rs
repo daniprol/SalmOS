@@ -33,7 +33,8 @@
 //! 30. [`typing`]: two people in the same text.
 //! 31. [`remote`]: a copy of somebody else's desktop.
 //! 32. [`document`]: open documents, and the steps that change them.
-//! 33. [`ports`]: the traits that connect the engine to the outside world.
+//! 33. [`spelling`]: the words that are spelled wrong.
+//! 34. [`ports`]: the traits that connect the engine to the outside world.
 
 pub mod activity;
 pub mod agent;
@@ -67,6 +68,7 @@ pub mod service;
 pub mod settings;
 pub mod share;
 pub mod shortcut;
+pub mod spelling;
 pub mod terminal;
 pub mod typing;
 pub mod ui;
@@ -124,6 +126,7 @@ pub use share::{
     Baggage, Device, DeviceAgent, DeviceInfo, DeviceNow, Invite, Pairing, Role, Scope, Space,
 };
 pub use shortcut::{Keys, Shortcut, Shortcuts};
+pub use spelling::{Dictionary, Speller, WordHere};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{

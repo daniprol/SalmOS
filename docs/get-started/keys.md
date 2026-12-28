@@ -120,8 +120,8 @@ Copy and paste also work between SalmOS and your other programs. The agent sees 
 In [Code](code.md) there are more: ++ctrl+f++ finds words, ++f3++ goes to the next ones, ++ctrl+h++ replaces them, ++ctrl+g++ goes to a
 line, ++ctrl+n++ makes a file and ++alt+w++ closes one.
 
-In [Write](write.md), ++ctrl+b++ makes words bold and ++ctrl+i++ italic, ++ctrl+1++ to ++ctrl+3++ make titles, and ++ctrl+p++ makes a
-PDF. In a [Word file](write.md#word-files), ++ctrl+u++ underlines them and ++tab++ goes through the cells of a table.
+In [Write](write.md), ++ctrl+b++ makes words bold and ++ctrl+i++ italic, ++ctrl+1++ to ++ctrl+3++ make titles, ++f7++ chooses the
+language of the spelling, and ++ctrl+p++ makes a PDF. In a [Word file](write.md#word-files), ++ctrl+u++ underlines them and ++tab++ goes through the cells of a table.
 
 ## In a table
 

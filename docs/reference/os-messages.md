@@ -42,6 +42,7 @@ In a table, `letter` is the column.
 | :-- | :-- | :-- |
 | `os.edit` | `id`, `version`, `steps`, `selection?`, `put?`, `table?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has, and the `look` of the widget. `table` has [changes of a table](../apps/commands.md#documents). Only a person |
 | `os.look` | `id`, `first`, `count`, `selection` | Which lines a screen needs, and what is selected. Only a person. It is never stored |
+| `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person, here or at another computer of theirs |
 | `os.copy_lines` | `id`, `selection`, `look` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
 
 ## The app drawer
@@ -213,7 +214,7 @@ The person can also send these from another device:
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 | `os.accept_ghost` | | Accepts the suggestion. Never an agent or an app |
 
-No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines` or `os.accept_ghost`, or show a button that does. Code from an
+No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines`, `os.learn_word` or `os.accept_ghost`, or show a button that does. Code from an
 agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 

@@ -109,8 +109,9 @@ impl Runtime {
                 first: 0,
                 count: WHOLE,
                 selection,
+                is_typing: true,
             });
-            (look.selection, look.sheet) = (selection, sheet);
+            (look.selection, look.sheet, look.is_typing) = (selection, sheet, true);
         }
         let step = crate::history::Step {
             seq: self.last_seq(),
@@ -150,7 +151,12 @@ impl Runtime {
         let path = plain(&self.whole_path(&window, &path));
         let place = Place { window, widget: id, who: message.actor.to_string() };
         let count = count.min(MOST_LINES);
-        let look = Look { path: path.clone(), sheet: sheet.clone(), first, count, selection };
+        // The widget tells where it is after each letter too.
+        let old = self.documents.looks.get(&place);
+        let is_typing = old.is_some_and(|old| old.is_typing && old.selection == selection);
+        let sheet_now = sheet.clone();
+        let look =
+            Look { path: path.clone(), sheet: sheet_now, first, count, selection, is_typing };
         let old = self.documents.looks.insert(place, look);
         self.version += 1;
         if old.is_none_or(|old| (old.selection, old.sheet) != (selection, sheet)) {

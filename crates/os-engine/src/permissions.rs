@@ -268,6 +268,8 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        // It stays on this computer, and its licence is up to the person.
+        Command::Dictionary { get: true, .. } if !trusted => Verdict::Ask,
         Command::Market { action: MarketAction::Find { .. } } if !trusted => Verdict::Ask,
         // Everybody can see it then, or it says something about the person.
         Command::Market { .. } if !trusted => {
@@ -369,6 +371,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" | "os.copy_lines" => actor.is_owner(),
+        // Nobody else says which words are right.
+        "os.learn_word" => actor.is_owner(),
         "os.edit" | "os.look" | "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run"
         | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
@@ -467,6 +471,7 @@ pub fn is_personal(msg_type: &str) -> bool {
             | "os.edit"
             | "os.look"
             | "os.copy_lines"
+            | "os.learn_word"
             | "os.accept_ghost"
     )
 }
@@ -520,6 +525,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::UseService { .. }
         // It only talks to the person, and the OS says which app it is.
         | Command::Notify { .. }
+        // The same file for everybody, and it goes nowhere but to the OS.
+        | Command::Dictionary { .. }
         | Command::ReportError { .. }
         | Command::AskPeople { .. }
         | Command::AnswerPerson { .. } => None,

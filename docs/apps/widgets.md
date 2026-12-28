@@ -195,6 +195,9 @@ end
   changes. Without `to` it only places the caret. Lines and letters count from 1.
 - `against = "old.txt"` shows what is different from this other file: new lines are green, and those that are gone stand in red where
   they were. Open both files. It is always about the text of now, also while somebody writes.
+- `spelling = "es"` marks the words that are spelled wrong in this language: `en`, `es`, `fr`, `it`, `de`, `pt` or `gl`. A right click has suggestions,
+  and lets the person call a word right for all documents. [`cmd.dictionary`](commands.md#documents) says whether there is a dictionary. Without
+  one, nothing is marked. It is not for tables.
 - `find = "milk"` marks these words wherever they are. In a table it marks the cells that have them.
 - The same widget can show one file after the other. For each it remembers where the person was.
 - It sends nothing by itself. The message `document` says what is new about the file.

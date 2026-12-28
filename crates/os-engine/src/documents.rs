@@ -16,6 +16,7 @@
 //! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
+//! - [`spelling`]: the words that are spelled wrong.
 //! - [`styling`]: styles from buttons, and what is in a document.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
 //! - [`colors`]: the colors of code.
@@ -38,6 +39,9 @@ mod keeping;
 mod languages;
 mod pictures;
 mod showing;
+mod spelling;
+#[cfg(test)]
+mod spelling_tests;
 mod styling;
 mod table;
 #[cfg(test)]
@@ -71,6 +75,8 @@ pub(crate) struct Documents {
     loaded: BTreeMap<String, Document>,
     /// What people look at. There is one for each person, because two can look at different parts.
     looks: BTreeMap<Place, Look>,
+    /// Whose words were looked up.
+    checked: Vec<spelling::Checked>,
 }
 
 /// A widget on a window, and who looks at it.
@@ -90,6 +96,8 @@ struct Look {
     first: usize,
     count: usize,
     selection: Selection,
+    /// What is selected comes from writing, and not from going there.
+    is_typing: bool,
 }
 
 /// Whether the name is one of a language that has colors.

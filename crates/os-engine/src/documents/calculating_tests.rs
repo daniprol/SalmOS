@@ -49,7 +49,7 @@ impl TestDesk {
         found.iter().map(row).collect::<Vec<_>>().join("|")
     }
 
-    fn waits(&mut self) {
+    pub(super) fn waits(&mut self) {
         assert!(self.os.run_until_idle(Duration::from_secs(10)));
     }
 

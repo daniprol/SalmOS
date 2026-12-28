@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::chat::ChatAction;
 use crate::document::{Replace, Selection, Step, Style, TableChange, TakeBack};
+use crate::language::Language;
 use crate::mail::MailAction;
 use crate::online::MarketAction;
 use crate::page::PageAction;
@@ -271,6 +272,18 @@ pub enum Command {
     ///
     /// `=> document_exported { path, new_path }`
     ExportDocument { path: String, new_path: String },
+    /// Tells whether there is a dictionary for a language, or for that of the person when it names none. With `get` it is
+    /// downloaded when it isn't here. Its licence doesn't allow SalmOS to have it from the beginning, so
+    /// whoever offers it says how large it is, where it comes from and which licence it has.
+    ///
+    /// `=> dictionary { language, name, is_here, kilobytes?, licence?, site? }`, without the last three where nobody can get
+    /// any
+    Dictionary {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
+        #[serde(default)]
+        get: bool,
+    },
     /// `=> path_deleted { path }`
     DeletePath { path: String },
     /// Gives a file or folder another path. Never replaces anything.

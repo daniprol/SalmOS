@@ -1,9 +1,12 @@
 //! Write, the way a person uses it, with real files.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use os_core::{Actor, Interaction, Message, OsError, Seen, UiNode};
+use os_core::{
+    Actor, Dictionary, Interaction, Language, MarkLook, Message, OsError, Seen, Speller, UiNode,
+};
 use serde_json::{Value, json};
 
 use super::{Desk, desk_from};
@@ -226,4 +229,98 @@ fn a_document_that_is_deleted_elsewhere_says_so() {
     assert!(desk.text("write").contains("Plan.md"));
     desk.click("write", "all_documents");
     assert_eq!(desk.items("write", "pick"), ["Letter"]);
+}
+
+/// Every word but `milk` is wrong. It has English, and German after somebody got it.
+fn speller() -> Speller {
+    let has_german = Arc::new(AtomicBool::new(false));
+    let german = has_german.clone();
+    Speller {
+        about: Arc::new(move |language| Dictionary {
+            language,
+            name: language.name().into(),
+            is_here: language == Language::English || has_german.load(Ordering::SeqCst),
+            kilobytes: 342,
+            licence: "GPL-3.0".into(),
+            site: "a.example".into(),
+        }),
+        get: Arc::new(move |_| {
+            german.store(true, Ordering::SeqCst);
+            Ok(())
+        }),
+        check: Arc::new(|_, words| {
+            Ok(words.iter().filter(|word| *word != "milk").cloned().collect())
+        }),
+        suggest: Arc::new(|_, _| Ok(vec!["milk".into()])),
+    }
+}
+
+fn wrong_words(desk: &mut Desk) -> usize {
+    let Some(UiNode::Document { seen: Some(seen), .. }) =
+        desk.window("write").find("text").cloned()
+    else {
+        panic!("no document")
+    };
+    seen.colors.iter().flatten().filter(|mark| mark.look == MarkLook::Problem).count()
+}
+
+#[test]
+fn the_spelling_is_checked_in_the_language_of_each_document() {
+    let files = [("documents/Letter.md", "mlik milk"), ("documents/Plan.md", "milk mlik mlki")];
+    let mut desk = desk_from(&files, |config| config.speller = Some(speller()));
+    let waits = |desk: &mut Desk| {
+        assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+        desk.pause(1);
+    };
+    desk.open("write");
+    desk.act("write", "pick", Interaction::Open(0));
+    waits(&mut desk);
+    assert_eq!(wrong_words(&mut desk), 1);
+
+    // The person chooses another language, which has to come from somewhere first.
+    say(&mut desk, "spelling", json!({}));
+    desk.act("write", "language", Interaction::Pick(1));
+    waits(&mut desk);
+    assert_eq!(wrong_words(&mut desk), 0);
+    let offer =
+        "Check the spelling in Deutsch? The dictionary has 342 KB, from a.example, licence GPL-3.0";
+    assert!(desk.text("write").contains(offer), "{}", desk.text("write"));
+    desk.click("write", "get_dictionary");
+    waits(&mut desk);
+    assert_eq!(wrong_words(&mut desk), 1);
+    assert!(desk.window("write").find("get_dictionary").is_none());
+
+    // The other document has its own.
+    say(&mut desk, "open_file", json!({ "path": "documents/Plan.md" }));
+    waits(&mut desk);
+    assert_eq!(desk.model("write")["dictionary"]["language"], "en");
+    assert_eq!(wrong_words(&mut desk), 2);
+    say(&mut desk, "spelling", json!({}));
+    desk.act("write", "language", Interaction::Pick(0));
+    waits(&mut desk);
+    assert_eq!(wrong_words(&mut desk), 0);
+    say(&mut desk, "open_file", json!({ "path": "documents/Letter.md" }));
+    waits(&mut desk);
+    assert_eq!(desk.model("write")["dictionary"]["language"], "de");
+}
+
+#[test]
+fn whoever_does_not_want_a_dictionary_is_not_asked_again() {
+    let files = [("documents/Letter.md", "mlik"), ("documents/Plan.md", "mlik")];
+    let mut desk = desk_from(&files, |config| config.speller = Some(speller()));
+    let set = Message::new(
+        Actor::Human,
+        "desktop",
+        "os.setting",
+        json!({ "key": "language", "value": "de" }),
+    );
+    desk.os.dispatch(set).unwrap();
+    desk.open("write");
+    desk.act("write", "pick", Interaction::Open(0));
+    desk.pause(1);
+    assert!(desk.window("write").find("get_dictionary").is_some());
+    desk.click("write", "no_dictionary");
+    say(&mut desk, "open_file", json!({ "path": "documents/Plan.md" }));
+    desk.pause(1);
+    assert!(desk.window("write").find("get_dictionary").is_none());
 }
