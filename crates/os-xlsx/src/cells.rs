@@ -87,7 +87,6 @@ pub fn write(
     let mut writer = Writer { out: String::with_capacity(xml.len()), columns: Vec::new(), styles };
     let mut rest = edits.range(..).peekable();
     let mut pieces = Pieces::new(xml);
-    let mut next = 0;
     while let Some(piece) = pieces.read()? {
         match piece.name() {
             "dimension" => writer.dimension(Tag::read(&piece)?, area),
@@ -95,29 +94,7 @@ pub fn write(
                 writer.columns.push(Tag::read(&piece)?);
                 writer.out.push_str(piece.raw);
             }
-            "sheetData" => {
-                let data = pieces.element(&piece)?;
-                let mut tag = data.tag.clone();
-                tag.is_empty = false;
-                tag.write(&mut writer.out);
-                let mut rows = Pieces::new(data.inner);
-                while let Some(piece) = rows.read()? {
-                    if piece.name() != "row" {
-                        writer.out.push_str(piece.raw);
-                        continue;
-                    }
-                    let element = rows.element(&piece)?;
-                    let row = row_of(&element.tag, next)?;
-                    if row < next {
-                        return Err(broken("the rows are not in their order"));
-                    }
-                    writer.new_rows(&mut rest, Some(row), &tag)?;
-                    writer.row(element, row, &mut rest)?;
-                    next = row + 1;
-                }
-                writer.new_rows(&mut rest, None, &tag)?;
-                writer.out.push_str(&format!("</{}>", tag.name));
-            }
+            "sheetData" => writer.sheet_data(pieces.element(&piece)?, &mut rest)?,
             _ => writer.out.push_str(piece.raw),
         }
     }
@@ -134,6 +111,33 @@ struct Writer<'w> {
 }
 
 impl Writer<'_> {
+    /// The rows of the sheet, with the edits in them. Rows that get their first cell are put in their place.
+    fn sheet_data(&mut self, data: Element, rest: &mut Edits) -> Result<(), Refused> {
+        let mut tag = data.tag.clone();
+        tag.is_empty = false;
+        tag.write(&mut self.out);
+        let mut rows = Pieces::new(data.inner);
+        // The number of the row after the last one so far.
+        let mut next = 0;
+        while let Some(piece) = rows.read()? {
+            if piece.name() != "row" {
+                self.out.push_str(piece.raw);
+                continue;
+            }
+            let element = rows.element(&piece)?;
+            let row = row_of(&element.tag, next)?;
+            if row < next {
+                return Err(broken("the rows are not in their order"));
+            }
+            self.new_rows(rest, Some(row), &tag)?;
+            self.row(element, row, rest)?;
+            next = row + 1;
+        }
+        self.new_rows(rest, None, &tag)?;
+        self.out.push_str(&format!("</{}>", tag.name));
+        Ok(())
+    }
+
     /// The area with all cells of the sheet can be larger now.
     fn dimension(&mut self, mut tag: Tag, new: Area) {
         if let Some(old) = tag.get("ref").and_then(Area::parse) {
