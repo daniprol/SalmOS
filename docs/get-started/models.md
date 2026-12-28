@@ -11,8 +11,27 @@ For Claude, OpenAI and Gemini you need a key, and you pay the provider for what 
 2. Paste it in the field **Key** and press ++enter++. You see only stars.
 3. SalmOS asks the provider whether the key and the models are right. This costs nothing.
 
-SalmOS uses two models: a large one that works on your requests, and a small one that offers
-suggestions. You can choose both.
+### Two models
+
+SalmOS uses a large model that works on your requests, and a small one that offers suggestions and does
+[background work near a limit](#what-it-costs). For each of them you can choose:
+
+- **The model.** Any name that the provider knows works, not only those that the page lists.
+- **How much it thinks.** *Usual* is a good start. More thinking takes longer and costs more. Not every model knows every step,
+  and the provider says so when one doesn't.
+
+When the small model gives no answer, such as after a wrong name, your work goes on without suggestions. You get one short note,
+and the page **Agent** says why. SalmOS doesn't ask another model instead.
+
+### Azure
+
+The models of OpenAI at Azure (Microsoft Foundry) work too:
+
+1. Choose **OpenAI**, and write `https://<resource>.openai.azure.com/openai/v1` as the address, with the name of your
+   resource. `https://<resource>.services.ai.azure.com/openai/v1` is the same.
+2. Write the names of your deployments as the models. SalmOS can't check them before the first request, because Azure lists only the
+   models that exist, and not those that you deployed.
+3. Enter the key of your resource. SalmOS never sends the key from `OPENAI_API_KEY` there.
 
 ### Where your key is kept
 
@@ -75,14 +94,22 @@ the desktop. The [tour](tour.md) uses it.
 
 ## From the command line
 
-For a script, `--brain http` takes everything from the environment, and Settings can't change it:
+Write the model and its key in a file, and start SalmOS with it. Then Settings can't change them:
 
-```bash
-export ANTHROPIC_API_KEY=...
-salmos --brain http
+```bash title="azure.env"
+SALMOS_BRAIN_URL=https://<resource>.openai.azure.com/openai/v1
+SALMOS_BRAIN_KEY=...
+SALMOS_MODEL=gpt-6-luna
+SALMOS_EFFORT=medium
 ```
 
-[All variables](../reference/command-line.md#the-agent) are in the reference.
+```bash
+salmos --env-file azure.env
+```
+
+For Claude, OpenAI and Gemini, the line with the key is enough: `ANTHROPIC_API_KEY=...`, `OPENAI_API_KEY=...` or `GEMINI_API_KEY=...`.
+Keep the file out of the workspace, where agents can read, and out of Git. For a script, `salmos --brain http` takes the same
+from environment variables. [All variables](../reference/command-line.md#the-agent) are in the reference.
 
 ## What the model gets to see
 

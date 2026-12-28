@@ -26,12 +26,17 @@ pub(super) fn headers(api_key: Option<&str>) -> Vec<(&'static str, String)> {
 /// tasks. The second one follows the end of the conversation.
 ///
 /// Without `display`, the thinking is empty. The summary costs nothing extra.
-pub(super) fn architect_body(config: &GatewayConfig, model: &str, messages: &[Value]) -> Value {
+pub(super) fn architect_body(
+    config: &GatewayConfig,
+    model: &str,
+    effort: Option<&str>,
+    messages: &[Value],
+) -> Value {
     let mut body = json!({
         "model": model,
-        "max_tokens": config.max_tokens,
+        "max_tokens": config.room(effort),
         "thinking": { "type": "adaptive", "display": "summarized" },
-        "output_config": { "effort": "medium" },
+        "output_config": { "effort": effort },
         "cache_control": { "type": "ephemeral" },
         "tools": config.tools,
         "system": [{
@@ -58,11 +63,12 @@ pub(super) fn stream_inputs(body: &mut Value) {
 
 /// Thinking stays on, because the model can skip it for easy events by itself.
 pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
+    let (effort, room) = config.bouncer_effort();
     json!({
         "model": config.bouncer_model,
-        "max_tokens": bouncer::MAX_TOKENS,
+        "max_tokens": room,
         "output_config": {
-            "effort": "low",
+            "effort": effort,
             "format": { "type": "json_schema", "schema": bouncer::schema() }
         },
         "system": [{

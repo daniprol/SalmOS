@@ -59,10 +59,11 @@ so its defaults are in your home:
 
 | Flag | |
 | :-- | :-- |
-| `--brain settings` | The agent that you [chose in Settings](../get-started/models.md). This is the default |
+| `--brain settings` | The agent that you [chose in Settings](../get-started/models.md). This is the default without `--env-file` |
 | `--brain none` | No agent |
 | `--brain demo` | A demo that knows a few requests. `mock` is its older name |
-| `--brain http` | A model over HTTP. See the variables below |
+| `--brain http` | A model over HTTP. See the variables below. This is the default with `--env-file` |
+| `--env-file <FILE>` | Read the variables below from [a file](#a-file-with-variables) |
 | `--brain stdio` | [A program](../agents/programs.md) answers on stdin. Needs `--headless` |
 | `--brain replay:<PATH>` | The recorded answers of an earlier run |
 | `--record-brain <PATH>` | Write everything that the model sees and says to this file |
@@ -73,11 +74,31 @@ so its defaults are in your home:
 
 | Variable | |
 | :-- | :-- |
-| `ANTHROPIC_API_KEY` | Your key for Claude |
-| `SALMOS_BRAIN_URL` | Another server with the OpenAI chat format, such as `http://localhost:11434/v1`. It wins over Anthropic |
-| `SALMOS_BRAIN_KEY` | The key for that server, if it needs one |
-| `SALMOS_MODEL` | The large model. The default for Claude is `claude-opus-5-6`. Required with `SALMOS_BRAIN_URL` |
-| `SALMOS_BOUNCER_MODEL` | The small model for suggestions. The default for Claude is `claude-haiku-5-5`, and for another server the large model |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | Your key for Claude, OpenAI or Gemini. The first one that is there decides who answers |
+| `SALMOS_PROVIDER` | Who answers when that is not clear: `anthropic`, `openai`, `gemini`, or `own` for any server with the OpenAI chat format |
+| `SALMOS_BRAIN_URL` | The address of another server, such as `http://localhost:11434/v1`. It wins over the keys above. At `https://<resource>.openai.azure.com/openai/v1` SalmOS uses the Responses format of OpenAI, and elsewhere the chat format |
+| `SALMOS_BRAIN_KEY` | The key for that server, if it needs one. It gets no other key |
+| `SALMOS_MODEL` | The large model. The default is the same as in Settings. Required with `SALMOS_BRAIN_URL`, and at Azure it is the name of the deployment |
+| `SALMOS_EFFORT` | How much the large model thinks. Without it, `medium` for Claude and OpenAI, and what the model does by itself elsewhere |
+| `SALMOS_BOUNCER_MODEL` | The small model for suggestions. The default is the same as in Settings, and for another server the large model |
+| `SALMOS_BOUNCER_EFFORT` | How much the small model thinks. Without it, `low` for suggestions, and what the model does by itself on your own server |
+
+The steps of thinking are `low`, `medium`, `high`, `xhigh` and `max` for Claude, `minimal` to `xhigh` for Gemini, and `none`, `minimal` to
+`max` for OpenAI and other servers. Not every model knows all of them.
+
+### A file with variables
+
+```bash
+# Who answers
+SALMOS_BRAIN_URL=https://<resource>.openai.azure.com/openai/v1
+export SALMOS_BRAIN_KEY="..."   # `export` and quotes can be there
+```
+
+- A variable of the environment wins over the same one in the file, unless it is empty.
+- The file is only data. No shell runs it, and `$NAME` is not filled in. Spaces around a name and a value don't count.
+- A line that can't be read stops the start. The error has the number of the line and never what is in it.
+- The variables are only for the model. Commands that agents run don't get them. The file can't be in the workspace.
+- With `--brain settings`, only the keys in the file count, for the provider that you choose on the screen.
 
 ## Sharing
 

@@ -232,6 +232,18 @@ fn the_small_model_can_only_choose_from_the_list() {
 }
 
 #[test]
+fn a_small_model_that_fails_has_no_step_and_the_settings_say_why() {
+    let brain = MockBrain::new(Vec::new()).with_failure("HTTP 404: no such model");
+    let mut post = post_with(&SharedStore::default(), Some(Box::new(brain)), |_| {});
+    post.setting("mail_hints", json!(true));
+    post.arrive(&[1]);
+    assert_eq!(post.hint(), "");
+    let problem = post.desk.os.system_info().suggestion_problem;
+    assert_eq!(problem.as_deref(), Some("HTTP 404: no such model"));
+    assert!(!post.has("os.dismiss_error"), "nobody asked for it");
+}
+
+#[test]
 fn an_answer_does_not_begin_later_when_its_letter_can_not_be_read() {
     let mut post = with_hint(MailHint::Suggested { action: HintAction::Reply });
     post.office().fails.push("open");

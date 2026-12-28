@@ -2,19 +2,23 @@
 
 use std::time::Duration;
 
-use os_core::{OsError, ToolResult, to_translate};
+use os_core::{OsError, Tier, ToolResult, to_translate};
 use serde_json::{Value, json};
+use ureq::http::Uri;
 
 use super::conversation::Call;
 use super::{GatewayConfig, anthropic, chat, responses};
+
+/// How the names of servers at Azure end.
+const AZURE: [&str; 2] = [".openai.azure.com", ".services.ai.azure.com"];
 
 /// Who answers the questions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     /// The Anthropic Messages API: `{base_url}/v1/messages`.
     Anthropic,
-    /// The OpenAI Responses API: `{base_url}/responses`. In their chat format, the current models
-    /// can't think and use tools at the same time.
+    /// The OpenAI Responses API: `{base_url}/responses`, also at Azure. In their chat format, the
+    /// current models can't think and use tools at the same time.
     OpenAi,
     /// Google's Gemini in the chat format of OpenAI, with a few differences.
     Gemini,
@@ -117,6 +121,50 @@ impl Provider {
         }
     }
 
+    /// How much a model can think, the least first. No model knows all of them, and the provider says
+    /// so when one doesn't.
+    pub fn efforts(self) -> &'static [&'static str] {
+        match self {
+            Provider::Anthropic => &["low", "medium", "high", "xhigh", "max"],
+            Provider::Gemini => &["minimal", "low", "medium", "high", "xhigh"],
+            Provider::OpenAi | Provider::OwnServer => {
+                &["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+            }
+        }
+    }
+
+    /// The effort for people who don't choose. `None` leaves it to the model.
+    pub(super) fn usual_effort(self, tier: Tier) -> Option<&'static str> {
+        match (self, tier) {
+            (Provider::OwnServer, _) | (Provider::Gemini, Tier::Architect) => None,
+            (Provider::Anthropic | Provider::OpenAi, Tier::Architect) => Some("medium"),
+            (_, Tier::Bouncer) => Some("low"),
+        }
+    }
+
+    /// Who is at an address that a person wrote. OpenAI and Azure have a server with the chat format
+    /// too, but their models work better in the other one.
+    pub fn of_address(address: &str) -> Provider {
+        let uri = address.trim().parse::<Uri>().unwrap_or_default();
+        let host = uri.host().unwrap_or_default().to_lowercase();
+        let is_azure = AZURE.iter().any(|end| host.ends_with(end));
+        if host == "api.openai.com" || (is_azure && uri.path().starts_with("/openai/v1")) {
+            Provider::OpenAi
+        } else {
+            Provider::OwnServer
+        }
+    }
+
+    /// Whether the server says if it has a model. An own server may have no list, and the list of Azure
+    /// has all models of the world and not those that the person deployed.
+    pub(super) fn knows_models(self, base_url: &str) -> bool {
+        match self {
+            Provider::OwnServer => false,
+            Provider::OpenAi => base_url.trim_end_matches('/') == self.base_url(),
+            Provider::Anthropic | Provider::Gemini => true,
+        }
+    }
+
     pub(super) fn url(self, base_url: &str) -> String {
         let path = match self {
             Provider::Anthropic => "/v1/messages",
@@ -131,8 +179,8 @@ impl Provider {
     pub(super) fn check_url(self, base_url: &str, model: &str) -> String {
         match self {
             Provider::Anthropic => join(base_url, &format!("/v1/models/{model}")),
-            Provider::OpenAi | Provider::Gemini => join(base_url, &format!("/models/{model}")),
-            Provider::OwnServer => join(base_url, "/models"),
+            _ if !self.knows_models(base_url) => join(base_url, "/models"),
+            _ => join(base_url, &format!("/models/{model}")),
         }
     }
 
@@ -147,12 +195,13 @@ impl Provider {
         self,
         config: &GatewayConfig,
         model: &str,
+        effort: Option<&str>,
         messages: &[Value],
     ) -> Value {
         match self {
-            Provider::Anthropic => anthropic::architect_body(config, model, messages),
-            Provider::OpenAi => responses::architect_body(config, model, messages),
-            _ => chat::architect_body(config, model, messages),
+            Provider::Anthropic => anthropic::architect_body(config, model, effort, messages),
+            Provider::OpenAi => responses::architect_body(config, model, effort, messages),
+            _ => chat::architect_body(config, model, effort, messages),
         }
     }
 

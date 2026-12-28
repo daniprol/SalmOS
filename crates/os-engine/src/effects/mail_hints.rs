@@ -30,7 +30,7 @@ const STEPS: [(&str, HintAction); 5] = [
 impl Runtime {
     /// Does [`MailAction::AskHint`].
     pub(super) fn ask_hint(&mut self, request: Request, mail: Mail, thread: i64) {
-        let Some(brain) = self.brain_for_mail() else {
+        let Some((agent, brain)) = self.brain_for_mail() else {
             let error = OsError::Denied(tr("suggestions for mail are switched off").into());
             let outcome = answered(&MailAction::AskHint { thread }, Err(error), (self.clock)());
             return self.finish(request, Ok(outcome));
@@ -41,8 +41,9 @@ impl Runtime {
             let ask = |letter: &Letter| {
                 let ask = |brain: &mut dyn Brain| (ask(brain, letter, now), brain.take_usage());
                 let (action, usage) = brain.call(ask);
-                report(JobResult::Costs { window_id, usage });
-                action
+                let problem = action.as_ref().err().cloned();
+                report(JobResult::LetterRead { agent, window_id, problem, usage });
+                action.ok().flatten()
             };
             let result = find(&mail, thread).and_then(|letter| {
                 let action = letter.as_ref().and_then(ask);
@@ -61,7 +62,7 @@ fn find(mail: &Mail, thread: i64) -> Result<Option<Letter>, OsError> {
     })
 }
 
-fn ask(brain: &mut dyn Brain, letter: &Letter, at_ms: u64) -> Option<HintAction> {
+fn ask(brain: &mut dyn Brain, letter: &Letter, at_ms: u64) -> Result<Option<HintAction>, OsError> {
     let message = Message::new(Actor::System, "mail", NEW_LETTER, json!({}));
     let state = json!({
         "model": {
@@ -72,10 +73,10 @@ fn ask(brain: &mut dyn Brain, letter: &Letter, at_ms: u64) -> Option<HintAction>
         },
         "messages": STEPS.map(|(name, _)| name),
     });
-    match brain.classify_event(&EventRecord { seq: 0, at_ms, message }, &state) {
+    Ok(match brain.classify_event(&EventRecord { seq: 0, at_ms, message }, &state)? {
         BouncerDecision::ShowGhostHint { msg_type, .. } => {
             STEPS.iter().find(|(name, _)| *name == msg_type).map(|(_, action)| *action)
         }
         _ => None,
-    }
+    })
 }

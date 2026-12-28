@@ -186,6 +186,19 @@ mod tests {
     }
 
     #[test]
+    fn the_small_model_learns_only_answers_that_can_be_read() {
+        let prompt = bouncer_prompt();
+        let examples: Vec<_> =
+            prompt.lines().filter_map(|line| line.strip_prefix("- `{")).collect();
+        assert_eq!(examples.len(), 5);
+        for example in examples {
+            let (json, _) = example.split_once("}`").unwrap();
+            let answer = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+            assert!(os_core::BouncerDecision::read(&answer).is_ok(), "{json}");
+        }
+    }
+
+    #[test]
     fn data_cannot_pretend_to_be_the_request() {
         let request = AgentRequest {
             task_id: "task-1".into(),

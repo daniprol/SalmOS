@@ -65,11 +65,11 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
     let decision = brain.classify_event(&event(), &json!({ "count": 1 }));
     assert_eq!(
         decision,
-        BouncerDecision::ShowGhostHint {
+        Ok(BouncerDecision::ShowGhostHint {
             label: "Summarize".into(),
             msg_type: "sum".into(),
-            payload: Value::Null
-        }
+            payload: json!({})
+        })
     );
     let calls = brain.reason(&request(), &mut |_| {}).unwrap();
     assert_eq!(calls, [ToolCall::InspectUi { window_id: None }]);
@@ -86,7 +86,8 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
 fn late_answers_are_skipped() {
     let (mut brain, _, answers) = brain();
     brain.bouncer_timeout = Duration::ZERO;
-    assert_eq!(brain.classify_event(&event(), &json!({})), BouncerDecision::Ignore);
+    let error = brain.classify_event(&event(), &json!({})).unwrap_err().to_string();
+    assert!(error.contains("no answer to question 1"), "{error}");
 
     answers.send(json!({ "id": 1, "decision": "IGNORE" }).to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [] }).to_string()).unwrap();
@@ -129,11 +130,26 @@ fn silence_ends_the_task() {
 }
 
 #[test]
-fn a_bad_bouncer_answer_means_ignore() {
-    let (mut brain, _, answers) = brain();
-    answers.send(json!({ "id": 1, "decision": "SHOW_GHOST_HINT" }).to_string()).unwrap();
+fn a_bad_bouncer_answer_is_corrected_like_any_other() {
+    let (mut brain, writes, answers) = brain();
+    let hint = |prompt: &str| {
+        json!({
+            "id": 1, "decision": "SHOW_GHOST_HINT", "label": "Sum", "msg_type": "os.ask",
+            "prompt": prompt
+        })
+    };
+    answers.send(hint("").to_string()).unwrap();
+    answers.send(hint("Sum it up").to_string()).unwrap();
+    assert!(matches!(
+        brain.classify_event(&event(), &json!({})),
+        Ok(BouncerDecision::ShowGhostHint { payload, .. }) if payload["prompt"] == "Sum it up"
+    ));
+    let correction = writes.0.lock().unwrap()[2].clone();
+    assert!(correction.contains("it needs `prompt`"), "{correction}");
+
     drop(answers);
-    assert_eq!(brain.classify_event(&event(), &json!({})), BouncerDecision::Ignore);
+    let error = brain.classify_event(&event(), &json!({})).unwrap_err().to_string();
+    assert!(error.contains("the input closed"), "{error}");
 }
 
 #[test]

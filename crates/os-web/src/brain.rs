@@ -16,8 +16,8 @@ impl Brain for RecordedBrain {
         "a recording".into()
     }
 
-    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> BouncerDecision {
-        BouncerDecision::Ignore
+    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> Result<BouncerDecision, OsError> {
+        Ok(BouncerDecision::Ignore)
     }
 
     fn reason(

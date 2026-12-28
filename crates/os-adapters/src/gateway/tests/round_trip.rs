@@ -119,28 +119,58 @@ fn a_very_long_pause_is_an_error_instead() {
     server.join().unwrap();
 }
 
+/// An answer in the shape that the schema of the bouncer asks for.
+fn hint(label: &str, msg_type: &str, payload: &str, prompt: &str) -> Value {
+    let hint = json!({
+        "decision": "SHOW_GHOST_HINT", "label": label, "msg_type": msg_type,
+        "payload": payload, "prompt": prompt,
+    });
+    anthropic_text(&hint.to_string())
+}
+
 #[test]
-fn the_bouncer_decides_once_and_ignores_when_in_doubt() {
-    let hint = r#"{"decision":"SHOW_GHOST_HINT","label":"Plan","msg_type":"plan","prompt":""}"#;
+fn the_bouncer_is_asked_once_and_says_why_it_has_no_answer() {
     let (url, server) = serve(vec![
-        ("200 OK", anthropic_text(hint)),
-        ("200 OK", anthropic_text("no idea")),
-        ("529 Overloaded", json!({})),
+        ("200 OK", hint("Plan", "plan", "", "")),
+        ("200 OK", hint("", "plan", "", "")),
+        ("404 Not Found", json!({ "error": { "message": "no model `small`, sk-secret" } })),
     ]);
     let mut brain = brain(Provider::Anthropic, url);
     let state = json!({ "text": "TODO" });
     assert!(matches!(
         brain.classify_event(&event(), &state),
-        BouncerDecision::ShowGhostHint { label, .. } if label == "Plan"
+        Ok(BouncerDecision::ShowGhostHint { label, .. }) if label == "Plan"
     ));
-    assert_eq!(brain.classify_event(&event(), &state), BouncerDecision::Ignore);
-    assert_eq!(brain.classify_event(&event(), &state), BouncerDecision::Ignore);
+    let mut error = || brain.classify_event(&event(), &state).unwrap_err().to_string();
+    assert!(error().contains("can't be used: it needs `label`"));
+    let refused = error();
+    assert!(refused.contains("HTTP 404: no model `small`"), "{refused}");
+    assert!(!refused.contains("sk-secret"), "{refused}");
 
     let seen = server.join().unwrap();
     let question = seen[0].body["messages"][0]["content"].as_str().unwrap();
     let question: Value = serde_json::from_str(question).unwrap();
     assert_eq!(question["state"], state);
     assert_eq!(question["event"]["message"]["msg_type"], "type");
+}
+
+#[test]
+fn a_hint_arrives_with_its_request_or_its_payload() {
+    let (url, server) = serve(vec![
+        ("200 OK", hint("Sum it up", "os.ask", "", "Add a short summary")),
+        ("200 OK", hint("Add milk", "add", r#"{"value":"milk"}"#, "")),
+        ("200 OK", hint("Sum it up", "os.ask", "", "")),
+    ]);
+    let mut brain = brain(Provider::Anthropic, url);
+    let mut payload = || match brain.classify_event(&event(), &json!({})) {
+        Ok(BouncerDecision::ShowGhostHint { payload, .. }) => Ok(payload),
+        other => Err(format!("{other:?}")),
+    };
+    assert_eq!(payload(), Ok(json!({ "prompt": "Add a short summary" })));
+    assert_eq!(payload(), Ok(json!({ "value": "milk" })));
+    let error = payload().unwrap_err();
+    assert!(error.contains("it needs `prompt`"), "{error}");
+    server.join().unwrap();
 }
 
 #[test]

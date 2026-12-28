@@ -31,6 +31,8 @@ impl Harness {
         self.brain = brain.map(SharedBrain::new);
         self.brain_number += 1;
         self.connection = Connection::Untried;
+        self.suggestion_problem = None;
+        self.told_problem = false;
     }
 
     /// The brain of a task. It keeps it for all of its questions, because a brain may remember what

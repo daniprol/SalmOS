@@ -142,10 +142,12 @@ An answer to a `bouncer` question is one of these:
 ```json
 {"id": 2, "decision": "IGNORE"}
 {"id": 2, "decision": "SHOW_GHOST_HINT", "label": "Clear done", "msg_type": "clear_done", "payload": {}}
+{"id": 2, "decision": "SHOW_GHOST_HINT", "label": "Sum it up", "msg_type": "os.ask", "prompt": "Add a short summary"}
 {"id": 2, "decision": "WAKE_LLM", "prompt": "Sort the tasks by name"}
 ```
 
-`msg_type` is one of the window's messages, or `os.ask` with `{"prompt": "..."}`. A suggestion appears as
+`msg_type` is one of the window's messages, with its fields in `payload` as in the `fields` of the state, or `os.ask` with a
+`prompt` for the large model. A suggestion appears as
 the button `os.accept_ghost`, so `click todo os.accept_ghost` accepts it.
 
 After an answer that can't be read, such as one without a `label`, SalmOS says why and waits for another.

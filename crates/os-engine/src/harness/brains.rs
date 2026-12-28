@@ -20,7 +20,7 @@ pub struct MockBrain {
     answers: VecDeque<Vec<ToolCall>>,
     /// The answers to each request, for several agents at once. Shared by all brains for them.
     scripts: Arc<Mutex<Vec<Script>>>,
-    decisions: VecDeque<BouncerDecision>,
+    decisions: VecDeque<Result<BouncerDecision, OsError>>,
     /// What each call costs.
     usage: Option<Usage>,
     unpaid: Vec<Usage>,
@@ -49,9 +49,15 @@ impl MockBrain {
         MockBrain { scripts: Arc::new(Mutex::new(scripts.collect())), ..MockBrain::default() }
     }
 
-    /// Sets what tier 2 says.
+    /// What tier 2 says next.
     pub fn with_decisions(mut self, decisions: Vec<BouncerDecision>) -> Self {
-        self.decisions = decisions.into();
+        self.decisions.extend(decisions.into_iter().map(Ok));
+        self
+    }
+
+    /// Then tier 2 fails once like this.
+    pub fn with_failure(mut self, why: &str) -> Self {
+        self.decisions.push_back(Err(OsError::Brain(why.into())));
         self
     }
 
@@ -76,11 +82,15 @@ impl Brain for MockBrain {
             .then(|| Box::new(MockBrain { scripts, seen, usage, ..MockBrain::default() }) as _)
     }
 
-    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
+    fn classify_event(
+        &mut self,
+        event: &EventRecord,
+        state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.events.push((event.clone(), state.clone()));
         self.unpaid.extend(self.usage.clone());
-        self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
+        self.decisions.pop_front().unwrap_or(Ok(BouncerDecision::Ignore))
     }
 
     fn reason(
@@ -147,13 +157,20 @@ impl Brain for RecordingBrain {
     }
 
     /// A decision that can't be written is not used: the trace must tell the whole story.
-    fn classify_event(&mut self, event: &EventRecord, state: &Value) -> BouncerDecision {
+    fn classify_event(
+        &mut self,
+        event: &EventRecord,
+        state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
         let decision = self.inner.classify_event(event, state);
         let request = json!({ "event": event, "state": state });
-        match self.write(Tier::Bouncer, request, json!(decision)) {
-            Ok(()) => decision,
-            Err(_) => BouncerDecision::Ignore,
-        }
+        let answer = match &decision {
+            Ok(decision) => json!(decision),
+            Err(OsError::Brain(error)) => json!({ "error": error }),
+            Err(error) => json!({ "error": error.to_string() }),
+        };
+        self.write(Tier::Bouncer, request, answer)?;
+        decision
     }
 
     fn reason(
@@ -182,7 +199,7 @@ impl Brain for RecordingBrain {
 
 /// Gives the answers of a recorded trace again, in order, without looking at the requests.
 pub struct ReplayBrain {
-    decisions: VecDeque<BouncerDecision>,
+    decisions: VecDeque<Result<BouncerDecision, OsError>>,
     answers: VecDeque<Answer>,
 }
 
@@ -201,7 +218,10 @@ impl ReplayBrain {
     fn add(&mut self, line: &str) -> Result<(), OsError> {
         let Line { tier, response, .. } = serde_json::from_str(line)?;
         match tier {
-            Tier::Bouncer => self.decisions.push_back(serde_json::from_value(response)?),
+            Tier::Bouncer => self.decisions.push_back(match response["error"].as_str() {
+                Some(error) => Err(OsError::Brain(error.into())),
+                None => Ok(serde_json::from_value(response)?),
+            }),
             Tier::Architect => self.answers.push_back(serde_json::from_value(response)?),
         }
         Ok(())
@@ -213,8 +233,12 @@ impl Brain for ReplayBrain {
         "a recording".into()
     }
 
-    fn classify_event(&mut self, _event: &EventRecord, _state: &Value) -> BouncerDecision {
-        self.decisions.pop_front().unwrap_or(BouncerDecision::Ignore)
+    fn classify_event(
+        &mut self,
+        _event: &EventRecord,
+        _state: &Value,
+    ) -> Result<BouncerDecision, OsError> {
+        self.decisions.pop_front().unwrap_or(Ok(BouncerDecision::Ignore))
     }
 
     fn reason(
@@ -274,7 +298,9 @@ mod tests {
         let message = Message::new(Actor::Human, "notes", "save", json!({}));
         let event = EventRecord { seq: 1, at_ms: 1, message };
 
-        let mock = MockBrain::new(vec![vec![call.clone()]]).with_decisions(vec![decision.clone()]);
+        let mock = MockBrain::new(vec![vec![call.clone()]])
+            .with_decisions(vec![decision.clone()])
+            .with_failure("HTTP 404");
         let mut brain: Box<dyn Brain> =
             Box::new(RecordingBrain::new(Box::new(mock), &first).unwrap());
         for path in [None, Some(&first), Some(&second)] {
@@ -284,7 +310,9 @@ mod tests {
             if path == Some(&first) {
                 brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
             }
-            assert_eq!(brain.classify_event(&event, &json!({})), decision);
+            assert_eq!(brain.classify_event(&event, &json!({})), Ok(decision.clone()));
+            let failure = Err(OsError::Brain("HTTP 404".into()));
+            assert_eq!(brain.classify_event(&event, &json!({})), failure);
             assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![call.clone()]));
             match path {
                 None => assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![])),

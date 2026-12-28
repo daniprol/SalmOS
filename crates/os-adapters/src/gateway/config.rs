@@ -4,10 +4,10 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{AgentRequest, OsError};
+use os_core::{AgentRequest, OsError, Tier};
 use serde_json::{Value, json};
 
-use super::Provider;
+use super::{Provider, bouncer};
 
 /// Gets the key for the provider, or `None` when it needs none. It is called before each question, on
 /// a background thread, because a keyring may ask the person to unlock it.
@@ -22,7 +22,11 @@ pub struct GatewayConfig {
     pub base_url: String,
     pub key: ReadKey,
     pub architect_model: String,
+    /// How much it thinks, one of [`Provider::efforts`]. Empty for [`Provider::usual_effort`].
+    pub architect_effort: String,
     pub bouncer_model: String,
+    /// Like `architect_effort`.
+    pub bouncer_effort: String,
     /// What the architect always knows. Must not change during a task.
     pub system_prompt: String,
     /// What the bouncer always knows.
@@ -47,13 +51,48 @@ impl GatewayConfig {
             base_url: provider.base_url().into(),
             key,
             architect_model: architect.into(),
+            architect_effort: String::new(),
             bouncer_model: bouncer.into(),
+            bouncer_effort: String::new(),
             system_prompt: String::new(),
             bouncer_prompt: String::new(),
             tools: json!([]),
             max_tokens: 16_000,
             timeout: Duration::from_secs(10 * 60),
             render: render_as_json,
+        }
+    }
+
+    /// The model for a request, and how much it thinks. The small one works on some requests too.
+    pub(super) fn worker(&self, is_small: bool) -> (&str, Option<&str>) {
+        let (model, effort) = if is_small {
+            (&self.bouncer_model, &self.bouncer_effort)
+        } else {
+            (&self.architect_model, &self.architect_effort)
+        };
+        (model, self.effort(effort, Tier::Architect))
+    }
+
+    /// How much the small model thinks about an event, and how long its answer may be. The thinking
+    /// counts too, so whoever wants more of it needs more room.
+    pub(super) fn bouncer_effort(&self) -> (Option<&str>, u32) {
+        let room = match self.bouncer_effort.as_str() {
+            "" | "none" | "minimal" | "low" => bouncer::MAX_TOKENS,
+            _ => self.max_tokens,
+        };
+        (self.effort(&self.bouncer_effort, Tier::Bouncer), room)
+    }
+
+    fn effort<'a>(&self, chosen: &'a str, tier: Tier) -> Option<&'a str> {
+        Some(chosen).filter(|it| !it.is_empty()).or(self.provider.usual_effort(tier))
+    }
+
+    /// The longest answer to a request. The two highest efforts can think for longer than the usual one.
+    /// Nobody knows what fits into the model of an own server.
+    pub(super) fn room(&self, effort: Option<&str>) -> u32 {
+        match effort {
+            Some("xhigh" | "max") if self.provider != Provider::OwnServer => self.max_tokens * 4,
+            _ => self.max_tokens,
         }
     }
 }

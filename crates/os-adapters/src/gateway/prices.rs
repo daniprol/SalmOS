@@ -67,7 +67,7 @@ const ANTHROPIC: [Price; 13] = [
     price("claude-haiku-4-5", 1.0, 0.1, 1.25, 5.0),
 ];
 
-const OPENAI: [Price; 8] = [
+const OPENAI: [Price; 9] = [
     openai("gpt-6.3-astra", 8.0, 0.4, 40.0),
     openai("gpt-6.2-astra", 8.0, 0.4, 40.0),
     openai("gpt-6-astra", 10.0, 1.0, 50.0),
@@ -76,6 +76,7 @@ const OPENAI: [Price; 8] = [
     openai("gpt-6-sol", 2.0, 0.2, 10.0),
     openai("gpt-6.1-terra", 1.0, 0.05, 5.0),
     openai("gpt-6-luna", 0.1, 0.01, 0.5),
+    price("gpt-5.4-nano", 0.2, 0.02, 0.2, 1.25),
 ];
 
 /// The two 3.x Flash models are at half this price until the end of 2026.

@@ -4,7 +4,7 @@
 use os_core::{BouncerDecision, EventRecord, OsError};
 use serde_json::{Value, json};
 
-/// Room for the decision and a little thinking.
+/// Room for the decision and a little thinking. See `GatewayConfig::bouncer_effort` for more of it.
 pub(super) const MAX_TOKENS: u32 = 1024;
 
 /// What to send about an event.
@@ -12,8 +12,9 @@ pub(super) fn question(event: &EventRecord, state: &Value) -> String {
     json!({ "event": event, "state": state }).to_string()
 }
 
-/// The shape that providers enforce. Every field is required, because some of them know no
-/// optional fields.
+/// The shape that providers enforce, as [`BouncerDecision::read`] wants it. Every field is required, because
+/// some of them know no optional fields. `payload` is a text, because they know no objects with free fields
+/// either.
 pub(super) fn schema() -> Value {
     json!({
         "type": "object",
@@ -27,12 +28,18 @@ pub(super) fn schema() -> Value {
                 "type": "string",
                 "description": "SHOW_GHOST_HINT: the message that the button sends. Otherwise empty."
             },
+            "payload": {
+                "type": "string",
+                "description": "SHOW_GHOST_HINT: a JSON object with the fields of the message, when it \
+                                has some. Otherwise empty."
+            },
             "prompt": {
                 "type": "string",
-                "description": "WAKE_LLM: the task for the large model. Otherwise empty."
+                "description": "WAKE_LLM, and SHOW_GHOST_HINT with `os.ask`: the task for the large \
+                                model. Otherwise empty."
             }
         },
-        "required": ["decision", "label", "msg_type", "prompt"],
+        "required": ["decision", "label", "msg_type", "payload", "prompt"],
         "additionalProperties": false
     })
 }
@@ -43,16 +50,7 @@ pub(super) fn read_decision(text: &str) -> Result<BouncerDecision, OsError> {
         (Some(start), Some(end)) if start < end => &text[start..=end],
         _ => text,
     };
-    let decision = serde_json::from_str(json)?;
-    let is_empty = match &decision {
-        BouncerDecision::Ignore => false,
-        BouncerDecision::ShowGhostHint { label, msg_type, .. } => {
-            label.is_empty() || msg_type.is_empty()
-        }
-        BouncerDecision::WakeLlm { prompt } => prompt.is_empty(),
-    };
-    if is_empty {
-        return Err(OsError::Brain("the bouncer left its decision empty".into()));
-    }
-    Ok(decision)
+    BouncerDecision::read(&serde_json::from_str(json)?).map_err(|problem| {
+        OsError::Brain(format!("the answer of the small model can't be used: {problem}"))
+    })
 }

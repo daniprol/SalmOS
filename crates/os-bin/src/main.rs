@@ -16,6 +16,7 @@
 
 mod brains;
 mod devices;
+mod env_file;
 mod folders;
 mod headless;
 mod installer;

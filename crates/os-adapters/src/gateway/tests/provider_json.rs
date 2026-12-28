@@ -9,7 +9,9 @@ fn call(name: &str, input: Value) -> Call {
 
 fn body(provider: Provider, model: &str) -> Value {
     let messages = [json!({ "role": "user", "content": "x" })];
-    provider.architect_body(&config(provider), model, &messages)
+    let config = config(provider);
+    let (_, effort) = config.worker(false);
+    provider.architect_body(&config, model, effort, &messages)
 }
 
 #[test]
@@ -209,6 +211,14 @@ fn the_bouncer_asks_for_the_decision_schema() {
     });
     assert!(schemas.iter().all(|schema| *schema == schemas[0]));
     assert_eq!(schemas[0]["properties"]["decision"]["enum"][1], "SHOW_GHOST_HINT");
+    // OpenAI and Azure refuse a schema with a field that can be missing, or an object with free fields.
+    let fields = schemas[0]["properties"].as_object().unwrap();
+    let required = schemas[0]["required"].as_array().unwrap();
+    assert_eq!(schemas[0]["additionalProperties"], false);
+    assert_eq!(fields.len(), required.len());
+    for (name, field) in fields {
+        assert!(required.contains(&json!(name)) && field["type"] == "string", "{name}");
+    }
 }
 
 #[test]

@@ -64,11 +64,17 @@ fn provider(text: &'static str) -> (String, Requests) {
     (address, requests)
 }
 
-fn salmos(folder: &TempDir, commands: &[&str]) -> Output {
+fn salmos(folder: &TempDir, flags: &[&str], commands: &[&str]) -> Output {
     let mut program = Command::new(env!("CARGO_BIN_EXE_salmos"));
-    program.current_dir(folder.path()).args(["--headless", "--no-suggestions", "--keys", "keys"]);
+    program.current_dir(folder.path()).args(["--headless", "--keys", "keys"]).args(flags);
     program.arg("--apps").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps"));
-    for name in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "SALMOS_BRAIN_KEY"] {
+    for name in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"] {
+        program.env_remove(name);
+    }
+    for name in ["PROVIDER", "BRAIN_URL", "BRAIN_KEY", "MODEL", "EFFORT"] {
+        program.env_remove(format!("SALMOS_{name}"));
+    }
+    for name in ["SALMOS_BOUNCER_MODEL", "SALMOS_BOUNCER_EFFORT"] {
         program.env_remove(name);
     }
     commands.iter().for_each(|command| {
@@ -79,7 +85,12 @@ fn salmos(folder: &TempDir, commands: &[&str]) -> Output {
 
 #[track_caller]
 fn run(folder: &TempDir, commands: &[&str]) -> String {
-    let output = salmos(folder, commands);
+    run_with(folder, &["--no-suggestions"], commands)
+}
+
+#[track_caller]
+fn run_with(folder: &TempDir, flags: &[&str], commands: &[&str]) -> String {
+    let output = salmos(folder, flags, commands);
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
     assert!(output.status.success(), "{text}{}", String::from_utf8_lossy(&output.stderr));
     assert!(!text.contains(KEY), "the key was printed: {text}");
@@ -148,10 +159,56 @@ fn a_person_connects_an_agent_in_the_settings_and_it_stays() {
 }
 
 #[test]
+fn a_file_with_variables_is_all_that_somebody_needs() {
+    let folder = tempfile::tempdir().unwrap();
+    let (address, requests) = provider("Hello from the fake model.");
+    let file = format!(
+        "# My server\n  SALMOS_BRAIN_URL={address}  \nexport SALMOS_BRAIN_KEY='{KEY}'\n\
+         SALMOS_MODEL=qwen\nSALMOS_EFFORT=high\nSALMOS_BOUNCER_MODEL=qwen-mini\n"
+    );
+    fs::write(folder.path().join("my.env"), file).unwrap();
+    let flags = ["--env-file", "my.env"];
+    let ask = ["ask notes say hello", "assert Hello from the fake model."];
+    run_with(&folder, &[&flags[..], &["--no-suggestions"]].concat(), &ask);
+    let seen = std::mem::take(&mut *requests.lock().unwrap());
+    assert!(seen[0].0.contains(&format!("authorization: bearer {KEY}\r\n")));
+    assert_eq!(
+        (&seen[0].1["model"], &seen[0].1["reasoning_effort"]),
+        (&json!("qwen"), &json!("high"))
+    );
+
+    // The answer of this server is no decision. That is in nobody's way, but one can look it up.
+    let commands = [
+        "open notes",
+        "click notes new",
+        "open settings",
+        "pick settings tab 2",
+        "assert The last suggestion failed",
+        "assert chosen with --brain or --env-file",
+    ];
+    run_with(&folder, &flags, &commands);
+    let seen = requests.lock().unwrap();
+    assert_eq!(seen[0].1["model"], "qwen-mini");
+    assert_eq!(seen[0].1["reasoning_effort"], Value::Null, "nobody chose one");
+}
+
+#[test]
+fn a_bad_file_with_variables_is_explained_without_its_values() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("bad.env"), format!("SALMOS_MODEL=qwen\n{KEY}\n")).unwrap();
+    for (file, reason) in [("bad.env", "line 2"), ("none.env", "none.env")] {
+        let output = salmos(&folder, &["--env-file", file], &["tree"]);
+        let problem = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success() && problem.contains(reason), "{problem}");
+        assert!(!problem.contains(KEY), "{problem}");
+    }
+}
+
+#[test]
 fn an_unknown_file_with_keys_does_not_stop_the_start() {
     let folder = tempfile::tempdir().unwrap();
     fs::write(folder.path().join("keys"), format!("{{ \"keys\": \"{KEY}")).unwrap();
-    let output = salmos(&folder, &["open settings"]);
+    let output = salmos(&folder, &[], &["open settings"]);
     let problem = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success() && problem.contains("damaged"), "{problem}");
     assert!(!problem.contains(KEY));

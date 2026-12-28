@@ -98,6 +98,9 @@ pub struct SystemInfo {
     /// How to choose the agent. `None` when it was chosen for this start already.
     #[serde(default)]
     pub agent_setup: Option<AgentSetup>,
+    /// Why the small model gave no answer the last time.
+    #[serde(default)]
+    pub suggestion_problem: Option<String>,
     /// The names of the keys that are kept for the gateway. Nobody can read the keys themselves.
     pub secrets: Vec<String>,
     /// The outside services that the person can connect.
