@@ -230,3 +230,45 @@ fn write_puts_a_picture_of_the_workspace_into_a_word_file() {
     assert_eq!(commands, [Command::InsertPicture { path, picture }]);
     assert!(app.view().find("pick_picture").is_none());
 }
+
+#[test]
+fn write_has_the_comments_of_a_word_file_beside_the_text() {
+    let mut app = open("write");
+    reply(&mut app, "open_file", json!({ "path": "trip.docx" }));
+    let mut about = json!({ "path": "trip.docx", "lines": 5, "version": 1, "saved": true, "comment": 7,
+        "style": { "kind": "plain", "looks": [], "align": "start" } });
+    reply(&mut app, "document", about.clone());
+    let spot = |letter: usize| json!({ "line": 2, "letter": letter });
+    let selection = json!({ "from": spot(1), "to": spot(4) });
+    let note = json!({ "id": 7, "who": "Ana", "when": "2026-12-28 10:30", "text": "Why?" });
+    let comment = |id: usize, done: bool| json!({ "id": id, "line": 2, "selection": selection, "words": "the", "done": done, "notes": [note] });
+    let outline = json!({ "path": "trip.docx", "version": 1, "words": 9, "letters": 9, "titles": [],
+        "comments": [comment(7, false), comment(8, true)] });
+    reply(&mut app, "document_outline", outline);
+
+    let change = |commands: Vec<Command>| {
+        let [Command::EditDocument { comment, .. }] = commands.as_slice() else {
+            panic!("{commands:?}")
+        };
+        serde_json::to_value(comment).unwrap()
+    };
+    let resolved = change(click(&mut app, "resolve_comment:7"));
+    assert_eq!(resolved, json!({ "change": "resolve", "id": 7, "done": true }));
+    click(&mut app, "answer:7");
+    let written = act(&mut app, "note:1", Interaction::Submit("So".into()));
+    assert_eq!(change(written), json!({ "change": "answer", "id": 7, "text": "So" }));
+    // Those that are done show only when somebody asks for them.
+    assert!(app.view().find("comment:8").is_none());
+    click(&mut app, "with_done");
+    click(&mut app, "comment:8");
+    let reopened = change(click(&mut app, "reopen_comment:8"));
+    assert_eq!(reopened, json!({ "change": "resolve", "id": 8, "done": false }));
+
+    let asked = json!({ "text": "Hm", "words": "the" });
+    let added = change(reply(&mut app, "add_comment", asked));
+    assert_eq!(added, json!({ "change": "add", "text": "Hm", "words": "the" }));
+    // Nobody can write into a file that can't be changed.
+    about["read_only"] = json!("it has a password");
+    reply(&mut app, "document", about);
+    assert!(app.view().find("comment:7").is_some() && app.view().find("answer:7").is_none());
+}

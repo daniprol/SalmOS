@@ -27,7 +27,7 @@
 --     cmd.open_document(path)              -> document { path, lines, version, saved, problem,
 --                                             selection, style }, for a `Document` widget. `lines` is
 --                                             how many, `style` has the `kind` of the line and a list
---                                             of `looks`. With "document" in `app.messages` it comes again
+--                                             of `looks`, and `comment` is the id of the one here. With "document" in `app.messages` it comes again
 --                                             whenever the text has changed, was saved, or something
 --                                             else is selected. `read_only` and `refused` say why
 --                                             it can't be changed, or not be saved as it is now. For a
@@ -88,8 +88,17 @@
 --                                             kind = { heading = 1 } }. A row of a table is one line with a
 --                                             tab between its cells, new ones with kind = "row". Keep names
 --                                             such as "[picture 1]": without them the picture is gone
---     cmd.outline_document(path)           -> document_outline { path, version, words, letters, titles },
---                                             each title with line, level and text
+--     cmd.edit_document { path = p, comment = { change = "add", text = "Why?", words = "ten days" } }
+--                                             -> document_commented { path, id, selection }
+--                                             writes a comment beside the first place with these words in
+--                                             a Word file, or without `words` at what the person has
+--                                             selected. The others are answer { id, text },
+--                                             resolve { id, done = true } and remove { id }, which takes
+--                                             all answers along
+--     cmd.outline_document(path)           -> document_outline { path, version, words, letters, titles,
+--                                             comments }, each title with line, level and text, and each
+--                                             comment with id, line, selection, words, done and notes, a
+--                                             list of { id, who, when, text } with the answers
 --     cmd.export_document(path, new_path)  -> document_exported { path, new_path }, which makes a PDF of an
 --                                             open document. When the name is taken, it gets another one
 --     cmd.dictionary(language, get)        -> dictionary { language, name, is_here, kilobytes, licence, site },
@@ -407,12 +416,15 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
       letters = position, sheet = text, name = text })),
   take_back = check.record({ against = text }, { at = selection }),
   style = check.record({}, { at = selection, align = side,
-    look = one_of { "bold", "italic", "underlined", "struck", "code" }, kind = line_kind }) },
+    look = one_of { "bold", "italic", "underlined", "struck", "code" }, kind = line_kind }),
+  comment = check.record({ change = one_of { "add", "answer", "resolve", "remove" } },
+    { text = text, words = text, at = selection, id = whole, done = flag }) },
   function(command)
     for _, step in ipairs(command.steps or {}) do step.step = "lines" end
     if command.replace then with_end(command.replace.at) end
     if command.take_back then with_end(command.take_back.at) end
     if command.style then with_end(command.style.at) end
+    if command.comment then with_end(command.comment.at) end
   end)
 define_command("outline_document", "outline_document", { "path" }, { path = text }, {})
 define_command("export_document", "export_document", { "path", "new_path" },

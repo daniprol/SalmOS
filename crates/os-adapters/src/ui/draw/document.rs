@@ -154,6 +154,9 @@ impl Painter<'_> {
             let place = rect(x, words.y as f32, w, words.h as f32);
             let theme = self.ui.theme;
             let has = |look| run.looks.contains(&look);
+            if has(MarkLook::Commented) && ink.is_none() {
+                self.ui.canvas.rect(place, theme.commented_ground());
+            }
             if has(MarkLook::Found) && ink.is_none() {
                 self.ui.canvas.rect(place, theme.found_ground());
             }

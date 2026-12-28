@@ -35,16 +35,21 @@ underlined words, lines at the left, in the middle or at the right, lists with l
 | Go through a table | ++tab++. After the last cell it adds a row |
 | Insert a picture | The button with the picture. It lists the pictures of the workspace, and the one that you choose goes where you were writing |
 | Insert or delete rows and columns | Click in the table, and then **Table** at the top, or a right click. A new column is like the one beside it, and the table stays as wide |
+| Write a comment | Select the words, and then ++ctrl+m++ or the button with the speech bubbles. Without a selection it is about the word where you are |
+| Answer a comment, or say that it is done | Click on it, beside the text or in it. The trash can deletes it with its answers, or only one answer |
 
-**SalmOS changes only the paragraphs that you changed**, and leaves everything else as it is. So comments, headers, footnotes, page sizes and pictures are
+**SalmOS changes only the paragraphs that you changed**, and leaves everything else as it is. So headers, footnotes, page sizes and pictures are
 still there afterwards, also when Write doesn't show them. [Why it works like this](../how-it-works/decisions.md#your-excel-or-word-file-changed-in-place).
 
 - **When something can't be saved without a loss, it isn't saved.** The line at the bottom says why, and your file stays as it was. Press ++ctrl+z++, or
   change something else, and it tries again.
-- **What you see is the text, not the page as Word prints it.** It has the letters and colors of SalmOS. Headers, footers, comments and text boxes don't show.
+- **What you see is the text, not the page as Word prints it.** It has the letters and colors of SalmOS. Headers, footers and text boxes don't show.
 - **Pictures show in the text and in the PDF.** You can move or delete one like a letter. A new one is as large as it is,
   and at most as wide as the text. One that words flow around in Word has a row of its own here.
   Drawings in the formats of Windows (WMF, EMF) and groups of pictures are a name, `[Picture]`, and so are a footnote or an equation.
+- **Comments are at the right**, with their answers, and what they are about has a color in the text. Word and LibreOffice show them too, and yours have the name
+  that others see of you. The button **done** and the right click have those that are done. One about several paragraphs is here about the last of
+  them. What is written can't be changed, only answered or deleted, and comments don't go into the PDF. Those in headers and footnotes don't show, and stay.
 - **Your changes are not tracked**, even when Word has that switched on for this file. What others have deleted that way doesn't show, and stays.
 - **What doesn't work yet:** a picture can't get larger or smaller here, and a Markdown page shows none. One in a narrow cell of a table
   fits here and in the PDF, but another program can cut it off or make the column wider. Columns of a table can't get wider, and in a table with merged cells they can't come or go. Files with a signature or a protection are only for reading.
@@ -67,10 +72,11 @@ Everything happens on your computer: no word goes anywhere.
 
 - **The signs of Markdown** show only in the line that you are writing in, such as `**` around bold words.
 - **A PDF has selectable text**, links that work, and its titles as bookmarks. The paper is A4, or Letter where people use that.
+- **An agent reads the comments of a Word file too**, and can write, answer and resolve them. Its own have the name "Agent".
 - **An agent uses the same steps.** Ask it to write a first version, or select some lines and press ++ctrl+k++ to have them changed.
   You see its changes at once, and nothing that you typed gets lost.
 
-A Markdown file can have 10 MB, and a Word file 50 MB. Page numbers, new comments and other fonts are not there yet.
+A Markdown file can have 10 MB, and a Word file 50 MB. Page numbers and other fonts are not there yet.
 
 Write is itself one Lua file, [`apps/write.lua`](https://github.com/daniprol/salmos/blob/main/apps/write.lua). You can tell the agent
 what you want to have different in it.

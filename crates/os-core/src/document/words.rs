@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Line, Mark, Selection, Spot, Step};
+use super::{Comment, Line, Mark, Selection, Spot, Step};
 
 /// Words to look for. Without a capital letter in them, `Milk` is found for `milk` too.
 pub struct Words {
@@ -28,6 +28,15 @@ pub struct Places {
     pub total: usize,
     /// The next one and its number, counted from 0.
     pub next: Option<(usize, Selection)>,
+}
+
+/// The word around or beside a place, which counts letters.
+pub fn word_at(text: &str, at: usize) -> Option<Range<usize>> {
+    let letters: Vec<char> = text.chars().collect();
+    let is_word = |letter: &char| letter.is_alphanumeric();
+    let before = letters[..at.min(letters.len())].iter().rev().take_while(|it| is_word(it)).count();
+    let after = letters.iter().skip(at).take_while(|it| is_word(it)).count();
+    (before + after > 0).then(|| at - before..at + after)
 }
 
 impl Words {
@@ -138,9 +147,16 @@ impl Replace {
             let (old, after) = rest.split_at(range.len());
             let end = self.with.chars().count();
             let looks = old.marks.iter().filter(|mark| mark.from == 0);
+            let len = range.len();
+            let comments = old.comments.iter().map(|it| Comment {
+                from: it.from.min(end),
+                to: if it.to == len { end } else { it.to.min(end) },
+                ..it.clone()
+            });
             before.append(Line {
                 text: self.with.clone(),
                 marks: looks.map(|mark| Mark { to: end, ..*mark }).filter(|it| it.to > 0).collect(),
+                comments: comments.filter(|it| it.from < it.to).collect(),
                 ..Line::default()
             });
             before.append(after);

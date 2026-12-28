@@ -1,6 +1,7 @@
 //! What a key does to the lines of a document. The screen uses it to show a letter at once, and the OS when
 //! only it has all lines that are selected.
 
+use super::comments::{comments_between, one_place_each};
 use super::lists::numbers_of;
 use super::results::{ShownCell, follow, shown_in};
 use super::{
@@ -14,25 +15,23 @@ impl Line {
         self.text.chars().count()
     }
 
-    /// Its two parts, before and after a place. Both are of its kind, in its list, and keep their marks. The first one is
+    /// Its two parts, before and after a place. Both are of its kind, in its list, and keep their marks and comments. The first one is
     /// still the same line for its file, unless nothing is in it.
     pub fn split_at(&self, letter: usize) -> (Line, Line) {
         let byte = self.text.char_indices().nth(letter).map_or(self.text.len(), |(at, _)| at);
         let (before, after) = self.text.split_at(byte);
-        let part = |text: &str, marks, origin| Line {
+        let part = |text: &str, from, to, origin| Line {
             text: text.into(),
             kind: self.kind,
-            marks,
+            marks: marks_between(&self.marks, from, to),
+            comments: comments_between(&self.comments, from, to),
             list: self.list.clone(),
             align: self.align,
             origin,
             ..Line::default()
         };
         let (first, second) = if letter == 0 { (None, self.origin) } else { (self.origin, None) };
-        (
-            part(before, marks_between(&self.marks, 0, letter), first),
-            part(after, marks_between(&self.marks, letter, usize::MAX), second),
-        )
+        (part(before, 0, letter, first), part(after, letter, usize::MAX, second))
     }
 
     /// Puts another line behind this one. A mark that goes on there stays one mark.
@@ -47,6 +46,7 @@ impl Line {
                 None => self.marks.push(mark),
             }
         }
+        self.join_comments(other.comments, end);
         self.text.push_str(&other.text);
         self.origin = self.origin.or(other.origin);
     }
@@ -107,6 +107,7 @@ pub fn put(lines: &[Line], first: usize, selection: Selection, text: &str) -> Op
     let last = new.last_mut()?;
     let caret = Spot { line, letter: last.letters() };
     last.append(rest);
+    one_place_each(&mut new);
     // Whoever writes something else in a line still has the same line.
     if new.iter().all(|line| line.origin.is_none()) {
         let origin = old.iter().find_map(|line| line.origin);

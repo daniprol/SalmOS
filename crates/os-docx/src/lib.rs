@@ -16,6 +16,7 @@
 //! - [`writing`]: the whole file, and [`comparing`] it with what should be in it.
 //! - [`mod@pictures`]: the pictures in the text.
 //! - [`adding`]: one more picture.
+//! - [`mod@comments`]: what people have written about the text, and [`anchors`], where that is in it.
 //! - [`rows`]: the same for the cells of a row.
 //! - [`columns`]: columns that come and go in a table.
 //! - [`mod@blank`]: a new file.
@@ -23,11 +24,15 @@
 mod adding;
 #[cfg(test)]
 mod adding_tests;
+mod anchors;
 mod blank;
 mod changing;
 mod columns;
 #[cfg(test)]
 mod columns_tests;
+mod comments;
+#[cfg(test)]
+mod comments_tests;
 mod comparing;
 mod differing;
 mod flow;

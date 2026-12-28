@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::cells::CELL;
 use super::columns::{Rewritten, follow_columns, knows_its_columns, moved_columns};
+use super::comments::follow;
 use super::kept_looks::kept_looks;
 use super::{Align, Line, LineKind, Seen, Step};
 use crate::diff::{old_index, same_ends};
@@ -65,6 +66,7 @@ impl Line {
     pub fn is_bare(&self) -> bool {
         self.origin.is_none()
             && self.marks.is_empty()
+            && self.comments.is_empty()
             && self.cells.is_empty()
             && self.kind == LineKind::Plain
             && self.list.is_usual()
@@ -146,6 +148,7 @@ fn fill_in_line<'l>(
         (line.kind, line.align) = (was.kind, was.align);
         line.list.clone_from(&was.list);
         line.marks = kept_looks(&was.marks, &was.text, &line.text);
+        line.comments = follow(&was.comments, &was.text, &line.text);
         line.cells.clone_from(&was.cells);
         rows.push(Rewritten { was, now: line });
     } else if is_row && line.cells.is_empty() {

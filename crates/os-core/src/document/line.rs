@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::comments::Comment;
 use super::lists::InList;
 use super::looks::CellMark;
 
@@ -15,6 +16,9 @@ pub struct Line {
     /// Parts of the text that look different, in their order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Mark>,
+    /// What people have written beside its words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Comment>,
     /// What the cells of a [`LineKind::Row`] look like, or the columns of a [`LineKind::Sheet`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cells: Vec<CellMark>,
@@ -91,6 +95,8 @@ pub enum MarkLook {
     /// Such as `**` in a Markdown file. A page shows it only where the person writes.
     Sign,
     // What the OS points at.
+    /// Somebody has written a comment about it.
+    Commented,
     Link,
     Found,
     Problem,
@@ -134,6 +140,8 @@ enum Written {
         #[serde(default)]
         marks: Vec<Mark>,
         #[serde(default)]
+        comments: Vec<Comment>,
+        #[serde(default)]
         cells: Vec<CellMark>,
         #[serde(default)]
         list: InList,
@@ -148,8 +156,8 @@ impl From<Written> for Line {
     fn from(written: Written) -> Self {
         match written {
             Written::Text(text) => Line::from(&*text),
-            Written::Line { text, kind, marks, cells, list, align, origin } => {
-                Line { text, kind, marks, cells, list, align, origin }
+            Written::Line { text, kind, marks, comments, cells, list, align, origin } => {
+                Line { text, kind, marks, comments, cells, list, align, origin }
             }
         }
     }

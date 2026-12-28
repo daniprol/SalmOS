@@ -93,9 +93,9 @@ pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use document::{
-    Align, Block, Calculator, Changed, DocumentLook, FileFormat, FileLines, Line, LineKind, Mark,
-    MarkLook, Printer, Replace, Seen, Selection, Spot, Step, Style, StyleHere, TableChange,
-    TableShape, TakeBack,
+    Align, Block, Calculator, Changed, Comment, CommentChange, DocumentLook, FileFormat, FileLines,
+    Line, LineKind, Mark, MarkLook, Printer, Replace, Seen, Selection, Spot, Step, Style,
+    StyleHere, TableChange, TableShape, TakeBack,
 };
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};

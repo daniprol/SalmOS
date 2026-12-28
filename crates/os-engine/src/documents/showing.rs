@@ -9,6 +9,7 @@ use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
 use serde_json::{Value, json};
 
 use super::calculating::is_table;
+use super::commenting::mark_comments;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::table::{Table, mark_cells};
@@ -70,6 +71,9 @@ impl Runtime {
         }
         if let Some(language) = spelling {
             self.mark_wrong(&mut seen, window_id, id, *language);
+        }
+        if seen.is_rich {
+            mark_comments(&mut seen);
         }
         mark_found(&mut seen, find);
         if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
@@ -178,6 +182,9 @@ impl Runtime {
         let selection = look.as_ref().map(|look| look.selection).unwrap_or_default();
         if let Some(style) = document.style_here(selection) {
             about["style"] = json!(style);
+        }
+        if let Some(comment) = document.comment_at(selection.to) {
+            about["comment"] = json!(comment);
         }
         if let Some(cells) = document.cells_on_page(selection) {
             about["cells"] = json!(cells);

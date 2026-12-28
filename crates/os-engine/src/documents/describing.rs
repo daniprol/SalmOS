@@ -11,6 +11,8 @@ use crate::runtime::Runtime;
 const MOST_SELECTED: usize = 2000;
 /// How many results of formulas an agent sees.
 const MOST_RESULTS: usize = 60;
+/// How many comments.
+const MOST_COMMENTS: usize = 40;
 /// And how many words that are spelled wrong.
 const MOST_WRONG: usize = 60;
 
@@ -59,6 +61,15 @@ impl Runtime {
         }
         if let Some(cells) = document.cells_on_page(selection) {
             fields.insert("cells".into(), json!(cells));
+        }
+        let mut comments = document.list_comments(MOST_COMMENTS);
+        for comment in comments.iter_mut().filter_map(Value::as_object_mut) {
+            let line = comment.get("line").and_then(Value::as_u64).unwrap_or_default();
+            comment.insert("line".into(), json!(line + 1));
+            comment.remove("selection");
+        }
+        if !comments.is_empty() {
+            fields.insert("comments".into(), json!(comments));
         }
         let language = fields.get("spelling").cloned();
         let language = language.and_then(|it| serde_json::from_value(it).ok());

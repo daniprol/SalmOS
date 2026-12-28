@@ -76,7 +76,7 @@ impl Document {
         self.with_page(selection, |page| page.style_here(selection))
     }
 
-    /// `{ words, letters, titles: [{ line, level, text }] }`
+    /// `{ words, letters, titles: [{ line, level, text }], comments }`
     fn outline(&self) -> Value {
         let mut titles = Vec::new();
         let (mut words, mut letters) = (0, 0);
@@ -109,6 +109,7 @@ impl Document {
                 titles.push(json!({ "line": index, "level": level, "text": text.trim() }));
             }
         }
-        json!({ "words": words, "letters": letters, "titles": titles })
+        let comments = self.list_comments(MOST_TITLES);
+        json!({ "words": words, "letters": letters, "titles": titles, "comments": comments })
     }
 }

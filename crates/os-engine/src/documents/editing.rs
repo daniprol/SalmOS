@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::as_text::readable;
+use super::commenting::commented;
 use super::finding::Wanted;
 use super::pictures::brings_objects;
 use super::showing::WHOLE;
@@ -138,6 +139,7 @@ impl Runtime {
                 table: Vec::new(),
                 take_back: None,
                 style: None,
+                comment: None,
                 seen: Some(seen),
             },
             window_id,
@@ -214,7 +216,7 @@ impl Runtime {
                 self.close_for(&request.window_id, &plain(path));
                 Ok(Outcome::default())
             }
-            Command::EditDocument { path, steps, style, seen, .. } => {
+            Command::EditDocument { path, steps, style, comment, seen, .. } => {
                 let path = &plain(path);
                 let is_open = self.documents.may_use(&request.window_id, path);
                 if request.ticket.is_none() && !is_open {
@@ -233,6 +235,12 @@ impl Runtime {
                 self.note_own_steps(request.run(), path, &steps);
                 if let Some(after) = style.as_ref().and_then(|style| style.at) {
                     self.go_on_at(&request.window_id, path, after);
+                }
+                let about = comment.as_ref().and_then(|change| commented(change, &steps));
+                if let Some((id, selection)) = about {
+                    done.msg_type = "document_commented";
+                    done.payload["id"] = json!(id);
+                    done.payload["selection"] = json!(selection);
                 }
                 // Only what a person types is saved a moment later.
                 let is_typed = seen.is_some();
