@@ -11,7 +11,7 @@ use crate::ui::rect::Rect;
 
 impl Painter<'_> {
     pub(super) fn diff(&mut self, placed: &Placed, part: &DiffPart) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let Rect { x, y, w, .. } = placed.rect;
         // A comparison can be much longer than what is shown of it.
         let seen = placed.clip.y - y..placed.clip.bottom() - y;
@@ -21,9 +21,9 @@ impl Painter<'_> {
             match &row.content {
                 RowContent::File(path) => self.ui.diff_file(ground.into(), path),
                 RowContent::Skipped(text) => {
-                    self.ui.c.rect(ground.into(), theme.quiet_ground());
+                    self.ui.canvas.rect(ground.into(), theme.quiet_ground());
                     let line = Rect::new(x + part.text_x, ground.y, w - part.text_x, row.h);
-                    self.ui.c.label_cut(line.into(), text, theme.small, theme.dim, 0.0);
+                    self.ui.canvas.label_cut(line.into(), text, theme.small, theme.dim, 0.0);
                 }
                 RowContent::Lines([left, right]) => {
                     let [left_w, right_w] = part.columns;
@@ -41,7 +41,7 @@ impl Painter<'_> {
     }
 
     fn diff_cell(&mut self, ground: Rect, column: usize, cell: Option<&DiffCell>, part: &DiffPart) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (change, sign) = match cell.map(|cell| cell.kind) {
             Some(DiffKind::Added) => (Some(Change::Added), "+"),
             Some(DiffKind::Removed) => (Some(Change::Removed), "−"),
@@ -50,7 +50,7 @@ impl Painter<'_> {
         };
         let colors = change.map(|change| theme.change_colors(change));
         if let Some((color, _)) = colors {
-            self.ui.c.rect(ground.into(), color);
+            self.ui.canvas.rect(ground.into(), color);
         }
         let Some(cell) = cell else { return };
         let line_h = part.line_h as f32;
@@ -58,10 +58,10 @@ impl Painter<'_> {
         let text_x = x + part.text_x as f32;
         if let Some(number) = cell.number {
             let place = rect(x, y, part.number_w as f32 - 8.0, line_h);
-            self.ui.c.label(place, &number.to_string(), part.font, theme.dim, 1.0);
+            self.ui.canvas.label(place, &number.to_string(), part.font, theme.dim, 1.0);
         }
         let place = rect(x + part.number_w as f32, y, part.letter_w, line_h);
-        self.ui.c.label(place, sign, part.font, theme.text, 0.0);
+        self.ui.canvas.label(place, sign, part.font, theme.text, 0.0);
         let per_piece = part.letters_per_piece(column);
         for (index, piece) in cell.pieces.iter().enumerate() {
             let line_y = y + index as f32 * line_h;
@@ -71,10 +71,10 @@ impl Painter<'_> {
             if let Some((_, strong)) = colors.filter(|_| from < to) {
                 let left = text_x + from as f32 * part.letter_w;
                 let mark = rect(left, line_y, (to - from) as f32 * part.letter_w, line_h);
-                self.ui.c.rect(mark, strong);
+                self.ui.canvas.rect(mark, strong);
             }
             let place = rect(text_x, line_y, 0.0, line_h);
-            self.ui.c.label(place, piece, part.font, theme.text, 0.0);
+            self.ui.canvas.label(place, piece, part.font, theme.text, 0.0);
         }
     }
 }

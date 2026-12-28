@@ -16,8 +16,8 @@ use crate::ui::rect::Rect;
 
 impl Painter<'_> {
     pub(super) fn agent_box(&mut self, placed: &Placed, part: &BoxPart) {
-        let theme = self.ui.t;
-        self.ui.c.skin(placed.rect.into(), &theme.agent_box);
+        let theme = self.ui.theme;
+        self.ui.canvas.skin(placed.rect.into(), &theme.agent_box);
         for (spark, failed) in &part.sparks {
             let (icon, ink) =
                 if *failed { ("triangle-alert", theme.warn) } else { ("sparkles", theme.agent) };
@@ -29,7 +29,7 @@ impl Painter<'_> {
         self.talk(&part.talk);
         if let Some((ground, place, icon)) = part.card {
             let look = theme.question();
-            self.ui.c.skin(ground.into(), &look);
+            self.ui.canvas.skin(ground.into(), &look);
             self.ui.icon(sign(icon), place.into(), look.ink);
         }
         if let Some(line) = part.line {
@@ -42,31 +42,31 @@ impl Painter<'_> {
             self.ui.field(input.into(), self.view.is_asking());
             self.ui.key(key.into(), tr("key|Enter"));
             let word = Rect { x: key.x - 6, w: 0, ..key };
-            self.ui.c.label(word.into(), part.enter, theme.small, theme.dim, 1.0);
+            self.ui.canvas.label(word.into(), part.enter, theme.small, theme.dim, 1.0);
         }
     }
 
     /// Behind the texts of the conversation, which come later as widgets.
     fn talk(&mut self, talk: &TalkPart) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let bubble_look = theme.said();
-        self.ui.c.clip(talk.clip.into(), [0.0; 4]);
+        self.ui.canvas.clip(talk.clip.into(), [0.0; 4]);
         for bubble in &talk.bubbles {
-            self.ui.c.skin((*bubble).into(), &bubble_look);
+            self.ui.canvas.skin((*bubble).into(), &bubble_look);
         }
         for (sign, stage) in &talk.signs {
             let ink = if *stage == Stage::Failed { theme.warn } else { theme.dim };
             self.ui.stage((*sign).into(), *stage, ink);
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     /// Opens the conversation upwards, or closes it.
     pub(super) fn grow_button(&mut self, placed: &Placed) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let state = self.state(placed, false, false);
         let look = theme.tool.get(state);
-        self.ui.c.skin(placed.rect.into(), look);
+        self.ui.canvas.skin(placed.rect.into(), look);
         let icon = if self.view.agent_box.is_grown { "chevron-down" } else { "chevron-up" };
         self.ui.icon(icon, placed.rect.into(), theme.agent_box.ink);
     }
@@ -74,13 +74,13 @@ impl Painter<'_> {
     /// A result of the search, or the row that asks the agent.
     pub(super) fn found_row(&mut self, placed: &Placed) {
         let UiNode::Button { id, label, icon, active, kind, .. } = &*placed.node else { return };
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
-            self.ui.c.skin(placed.rect.into(), &theme.menu_on);
+            self.ui.canvas.skin(placed.rect.into(), &theme.menu_on);
             (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.alpha(75));
         } else if self.is_hovered(placed) {
-            self.ui.c.skin(placed.rect.into(), &theme.hover);
+            self.ui.canvas.skin(placed.rect.into(), &theme.hover);
         }
         let Rect { x, y, w, h } = placed.rect;
         let size = theme.small_icon();
@@ -94,7 +94,7 @@ impl Painter<'_> {
             }
             _ => {
                 let ink = if *active { ink } else { theme.agent };
-                icons::tool(self.ui.c, theme, "sparkles", icon_x, icon_y, size, ink);
+                icons::tool(self.ui.canvas, theme, "sparkles", icon_x, icon_y, size, ink);
             }
         }
         let detail = match found {
@@ -108,9 +108,9 @@ impl Painter<'_> {
         let wanted = text_width(theme.body, label) + 1;
         let label_w = if detail.is_empty() { room } else { wanted.min(room * 2 / 3) };
         let word = Rect::new(left, y, label_w, h);
-        self.ui.c.label_cut(word.into(), label, theme.body, ink, 0.0);
+        self.ui.canvas.label_cut(word.into(), label, theme.body, ink, 0.0);
         let rest = Rect::new(left + label_w + 14, y, room - label_w - 14, h);
-        self.ui.c.label_cut(rest.into(), detail, theme.small, dim, 1.0);
+        self.ui.canvas.label_cut(rest.into(), detail, theme.small, dim, 1.0);
     }
 
     pub(super) fn mode_button(&mut self, placed: &Placed) {
@@ -118,20 +118,20 @@ impl Painter<'_> {
         let is_loud = label == Mode::Yolo.name();
         self.ui.mode(placed.rect.into(), label, is_loud, *active);
         if self.is_focused(placed) {
-            self.ui.focus(placed.rect.into(), self.ui.t.chip.radius[0]);
+            self.ui.focus(placed.rect.into(), self.ui.theme.chip.radius[0]);
         }
     }
 
     /// A mode that can be chosen, with what it means.
     pub(super) fn mode_row(&mut self, placed: &Placed) {
         let UiNode::Button { id, label, icon, active, .. } = &*placed.node else { return };
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
-            self.ui.c.skin(placed.rect.into(), &theme.menu_on);
+            self.ui.canvas.skin(placed.rect.into(), &theme.menu_on);
             (ink, dim) = (theme.menu_on.ink, theme.menu_on.ink.alpha(75));
         } else if self.is_hovered(placed) {
-            self.ui.c.skin(placed.rect.into(), &theme.hover);
+            self.ui.canvas.skin(placed.rect.into(), &theme.hover);
         }
         if self.is_focused(placed) {
             self.ui.focus(placed.rect.into(), theme.hover.radius[0]);
@@ -140,52 +140,60 @@ impl Painter<'_> {
         let size = theme.small_icon();
         let icon_y = (y as f32 + (h as f32 - size) / 2.0).round();
         let icon = icon.map_or("lock", sign);
-        icons::tool(self.ui.c, theme, icon, x as f32 + 8.0, icon_y, size, ink);
+        icons::tool(self.ui.canvas, theme, icon, x as f32 + 8.0, icon_y, size, ink);
         let left = x + size as i32 + 18;
         let word = Rect::new(left, y, w - size as i32 - 28, h);
-        self.ui.c.label_cut(word.into(), label, theme.strong, ink, 0.0);
+        self.ui.canvas.label_cut(word.into(), label, theme.strong, ink, 0.0);
         if let Some(mode) = mode_of_row(id) {
             let widest = Mode::ALL.map(|mode| text_width(theme.strong, tr(mode.name())));
             let left = left + widest.into_iter().max().unwrap_or(0) + 12;
             let rest = Rect::new(left, y, x + w - 6 - left, h);
-            self.ui.c.label_cut(rest.into(), mode.about(), theme.small, dim, 0.0);
+            self.ui.canvas.label_cut(rest.into(), mode.about(), theme.small, dim, 0.0);
         }
     }
 
     /// The window or the widget that a request is about. A click on it drops it.
     pub(super) fn chip(&mut self, placed: &Placed) {
         let UiNode::Button { label, icon, kind, .. } = &*placed.node else { return };
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let Rect { x, y, w, h } = placed.rect;
         let (x, y, w, h) = (x as f32, y as f32, w as f32, h as f32);
         let is_everything = *kind == ButtonKind::Plain;
         if is_everything {
             let word = rect(x, y, w, h);
             let ink = if self.is_hovered(placed) { theme.text } else { theme.dim };
-            self.ui.c.label_cut(word, label, theme.small, ink, 0.0);
+            self.ui.canvas.label_cut(word, label, theme.small, ink, 0.0);
             return;
         }
-        self.ui.c.skin(placed.rect.into(), &theme.chip);
+        self.ui.canvas.skin(placed.rect.into(), &theme.chip);
         let ink = theme.chip.ink;
         let mut left = x + 10.0;
         if let Some(icon) = icon {
             let size = theme.small_icon();
             let y = y + ((h - size) / 2.0).round();
-            icons::picture(self.ui.c, theme, app_picture(*icon), x + 7.0, y, size);
+            icons::picture(self.ui.canvas, theme, app_picture(*icon), x + 7.0, y, size);
             left = x + size + 12.0;
         }
         let word = rect(left, y, x + w - 22.0 - left, h);
-        self.ui.c.label_cut(word, label, theme.small, ink, 0.0);
+        self.ui.canvas.label_cut(word, label, theme.small, ink, 0.0);
         let cross = if self.is_hovered(placed) { ink } else { ink.alpha(70) };
-        icons::tool(self.ui.c, theme, "x", x + w - 18.0, y + (h / 2.0).round() - 6.0, 12.0, cross);
+        icons::tool(
+            self.ui.canvas,
+            theme,
+            "x",
+            x + w - 18.0,
+            y + (h / 2.0).round() - 6.0,
+            12.0,
+            cross,
+        );
     }
 
     /// What is behind the suggestion at the corner of a window, so that it can be read above
     /// anything.
     pub(super) fn suggestion_ground(&mut self, place: Rect) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let mut ground = theme.menu.clone();
         ground.radius = theme.ghost.radius;
-        self.ui.c.skin(place.into(), &ground);
+        self.ui.canvas.skin(place.into(), &ground);
     }
 }

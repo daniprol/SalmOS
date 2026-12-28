@@ -40,9 +40,9 @@ impl Theme {
 impl Ui<'_> {
     /// The ground of a line that is for the person at this computer.
     pub fn called(&mut self, r: Rect) {
-        let accent = self.t.accent;
-        self.c.rect(r, accent.alpha(10));
-        self.c.rect(rect(r.x, r.y, 3.0, r.h), accent);
+        let accent = self.theme.accent;
+        self.canvas.rect(r, accent.alpha(10));
+        self.canvas.rect(rect(r.x, r.y, 3.0, r.h), accent);
     }
 }
 

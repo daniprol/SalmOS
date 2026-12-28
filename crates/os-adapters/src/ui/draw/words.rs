@@ -18,7 +18,7 @@ impl Painter<'_> {
         style: TextStyle,
         align: TextAlign,
     ) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (font, line_h) = (text_font(theme, style), line_height(theme, style) as f32);
         let ink = match style {
             TextStyle::Error => self.ui.problem(placed.rect.into()),
@@ -40,8 +40,8 @@ impl Painter<'_> {
             }
             let (room, words) = (rect(x, y, w, line_h), &content[line.clone()]);
             match placed.surface {
-                Surface::Tools => self.ui.c.label_cut(room, words, font, ink, align),
-                _ => drop(self.ui.c.label(room, words, font, ink, align)),
+                Surface::Tools => self.ui.canvas.label_cut(room, words, font, ink, align),
+                _ => drop(self.ui.canvas.label(room, words, font, ink, align)),
             }
         }
     }
@@ -67,12 +67,12 @@ impl Painter<'_> {
         label: &str,
         style: TextStyle,
     ) {
-        let link = self.ui.t.link;
+        let link = self.ui.theme.link;
         self.write(pieces, label, style, link);
         let line = if self.is_hovered(placed) { link } else { link.alpha(45) };
         for Fragment { rect: piece, .. } in pieces {
             let below = (piece.y + piece.h - 3) as f32;
-            self.ui.c.rect(rect(piece.x as f32, below, piece.w as f32, 1.0), line);
+            self.ui.canvas.rect(rect(piece.x as f32, below, piece.w as f32, 1.0), line);
             if self.is_focused(placed) {
                 self.ui.focus(piece.inset(-1).into(), 3.0);
             }
@@ -80,9 +80,9 @@ impl Painter<'_> {
     }
 
     fn write(&mut self, pieces: &[Fragment], text: &str, style: TextStyle, ink: Rgba) {
-        let font = text_font(self.ui.t, style);
+        let font = text_font(self.ui.theme, style);
         for Fragment { rect, range } in pieces {
-            self.ui.c.label((*rect).into(), &text[range.clone()], font, ink, 0.0);
+            self.ui.canvas.label((*rect).into(), &text[range.clone()], font, ink, 0.0);
         }
     }
 }

@@ -24,8 +24,8 @@ const LEAST_CONTRAST: f32 = 2.0;
 
 impl Painter<'_> {
     pub(super) fn sheet(&mut self, part: &DocumentPart, sheet: &Sheet) {
-        let theme = self.ui.t;
-        let line_w = self.ui.c.hair(theme.line_w());
+        let theme = self.ui.theme;
+        let line_w = self.ui.canvas.hair(theme.line_w());
         let view = part.view;
         let shown: Vec<usize> = (0..sheet.columns.len())
             .filter(|column| {
@@ -34,11 +34,11 @@ impl Painter<'_> {
             })
             .collect();
         self.sheet_names(part, sheet, &shown);
-        self.ui.c.clip(view.into(), [0.0; 4]);
+        self.ui.canvas.clip(view.into(), [0.0; 4]);
         self.grounds(part, sheet, &shown);
         let chosen = part.chosen_cells();
         if let Some(chosen) = chosen {
-            self.ui.c.rect(chosen.into(), theme.accent.alpha(22));
+            self.ui.canvas.rect(chosen.into(), theme.accent.alpha(22));
         }
         for (row, cells) in part.rows.iter().zip(&sheet.cells) {
             let Some(cells) = cells else {
@@ -57,12 +57,14 @@ impl Painter<'_> {
         let last = part.rows.last().map_or(view.y, |row| row.rect.bottom()).min(view.bottom());
         for row in &part.rows {
             let y = row.rect.bottom() as f32 - line_w;
-            self.ui.c.rect(rect(view.x as f32, y, view.w as f32, line_w), theme.line);
+            self.ui.canvas.rect(rect(view.x as f32, y, view.w as f32, line_w), theme.line);
         }
         for column in &shown {
             let (x, w) = sheet.columns[*column];
             let h = (last - view.y) as f32;
-            self.ui.c.rect(rect((x + w) as f32 - line_w, view.y as f32, line_w, h), theme.line);
+            self.ui
+                .canvas
+                .rect(rect((x + w) as f32 - line_w, view.y as f32, line_w, h), theme.line);
         }
         self.large_cells(part, sheet, line_w);
         if let Some(chosen) = chosen {
@@ -74,25 +76,25 @@ impl Painter<'_> {
                 chosen.w as f32 + line_w,
                 chosen.h as f32 + line_w,
             );
-            self.ui.c.ring(place, [0.0; 4], FRAME, &os_look::skin::Fill::Solid(color));
+            self.ui.canvas.ring(place, [0.0; 4], FRAME, &os_look::skin::Fill::Solid(color));
             if part.caret.is_some() {
                 self.caret = Some(chosen);
             }
             if let Some(handle) = part.handle() {
-                self.ui.c.rect(handle.inset(-1).into(), theme.paper());
-                self.ui.c.rect(handle.into(), theme.accent);
+                self.ui.canvas.rect(handle.inset(-1).into(), theme.paper());
+                self.ui.canvas.rect(handle.into(), theme.accent);
             }
         }
         if let Some(area) = &sheet.typed {
             let place = Rect { x: area.view.x - 2, w: area.view.w + 4, ..area.view };
-            self.ui.c.rect(place.into(), theme.paper());
+            self.ui.canvas.rect(place.into(), theme.paper());
             let ring = os_look::skin::Fill::Solid(theme.accent);
-            self.ui.c.ring(place.into(), [0.0; 4], FRAME, &ring);
-            self.ui.c.clip(area.view.into(), [0.0; 4]);
+            self.ui.canvas.ring(place.into(), [0.0; 4], FRAME, &ring);
+            self.ui.canvas.clip(area.view.into(), [0.0; 4]);
             self.text_area(area, "", theme.text);
-            self.ui.c.unclip();
+            self.ui.canvas.unclip();
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     /// The colors of the cells, below what is selected.
@@ -102,20 +104,20 @@ impl Painter<'_> {
             for column in shown {
                 let ground = cells.get(*column).and_then(|cell| self.ground_of(cell));
                 if let (Some(ground), Some(place)) = (ground, sheet.cell(row, *column)) {
-                    self.ui.c.rect(place.into(), ground);
+                    self.ui.canvas.rect(place.into(), ground);
                 }
             }
         }
     }
 
     fn ground_of(&self, cell: &CellText) -> Option<Rgba> {
-        let found = cell.is_found.then(|| self.ui.t.found_ground());
+        let found = cell.is_found.then(|| self.ui.theme.found_ground());
         found.or_else(|| cell.style.ground.map(hex))
     }
 
     /// Those that are several in one lie over the lines between their cells.
     fn large_cells(&mut self, part: &DocumentPart, sheet: &Sheet, line_w: f32) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         for (block, place, cell) in &sheet.large {
             let ground = self.ground_of(cell).unwrap_or(theme.paper());
             let inside = rect(
@@ -124,9 +126,9 @@ impl Painter<'_> {
                 place.w as f32 - line_w,
                 place.h as f32 - line_w,
             );
-            self.ui.c.rect(inside, ground);
+            self.ui.canvas.rect(inside, ground);
             if part.chosen_cells().is_some() && block.touches(&sheet.block) {
-                self.ui.c.rect(inside, theme.accent.alpha(22));
+                self.ui.canvas.rect(inside, theme.accent.alpha(22));
             }
             // In the middle, like in Excel with several rows.
             let lines = cell.text.lines().count().max(1) as i32;
@@ -142,55 +144,56 @@ impl Painter<'_> {
             return;
         }
         let (right, top) = (place.right() as f32 - line_w, place.y as f32);
-        let corner = self.ui.t.space(COMMENT_CORNER);
-        self.ui.folded_corner(rect(right - corner, top, corner, corner), self.ui.t.warning_ink());
+        let corner = self.ui.theme.space(COMMENT_CORNER);
+        self.ui
+            .folded_corner(rect(right - corner, top, corner, corner), self.ui.theme.warning_ink());
     }
 
     /// The names above and the numbers beside the cells.
     fn sheet_names(&mut self, part: &DocumentPart, sheet: &Sheet, shown: &[usize]) {
-        let theme = self.ui.t;
-        let line_w = self.ui.c.hair(theme.line_w());
+        let theme = self.ui.theme;
+        let line_w = self.ui.canvas.hair(theme.line_w());
         let (heads, numbers) = (sheet.heads, part.numbers);
         let top = Rect { x: numbers.x, w: heads.right() - numbers.x, ..heads };
-        self.ui.c.rect(top.into(), theme.quiet_ground());
-        self.ui.c.rect(numbers.into(), theme.quiet_ground());
-        self.ui.c.clip(heads.into(), [0.0; 4]);
+        self.ui.canvas.rect(top.into(), theme.quiet_ground());
+        self.ui.canvas.rect(numbers.into(), theme.quiet_ground());
+        self.ui.canvas.clip(heads.into(), [0.0; 4]);
         for column in shown {
             let (x, w) = sheet.columns[*column];
             let place = Rect { x, w, ..heads };
             let is_chosen = (sheet.block.left..=sheet.block.right).contains(column);
             self.name_of(place, &column_name(*column), 0.5, is_chosen);
             let edge = rect((x + w) as f32 - line_w, place.y as f32, line_w, place.h as f32);
-            self.ui.c.rect(edge, theme.line);
+            self.ui.canvas.rect(edge, theme.line);
         }
-        self.ui.c.unclip();
-        self.ui.c.clip(numbers.into(), [0.0; 4]);
+        self.ui.canvas.unclip();
+        self.ui.canvas.clip(numbers.into(), [0.0; 4]);
         for (row, number) in part.rows.iter().zip(&sheet.numbers) {
             let place = Rect { x: numbers.x, w: numbers.w, h: part.row_h, y: row.rect.y };
             let is_chosen = sheet.has_row(row, part.row_h);
             self.name_of(place, &number.to_string(), 0.5, is_chosen);
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
         let below = rect(top.x as f32, top.bottom() as f32 - line_w, top.w as f32, line_w);
-        self.ui.c.rect(below, theme.line);
+        self.ui.canvas.rect(below, theme.line);
         let h = (numbers.bottom() - top.y) as f32;
         let beside = rect(numbers.right() as f32 - line_w, top.y as f32, line_w, h);
-        self.ui.c.rect(beside, theme.line);
+        self.ui.canvas.rect(beside, theme.line);
     }
 
     fn name_of(&mut self, place: Rect, name: &str, align: f32, is_chosen: bool) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         if is_chosen {
-            self.ui.c.rect(place.into(), theme.accent.alpha(22));
+            self.ui.canvas.rect(place.into(), theme.accent.alpha(22));
         }
         let ink = if is_chosen { theme.text } else { theme.dim };
-        self.ui.c.label(place.into(), name, theme.small, ink, align);
+        self.ui.canvas.label(place.into(), name, theme.small, ink, align);
     }
 
     /// Several lines are below each other. Numbers end at the right edge, so that they can be compared. A text
     /// that is too long goes on over the empty cells beside it, which are `free` pixels wide.
     fn cell(&mut self, cell: &CellText, place: Rect, free: i32, row_h: i32) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let align = match cell.kind {
             Some(ShownKind::Number) => 1.0,
             Some(ShownKind::Error) => 0.5,
@@ -215,7 +218,7 @@ impl Painter<'_> {
         let room = Rect { x: place.x + CELL_MARGIN, w: place.w + more - CELL_MARGIN * 2, ..place };
         for (line, text) in (0..).zip(cell.text.lines()) {
             let line = Rect { y: place.y + line * row_h, h: row_h, ..room };
-            self.ui.c.label_cut(line.into(), text, font, ink, align);
+            self.ui.canvas.label_cut(line.into(), text, font, ink, align);
             if !style.underlined && !style.struck {
                 continue;
             }

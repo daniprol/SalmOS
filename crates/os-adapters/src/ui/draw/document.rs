@@ -20,10 +20,10 @@ const SELECTED: i32 = 3;
 impl Painter<'_> {
     pub(super) fn document(&mut self, placed: &Placed, part: &DocumentPart) {
         let UiNode::Document { seen: Some(seen), .. } = &*placed.node else { return };
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let is_focused = self.is_focused(placed);
         if !matches!(placed.surface, Surface::Page | Surface::Side) {
-            self.ui.c.skin(placed.rect.into(), &theme.list);
+            self.ui.canvas.skin(placed.rect.into(), &theme.list);
             if is_focused && !theme.is_classic() {
                 self.ui.focus(placed.rect.into(), theme.list.radius[0]);
             }
@@ -31,7 +31,7 @@ impl Painter<'_> {
         if !seen.problem.is_empty() {
             let line = Rect::new(part.numbers.x, part.view.y, placed.rect.w, part.row_h * 3);
             let line = line.inset(px(theme.gap));
-            self.ui.c.label_cut(line.into(), &seen.problem, theme.body, theme.dim, 0.0);
+            self.ui.canvas.label_cut(line.into(), &seen.problem, theme.body, theme.dim, 0.0);
             return;
         }
         if let Some(sheet) = &part.sheet {
@@ -51,21 +51,21 @@ impl Painter<'_> {
     /// Behind each row: red for lines that are gone, green for new ones, and the line of the caret
     /// in code. Then the numbers of the lines.
     fn grounds_and_numbers(&mut self, part: &DocumentPart, seen: &Seen, is_focused: bool) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let around = part.numbers.union(part.view);
-        self.ui.c.clip(around.into(), [0.0; 4]);
+        self.ui.canvas.clip(around.into(), [0.0; 4]);
         let whole = |row: &DocumentRow| Rect::new(around.x, row.rect.y, around.w, row.rect.h);
         for row in &part.gone {
-            self.ui.c.rect(whole(row).into(), theme.change_colors(Change::Removed).0);
+            self.ui.canvas.rect(whole(row).into(), theme.change_colors(Change::Removed).0);
         }
         let is_new = |line| seen.changes.iter().any(|it| (it.at..it.at + it.count).contains(&line));
         for row in &part.rows {
             let is_here =
                 is_focused && part.selection.is_empty() && row.line == part.selection.to.line;
             if is_new(row.line) {
-                self.ui.c.rect(whole(row).into(), theme.change_colors(Change::Added).0);
+                self.ui.canvas.rect(whole(row).into(), theme.change_colors(Change::Added).0);
             } else if is_here && part.look == DocumentLook::Code {
-                self.ui.c.rect(whole(row).into(), theme.line_ground());
+                self.ui.canvas.rect(whole(row).into(), theme.line_ground());
             }
             if row.range.start == 0 && part.numbers.w > 0 {
                 let number = Rect::new(
@@ -76,16 +76,16 @@ impl Painter<'_> {
                 );
                 let ink = if row.line == part.selection.to.line { theme.text } else { theme.dim };
                 let words = (row.line + 1).to_string();
-                self.ui.c.label(number.into(), &words, theme.mono, ink, 1.0);
+                self.ui.canvas.label(number.into(), &words, theme.mono, ink, 1.0);
             }
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     /// The letters and pictures of the rows, what is selected of them, and the caret.
     fn letters_and_selection(&mut self, part: &DocumentPart, seen: &Seen) {
-        let theme = self.ui.t;
-        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        let theme = self.ui.theme;
+        self.ui.canvas.clip(part.view.into(), [0.0; 4]);
         for row in &part.gone {
             let letters = row.letters.iter();
             letters.for_each(|it| self.letters_of(row, it, Some(theme.dim), part.view));
@@ -110,7 +110,7 @@ impl Painter<'_> {
         if let Some(caret) = part.caret {
             self.caret_at(caret);
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     /// The letters again, but only where they are selected, so that none of them moves.
@@ -122,19 +122,19 @@ impl Painter<'_> {
         seen: &Seen,
         view: Rect,
     ) {
-        let marked = self.ui.t.marked();
+        let marked = self.ui.theme.marked();
         let ground =
             rect(selected.x as f32, selected.y as f32, selected.w as f32, selected.h as f32);
-        self.ui.c.clip(ground, [0.0; 4]);
-        self.ui.c.skin(ground, &marked);
+        self.ui.canvas.clip(ground, [0.0; 4]);
+        self.ui.canvas.skin(ground, &marked);
         self.letters_of(row, letters, Some(marked.ink), view);
         for (at, place) in row.pictures() {
             // It stays to be seen, with an edge around it.
-            self.ui.c.clip(place.inset(SELECTED).into(), [0.0; 4]);
+            self.ui.canvas.clip(place.inset(SELECTED).into(), [0.0; 4]);
             self.picture_of(&seen.pictures, at, place);
-            self.ui.c.unclip();
+            self.ui.canvas.unclip();
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     /// `ink` is that of all letters, for those that are selected.
@@ -152,13 +152,13 @@ impl Painter<'_> {
             }
             let words = row.words();
             let place = rect(x, words.y as f32, w, words.h as f32);
-            let theme = self.ui.t;
+            let theme = self.ui.theme;
             let has = |look| run.looks.contains(&look);
             if has(MarkLook::Found) && ink.is_none() {
-                self.ui.c.rect(place, theme.found_ground());
+                self.ui.canvas.rect(place, theme.found_ground());
             }
-            let color = ink.unwrap_or_else(|| ink_of(self.ui.t, &run.looks));
-            self.ui.c.label(place, &letters.text[range], run.font, color, 0.0);
+            let color = ink.unwrap_or_else(|| ink_of(self.ui.theme, &run.looks));
+            self.ui.canvas.label(place, &letters.text[range], run.font, color, 0.0);
             if has(MarkLook::Underlined) || has(MarkLook::Link) {
                 self.ui.under_letters(place, color);
             }
@@ -179,22 +179,22 @@ impl Painter<'_> {
 
     /// The number of a line in a list, before its first row, and the edges of a cell.
     fn number_of(&mut self, row: &DocumentRow, number: &str) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         if row.range.start == 0 && !number.is_empty() {
             let w = text_width(row.font, number) + 1;
             let x = row.rect.x - after_number(row.font) - w;
             let place = Rect { x, w, ..row.words() };
-            self.ui.c.label(place.into(), number, row.font, theme.text, 0.0);
+            self.ui.canvas.label(place.into(), number, row.font, theme.text, 0.0);
         }
         // The rows of a cell all have the same edges.
         for edge in row.cell.into_iter().flat_map(edges) {
-            self.ui.c.rect(edge.into(), theme.line);
+            self.ui.canvas.rect(edge.into(), theme.line);
         }
     }
 
     /// What a page has before the lines of a list or a quote, and behind code.
     fn beside_line(&mut self, part: &DocumentPart, row: &DocumentRow, kind: LineKind) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let place = row.words();
         let runs = row.letters.iter().flat_map(|letters| &letters.runs);
         let shows_sign = runs.flat_map(|run| &run.looks).any(|look| *look == MarkLook::Sign);
@@ -207,7 +207,7 @@ impl Painter<'_> {
                 });
                 let (x, y) =
                     (place.x as f32 + spaces - row.font.size, (place.y + place.h / 2) as f32);
-                self.ui.c.skin(
+                self.ui.canvas.skin(
                     rect(x, y - size / 2.0, size, size),
                     &os_look::skin::skin(theme.text, theme.text).round(size / 2.0),
                 );
@@ -215,13 +215,13 @@ impl Painter<'_> {
             LineKind::Quote => {
                 let place = row.rect;
                 let x = (place.x - px(row.font.size)) as f32;
-                self.ui.c.rect(rect(x, place.y as f32, 3.0, place.h as f32), theme.line);
+                self.ui.canvas.rect(rect(x, place.y as f32, 3.0, place.h as f32), theme.line);
             }
             LineKind::Code => {
                 let place = row.rect;
                 let left = place.x - px(row.font.size);
                 let ground = Rect::new(left, place.y, part.view.right() - left, place.h);
-                self.ui.c.rect(ground.into(), theme.quiet_ground());
+                self.ui.canvas.rect(ground.into(), theme.quiet_ground());
             }
             _ => {}
         }

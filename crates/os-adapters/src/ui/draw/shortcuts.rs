@@ -21,23 +21,23 @@ impl Painter<'_> {
     }
 
     pub(super) fn shortcut_list(&mut self, list: &ShortcutList) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let ink = theme.agent_box.ink;
         self.ui.switcher(list.ground.into());
-        self.ui.c.label(list.title.into(), tr("Keyboard shortcuts"), theme.heading, ink, 0.0);
-        self.ui.c.label(list.hint.into(), tr(HINT), theme.small, theme.dim, 1.0);
+        self.ui.canvas.label(list.title.into(), tr("Keyboard shortcuts"), theme.heading, ink, 0.0);
+        self.ui.canvas.label(list.hint.into(), tr(HINT), theme.small, theme.dim, 1.0);
         for (rect, name) in &list.groups {
-            self.ui.c.label(Rect::into(*rect), name, theme.strong, ink, 0.0);
+            self.ui.canvas.label(Rect::into(*rect), name, theme.strong, ink, 0.0);
         }
         for ListRow { rect, name, keys } in &list.rows {
-            self.ui.c.label_cut(Rect::into(*rect), name, theme.body, ink, 0.0);
+            self.ui.canvas.label_cut(Rect::into(*rect), name, theme.body, ink, 0.0);
             self.key_caps(keys);
         }
     }
 
     /// The keys of a shortcut, or what the button says while it waits for others.
     pub(super) fn keys_button(&mut self, placed: &Placed, label: &str, keys: &[Keys]) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let rect = placed.rect.into();
         let waits = placed.id().is_some_and(|id| {
             self.view.recording.as_ref().is_some_and(|key| key.is(placed.window, id))
@@ -63,8 +63,8 @@ impl Painter<'_> {
             self.ui.keys(Rect::into(*rect), &caps);
         }
         if let Some((rect, more)) = &part.more {
-            let theme = self.ui.t;
-            self.ui.c.label(Rect::into(*rect), more, theme.small, theme.dim, 0.5);
+            let theme = self.ui.theme;
+            self.ui.canvas.label(Rect::into(*rect), more, theme.small, theme.dim, 0.5);
         }
     }
 }

@@ -51,39 +51,39 @@ impl Theme {
 
 impl Ui<'_> {
     pub fn wallpaper(&mut self) {
-        wall(self.c, self.t.wall);
+        wall(self.canvas, self.theme.wall);
     }
 
     /// `chosen` icons open with the next key or click. In a window there is no wallpaper behind the
     /// name.
     pub fn desk_icon(&mut self, r: Rect, icon: &str, name: &str, chosen: bool, in_window: bool) {
-        let t = self.t;
+        let t = self.theme;
         let (size, font) = (t.desk_picture(), t.desk_font());
-        picture(self.c, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
+        picture(self.canvas, t, icon, (r.x + (r.w - size) / 2.).round(), r.y, size);
         // The ground of a chosen name goes a little further, but not into the next icon.
         let w = measure(name, font).min(r.w - 14.);
         let label = rect((r.x + (r.w - w) / 2.).round(), r.y + size + 6., w, t.desk_name_h());
         let around = rect(label.x - 6., label.y, label.w + 12., label.h);
         if chosen {
             let look = t.desk_chosen();
-            self.c.skin(around, &look);
-            return self.c.label_cut(label, name, font, look.ink, 0.);
+            self.canvas.skin(around, &look);
+            return self.canvas.label_cut(label, name, font, look.ink, 0.);
         }
         if in_window {
-            return self.c.label_cut(label, name, font, t.text, 0.);
+            return self.canvas.label_cut(label, name, font, t.text, 0.);
         }
         if matches!(t.family, Family::Pop | Family::Manga) {
             let radius = if t.family == Family::Pop { 5. } else { 0. };
-            self.c.skin(around, &skin(WHITE, t.text).round(radius).line(1.5, t.text));
+            self.canvas.skin(around, &skin(WHITE, t.text).round(radius).line(1.5, t.text));
         }
         if t.family == Family::Upstream {
             // The lines of the water would go through the letters.
-            self.c.skin(around, &skin(WHITE.alpha(72), t.text).round(7.));
+            self.canvas.skin(around, &skin(WHITE.alpha(72), t.text).round(7.));
         }
         if t.desk_shadow.3 > 0 {
-            self.c.label_cut(label.shift(0., 1.), name, font, t.desk_shadow, 0.);
-            self.c.label_cut(label.shift(1., 1.), name, font, t.desk_shadow.alpha(40), 0.);
+            self.canvas.label_cut(label.shift(0., 1.), name, font, t.desk_shadow, 0.);
+            self.canvas.label_cut(label.shift(1., 1.), name, font, t.desk_shadow.alpha(40), 0.);
         }
-        self.c.label_cut(label, name, font, t.desk_text, 0.);
+        self.canvas.label_cut(label, name, font, t.desk_text, 0.);
     }
 }

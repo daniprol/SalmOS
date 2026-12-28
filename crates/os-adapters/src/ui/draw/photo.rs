@@ -46,7 +46,7 @@ struct Wanted<'a> {
 
 impl Painter<'_> {
     pub(super) fn photo(&mut self, placed: &Placed) {
-        let Some(wanted) = on_its_own(placed, self.ui.c.scale) else { return };
+        let Some(wanted) = on_its_own(placed, self.ui.canvas.scale) else { return };
         if self.photos.iter().any(|photo| photo.is(&wanted)) {
             self.ui.picture_edge(wanted.place.into());
             self.stamp(&wanted);
@@ -54,13 +54,13 @@ impl Painter<'_> {
     }
 
     pub(super) fn photo_in_text(&mut self, picture: &PictureInText, place: Rect) {
-        self.stamp(&in_text(picture, place, self.ui.c.scale));
+        self.stamp(&in_text(picture, place, self.ui.canvas.scale));
     }
 
     fn stamp(&mut self, wanted: &Wanted) {
         if let Some(photo) = self.photos.iter().find(|photo| photo.is(wanted)) {
-            let place = exact(wanted.place, wanted.size, self.ui.c.scale);
-            self.ui.c.stamp(place, &photo.drawn, true);
+            let place = exact(wanted.place, wanted.size, self.ui.canvas.scale);
+            self.ui.canvas.stamp(place, &photo.drawn, true);
         }
     }
 }

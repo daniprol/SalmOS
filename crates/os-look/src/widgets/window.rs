@@ -93,15 +93,15 @@ pub struct Title<'a> {
 impl Ui<'_> {
     /// The frame and the title. `self.front` says whether the window is in front.
     pub fn window(&mut self, r: Rect, parts: &WindowBoxes, title: Title) {
-        let t = self.t;
-        self.c.skin(r, if self.front { &t.window } else { &t.window_off });
+        let t = self.theme;
+        self.canvas.skin(r, if self.front { &t.window } else { &t.window_off });
         let look = if self.front { &t.titles[title.color % t.titles.len()] } else { &t.title_off };
         let bar = parts.title;
         let round = match t.family {
             Family::Xp => 8.,
             _ => (t.window.radius[0] - t.window.border.0).max(0.),
         };
-        self.c.skin(bar, &look.clone().corners([round, round, 0., 0.]));
+        self.canvas.skin(bar, &look.clone().corners([round, round, 0., 0.]));
         self.title_line(bar);
         for (act, b) in &parts.buttons {
             self.title_button(*act, *b, look.ink, title.hovered == Some(*act));
@@ -111,7 +111,7 @@ impl Ui<'_> {
 
     /// Between the title and the content.
     fn title_line(&mut self, bar: Rect) {
-        let t = self.t;
+        let t = self.theme;
         let (width, color) = match t.family {
             Family::Mac => (1., hex(if self.front { 0xb2b2b2 } else { 0xd8d8d8 })),
             Family::Pop => (2.4, t.text),
@@ -121,13 +121,13 @@ impl Ui<'_> {
             Family::Shadcn => (1., t.line),
             _ => return,
         };
-        let width = self.c.hair(width);
+        let width = self.canvas.hair(width);
         let up = if matches!(t.family, Family::Mac | Family::Manga) { width } else { 0. };
-        self.c.rect(rect(bar.x, bar.bottom() - up, bar.w, width), color);
+        self.canvas.rect(rect(bar.x, bar.bottom() - up, bar.w, width), color);
     }
 
     fn title_text(&mut self, bar: Rect, look: &Skin, title: Title, buttons: &[(Act, Rect)]) {
-        let t = self.t;
+        let t = self.theme;
         let lower = if t.family == Family::Xp { 1. } else { 0. };
         let (left, between) = match t.family {
             Family::Win95 => (3., 3.),
@@ -141,8 +141,8 @@ impl Ui<'_> {
         let y = (bar.y + lower + (bar.h - icon) / 2.).round();
         if t.family == Family::Manga && !self.front {
             // White paper behind the words, so that the dots don't disturb them.
-            let w = self.c.measure(title.text, t.title) + 24. + icon;
-            self.c.rect(rect(bar.x, bar.y, w.min(bar.w) + 8., bar.h - 2.), WHITE);
+            let w = self.canvas.measure(title.text, t.title) + 24. + icon;
+            self.canvas.rect(rect(bar.x, bar.y, w.min(bar.w) + 8., bar.h - 2.), WHITE);
         }
         let back = match look.fill {
             Fill::Solid(color) => color,
@@ -169,14 +169,14 @@ impl Ui<'_> {
         };
         if t.family == Family::Xp && self.front {
             let shade = hex(0x0a1f6b).alpha(75);
-            self.c.label_cut(room.shift(1., 1.), title.text, t.title, shade, 0.);
+            self.canvas.label_cut(room.shift(1., 1.), title.text, t.title, shade, 0.);
         }
         let align = if t.title_center { 0.5 } else { 0. };
-        self.c.label_cut(room, title.text, t.title, look.ink, align);
+        self.canvas.label_cut(room, title.text, t.title, look.ink, align);
     }
 
     fn title_button(&mut self, act: Act, b: Rect, ink: Rgba, hovered: bool) {
-        let t = self.t;
+        let t = self.theme;
         if t.caption == Caption::Lights {
             return self.light(act, b, hovered);
         }
@@ -187,11 +187,11 @@ impl Ui<'_> {
         }
         let faded = !self.front && !hovered && t.family == Family::Xp;
         if faded {
-            self.c.fade(0.6);
+            self.canvas.fade(0.6);
         }
-        self.c.skin(b, &s);
+        self.canvas.skin(b, &s);
         if faded {
-            self.c.unfade();
+            self.canvas.unfade();
         }
         self.title_sign(act, b, s.ink);
     }
@@ -214,26 +214,26 @@ impl Ui<'_> {
     }
 
     fn title_sign(&mut self, act: Act, b: Rect, ink: Rgba) {
-        let k = self.t.sizes.controls;
+        let k = self.theme.sizes.controls;
         // A box on the button, in the pixels of the usual size.
         let at = |x: f32, y: f32, w: f32, h: f32| rect(b.x + x * k, b.y + y * k, w * k, h * k);
-        match (self.t.family, act) {
-            (Family::Win95, Act::Minimize) => self.c.rect(at(4., 9., 6., 2.), ink),
+        match (self.theme.family, act) {
+            (Family::Win95, Act::Minimize) => self.canvas.rect(at(4., 9., 6., 2.), ink),
             (Family::Win95, Act::Zoom) => {
-                self.c.ring(at(3., 2., 9., 9.), [0.; 4], k, &ink.into());
-                self.c.rect(at(3., 2., 9., 2.), ink);
+                self.canvas.ring(at(3., 2., 9., 9.), [0.; 4], k, &ink.into());
+                self.canvas.rect(at(3., 2., 9., 2.), ink);
             }
             (Family::Win95, Act::Close) => {
                 for i in 0..7 {
                     let i = i as f32;
-                    self.c.rect(at(4. + i, 3. + i, 2., 1.), ink);
-                    self.c.rect(at(10. - i, 3. + i, 2., 1.), ink);
+                    self.canvas.rect(at(4. + i, 3. + i, 2., 1.), ink);
+                    self.canvas.rect(at(10. - i, 3. + i, 2., 1.), ink);
                 }
             }
-            (Family::Xp, Act::Minimize) => self.c.rect(at(5., 13., 7., 3.), ink),
+            (Family::Xp, Act::Minimize) => self.canvas.rect(at(5., 13., 7., 3.), ink),
             (Family::Xp, Act::Zoom) => {
-                self.c.ring(at(5., 5., 11., 11.), [0.; 4], k, &ink.into());
-                self.c.rect(at(5., 5., 11., 3.), ink);
+                self.canvas.ring(at(5., 5., 11., 11.), [0.; 4], k, &ink.into());
+                self.canvas.rect(at(5., 5., 11., 3.), ink);
             }
             (Family::Xp, Act::Close) => {
                 self.line("M0 0L9 9M9 0L0 9", b.x + 6. * k, b.y + 6. * k, k, 2.2 * k, ink);
@@ -265,13 +265,13 @@ impl Ui<'_> {
     /// A few strokes, written as an SVG path.
     pub(super) fn line(&mut self, d: &'static str, x: f32, y: f32, k: f32, width: f32, ink: Rgba) {
         let path: BezPath = crate::icons::path(d);
-        self.c.stroke(&path, x, y, k, width, ink);
+        self.canvas.stroke(&path, x, y, k, width, ink);
     }
 
     /// Keeps what an app draws inside of the round corners of its window.
     pub fn inside(&mut self, content: Rect) {
-        let line = self.t.window.border.0;
-        let [_, _, right, left] = self.t.window.radius;
-        self.c.clip(content, [0., 0., (right - line).max(0.), (left - line).max(0.)]);
+        let line = self.theme.window.border.0;
+        let [_, _, right, left] = self.theme.window.radius;
+        self.canvas.clip(content, [0., 0., (right - line).max(0.), (left - line).max(0.)]);
     }
 }
