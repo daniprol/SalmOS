@@ -46,7 +46,8 @@ impl Runtime {
             if let Some(name) = self.note_needed(run, &query) {
                 return Err(format!(
                     "{name} is not connected. SalmOS shows the person a button to connect it below your answer, so \
-                     say in one sentence that you need it"
+                     say in one sentence that you need it. After that they press \"Try again\" there, so don't tell them \
+                     to ask again"
                 ));
             }
             let known = self.servers_in_words();

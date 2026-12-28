@@ -81,10 +81,15 @@ impl Drawer {
         } else {
             tr("Connections").into()
         };
-        let about = if looked {
-            tr(
-                "From the public list of MCP servers. Everybody can publish there, and nobody has checked these.",
-            )
+        let warning = tr(
+            "From the public list of MCP servers. Everybody can publish there, and nobody has checked these.",
+        );
+        let mut offers = self.offers();
+        let has_own = !mine.is_empty() || !offers.is_empty();
+        let about = if looked && !has_own {
+            warning
+        } else if looked {
+            tr("Services and programs that your agent and your apps can use")
         } else if is_search {
             tr("Press Enter to look in the public list of MCP servers too")
         } else if has_none {
@@ -99,7 +104,6 @@ impl Drawer {
         if !mine.is_empty() {
             parts.push(self.list_of(&mine));
         }
-        let mut offers = self.offers();
         offers.truncate(if has_none || is_search { MANY } else { FEW });
         if !offers.is_empty() {
             let cards = offers.into_iter().map(card).collect();
@@ -107,8 +111,10 @@ impl Drawer {
             let title = if is_search { tr("Well-known") } else { tr("Add one of these") };
             parts.push(titled(title, vec![grid]));
         }
-        if looked {
-            parts.push(titled(tr("In the public list"), vec![self.found()]));
+        if looked && has_own {
+            parts.push(titled(tr("In the public list"), vec![dim(warning), self.found()]));
+        } else if looked {
+            parts.push(self.found());
         } else if !is_search {
             parts.push(UiNode::Flow {
                 children: vec![

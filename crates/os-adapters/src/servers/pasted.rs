@@ -191,7 +191,7 @@ fn new(name: String, way: Way) -> Server {
 }
 
 /// The name of a server that has none begins with a capital letter, like the names that people give.
-fn capital(name: &str) -> String {
+pub fn capital(name: &str) -> String {
     let mut letters = name.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }

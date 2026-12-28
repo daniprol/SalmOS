@@ -12,6 +12,8 @@ use crate::secrets::{Keys, write_private};
 
 /// What people see in the place of a secret.
 const DOTS: &str = "•••";
+/// How many removed servers Undo can bring back.
+const MAX_REMOVED: usize = 20;
 
 /// A text with at most one secret in it, such as `Bearer •••`.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -227,6 +229,9 @@ pub struct Shelf {
 #[serde(default)]
 struct Contents {
     servers: Vec<Server>,
+    /// The last ones that the person took away, for Undo. Their secrets are gone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    removed: Vec<Server>,
 }
 
 impl Shelf {
@@ -235,17 +240,52 @@ impl Shelf {
     }
 
     pub fn load(&self) -> Result<Vec<Server>, OsError> {
+        self.read().map(|contents| contents.servers)
+    }
+
+    pub fn save(&self, servers: Vec<Server>) -> Result<(), OsError> {
+        let removed = self.read()?.removed;
+        self.write(&Contents { servers, removed })
+    }
+
+    /// Takes a server away, and remembers it for Undo.
+    pub fn put_aside(&self, id: &str) -> Result<(), OsError> {
+        let mut contents = self.read()?;
+        let place = contents.servers.iter().position(|server| server.id == id);
+        let Some(place) = place else { return Ok(()) };
+        let mut server = contents.servers.remove(place);
+        server.may_start = false;
+        contents.removed.retain(|old| old.id != id);
+        contents.removed.push(server);
+        let too_many = contents.removed.len().saturating_sub(MAX_REMOVED);
+        contents.removed.drain(..too_many);
+        self.write(&contents)
+    }
+
+    /// The other way round.
+    pub fn bring_back(&self, id: &str) -> Result<(), OsError> {
+        let mut contents = self.read()?;
+        let place = contents.removed.iter().position(|server| server.id == id);
+        let is_taken = contents.servers.iter().any(|server| server.id == id);
+        let place = place.filter(|_| !is_taken);
+        let place = place.ok_or_else(|| {
+            OsError::Invalid(tr("this connection can't come back. Add it again").into())
+        })?;
+        let server = contents.removed.remove(place);
+        contents.servers.push(server);
+        self.write(&contents)
+    }
+
+    fn read(&self) -> Result<Contents, OsError> {
         match fs::read_to_string(&self.path) {
-            Ok(text) => serde_json::from_str::<Contents>(&text)
-                .map(|contents| contents.servers)
-                .map_err(|error| problem(&self.path, &error)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Ok(text) => serde_json::from_str(&text).map_err(|error| problem(&self.path, &error)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Contents::default()),
             Err(error) => Err(problem(&self.path, &error)),
         }
     }
 
-    pub fn save(&self, servers: Vec<Server>) -> Result<(), OsError> {
-        let text = serde_json::to_vec_pretty(&Contents { servers })?;
+    fn write(&self, contents: &Contents) -> Result<(), OsError> {
+        let text = serde_json::to_vec_pretty(contents)?;
         write_private(&self.path, &text).map_err(|error| problem(&self.path, &error))
     }
 }

@@ -1,12 +1,12 @@
 //! The shelf Connections of the app drawer, only through what is on the screen.
 
-use os_core::{ButtonKind, Source, Tone};
+use os_core::{ButtonKind, SignInPage, Source, Tone};
 
 use super::*;
 use crate::harness::agent;
 use crate::runtime::Agents;
 use crate::services::tests::added::connect_added;
-use crate::services::tests::{Heard, connect_with};
+use crate::services::tests::{Heard, connect_with, signs_in_with};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const DRAWER: &str = "drawer";
@@ -165,6 +165,39 @@ fn a_program_shows_its_command_and_never_starts_by_accident() {
     desk.click(DRAWER, "remove_connection");
     assert_eq!(desk.items(DRAWER, "mine").len(), 3);
     assert!(heard.lock().unwrap().is_empty(), "nothing was started or reached");
+
+    assert!(desk.text(DRAWER).contains("Undo brings it back"));
+    desk.os("os.undo", json!({}));
+    assert_eq!(desk.items(DRAWER, "mine").len(), 4);
+    assert!(!desk.text(DRAWER).contains("Undo brings it back"));
+    desk.os("os.redo", json!({}));
+    assert_eq!(desk.items(DRAWER, "mine").len(), 3);
+}
+
+#[test]
+fn whoever_has_no_web_browser_gets_the_address_of_the_page() {
+    let (mut desk, _) = desk_with_shelf(false);
+    let (go_on, wait) = std::sync::mpsc::channel::<()>();
+    let wait = std::sync::Mutex::new(wait);
+    signs_in_with(&mut desk.os, move |tell| {
+        tell(SignInPage { address: "https://a.example/authorize?state=1".into(), is_open: false });
+        let _ = wait.lock().unwrap().recv();
+    });
+    desk.click(DRAWER, "connection:gmail");
+    desk.enter_key("os.secret:service.google", "id secret");
+    desk.click(DRAWER, "os.sign_in:gmail");
+    let has_page =
+        |os: &mut Runtime| os.service_infos().iter().any(|it| it.has_open_page.is_some());
+    assert!(desk.os.run_until(PATIENCE, has_page));
+    assert!(!desk.text(DRAWER).contains("a.example"), "whoever sees the window could use it");
+    let copy = |actor| Message::new(actor, "desktop", "os.copy_sign_in", json!({ "arg": "gmail" }));
+    assert!(desk.os.dispatch(copy(agent())).is_err());
+    assert_eq!(desk.os.text_to_copy(), None);
+    desk.click(DRAWER, "copy_address");
+    assert_eq!(desk.os.text_to_copy().unwrap(), "https://a.example/authorize?state=1");
+    go_on.send(()).unwrap();
+    desk.settle();
+    assert!(!desk.shows("copy_address"));
 }
 
 #[test]

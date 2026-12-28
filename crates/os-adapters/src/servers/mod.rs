@@ -98,10 +98,7 @@ impl Place {
     }
 
     fn remove(&self, id: &str) -> Result<(), OsError> {
-        let shelf = lock(&self.shelf);
-        let mut servers = shelf.load()?;
-        servers.retain(|server| server.id != id);
-        shelf.save(servers)?;
+        lock(&self.shelf).put_aside(id)?;
         self.forget_keys(id)
     }
 
@@ -121,7 +118,7 @@ fn gone() -> OsError {
 
 /// The way to them for the rest of SalmOS.
 pub(crate) fn connect(place: &Arc<Place>, sessions: Arc<Open>) -> Servers {
-    let (list, add, remove) = (place.clone(), place.clone(), place.clone());
+    let (list, add, remove, restore) = (place.clone(), place.clone(), place.clone(), place.clone());
     Servers {
         list: Arc::new(move || {
             let names = list.keys.names()?;
@@ -134,6 +131,7 @@ pub(crate) fn connect(place: &Arc<Place>, sessions: Arc<Open>) -> Servers {
             sessions.close(id);
             Ok(())
         }),
+        restore: Arc::new(move |id| lock(&restore.shelf).bring_back(id)),
         find: Arc::new(find::find),
     }
 }

@@ -119,6 +119,8 @@ pub struct ServiceInfo {
     pub is_connected: bool,
     /// What came of the last try to sign in.
     pub connection: Connection,
+    /// There is a page now where the person signs in. `false` when no web browser could be opened for it.
+    pub has_open_page: Option<bool>,
 }
 
 /// The way to the services. Both functions take as long as they need. The keys never leave them, and
@@ -136,5 +138,16 @@ pub struct Services {
 pub type CallService =
     Arc<dyn Fn(&Service, &ServiceTool, &Value) -> Result<Value, OsError> + Send + Sync>;
 
-/// Opens the web browser and waits until the person has signed in: `sign_in(service, scopes)`.
-pub type SignInTo = Arc<dyn Fn(&Service, &[String]) -> Result<(), OsError> + Send + Sync>;
+/// Opens the web browser and waits until the person has signed in: `sign_in(service, scopes, tell)`.
+pub type SignInTo = Arc<dyn Fn(&Service, &[String], TellPage) -> Result<(), OsError> + Send + Sync>;
+
+/// The page of a service where the person signs in. It works only on this computer, and only once.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SignInPage {
+    pub address: String,
+    /// Whether a web browser could be opened. Otherwise the person opens the address themselves.
+    pub is_open: bool,
+}
+
+/// Hears about the page as soon as there is one.
+pub type TellPage = Arc<dyn Fn(SignInPage) + Send + Sync>;

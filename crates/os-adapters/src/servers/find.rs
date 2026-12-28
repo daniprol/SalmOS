@@ -8,7 +8,7 @@ use std::time::Duration;
 use os_core::{FoundServer, OsError, tr, tr_with};
 use serde_json::{Map, Value, json};
 
-use super::pasted;
+use super::pasted::{self, capital};
 use crate::http::{client, no_answer};
 
 const LIST: &str = "https://registry.modelcontextprotocol.io/v0.1/servers";
@@ -77,8 +77,8 @@ fn read(server: &Value) -> Option<FoundServer> {
     let id = server["name"].as_str()?;
     let (space, short) = id.split_once('/')?;
     let config = remote(server).or_else(|| package(server))?;
-    let name = server["title"].as_str().unwrap_or(short);
-    let config = json!({ "mcpServers": { name: config } }).to_string();
+    let name = readable(server["title"].as_str().unwrap_or(short));
+    let config = json!({ "mcpServers": { (name.as_str()): config } }).to_string();
     // What SalmOS can't read here, it can't add either.
     let read = pasted::read(&config).ok()?.pop()?;
     let about = server["description"].as_str().unwrap_or_default();
@@ -90,6 +90,11 @@ fn read(server: &Value) -> Option<FoundServer> {
         is_program: matches!(read.way, super::saved::Way::Program { .. }),
         config,
     })
+}
+
+/// `mcp-weather` is `Mcp weather`. A name with spaces was written for people already.
+fn readable(name: &str) -> String {
+    if name.contains(' ') { name.into() } else { capital(&name.replace(['-', '_'], " ")) }
 }
 
 /// `com.notion` is `notion.com`, and `io.github.ana` is `github.com/ana`.

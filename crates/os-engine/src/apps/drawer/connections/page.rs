@@ -2,12 +2,14 @@
 
 use os_core::{ButtonKind, IconName, ServiceInfo, SignIn, TextStyle, UiNode, tr, tr_with};
 
+use super::COPY_ADDRESS;
 use super::adding::back;
-use super::stage::{MAX_PLACE, Stage, about, host, icon, is_new_program, name, stage, whereabouts};
+use super::shelf::link;
+use super::stage::{Stage, about, host, icon, is_new_program, name, stage, whereabouts};
 use super::values::{client_of, fields, has_values};
 use crate::apps::drawer::Drawer;
 use crate::apps::drawer::mine::{head, titled};
-use crate::apps::widgets::{button, count, dim, noted_list, row, scroll, shorten, text};
+use crate::apps::widgets::{button, count, dim, noted_list, row, scroll, text};
 use crate::question::visible;
 use crate::services::is_on;
 
@@ -56,7 +58,8 @@ impl Drawer {
         let mut parts = vec![known.head(&place, buttons)];
         parts.extend(trouble(info, stage));
         if let Some(added) = added.filter(|_| is_program) {
-            parts.push(program(&added.place));
+            let is_first = matches!(stage, Stage::NotStarted | Stage::NeedsValue);
+            parts.push(program(&added.place, is_first));
         }
         parts.extend(state);
         match stage {
@@ -77,14 +80,13 @@ impl Drawer {
     fn place(&self, info: &ServiceInfo, stage: Stage) -> String {
         let works = stage == Stage::Works;
         match info.service.added() {
-            Some(added) if works => {
-                let command = || shorten(&visible(&added.place), MAX_PLACE);
-                let place = if added.is_program { command() } else { host(&added.place) };
-                tr_with("Works · {place}", &[("place", &place)])
+            Some(added) if works && added.is_program => {
+                tr("Works · a program on this computer").into()
             }
+            Some(added) if works => tr_with("Works · {place}", &[("place", &host(&added.place))]),
             Some(added) => whereabouts(&added.place, added.is_program),
             None if works => tr("Works · SalmOS knows its tools").into(),
-            None => tr("SalmOS knows its tools").into(),
+            None => tr("Not connected yet").into(),
         }
     }
 
@@ -170,36 +172,55 @@ fn trouble(info: &ServiceInfo, stage: Stage) -> Option<UiNode> {
         Stage::Trying if matches!(info.service.sign_in, SignIn::Key { .. }) => {
             Some(dim(tr("Trying your key…")))
         }
-        Stage::Trying => {
-            let again = super::shelf::link(
-                &format!("os.sign_in:{}", info.service.id),
-                tr("Open it again").into(),
-                TextStyle::Normal,
-            );
-            let words =
-                tr("If it wants you to sign in, a page opens there. Come back when you are done.");
-            group(
-                tr("Go on in your web browser"),
-                vec![
-                    text(words, TextStyle::Normal),
-                    UiNode::Flow {
-                        children: vec![dim(tr("Nothing opened?").to_string() + " "), again],
-                    },
-                ],
-            )
-        }
+        Stage::Trying => Some(match info.has_open_page {
+            None => dim(tr("Connecting…")),
+            Some(is_open) => waiting(&info.service.id, is_open),
+        }),
         _ => None,
     }
 }
 
-/// The whole command, and what it means to start it.
-pub fn program(command: &str) -> UiNode {
+/// The person signs in on a page in their web browser now, or no web browser could be opened for it.
+fn waiting(id: &str, is_open: bool) -> UiNode {
+    let normal = |words: &str| text(words, TextStyle::Normal);
+    if !is_open {
+        return UiNode::Group {
+            label: tr("Open the page to sign in").into(),
+            children: vec![
+                normal(tr(
+                    "SalmOS found no web browser to open. Copy the address, and open it in one on this computer.",
+                )),
+                row(vec![UiNode::button(
+                    COPY_ADDRESS,
+                    tr("Copy the address"),
+                    ButtonKind::Primary,
+                )]),
+            ],
+        };
+    }
+    let again = link(&format!("os.sign_in:{id}"), tr("Open it again").into(), TextStyle::Normal);
+    let copy = link(COPY_ADDRESS, tr("Copy the address").into(), TextStyle::Normal);
+    let gap = |words: &str| dim(format!(" {words} "));
+    UiNode::Group {
+        label: tr("Go on in your web browser").into(),
+        children: vec![
+            normal(tr("Sign in on the page that opened there. Come back when you are done.")),
+            UiNode::Flow {
+                children: vec![dim(tr("Nothing opened?").to_string() + " "), again, gap("·"), copy],
+            },
+        ],
+    }
+}
+
+/// The whole command, and what it means to start it. `is_first` before the person has said yes to it.
+pub fn program(command: &str, is_first: bool) -> UiNode {
     let words = tr(
         "It runs with all of your rights: it can read your files and use the internet. Start it only if you know \
          who made it.",
     );
+    let label = if is_first { tr("This is what would run") } else { tr("This is what runs") };
     UiNode::Group {
-        label: tr("This is what would run").into(),
+        label: label.into(),
         children: vec![text(visible(command), TextStyle::Mono), text(words, TextStyle::Normal)],
     }
 }

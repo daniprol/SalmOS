@@ -13,7 +13,9 @@ use std::time::Duration;
 
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
-use os_core::{Check, FoundServer, Heard, Idea, Language, OsError, ToolCall, Transport, Usage};
+use os_core::{
+    Check, FoundServer, Heard, Idea, Language, OsError, SignInPage, ToolCall, Transport, Usage,
+};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -66,6 +68,8 @@ pub enum JobResult {
     Joined { number: u64, result: Result<Box<dyn Transport>, OsError> },
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
+    /// The person can sign in at this page now. It comes before [`JobResult::SignedIn`].
+    SignInOpened { service: String, number: u64, page: SignInPage },
     /// A sign-in at an outside service, or a try of its key, is over. `number` says which one.
     SignedIn { service: String, number: u64, result: Result<(), OsError> },
     /// The person added servers, or could not. `connect` when they want to use the new one at once.
@@ -201,7 +205,10 @@ impl Jobs {
     }
 
     fn count(&mut self, result: JobResult) -> JobResult {
-        let is_ahead = matches!(result, JobResult::Output { .. } | JobResult::Progress { .. });
+        let is_ahead = matches!(
+            result,
+            JobResult::Output { .. } | JobResult::Progress { .. } | JobResult::SignInOpened { .. }
+        );
         if !is_ahead && !matches!(result, JobResult::News { .. } | JobResult::LetterRead { .. }) {
             self.pending -= 1;
         }

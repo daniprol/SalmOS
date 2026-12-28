@@ -168,6 +168,8 @@ impl Runtime {
             ChangeKind::SkillChanged { skill, before, after } => {
                 self.restore_skill(skill, if back { before } else { after }.as_deref())
             }
+            ChangeKind::ServerRemoved { server } if back => self.bring_server_back(server),
+            ChangeKind::ServerRemoved { server } => self.take_server_away(server),
             ChangeKind::ChangesKept { app, before, after } => {
                 self.put_kept(app, if back { before } else { after })
             }

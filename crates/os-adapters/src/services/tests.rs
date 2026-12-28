@@ -254,7 +254,7 @@ fn a_sign_in_ends_with_a_lasting_token_among_the_keys() {
     let (google, tokens) = serve(vec![("200 OK", answer)]);
     let desk = desk_with(&[CLIENT], browser(ends, opened.clone()));
     let scopes = ["scope/one".to_string(), "scope/two".to_string()];
-    (desk.services.sign_in)(&gmail("", &google), &scopes).unwrap();
+    (desk.services.sign_in)(&gmail("", &google), &scopes, Arc::new(|_| ())).unwrap();
     assert_eq!(desk.keys.read("service.gmail"), Ok(Some("lasting".into())));
 
     let page = opened.lock().unwrap().clone();
@@ -284,10 +284,10 @@ fn whoever_signs_out_while_the_page_is_open_stays_out() {
 fn a_refused_sign_in_keeps_nothing() {
     let ends = vec!["/?state=STATE&error=access_denied"];
     let desk = desk_with(&[CLIENT], browser(ends, Arc::default()));
-    let result = (desk.services.sign_in)(&gmail("", "http://127.0.0.1:1"), &[]);
+    let result = (desk.services.sign_in)(&gmail("", "http://127.0.0.1:1"), &[], Arc::new(|_| ()));
     assert!(result.unwrap_err().to_string().contains("access_denied"));
     assert_eq!(desk.keys.read("service.gmail"), Ok(None));
     let without = desk_with(&[], |_| Ok(()));
-    let result = (without.services.sign_in)(&gmail("", ""), &[]);
+    let result = (without.services.sign_in)(&gmail("", ""), &[], Arc::new(|_| ()));
     assert!(result.unwrap_err().to_string().contains("needs your client first"));
 }

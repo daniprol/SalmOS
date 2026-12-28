@@ -6,6 +6,7 @@ use url::Url;
 
 use super::web::{Asked, Said, serve};
 use super::*;
+use crate::servers::Place;
 
 /// A server as most are. It lets in who has `authorization`.
 fn mcp(asked: &Asked, authorization: &str) -> Said {
@@ -114,6 +115,28 @@ fn whoever_removes_a_server_removes_its_keys() {
     assert_eq!(desk.keys.names().unwrap(), ["openai"]);
 }
 
+#[test]
+fn a_removed_server_can_come_back_without_its_keys_and_its_yes() {
+    let desk = desk();
+    desk.add("uvx notes --api-key=1234567890abcdef").unwrap();
+    let place = Arc::new(Place::new(desk.keys.clone(), Arc::new(|_| Ok(())), desk.path().into()));
+    place.change("notes", |server| server.may_start = true).unwrap();
+    let servers = desk.services.servers.as_ref().unwrap();
+    assert!(desk.added("notes").may_start && !desk.added("notes").lacks_value());
+    (servers.remove)("notes").unwrap();
+    assert!(desk.list().is_empty() && !desk.file().contains("1234567890abcdef"));
+    assert_eq!((servers.restore)("notes"), Ok(()));
+    let added = desk.added("notes");
+    assert!(added.place.starts_with("uvx notes --api-key"), "{added:?}");
+    assert!(!added.may_start && added.lacks_value(), "{added:?}");
+
+    // Another one has its id now.
+    (servers.remove)("notes").unwrap();
+    desk.add("uvx notes").unwrap();
+    assert!((servers.restore)("notes").is_err());
+    assert_eq!(desk.added("notes").place, "uvx notes");
+}
+
 /// A server where people sign in, with all that belongs to it. Each token is good once it was given out last.
 fn with_sign_in(tokens: Arc<AtomicUsize>) -> String {
     with_page(tokens, "/authorize")
@@ -174,12 +197,17 @@ fn with_page(tokens: Arc<AtomicUsize>, page: &'static str) -> String {
 
 /// The person signs in on the page at once.
 fn says_yes(page: &str) -> Result<(), OsError> {
+    answers(page, "code", "code-1");
+    Ok(())
+}
+
+/// The web browser comes back from the page with this.
+fn answers(page: &str, name: &str, value: &str) {
     let page = Url::parse(page).unwrap();
     let field = |name: &str| page.query_pairs().find(|(it, _)| it == name).unwrap().1.into_owned();
     let mut back = Url::parse(&field("redirect_uri")).unwrap();
-    back.query_pairs_mut().append_pair("code", "code-1").append_pair("state", &field("state"));
+    back.query_pairs_mut().append_pair(name, value).append_pair("state", &field("state"));
     std::thread::spawn(move || crate::http::client(back.as_str()).get(back.as_str()).call());
-    Ok(())
 }
 
 #[test]
@@ -211,12 +239,16 @@ fn somebody_who_does_not_sign_in_stays_out() {
     let address = with_sign_in(Arc::default());
     let asked = Arc::new(Mutex::new(String::new()));
     let seen = asked.clone();
-    let desk = desk_with(move |page| {
-        *seen.lock().unwrap() = page.into();
-        Err(OsError::Web("no web browser".into()))
-    });
+    // No web browser opens, so the person opens the address in one, and refuses there.
+    let desk = desk_with(|_| Err(OsError::Web("no web browser".into())));
     desk.add(&format!("{address}/mcp")).unwrap();
-    assert!(desk.connect("local").unwrap_err().contains("no web browser"));
+    let tell = Arc::new(move |page: SignInPage| {
+        assert!(!page.is_open);
+        *seen.lock().unwrap() = page.address.clone();
+        answers(&page.address, "error", "access_denied");
+    });
+    let error = (desk.services.sign_in)(&desk.server("local"), &[], tell).unwrap_err();
+    assert!(error.to_string().contains("access_denied"), "{error}");
     let page = asked.lock().unwrap().clone();
     assert!(page.starts_with(&format!("{address}/authorize?")), "{page}");
     assert!(page.contains("code_challenge_method=S256") && page.contains("resource="), "{page}");

@@ -231,7 +231,8 @@ The person can also send these from another device:
 | `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only the person at this computer |
 | `os.sign_in` | `service` | Opens the page of a [service](../get-started/connections.md) in your web browser, or tries its key again. For a program that the person added it is the yes to start it. Only the person at this computer |
 | `os.add_server` | `config`, `connect?` | Adds [a connection](../get-started/connections.md): `config` is an address, a command or JSON. `connect` also reaches it, but never starts a program. Only the person at this computer |
-| `os.remove_server` | `service` | Forgets an added connection and its keys. Only the person at this computer |
+| `os.remove_server` | `service` | Takes an added connection away, with its keys. Undo brings it back without them. Only the person at this computer |
+| `os.copy_sign_in` | `service` | Copies the address of the page where you sign in now, for when no web browser opened. Only the person at this computer |
 | `os.find_servers` | `words` | Looks in the public list of MCP servers. Without words it reads the own ones again. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 

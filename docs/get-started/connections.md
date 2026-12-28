@@ -28,7 +28,7 @@ You don't have to go there first. When a request needs a service that you haven'
 ### A server with an address
 
 SalmOS connects to it and lists its tools. If it wants you to sign in, your web browser opens its page, and SalmOS goes on when you are
-done. If it wants a key, its page has a field for that. The address has to begin with `https://`, except on your own computer or network.
+done. If it wants a key, its page has a field for that. The address has to begin with `https://`, except on your own computer or network. When no web browser opens, press **Copy the address** and open it in one on this computer.
 
 A few services let in only programs that they know. Then the page has a field for a *client ID*, which you make at the service.
 
@@ -140,7 +140,7 @@ the same service, so take it back first if the app shouldn't see the other accou
   sly app may read more there than you think. What it changes still asks you each time.
 - **Your key** is kept [like the key for your model](models.md#where-your-key-is-kept). No window, no app, no agent and
   no recording gets it.
-- **Remove** makes SalmOS forget the connection and its key. To make a key useless everywhere, delete it at the service too: at
+- **Remove** makes SalmOS forget the connection and its key. Undo brings back a connection that you added, but not its key. To make a key useless everywhere, delete it at the service too: at
   [GitHub](https://github.com/settings/personal-access-tokens), [Google](https://myaccount.google.com/connections) or
   [Cloudflare](https://dash.cloudflare.com/profile/api-tokens), for example.
 - **A program that lies in the SalmOS folder can't be a connection**, because an agent could change it there.
