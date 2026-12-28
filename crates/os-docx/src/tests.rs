@@ -21,7 +21,7 @@ fn with_part(bytes: &[u8], name: &str, xml: &str) -> Vec<u8> {
 }
 
 /// A file with this text and nothing else.
-fn file(text: &str) -> Vec<u8> {
+pub fn file(text: &str) -> Vec<u8> {
     let blank = blank::blank().unwrap();
     let xml = part(&blank, "word/document.xml");
     let (start, _) = xml.split_once("<w:body>").unwrap();
@@ -34,7 +34,7 @@ fn text_of(bytes: &[u8]) -> String {
     text.strip_suffix("</w:body></w:document>").unwrap().into()
 }
 
-fn p(text: &str) -> String {
+pub fn p(text: &str) -> String {
     format!(r#"<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#)
 }
 
@@ -49,7 +49,7 @@ fn table(rows: &[&str]) -> String {
 }
 
 /// What the text is after something happened to its lines.
-fn after(text: &str, change: impl FnOnce(&mut Vec<Line>)) -> Result<String, OsError> {
+pub fn after(text: &str, change: impl FnOnce(&mut Vec<Line>)) -> Result<String, OsError> {
     let original = file(text);
     let mut lines = read(&original).unwrap().lines;
     change(&mut lines);
@@ -99,6 +99,24 @@ fn the_end_of_a_bookmark_stays_in_the_text() {
         [start, &p("a"), &p("b").replace("</w:p>", &format!("{end}</w:p>")), SECTION].concat();
     let new = after(&text, |lines| drop(lines.pop())).unwrap();
     assert_eq!(new, [start, &p("a"), end, SECTION].concat());
+}
+
+#[test]
+fn what_a_tag_says_about_itself_goes_away_with_it() {
+    let tag = |text: &str| {
+        let props = r#"<w:smartTagPr><w:attr w:name="City"/></w:smartTagPr>"#;
+        format!(
+            r#"<w:p><w:smartTag w:element="place">{props}<w:r><w:t>{text}</w:t></w:r></w:smartTag></w:p>"#
+        )
+    };
+    let old = [tag("Vigo"), tag("Lugo"), p("the end")].concat();
+    let new = after(&old, |lines| drop(lines.remove(0))).unwrap();
+    assert_eq!(new, [tag("Lugo"), p("the end")].concat());
+    let new = after(&old, |lines| lines[0].text = "Ourense".into()).unwrap();
+    assert!(
+        new.starts_with("<w:p><w:smartTag") && new.matches("smartTagPr>").count() == 4,
+        "{new}"
+    );
 }
 
 #[test]

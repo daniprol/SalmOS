@@ -199,6 +199,8 @@ For the widget [`Document`](widgets.md#documentid-path-look).
     | `{ change = "fill", at = "B2:B9", from = "B2" }` | Goes on with `from` in all of `at` |
     | `{ change = "sort", by = "B2", down = true }` | Sorts the rows around this cell by its column, up to the next empty row. With `at` only these |
 
+- In a Word file, `insert` and `remove` do the same for rows and columns of the table where the person is. `A1` is its first cell. The answer is
+  `document_styled`, with the first new cell as the `selection`.
 - An Excel file has more of them. A CSV file has no place for these:
 
     | | |
@@ -211,7 +213,8 @@ For the widget [`Document`](widgets.md#documentid-path-look).
     | `{ change = "rename_sheet", sheet = "Prices", name = "Costs" }` | The formulas follow this too |
     | `{ change = "remove_sheet", sheet = "Prices" }` | Formulas about it show `#REF!` |
 
-- For a table, the message `document` also has `cells`, the name of what is selected, `cell`, with the `name`, the `text` and what is `shown`
+- In a table of a Word file, the message `document` also has `cells`, the name of what is selected.
+- For a CSV or Excel file it has `cells`, the name of what is selected, `cell`, with the `name`, the `text` and what is `shown`
   and its `looks` and `comment` of the one with the keyboard, and `numbers`, with `count`, `sum`, `average`, `min` and `max` of what is selected.
 - For an Excel file it also has `sheets`, a list with the `name` of each and whether it is `hidden`, and `sheet`, the name of the one that shows.
   When this sheet has charts, `charts` is a list of them, each with a `name` and its `series`: `{ kind = "bars", name = "Tea", labels = { ... }, values = { ... } }`.

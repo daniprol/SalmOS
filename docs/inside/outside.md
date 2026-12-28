@@ -89,7 +89,8 @@ to calculate with IronCalc.
 `os-docx` makes lines of a Word file, and changes the file so that it has other lines. [An open document](documents.md#word-files) uses it for both.
 
 - **A paragraph that nobody changed is copied byte by byte.** In one that somebody did change, the letters that stay keep their properties, and new ones get those of the
-  letters beside them. `layout.rs` puts the paragraphs in their new order, `changing.rs` changes one, and `rows.rs` the cells of a row.
+  letters beside them. `layout.rs` puts the paragraphs in their new order, `changing.rs` changes one, `rows.rs` the cells of a row, and
+  `columns.rs` the columns of a table.
 - **What doesn't show belongs to something.** A bookmark, half of a field, a comment or the end of a section lies between letters. When these go away, it
   goes with them only if it was about them. Otherwise it moves to the neighbor (`tidying.rs`, `layout/keeping.rs`).
 - **It reads the new file again** and compares it with the lines that it should have (`comparing.rs`). When one is different, nobody gets the file.

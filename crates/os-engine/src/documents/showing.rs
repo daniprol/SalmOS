@@ -185,6 +185,9 @@ impl Runtime {
         if let Some(style) = document.style_here(selection) {
             about["style"] = json!(style);
         }
+        if let Some(cells) = document.cells_on_page(selection) {
+            about["cells"] = json!(cells);
+        }
         if is_table(path) {
             for more in [document.about_sheets(sheet), document.about_selected(sheet, selection)] {
                 if let (Value::Object(about), Value::Object(more)) = (&mut about, more) {
@@ -245,6 +248,9 @@ impl Runtime {
                         document.about_selected(&sheet, selection)["cells"].clone(),
                     );
                     fields.insert("results".into(), document.results_by_name(&sheet, MOST_RESULTS));
+                }
+                if let Some(cells) = document.cells_on_page(selection) {
+                    fields.insert("cells".into(), json!(cells));
                 }
                 let language = fields.get("spelling").cloned();
                 let language = language.and_then(|it| serde_json::from_value(it).ok());

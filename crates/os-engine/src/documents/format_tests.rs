@@ -4,6 +4,8 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
+use os_core::document::cells::CELL;
+use os_core::document::looks::{CellLook, CellMark};
 use os_core::document::objects::Object;
 use os_core::{
     Actor, Command, FileFormat, FileLines, Line, LineKind, OsError, Picture, PictureInText, Seen,
@@ -13,15 +15,24 @@ use serde_json::json;
 use super::tests::step;
 use crate::runtime::test_app::{SharedStore, TestDesk};
 
-/// Lines such as `red|the text`. New lines are `plain`, and nobody can save the word `impossible`.
+fn row(line: Line) -> Line {
+    let text = line.text.replace('/', &CELL.to_string());
+    let look = CellLook::Origin(0);
+    let cells = vec![CellMark { from: 0, to: line.text.split('/').count(), look }];
+    Line { kind: LineKind::Row, text, cells, ..line }
+}
+
+/// Lines such as `red|the text`. New lines are `plain`, and nobody can save the word `impossible`. `row|a/b` is a row
+/// of a table.
 pub fn toy_format() -> FileFormat {
     FileFormat {
         endings: &["toy"],
         read: Arc::new(|bytes| {
             let text = String::from_utf8_lossy(bytes);
             let line = |(at, line): (usize, &str)| {
-                let (_, text) = line.split_once('|')?;
-                Some(Line { origin: Some(at as u64), ..Line::from(text) })
+                let (color, text) = line.split_once('|')?;
+                let line = Line { origin: Some(at as u64), ..Line::from(text) };
+                Some(if color == "row" { row(line) } else { line })
             };
             let lines: Option<Vec<Line>> = text.lines().enumerate().map(line).collect();
             let read_only = text.starts_with("locked").then(|| "it has a password".into());
@@ -37,7 +48,7 @@ pub fn toy_format() -> FileFormat {
             }
             let line = |it: &Line| {
                 let color = it.origin.map_or("plain", |at| colors[at as usize]);
-                format!("{color}|{}\n", it.text)
+                format!("{color}|{}\n", it.text.replace(CELL, "/"))
             };
             Ok(lines.iter().map(line).collect::<String>().into_bytes())
         }),
@@ -365,4 +376,49 @@ fn a_printer_gets_the_pictures_also_when_no_window_has_them_yet() {
     desk.run("one", Command::ExportDocument { path, new_path });
     desk.settles();
     assert_eq!(desk.read("a.pdf").unwrap(), "1");
+}
+
+#[test]
+fn rows_and_columns_come_and_go_where_the_person_is() {
+    let mut desk = TestDesk::with_toy("red|Prices\nrow|a/b\nrow|c/d\n");
+    let look = |desk: &mut TestDesk, line: usize, letter: usize| {
+        let at = json!({ "line": line, "letter": letter });
+        let selection = json!({ "from": at, "to": at });
+        let look = json!({ "id": "doc", "first": 0, "count": 9, "selection": selection });
+        desk.person("one", "os.look", look);
+    };
+    look(&mut desk, 2, 2);
+    assert_eq!(desk.result("one").1["cells"], "B2");
+    let change = |desk: &mut TestDesk, change: &str, at: &str| {
+        desk.edits(json!({ "table": [{ "change": change, "at": at }] }));
+        let (kind, payload) = desk.result("one");
+        assert_eq!(kind, "document_styled");
+        desk.passes(1100);
+        desk.settles();
+        let to = &payload["selection"]["to"];
+        format!(
+            "{} {}:{}",
+            desk.read("a.toy").unwrap().replace("row|", ""),
+            to["line"],
+            to["letter"]
+        )
+    };
+    assert_eq!(change(&mut desk, "insert", "B"), "red|Prices\na//b\nc//d\n 2:2");
+    look(&mut desk, 2, 2);
+    assert_eq!(change(&mut desk, "insert", "3:3"), "red|Prices\na//b\nc//d\nplain|//\n 3:1");
+    look(&mut desk, 1, 0);
+    assert_eq!(change(&mut desk, "remove", "A:B"), "red|Prices\nb\nd\nplain|\n 1:0");
+    // All of it comes back, also after the file was saved and read again.
+    desk.undo();
+    desk.passes(1100);
+    desk.settles();
+    assert_eq!(desk.read("a.toy").unwrap(), "red|Prices\nrow|a//b\nrow|c//d\nplain|//\n");
+    look(&mut desk, 1, 0);
+    assert_eq!(change(&mut desk, "remove", "1:9"), "red|Prices\n 0:0");
+    desk.edits(json!({ "table": [{ "change": "insert", "at": "A" }] }));
+    let (kind, payload) = desk.result("one");
+    assert_eq!(
+        (kind.as_str(), payload["error"].as_str()),
+        ("effect_failed", Some("invalid data: the caret is in no table"))
+    );
 }

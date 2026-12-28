@@ -231,7 +231,8 @@ function on.document(m, msg)
   local is_other = not m.about or m.about.version ~= msg.version
   local is_first = not m.outline or m.about and m.about.problem
   m.about = { lines = msg.lines, version = msg.version, saved = msg.saved, problem = msg.problem,
-    read_only = msg.read_only, refused = msg.refused, selection = msg.selection, style = msg.style }
+    read_only = msg.read_only, refused = msg.refused, selection = msg.selection, style = msg.style,
+    cells = msg.cells }
   -- The person went on from there, so the same place can be shown again.
   if msg.selection and not is_same(m.show, msg.selection) then m.show = nil end
   if not is_other then return end
@@ -307,6 +308,7 @@ function on.table(m)
   if side_here(m) then start(m, "table") end
 end
 
+
 function on.columns(m, msg)
   if not side_here(m) then return end
   m.bar = nil
@@ -317,6 +319,72 @@ function on.columns(m, msg)
   if at > m.about.lines then table.insert(new, "") end
   m.goes_to = at
   return { cmd.edit_document(m.path, { { at = at, old = {}, new = new } }) }
+end
+
+-- What is selected in the table of the person, as in a spreadsheet: "B2:C3". `nil` when they are in none.
+function in_table(m) return has_styles(m) and m.about.cells or nil end
+
+-- The first row or column of what is selected, and how many there are.
+function rows(m)
+  local top, bottom = in_table(m):match("^%u+(%d+):?%u*(%d*)$")
+  top, bottom = tonumber(top), tonumber(bottom) or tonumber(top)
+  return top, bottom - top + 1
+end
+
+function columns(m)
+  local left, right = in_table(m):match("^(%u+)%d+:?(%u*)%d*$")
+  left, right = number_of(left), right ~= "" and number_of(right) or number_of(left)
+  return left, right - left + 1
+end
+
+-- "A" is 1 and "AB" is 28, and the other way around.
+function number_of(column)
+  local number = 0
+  for letter in column:gmatch(".") do number = number * 26 + letter:byte() - 64 end
+  return number
+end
+
+function column_name(number)
+  local name = ""
+  while number > 0 do
+    name = string.char(65 + (number - 1) % 26) .. name
+    number = (number - 1) // 26
+  end
+  return name
+end
+
+-- `after` of them stay before the place where something happens.
+function change_table(m, change, of, after)
+  if not in_table(m) then return end
+  local first, count = of(m)
+  local from = first + (after and count or 0)
+  local to = from + count - 1
+  local at = of == rows and from .. ":" .. to or column_name(from) .. ":" .. column_name(to)
+  return { cmd.edit_document { path = m.path, table = { { change = change, at = at } } } }
+end
+
+function on.row_above(m) return change_table(m, "insert", rows) end
+function on.row_below(m) return change_table(m, "insert", rows, true) end
+function on.column_left(m) return change_table(m, "insert", columns) end
+function on.column_right(m) return change_table(m, "insert", columns, true) end
+function on.delete_rows(m) return change_table(m, "remove", rows) end
+function on.delete_columns(m) return change_table(m, "remove", columns) end
+
+-- What the menu in the toolbar has for a table, and the menu at the mouse.
+function in_table_items()
+  return {
+    { id = "row_above", label = tr("Insert row above") },
+    { id = "row_below", label = tr("Insert row below") },
+    { id = "column_left", label = tr("Insert column on the left") },
+    { id = "column_right", label = tr("Insert column on the right") },
+    { id = "delete_rows", label = tr("Delete rows"), icon = "trash" },
+    { id = "delete_columns", label = tr("Delete columns") },
+  }
+end
+
+function on.in_table(m, msg)
+  local one = in_table_items()[msg.index]
+  return one and on[one.id](m)
 end
 
 function on.document_styled(m, msg)
@@ -540,6 +608,8 @@ end
 function toolbar(m)
   local labels = {}
   for index, one in ipairs(kinds()) do labels[index] = one.label end
+  local table_labels = {}
+  for index, one in ipairs(in_table_items()) do table_labels[index] = one.label end
   local off = not has_styles(m)
   local here = kind_here(m)
   local function look(name, icon, tip)
@@ -563,7 +633,8 @@ function toolbar(m)
     line(5, "bullets"),
     line(6, "numbers"),
     line(7, "quote"),
-    side_here(m) and Button { id = "table", icon = "table", tip = tr("Table") },
+    side_here(m) and not in_table(m) and Button { id = "table", icon = "table", tip = tr("Table") },
+    in_table(m) and Menu { id = "in_table", label = tr("Table"), items = table_labels },
     side_here(m) and side("start", tr("Left")),
     side_here(m) and side("center", tr("Centered")),
     side_here(m) and side("end", tr("Right")),
@@ -706,6 +777,10 @@ function menus(m)
     { id = "spelling", label = tr("Spelling…"), keys = "f7" },
     cancel,
   }
+  if in_table(m) then
+    table.insert(in_text, { label = "-" })
+    for _, one in ipairs(in_table_items()) do table.insert(in_text, one) end
+  end
   local for_window = {
     new, new_word,
     { id = "all_documents", label = tr("All documents"), icon = "back", keys = "alt+w" },

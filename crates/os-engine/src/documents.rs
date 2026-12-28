@@ -13,6 +13,7 @@
 //! - [`formats`]: files that are no text, such as those of other office programs.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
+//! - [`page_tables`]: rows and columns in the tables of a page.
 //! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
@@ -37,6 +38,7 @@ mod format_tests;
 mod formats;
 mod keeping;
 mod languages;
+mod page_tables;
 mod pictures;
 mod showing;
 mod spelling;

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::cells::CELL;
+use super::columns::{Rewritten, follow_columns, knows_its_columns, moved_columns};
 use super::kept_looks::kept_looks;
 use super::{Align, Line, LineKind, Seen, Step};
 use crate::error::OsError;
@@ -66,7 +67,7 @@ impl Line {
     pub fn can_mean(&self, other: &Line) -> bool {
         (self.text == other.text || self.is_bare() && self.text == other.in_words())
             && (self.origin.is_none() || self.origin == other.origin)
-            && (self.is_bare() || *self == Line { origin: self.origin, ..other.clone() })
+            && (self.is_bare() || self.is_same_row_as(other))
     }
 }
 
@@ -91,28 +92,39 @@ impl Step {
         let rest = new[before..].iter().rev().zip(here[before..].iter().rev());
         let after = rest.take_while(|(new, old)| new.text == old.text).count();
         let (new_end, old_end) = (new.len() - after, here.len() - after);
+        let mut rows = Vec::new();
         for (index, line) in new.iter_mut().enumerate().filter(|(_, line)| line.origin.is_none()) {
             let from = match index {
                 index if index >= new_end => Some(old_end + index - new_end),
                 index if index < old_end => Some(index),
                 _ => None,
             };
-            let Some(was) = from.and_then(|from| here.get(from)) else {
+            let from = from.filter(|from| *from < here.len());
+            let Some((was, before)) = from.map(|from| (&here[from], &old[from])) else {
                 // One more row of a table.
                 let row = here.iter().find(|line| line.kind == LineKind::Row);
                 if let Some(row) = row.filter(|_| line.is_bare() && line.text.contains(CELL)) {
                     (line.kind, line.cells) = (LineKind::Row, row.cells.clone());
+                    rows.push(Rewritten { was: row, now: line });
                 }
                 continue;
             };
-            if line.is_bare() {
+            let (is_bare, is_row) = (line.is_bare(), line.kind == LineKind::Row);
+            line.origin = was.origin;
+            if is_bare {
                 (line.kind, line.align) = (was.kind, was.align);
                 line.list.clone_from(&was.list);
                 line.marks = kept_looks(&was.marks, &was.text, &line.text);
                 line.cells.clone_from(&was.cells);
+                rows.push(Rewritten { was, now: line });
+            } else if is_row && line.cells.is_empty() {
+                line.cells.clone_from(&was.cells);
+                rows.push(Rewritten { was, now: line });
+            } else if is_row && knows_its_columns(before) && before.cells != was.cells {
+                line.cells = moved_columns(&line.cells, before, was, line.cell_count());
             }
-            line.origin = was.origin;
         }
+        follow_columns(rows);
         *old = here.to_vec();
         self
     }
