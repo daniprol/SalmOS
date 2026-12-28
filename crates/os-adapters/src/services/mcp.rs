@@ -35,12 +35,12 @@ impl Problem {
         OsError::Web(match self {
             Problem::KeyRefused => tr_with(
                 "{name} doesn't accept the key or the sign-in any more. The person can renew it in \
-                 Settings, on the page Connections",
+                 the App drawer, under Connections",
                 &[("name", &name)],
             ),
             Problem::NoRight => tr_with(
                 "{name} says that your key or sign-in has no right to do this. The person can change \
-                 that in Settings, on the page Connections",
+                 that in the App drawer, under Connections",
                 &[("name", &name)],
             ),
             Problem::Other(text) => text,
@@ -205,7 +205,7 @@ fn read_stream(stream: impl BufRead) -> io::Result<Option<Value>> {
 }
 
 /// The answer without the key, should a server repeat it.
-fn without(answer: Value, key: &str) -> Value {
+pub(crate) fn without(answer: Value, key: &str) -> Value {
     let text = answer.to_string();
     if key.is_empty() || !text.contains(key) {
         return answer;
@@ -219,20 +219,24 @@ fn read(service: &Service, message: &Value) -> Result<Value, Problem> {
         let text = error["message"].as_str().unwrap_or(tr("it gives no reason"));
         return Err(Problem::Other(format!("{}: {text}", service.name)));
     }
-    let result = &message["result"];
+    read_result(&service.name, &message["result"]).map_err(Problem::Other)
+}
+
+/// What is in the result of a tool, or why it did not work.
+pub(crate) fn read_result(service: &str, result: &Value) -> Result<Value, String> {
     // Some servers name a kind of result that they made up, which can only mean trouble.
     if !matches!(result["resultType"].as_str(), None | Some("complete")) {
-        return Err(Problem::Other(tr_with(
+        return Err(tr_with(
             "{service} wants to know more before it does this, and SalmOS can't answer it",
-            &[("service", &service.name)],
-        )));
+            &[("service", &service)],
+        ));
     }
     let parts = result["content"].as_array().into_iter().flatten();
     let mut parts: Vec<Value> = parts.map(content).collect();
     if result["isError"] == true {
         let text = |part: &Value| part.as_str().map_or_else(|| part.to_string(), String::from);
         let text = parts.iter().map(text).collect::<Vec<_>>().join(" ");
-        return Err(Problem::Other(format!("{}: {text}", service.name)));
+        return Err(format!("{service}: {text}"));
     }
     if let Some(data) = result.get("structuredContent").filter(|data| !data.is_null()) {
         return Ok(data.clone());

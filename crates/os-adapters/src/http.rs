@@ -3,6 +3,7 @@
 
 use os_core::tr_with;
 use std::io::ErrorKind;
+use std::net::IpAddr;
 
 use ureq::Agent;
 use ureq::http::Uri;
@@ -44,6 +45,19 @@ pub fn certificates() -> TlsConfig {
 pub fn is_this_computer(url: &str) -> bool {
     let uri = url.parse::<Uri>().unwrap_or_default();
     matches!(uri.host(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// A server on this computer or in the same house, where many have no certificate.
+pub fn is_near(url: &str) -> bool {
+    let uri = url.parse::<Uri>().unwrap_or_default();
+    let host = uri.host().unwrap_or_default().trim_matches(['[', ']']);
+    is_this_computer(url)
+        || host.ends_with(".local")
+        || match host.parse() {
+            Ok(IpAddr::V4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+            Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local(),
+            Err(_) => false,
+        }
 }
 
 /// Why there is no answer, in words for the person.

@@ -84,7 +84,7 @@ fn the_question_lists_all_that_the_app_reads_and_one_yes_answers_it() {
     };
     assert_eq!(action, "The app Pulls wants to read your data at GitHub");
     assert!(because.contains("asks each time before it changes something"), "{because}");
-    let github = desk.os.links.catalog.iter().find(|it| it.id == "github").unwrap().clone();
+    let github = desk.os.links.known.iter().find(|it| it.id == "github").unwrap().clone();
     let line = |id: &str| {
         format!("• {}", crate::apps::app_words::for_people(&github.tool(id).unwrap().about))
     };

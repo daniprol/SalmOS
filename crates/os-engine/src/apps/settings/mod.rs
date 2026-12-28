@@ -7,7 +7,6 @@ mod about;
 mod agent;
 mod agent_key;
 mod appearance;
-mod connections;
 mod display;
 mod privacy;
 mod shortcuts;
@@ -26,18 +25,16 @@ use crate::lua::LuaHooks;
 /// The page about the agent. The agent box opens it when no agent is connected.
 pub const AGENT: usize = 2;
 const DISPLAY: usize = 1;
-const CONNECTIONS: usize = 3;
-pub const SHORTCUTS: usize = 4;
-pub const PRIVACY: usize = 5;
+pub const SHORTCUTS: usize = 3;
+pub const PRIVACY: usize = 4;
 /// The pages that the taskbar opens for `Keyboard shortcuts` and `About SalmOS`.
-pub const ABOUT: usize = 6;
+pub const ABOUT: usize = 5;
 
 /// The names of the pages, with their pictures.
-const PAGES: [(IconName, &str); 7] = [
+const PAGES: [(IconName, &str); 6] = [
     (IconName::Palette, to_translate("Appearance")),
     (IconName::Fit, to_translate("Display")),
     (IconName::Agent, to_translate("Agent")),
-    (IconName::Globe, to_translate("Connections")),
     (IconName::Keyboard, to_translate("Shortcuts")),
     (IconName::Lock, to_translate("Privacy")),
     (IconName::Info, to_translate("About")),
@@ -56,8 +53,6 @@ struct Model {
     tab: usize,
     /// What the person is writing on the page about the agent.
     drafts: agent::Drafts,
-    /// The service that the page about connections shows.
-    service: usize,
     /// What the person is doing on the page about shortcuts.
     keys: shortcuts::Draft,
 }
@@ -97,9 +92,6 @@ impl App for Settings {
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
             }
             _ if self.model.tab == DISPLAY => return display::update(&self.system, &msg),
-            _ if self.model.tab == CONNECTIONS => {
-                return connections::update(&mut self.model.service, &self.system, &msg);
-            }
             _ if self.model.tab == SHORTCUTS => {
                 return shortcuts::update(&mut self.model.keys, &self.system, &msg);
             }
@@ -139,7 +131,6 @@ impl Settings {
         let content = match tab {
             DISPLAY => display::view(&self.system),
             AGENT => agent::view(&self.model.drafts, &self.system),
-            CONNECTIONS => connections::view(self.model.service, &self.system),
             SHORTCUTS => shortcuts::view(&self.model.keys, &self.system),
             PRIVACY => privacy::view(&self.system),
             ABOUT => about::view(&self.system),

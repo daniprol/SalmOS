@@ -3,8 +3,8 @@
 
 use os_core::page::FieldValue;
 use os_core::{
-    Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Settings, Shortcuts,
-    UiNode, to_translate, tr, tr_with,
+    Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Said, Settings,
+    Shortcuts, UiNode, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -57,7 +57,12 @@ impl Question {
         if let Command::RunShell { network, .. } = &self.request.command {
             because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
         }
-        if self.is_for_good(links) {
+        if let Command::UseService { tool, .. } = &self.request.command
+            && let Some((service, tool)) = links.find(tool)
+            && let Some(said) = tool.said.as_ref().filter(|_| !tool.only_reads)
+        {
+            because = format!("{because} {}", what_is_said(&service.name, said)).trim().into();
+        } else if self.is_for_good(links) {
             because = format!("{because} {}", tr("Undo can't take this back.")).trim().into();
         }
         // A yes to everything from there is more than one to this file.
@@ -281,6 +286,16 @@ impl Question {
             ),
             other => (command_name(other), String::new()),
         }
+    }
+}
+
+/// SalmOS knows nothing itself about a tool of an added server, so it says whose word counts.
+fn what_is_said(service: &str, said: &Said) -> String {
+    let service = [("service", &service as &dyn std::fmt::Display)];
+    if said.only_reads {
+        tr_with("{service} says that this only reads. SalmOS can't check that.", &service)
+    } else {
+        tr_with("This can change something at {service}, and Undo can't take it back.", &service)
     }
 }
 

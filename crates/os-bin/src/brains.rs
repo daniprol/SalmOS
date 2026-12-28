@@ -16,8 +16,8 @@ use os_engine::runtime::Agents;
 use crate::env_file::EnvFile;
 use crate::options::{BrainChoice, Options};
 
-/// What the runtime needs to know about agents and services. Either `brain` or `agents` and `services` are
-/// empty: only the settings have a place where the person can connect these.
+/// What the runtime needs to know about agents and services. Either `brain` or `agents` is empty: only in the
+/// settings can the person choose another agent.
 #[derive(Default)]
 pub struct AgentParts {
     pub brain: Option<Box<dyn Brain>>,
@@ -35,6 +35,7 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
     let safe = AgentParts {
         chat: Some(chat::connect(keys.clone())),
         secrets: Some(secrets(&keys)),
+        services: Some(services::connect(keys.clone(), options.workspace.clone())),
         keys: Some(keys.clone()),
         ..AgentParts::default()
     };
@@ -79,7 +80,7 @@ pub fn keys(options: &Options) -> Arc<Keys> {
 }
 
 /// Where the person's keys and passwords go.
-fn secrets(keys: &Arc<Keys>) -> Secrets {
+pub fn secrets(keys: &Arc<Keys>) -> Secrets {
     let names = keys.names().unwrap_or_else(|problem| {
         eprintln!("keys: {problem}");
         Vec::new()
@@ -98,7 +99,6 @@ fn from_settings(
     safe: AgentParts,
     variable: impl Fn(&str) -> Option<String> + Send + 'static,
 ) -> AgentParts {
-    let services = services::connect(keys.clone());
     let agents = Agents {
         providers: Provider::ALL.map(|provider| describe(provider, &variable)).to_vec(),
         connect: Box::new(move |settings| {
@@ -106,7 +106,7 @@ fn from_settings(
             Some(Box::new(Gateway::new(config)))
         }),
     };
-    AgentParts { agents: Some(agents), services: Some(services), ..safe }
+    AgentParts { agents: Some(agents), ..safe }
 }
 
 /// The variable that other programs use for a key of this provider too.

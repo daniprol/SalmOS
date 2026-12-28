@@ -83,11 +83,33 @@ pub struct Run {
     pub mode: Option<Mode>,
     /// What it has read that is not from the person.
     pub foreign: Vec<Source>,
+    /// A service that the agent wanted to use, when it didn't work. The person gets a button for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<NeededService>,
     /// The id of the [`crate::Build`] that was made from it.
     pub build: Option<String>,
     /// The id of the [`crate::Branch`] that it works on instead of the person's files.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+}
+
+/// See [`Run::needs`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NeededService {
+    /// The id of a [`crate::Service`], or of a server that SalmOS knows the address of.
+    pub service: String,
+    pub name: String,
+    pub state: NeededState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NeededState {
+    NotConnected,
+    /// It worked before, and the sign-in is over.
+    SignInAgain,
+    /// The person has connected it since then, so the request can be tried again.
+    Works,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

@@ -359,6 +359,20 @@ Which tools exist, and which of them only read, is written in our code. A servic
 
 **Price:** a new tool needs a new version of SalmOS.
 
+### Any other server, but you decide what only reads
+
+You can connect everything that speaks MCP. Nobody has checked these servers, so what one says about itself is only a hint for you: its tools ask each time
+until you say that they only read. That yes is for the tool as it was. When the server changes it, it is gone.
+
+A program of yours starts only after you saw its command, and with all of your rights.
+
+**Why:** a list of ours would never have the one that you need.
+
+**Said no to:** a sandbox for these programs. Most of them are there to reach your files, your browser or another program, and a sandbox that lets this
+through would only look safe.
+
+**Price:** more questions at the start.
+
 ### One question for all that an app reads at a service
 
 An app that shows your account needs four or five tools, and it asked about each. Who gets five questions in a row stops reading them. So

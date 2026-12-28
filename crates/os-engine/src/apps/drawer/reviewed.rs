@@ -139,7 +139,7 @@ impl Drawer {
             )));
         }
         let advice = tr_with(
-            "{model} read it on {date}. It can miss something, and code can try to fool it. So this is advice and no proof.",
+            "{model} read it on {date}. It can miss something, and what it reads can try to fool it. So this is advice and no proof.",
             &[("model", &visible(&review.by)), ("date", &self.date(review.at_ms))],
         );
         let mut words = vec![dim(advice + " ")];

@@ -1,28 +1,37 @@
 //! Outside services with an account of the person, such as GitHub: which tools they have switched on,
 //! who may use one, and what an answer means for everything after it.
 //!
-//! [`catalog`] is the fixed list of services and tools, `permissions/services.rs` has the rules, and an
-//! adapter does the work, see [`os_core::Services`]. An answer is never the person's own words, because
+//! [`catalog`] is the fixed list of services and tools, [`added`] is about the servers that the person adds
+//! themselves, `permissions/services.rs` has the rules, and an adapter does the work, see
+//! [`os_core::Services`]. An answer is never the person's own words, because
 //! others write issues, mails and invitations. So whoever gets one is marked, see [`crate::origin`].
-//! [`reading`] has what a yes to an app counts for.
+//! [`reading`] has what a yes to an app counts for, [`finding`] how an agent gets to know a tool, and [`needed`] what
+//! happens when the service of one doesn't work. [`well_known`] has addresses that nobody has to look for.
 
+mod added;
 mod arguments;
 mod catalog;
+mod finding;
+mod needed;
 mod reading;
+mod schema;
+mod signing_in;
 #[cfg(test)]
 pub(crate) mod tests;
+pub(crate) mod well_known;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use os_core::{
-    Command, Connection, OsError, Service, ServiceInfo, ServiceTool, Services, SignIn, Source,
-    tr_with,
+    Adding, Command, Connection, OsError, Service, ServiceInfo, ServiceTool, Services, Settings,
+    Source, tr_with,
 };
 use serde_json::json;
 
+use crate::apps::app_words::for_people;
 use crate::effects::{Outcome, Request};
-use crate::jobs::JobResult;
 use crate::permissions::Access;
+use crate::question::visible;
 use crate::runtime::Runtime;
 
 pub(crate) use arguments::arguments_in_words;
@@ -37,7 +46,11 @@ const MAX_ANSWER: usize = 1_000_000;
 
 /// What the runtime knows about the services.
 pub(crate) struct Links {
-    catalog: Vec<Service>,
+    /// Those that SalmOS knows itself.
+    known: Vec<Service>,
+    /// Those that the person added. Their tools only read when the person said so, see [`added`].
+    added: Vec<Service>,
+    pub adding: Adding,
     /// `None` when this SalmOS can't reach any.
     way: Option<Services>,
     /// The number of the last try and what came of it, by the id of the service.
@@ -46,34 +59,85 @@ pub(crate) struct Links {
 
 impl Links {
     pub fn new(way: Option<Services>) -> Self {
-        Links { catalog: catalog(), way, tries: BTreeMap::new() }
+        let (added, adding) = Default::default();
+        Links { known: catalog(), added, adding, way, tries: BTreeMap::new() }
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Service> {
+        self.known.iter().chain(&self.added)
     }
 
     /// A tool by its id, with its service.
     pub fn find(&self, tool: &str) -> Option<(&Service, &ServiceTool)> {
-        self.catalog.iter().find_map(|service| Some((service, service.tool(tool)?)))
+        self.all().find_map(|service| Some((service, service.tool(tool)?)))
     }
 
     /// A tool in words, such as `GitHub: list issues`, and whether it only reads.
     pub fn words(&self, tool: &str) -> Option<(String, bool)> {
         let (service, tool) = self.find(tool)?;
-        let name = tool.name().replace('_', " ");
-        Some((format!("{}: {name}", service.name), tool.only_reads))
+        Some((format!("{}: {}", service.name, name_in_words(service, tool)), tool.only_reads))
     }
 
     fn service(&self, id: &str) -> Result<&Service, OsError> {
-        let found = self.catalog.iter().find(|service| service.id == id);
+        let found = self.all().find(|service| service.id == id);
         found.ok_or_else(|| OsError::Invalid(format!("there is no service `{id}`")))
     }
 }
 
+/// The name of a tool for people: `notion-create-pages` of Notion is `create pages`.
+pub(crate) fn name_in_words(service: &Service, tool: &ServiceTool) -> String {
+    let name = tool.name();
+    let own = name.strip_prefix(&service.id).filter(|it| it.starts_with(['-', '_', '.']));
+    let mut words = String::new();
+    for letter in own.unwrap_or(name).trim_matches(['-', '_', '.']).chars() {
+        match letter {
+            '-' | '_' | '.' => words.push(' '),
+            // `createPages`
+            letter
+                if letter.is_ascii_uppercase()
+                    && words.ends_with(|it: char| it.is_ascii_lowercase()) =>
+            {
+                words.push(' ');
+                words.push(letter.to_ascii_lowercase());
+            }
+            letter => words.push(letter),
+        }
+    }
+    words
+}
+
+/// What a tool is called on the screen: in SalmOS's own words, or by its name when a server chose the words.
+pub(crate) fn title_of(service: &Service, tool: &ServiceTool) -> String {
+    if tool.said.is_none() {
+        return for_people(&tool.about).into();
+    }
+    let name = visible(&name_in_words(service, tool));
+    let mut letters = name.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
+/// The names of the arguments of an added tool.
+pub(crate) fn argument_names(tool: &ServiceTool) -> Vec<&str> {
+    let names = tool.said.as_ref().and_then(|said| schema::names(&said.schema)).unwrap_or_default();
+    names.into_iter().filter(|name| schema::is_name(name)).collect()
+}
+
+/// Whether a tool can be used. Those that only read are on until the person switches them off, and all others are
+/// off. But whoever adds a server wants its tools, so there all are on, and ask.
+pub(crate) fn is_on(settings: &Settings, tool: &ServiceTool) -> bool {
+    let usual = tool.only_reads || tool.said.is_some();
+    settings.tools.get(&tool.id).copied().unwrap_or(usual)
+}
+
 impl Runtime {
-    /// Tools that only read are on until the person switches them off, and all others are off.
     fn is_on(&self, tool: &ServiceTool) -> bool {
-        self.settings.tools.get(&tool.id).copied().unwrap_or(tool.only_reads)
+        is_on(&self.settings, tool)
     }
 
     fn is_connected(&self, service: &Service) -> bool {
+        if let Some(added) = service.added() {
+            return added.is_ready();
+        }
         self.secrets.as_ref().is_some_and(|it| it.names.contains(&service.key_name()))
     }
 
@@ -105,9 +169,12 @@ impl Runtime {
         };
         if self.links.way.is_none() || !self.is_connected(service) || !self.is_on(tool) {
             return Err(OsError::Denied(tr_with(
-                "{service} is not connected. The person can do that in Settings, on the page Connections",
+                "{service} is not connected. The person can do that in the App drawer, under Connections",
                 &[("service", &service.name)],
             )));
+        }
+        if let Some(said) = &tool.said {
+            return schema::check_arguments(tool, &said.schema, &fields(arguments));
         }
         // The person sees the names in a question, so nobody may write what they like there.
         let known: Vec<&str> =
@@ -158,11 +225,18 @@ impl Runtime {
         }
         let Command::UseService { tool, .. } = &request.command else { return };
         let Some((service, _)) = self.links.find(tool) else { return };
+        let (name, id) = (service.name.clone(), service.id.clone());
+        let is_added = service.added().is_some();
         let text = match result {
             Ok(outcome) => outcome.payload["answer"].to_string(),
             Err(error) => error.to_string(),
         };
-        let source = [Source::service(&service.name, &text)];
+        if is_added && result.is_err() {
+            // It may want a new sign-in, or have other tools than before.
+            self.read_servers();
+            self.note_sign_in(&id);
+        }
+        let source = [Source::service(&name, &text)];
         match request.run() {
             Some(run) if request.ticket.is_some() => {
                 let run = run.to_string();
@@ -183,17 +257,14 @@ impl Runtime {
 
     /// The tools that an agent can use now, each in a line.
     pub(crate) fn tools_in_words(&self) -> Vec<String> {
-        let services = self
-            .links
-            .catalog
-            .iter()
-            .filter(|it| self.links.way.is_some() && self.is_connected(it));
+        let services =
+            self.links.known.iter().filter(|it| self.links.way.is_some() && self.is_connected(it));
         let tools = services.flat_map(|service| &service.tools).filter(|tool| self.is_on(tool));
         let line = |tool: &ServiceTool| {
             let asks = if tool.only_reads { "" } else { " (the person is asked)" };
             format!("{} {{ {} }}: {}{asks}", tool.id, tool.arguments, tool.about)
         };
-        tools.map(line).collect()
+        tools.map(line).chain(self.servers_in_words()).collect()
     }
 
     /// Everything that the settings show. Empty when this SalmOS can't reach any service.
@@ -206,69 +277,6 @@ impl Runtime {
             connection: self.links.tries.get(&service.id).cloned().unwrap_or_default().1,
             service: service.clone(),
         };
-        self.links.catalog.iter().map(info).collect()
-    }
-
-    /// `os.sign_in`: opens the page of the service in the person's web browser, or tries their key again.
-    pub(crate) fn sign_in(&mut self, id: &str) -> Result<(), OsError> {
-        let service = self.links.service(id)?.clone();
-        let way = self.links.way.clone();
-        let way = way.ok_or_else(|| OsError::Denied("this SalmOS can't reach services".into()))?;
-        // The person may have closed the page and wants another one.
-        let (id, number) = (id.to_string(), self.next_id());
-        self.links.tries.insert(id.clone(), (number, Connection::Trying));
-        // The service hears only what the person switched on.
-        let on = service.tools.iter().filter(|tool| self.is_on(tool));
-        let scopes: BTreeSet<String> = on.map(|tool| tool.scope.clone()).collect();
-        let scopes: Vec<String> = scopes.into_iter().filter(|scope| !scope.is_empty()).collect();
-        self.jobs.spawn(
-            move || match &service.sign_in {
-                SignIn::Browser(_) => (way.sign_in)(&service, &scopes),
-                SignIn::Key { try_with, .. } => {
-                    let tool = service.tools.iter().find(|tool| tool.name() == try_with);
-                    let tool = tool.ok_or_else(|| OsError::Invalid("nothing to try".into()))?;
-                    (way.call)(&service, tool, &json!({})).map(|_| ())
-                }
-            },
-            move |result| {
-                let result = result.unwrap_or_else(|crash| Err(OsError::Web(crash)));
-                JobResult::SignedIn { service: id, number, result }
-            },
-        );
-        Ok(())
-    }
-
-    /// A sign-in or a try is over.
-    pub(crate) fn signed_in(&mut self, id: &str, number: u64, result: Result<(), OsError>) {
-        self.version += 1;
-        let Ok(service) = self.links.service(id).cloned() else { return };
-        let latest = self.links.tries.get(id).map(|(latest, _)| *latest);
-        // Without a latest try the person signed out in the meantime.
-        let is_browser = matches!(service.sign_in, SignIn::Browser(_));
-        let is_new = is_browser && result.is_ok() && latest.is_some();
-        if let Some(secrets) = self.secrets.as_mut().filter(|_| is_new) {
-            // The adapter keeps what it got under this name.
-            secrets.names.retain(|name| *name != service.key_name());
-            secrets.names.push(service.key_name());
-        }
-        if latest != Some(number) {
-            return;
-        }
-        let connection = match result {
-            Ok(()) => Connection::Works,
-            Err(OsError::Web(why)) => Connection::Failed(why),
-            Err(error) => Connection::Failed(error.to_string()),
-        };
-        self.links.tries.insert(id.into(), (number, connection));
-    }
-
-    /// The person entered or removed a key, which may be one of a service.
-    pub(crate) fn service_key_kept(&mut self, name: &str, is_there: bool) {
-        let service = self.links.catalog.iter().find(|service| service.key_name() == name);
-        let Some(service) = service.map(|service| service.id.clone()) else { return };
-        self.links.tries.remove(&service);
-        if is_there && let Err(error) = self.sign_in(&service) {
-            self.show_error("", error.to_string());
-        }
+        self.links.all().map(info).collect()
     }
 }

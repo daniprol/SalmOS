@@ -94,12 +94,8 @@ pub fn ask_person(
     page: &SignInPage,
     open: &dyn Fn(&str) -> Result<(), OsError>,
 ) -> Result<Code, OsError> {
-    let failed = |error: std::io::Error| {
-        OsError::Web(tr_with("nobody can sign in here: {error}", &[("error", &error)]))
-    };
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
-    let port = listener.local_addr().map_err(failed)?.port();
-    let back = format!("http://{}:{port}", page.host);
+    let visit = Visit::expect()?;
+    let back = visit.address(page.host, "");
     // `state` proves that an answer belongs to this sign-in, and `verifier` that the code is for us.
     let (state, verifier) = (random()?, random()?);
     let challenge = BASE64_URL_SAFE_NO_PAD.encode(digest(&SHA256, verifier.as_bytes()));
@@ -116,8 +112,38 @@ pub fn ask_person(
     let url = Url::parse_with_params(page.authorize, fields);
     let url = url.map_err(|error| OsError::Web(format!("{}: {error}", page.name)))?;
     open(url.as_str())?;
-    let code = wait_for_code(&listener, &state, Instant::now() + PATIENCE)?;
+    let answer = visit.wait(&state)?;
+    let code = answer.query_pairs().find(|(name, _)| name == "code");
+    let code = code.map(|(_, code)| code.into_owned()).unwrap_or_default();
     Ok(Code { code, verifier, back })
+}
+
+/// The web browser of the person comes back to this computer after a sign-in. This listens for it.
+pub struct Visit {
+    listener: TcpListener,
+    port: u16,
+}
+
+impl Visit {
+    pub fn expect() -> Result<Self, OsError> {
+        let failed = |error: std::io::Error| {
+            OsError::Web(tr_with("nobody can sign in here: {error}", &[("error", &error)]))
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
+        let port = listener.local_addr().map_err(failed)?.port();
+        Ok(Visit { listener, port })
+    }
+
+    /// Where the service has to send the web browser.
+    pub fn address(&self, host: &str, path: &str) -> String {
+        format!("http://{host}:{}{path}", self.port)
+    }
+
+    /// The address with which the web browser came back, with a code in it. `state` is what was in the address of
+    /// the page.
+    pub fn wait(&self, state: &str) -> Result<Url, OsError> {
+        wait_for_code(&self.listener, state, Instant::now() + PATIENCE)
+    }
 }
 
 /// 32 random bytes, in letters that need no quoting anywhere.
@@ -130,11 +156,7 @@ fn random() -> Result<String, OsError> {
 
 /// Answers the web browser until it brings the code. Other programs on this computer can call too, and
 /// browsers ask for a picture of the page, so whoever doesn't know `state` counts for nothing.
-fn wait_for_code(
-    listener: &TcpListener,
-    state: &str,
-    deadline: Instant,
-) -> Result<String, OsError> {
+fn wait_for_code(listener: &TcpListener, state: &str, deadline: Instant) -> Result<Url, OsError> {
     let failed = |error: std::io::Error| {
         OsError::Web(tr_with("the sign-in failed: {error}", &[("error", &error)]))
     };
@@ -142,7 +164,7 @@ fn wait_for_code(
     while Instant::now() < deadline {
         match listener.accept() {
             Ok((stream, _)) => match answer(stream, state) {
-                Some(Answer::Code(code)) => return Ok(code),
+                Some(Answer::Code(url)) => return Ok(url),
                 Some(Answer::Refused(why)) => {
                     return Err(OsError::Web(tr_with(
                         "you were not signed in: {why}",
@@ -159,7 +181,8 @@ fn wait_for_code(
 }
 
 enum Answer {
-    Code(String),
+    /// The whole address, with the code in it.
+    Code(Url),
     Refused(String),
 }
 
@@ -177,7 +200,7 @@ fn answer(mut stream: TcpStream, state: &str) -> Option<Answer> {
     };
     let is_ours = field("state").as_deref() == Some(state);
     let answer = match (field("code"), field("error")) {
-        (Some(code), _) if is_ours => Some(Answer::Code(code)),
+        (Some(_), _) if is_ours => Some(Answer::Code(url)),
         (None, Some(why)) if is_ours => Some(Answer::Refused(why.chars().take(100).collect())),
         _ => None,
     };

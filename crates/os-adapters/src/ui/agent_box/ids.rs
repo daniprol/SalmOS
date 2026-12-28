@@ -18,6 +18,9 @@ pub const WORK_STEPS: &str = "box.work_steps";
 pub const SEE_BUILD: &str = "box.build";
 /// Asks what should be different each time, and then an app does the same as the request.
 pub const MAKE_APP: &str = "box.make_app";
+/// Opens the page of a service that the agent needs, or the sign-in there. The id of the service comes after a colon.
+pub const CONNECT: &str = "box.connect";
+pub const SIGN_IN: &str = "box.sign_in";
 pub const MAKE_SKILL: &str = "box.make_skill";
 /// The chip with that request. A click goes back to the answer.
 pub const MAKING: &str = "box.making";

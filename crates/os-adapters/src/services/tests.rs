@@ -11,7 +11,7 @@ use crate::gateway::tests::server::{Seen, serve, serve_bytes};
 
 fn tool(id: &str, only_reads: bool) -> ServiceTool {
     let (about, arguments, scope) = Default::default();
-    ServiceTool { id: id.into(), about, arguments, only_reads, scope }
+    ServiceTool { id: id.into(), about, arguments, only_reads, scope, said: None }
 }
 
 fn github(address: &str) -> Service {
@@ -67,7 +67,8 @@ fn desk_with(
     let folder = tempfile::tempdir().unwrap();
     let keys = Arc::new(Keys::in_file(folder.path().join("keys.json")));
     entered.iter().for_each(|(name, key)| keys.keep(name, key).unwrap());
-    Desk { services: with_browser(keys.clone(), open), keys, _folder: folder }
+    let workspace = folder.path().join("workspace");
+    Desk { services: with_browser(keys.clone(), workspace, open), keys, _folder: folder }
 }
 
 /// Uses a tool of GitHub once, and returns what came of it and what the server saw.

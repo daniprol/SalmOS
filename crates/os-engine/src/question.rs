@@ -94,6 +94,10 @@ impl Runtime {
         if always && let Some((app, site)) = self.site_to_add(&question.request) {
             self.add_site(message, &app, &site)?;
         }
+        // From now on, this tool of an added server counts as one that only reads.
+        if always && let Some(tool) = self.claim_of(&question.request) {
+            self.believe(&tool)?;
+        }
         let reading = self.reading_to_ask(&question.request);
         if always
             && let Some(reading) = &reading
@@ -282,6 +286,7 @@ impl Runtime {
                 Some(Until::OtherCode(_)) if is_fetch => from_site,
                 Some(Until::OtherCode(_)) => tr("Always for this file"),
                 Some(Until::EndOfTask(_)) => tr("Allow for this request"),
+                None if self.claim_of(&question.request).is_some() => tr("Always allow this tool"),
                 None => "",
             };
             let reading = self.reading_to_ask(&question.request);
@@ -299,6 +304,14 @@ impl Runtime {
             }
         };
         self.questions.iter().map(view).collect()
+    }
+
+    /// The tool of an added server that a question of the agent is about, when its server says that it only reads.
+    /// An app gets a yes for itself alone, in the drawer.
+    fn claim_of(&self, request: &Request) -> Option<String> {
+        let Command::UseService { tool, .. } = &request.command else { return None };
+        let is_of_agent = request.ticket.is_some() && request.actor == agent();
+        self.claim(tool).filter(|_| is_of_agent).map(|(_, tool)| tool.id.clone())
     }
 
     /// The person said no. An app could just ask again, and as its question covers the desktop,

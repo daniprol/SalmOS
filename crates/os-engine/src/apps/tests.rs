@@ -9,7 +9,7 @@ mod chat;
 mod chat_rules;
 mod checked;
 mod code;
-mod connections_page;
+mod connections;
 mod copies;
 mod display_page;
 mod drawer;
@@ -395,7 +395,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 6);
+    assert_eq!(desk.model("settings")["tab"], 5);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);

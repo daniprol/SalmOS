@@ -25,6 +25,9 @@
 //! | `os.scale` | `step` or `arg`: `1`, `-1` or `0` | Makes the whole desktop larger or smaller, or as large as suits the screen. Only [`Actor::Human`] |
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent or for an outside service, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.sign_in` | `service` or `arg` | Lets the person sign in at an outside service in their web browser, or tries its key again. Only [`Actor::Human`] |
+//! | `os.add_server` | `config`, `connect?` | Adds a server for the agent and for apps, see [`os_core::Servers`]. What the person pastes comes as the key `server.new` instead. With `connect` it is reached at once, but a program never starts by that. This and the next two are only for [`Actor::Human`] |
+//! | `os.remove_server` | `service` or `arg` | Forgets a server with all its keys |
+//! | `os.find_servers` | `words` | Looks in the public list of servers. Without words it only reads again which ones the person has |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |
 //! | `os.undo_run` | `arg`: id of the run, or `conversation`: its id | Takes back what an agent and its helpers changed for one request, or all that the conversation changed since YOLO began. What others did later stays. Only a person, here or remote |
@@ -146,7 +149,7 @@ use crate::drawer::memory::recall;
 use crate::effects::files_changed;
 use crate::history::Author;
 use crate::origin::carried;
-use crate::permissions::{changes_people, may_send};
+use crate::permissions::{changes_people, changes_servers, may_send};
 use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Cause, Runtime};
@@ -326,6 +329,7 @@ impl Runtime {
                 None => self.undo_run(text(message, "arg")?, &by.actor)?,
             },
             "os.mode" => self.change_mode(message)?,
+            msg_type if changes_servers(msg_type) => self.change_servers(message)?,
             "os.sign_in" => self.sign_in(text(message, "service")?)?,
             "os.pause_agent" | "os.resume_agent" => self.pause_or_resume(message)?,
             people if changes_people(people) => self.decide_about_people(message)?,

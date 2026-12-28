@@ -141,7 +141,7 @@ reviewed a version before, the agent begins with what changed since, and can sti
 computer.
 
 !!! warning "Advice, and no proof"
-    A model can miss something, and code can try to fool it. SalmOS makes sure that the agent has read every line that is new, shows the
+    A model can miss something, and what it reads can try to fool it. SalmOS makes sure that the agent has read every line that is new, shows the
     lines themselves, and says when a line was too long to read. It never says that an app is fine, and never gives it a right.
 
 There is no review of a [compiled app](webassembly.md). Nobody can read its program, and nothing proves that it was made from the
