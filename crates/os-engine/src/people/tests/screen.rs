@@ -201,3 +201,29 @@ fn a_workspace_is_shared_with_somebody_by_their_name() {
         assert!(ana.desk.send(actor, "space:Lisbon trip", "os.send_link", send.clone()).is_err());
     }
 }
+
+#[test]
+fn a_person_takes_their_card_away() {
+    let (hub, mut ana, mut ben) = ana_and_ben();
+    befriend(&mut ana, &mut ben);
+    ana.acts("me_delete", json!({}));
+    assert!(ana.page().contains("Delete your card?"));
+    ana.acts("me_delete", json!({}));
+    assert!(!ana.page().contains("Delete your card?"), "Ana keeps it");
+
+    ana.acts("me_delete", json!({}));
+    hub.break_down(true);
+    ana.acts("me_delete_yes", json!({}));
+    assert!(ana.desk.os.circle.me.is_some(), "it is still on the server");
+    hub.break_down(false);
+    ana.acts("me_delete_yes", json!({}));
+    let circle = &ana.desk.os.circle;
+    assert_eq!((&circle.me, circle.contacts.len()), (&None, 1));
+    assert!(ana.page().contains("Your card for others"), "she can make another one");
+    ben.acts("find", json!({ "value": "ana wants", "submit": true }));
+    assert!(ben.page().contains("Nobody fits"));
+
+    let agent = Actor::Agent("helper".into());
+    assert!(ben.desk.send(agent, "desktop", "os.delete_card", json!({})).is_err());
+    assert!(ben.desk.os.circle.me.is_some());
+}

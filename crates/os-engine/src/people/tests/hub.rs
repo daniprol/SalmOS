@@ -109,6 +109,7 @@ impl Hub {
     fn online(&self, key: &str) -> Online {
         let (finds, keeps, sends, gets) = (self.clone(), self.clone(), self.clone(), self.clone());
         let (signs_in, account) = (self.clone(), key.to_string());
+        let leaves = self.clone();
         let (own, from, to) = (key.to_string(), key.to_string(), key.to_string());
         Online {
             find_apps: Arc::new(|_| Ok(Vec::new())),
@@ -121,6 +122,14 @@ impl Hub {
                 let mut server = keeps.0.lock().unwrap();
                 server.cards.insert(card.handle.clone(), card.clone());
                 Ok(card)
+            }),
+            delete_card: Arc::new(move |handle: String| {
+                let mut server = leaves.0.lock().unwrap();
+                if server.is_gone {
+                    return Err(OsError::Network("nobody is there".into()));
+                }
+                server.cards.remove(&handle);
+                Ok(())
             }),
             send: Arc::new(move |Outgoing { to, text }| sends.send(&from, &to.key, text)),
             receive: Arc::new(move || {

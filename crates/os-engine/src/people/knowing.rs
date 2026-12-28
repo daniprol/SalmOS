@@ -27,6 +27,7 @@ impl Runtime {
         };
         match message.msg_type.as_str() {
             "os.introduce" => self.introduce(message),
+            "os.delete_card" => self.delete_card(),
             "os.find_person" => self.find_person(message),
             "os.github" => self.use_github(message),
             "os.add_person" => self.add_person(text(message, "person")?),
@@ -84,6 +85,17 @@ impl Runtime {
         let keep = self.way_to_server()?.keep_card.clone();
         self.jobs
             .spawn(move || keep(card), |kept| JobResult::People(PeopleNews::Kept(or_crash(kept))));
+        Ok(())
+    }
+
+    /// `os.delete_card`: takes the person's own card from the server. Whom they know stays on this computer.
+    fn delete_card(&mut self) -> Result<(), OsError> {
+        let Some(me) = self.circle.me.clone() else { return Ok(()) };
+        let delete = self.way_to_server()?.delete_card.clone();
+        self.jobs.spawn(
+            move || delete(me.handle),
+            |deleted| JobResult::People(PeopleNews::Deleted(or_crash(deleted))),
+        );
         Ok(())
     }
 

@@ -107,6 +107,20 @@ fn a_handle_that_is_taken_is_an_error_with_words() {
 }
 
 #[test]
+fn a_deleted_card_takes_its_letters_along() {
+    let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
+    let server = server(&clock);
+    let (ana, _) = person(&server, "ana", &clock);
+    let (bob, bob_card) = person(&server, "bob", &clock);
+    let letter = || Outgoing { to: bob_card.clone(), text: "When?".into() };
+    (ana.send)(letter()).unwrap();
+    (bob.delete_card)("bob".into()).unwrap();
+    assert_eq!((ana.find_people)("bob".into()), Ok(Vec::new()));
+    assert_eq!((bob.receive)(), Ok(Vec::new()));
+    assert!((ana.send)(letter()).is_err());
+}
+
+#[test]
 fn the_marketplace_answers() {
     let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
     let (ana, _, pages) = person_with_browser(&server(&clock), "ana", &clock);
@@ -129,7 +143,7 @@ fn the_marketplace_answers() {
     assert_eq!((ana.got)("ana/trips".into()), Ok(()));
 }
 
-/// For a server that is running already, such as the preview on Cloudflare. It leaves two cards there.
+/// For a server that is running already, such as the preview on Cloudflare. It takes its two cards away again.
 ///
 /// `SALMOS_SERVER=http://127.0.0.1:8787 cargo test -p os-adapters a_running_server -- --ignored`
 #[test]
@@ -142,12 +156,14 @@ fn a_running_server_does_its_work() {
     let (ana, ana_card) = person(&server, &ana_handle, &clock);
     let (bob, bob_card) = person(&server, &bob_handle, &clock);
 
-    let found = (ana.find_people)(bob_handle).unwrap();
+    let found = (ana.find_people)(bob_handle.clone()).unwrap();
     assert_eq!(found, [Person { card: bob_card.clone(), github: None }]);
     (ana.send)(Outgoing { to: bob_card, text: "When?".into() }).unwrap();
     let letters = (bob.receive)().unwrap();
     assert_eq!(letters.len(), 1);
     assert_eq!((letters[0].from.as_str(), letters[0].text.as_str()), (&*ana_card.key, "When?"));
+    (bob.delete_card)(bob_handle.clone()).unwrap();
+    assert_eq!((ana.find_people)(bob_handle), Ok(Vec::new()));
 
     (ana.find_apps)(Search::default()).unwrap();
     (ana.got)("nobody/nothing".into()).unwrap();
@@ -158,6 +174,7 @@ fn a_running_server_does_its_work() {
         let waits = (ana.github)(GitHubStep::Begin).unwrap();
         assert!(matches!(waits, GitHubState::Waits { .. }), "{waits:?}");
     }
+    (ana.delete_card)(ana_handle).unwrap();
 }
 
 #[test]
