@@ -74,9 +74,15 @@
 //! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for. With `ask_again`, the id of a service, it has to ask again before it reads there |
 //! | `os.look_for_updates` | | Finds out which saved apps have a new version. SalmOS does it once a day too |
 //! | `os.update_app` | `app`, `package`, `source` | Puts the version that the person has looked at in the place of a saved app |
-//! | `os.skip_update` | `app`, `version` | Doesn't offer this version any more |
+//! | `os.skip_update` | `app`, `version` | Doesn't offer this version any more. A skill has `skill:` before its name |
 //! | `os.try_app` | `package`, `source` | Opens an app that the drawer doesn't have, with practice files |
 //! | `os.review_app` | `app`, or `package` and `source` | The person's agent reads the code of an app and says what it found, see [`os_core::Review`]. Only the person, see [`Actor::is_owner`] |
+//! | `os.add_skill` | `package`, `source`, `replace?` | Keeps a skill that the person has looked at, or puts its new version in the place of the old one. See [`crate::skills`] |
+//! | `os.write_skill` | `text`, `skill?` | Changes the text of a skill, or makes a new one |
+//! | `os.switch_skill` | `skill`, `checked` | Whether the agent sees a skill |
+//! | `os.trust_skill` | `skill`, `checked` | Whether the files of somebody else's skill, as they are now, count like the person's own words. Only the person, see [`Actor::is_owner`] |
+//! | `os.remove_skill` | `skill` | Takes a skill away |
+//! | `os.export_skill` | `skill` | Writes a skill to `skills/` in the workspace |
 //! | `os.export_app` | `app`, `with_data`, `as_folder` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
@@ -286,6 +292,12 @@ impl Runtime {
             "os.send_app" => self.send_app(message)?,
             "os.look_at_gift" => self.look_at_gift(message, by)?,
             "os.remove_app" => self.remove_app(message)?,
+            "os.add_skill" => self.add_skill(message)?,
+            "os.remove_skill" => self.remove_skill(message)?,
+            "os.switch_skill" => self.switch_skill(message)?,
+            "os.write_skill" => self.write_skill(message)?,
+            "os.trust_skill" => self.trust_skill(message)?,
+            "os.export_skill" => self.export_skill(message)?,
             "os.import_theme" => self.import_theme(message)?,
             "os.remove_theme" => self.remove_theme(text(message, "id")?)?,
             "os.pin" | "os.unpin" | "os.reset_icons" => self.change_icons(message)?,

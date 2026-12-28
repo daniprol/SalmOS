@@ -154,6 +154,7 @@ impl Runtime {
                 Some((words, _)) => tr_with("Writing what goes to {words}", &[("words", &words)]),
                 None => tr("Thinking").into(),
             },
+            "use_skill" => tr("Choosing a skill").into(),
             "read_page" => tr("Choosing a web page").into(),
             "ask_people" => tr("Writing a question").into(),
             "start_build" => tr("Describing an app").into(),
@@ -194,6 +195,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::AskPeople { question, .. } => question.clone(),
         ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
+        ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
         | ToolCall::CheckApp {}
         | ToolCall::WorkOnCopy { .. }
@@ -226,8 +228,10 @@ fn output_of(call: &ToolCall, output: &Value) -> String {
         (ToolCall::CheckApp {}, report) => check_in_words(report),
         (_, Value::Object(fields)) => {
             let text = |name: &str| fields.get(name).and_then(Value::as_str).map(str::trim_end);
-            let texts: Vec<&str> =
-                ["stdout", "stderr", "content"].into_iter().filter_map(text).collect();
+            let texts: Vec<&str> = ["stdout", "stderr", "content", "instructions", "text"]
+                .into_iter()
+                .filter_map(text)
+                .collect();
             if texts.is_empty() { output.to_string() } else { texts.join("\n").trim().into() }
         }
         _ => output.to_string(),

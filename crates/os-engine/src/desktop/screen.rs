@@ -109,6 +109,7 @@ impl Runtime {
             added_themes: self.added_themes(),
             apps: self.registry.infos(),
             saved_apps: self.saved_apps(),
+            skills: self.skills(),
             checks: self.checked_apps(),
             reviews: self.reviews.infos(),
             builds: self.shown_builds(),

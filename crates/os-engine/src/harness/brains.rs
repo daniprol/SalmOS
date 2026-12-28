@@ -281,6 +281,7 @@ mod tests {
             state: json!({}),
             ui_tree: json!({}),
             services: Vec::new(),
+            skills: Vec::new(),
             people: Vec::new(),
             messages: vec![],
             fields: Default::default(),

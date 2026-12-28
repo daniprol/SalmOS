@@ -98,9 +98,12 @@ impl Runtime {
         // `ask_first` is still set.
         let is_own = !ask_first && request.is_for_person() == Some(true);
         let is_confined = self.confines && !is_own;
+        // A skill can have scripts. The command can read and run them, but not change them.
+        let skills = self.skill_shelf.folder().to_path_buf();
         self.run_in_background(request, move || {
             let folder = workspace.root();
-            let limits = is_confined.then(|| Confinement::new(folder, network)).transpose();
+            let limits =
+                is_confined.then(|| Confinement::new(folder, &skills, network)).transpose();
             let limits = limits.map_err(|error| {
                 OsError::Invalid(tr_with(
                     "the command did not run, as nothing could confine it: {error}",

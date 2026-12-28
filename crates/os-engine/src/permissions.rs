@@ -276,6 +276,10 @@ fn usual(attempt: &Attempt) -> Verdict {
             Verdict::Deny("only the person can put something on the clipboard".into())
         }
         Command::ReadPackage { .. } if !trusted => Verdict::Ask,
+        // They reach folders that are not in the workspace.
+        Command::ReadFolder { .. } | Command::FindSkills if !trusted => {
+            Verdict::Deny("only the person can look for skills on this computer".into())
+        }
         // It stays on this computer, and its licence is up to the person.
         Command::Dictionary { get: true, .. } if !trusted => Verdict::Ask,
         Command::Market { action: MarketAction::Find { .. } } if !trusted => Verdict::Ask,
@@ -317,6 +321,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 shares if shares_desktop(shares) => {
                     Verdict::Deny("only the person can share this desktop".into())
                 }
+                "os.trust_skill" => Verdict::Deny("only the person can trust a skill".into()),
                 "os.review_app" => Verdict::Deny("only the person can start a review".into()),
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
                 "os.setting" if switches_tools(payload) => {
@@ -360,6 +365,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadCells { .. }
         | Command::OutlineDocument { .. }
         | Command::FindFiles { .. }
+        | Command::ReadFolder { .. }
+        | Command::FindSkills
         | Command::OpenPicture { .. } => Some(Capability::FsRead),
         // Without files, it only thinks.
         Command::Compute { files, .. } => (!files.is_empty()).then_some(Capability::FsRead),
@@ -396,6 +403,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ReadBuild { .. }
         | Command::ReadBranch { .. }
         | Command::KeepBranch { .. }
+        | Command::ReadSkill { .. }
         | Command::ReadTheme { .. } => Some(Capability::Desktop),
         // `app.services` lists each tool by its name.
         Command::UseService { .. }

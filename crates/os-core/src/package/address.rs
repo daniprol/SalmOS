@@ -4,6 +4,7 @@
 //! | :-- | :-- |
 //! | `ana/trips` | The one that `salmos.json` at the top describes, from the main branch |
 //! | `ana/apps/trips` | The same for a folder |
+//! | `ana/skills/report` | A folder with a `SKILL.md`, see [`crate::skill`] |
 //! | `ana/apps/trips.salmos` | One file, see [`Package::of_file`]. `.lua` and `.json` work too |
 //! | `ana/apps/trips@beta` | From a branch. Its updates come from there |
 //! | `ana/apps/trips@trips-1.2` | From a tag or a commit. It stays at exactly that |
@@ -17,6 +18,7 @@ use std::fmt;
 
 use super::{ENDING, MANIFEST};
 use crate::online::GITHUB;
+use crate::skill::SKILL_FILE;
 
 /// Longer than any that people write.
 const MAX_LENGTH: usize = 300;
@@ -26,6 +28,8 @@ const COMMIT: usize = 40;
 const SHORT_COMMIT: usize = 7;
 /// What is a package on its own, and no folder with one.
 const FILES: [&str; 3] = [ENDING, ".lua", ".json"];
+/// Either of them makes a folder a package, so a link to one stands for its folder.
+const HEADS: [&str; 2] = [MANIFEST, SKILL_FILE];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Address {
@@ -69,14 +73,14 @@ impl Address {
             && let [_, _, kind @ ("tree" | "blob" | "raw"), branch, ..] = parts.as_slice()
         {
             // The page of any other file is a link to that file.
-            let is_package = *kind == "tree" || parts.last() == Some(&MANIFEST);
+            let is_package = *kind == "tree" || parts.last().is_some_and(|it| HEADS.contains(it));
             if !is_package || !version.is_empty() {
                 return None;
             }
             version = (*branch).into();
             parts.drain(2..4);
         }
-        if parts.len() > 2 && parts.last() == Some(&MANIFEST) {
+        if parts.len() > 2 && parts.last().is_some_and(|it| HEADS.contains(it)) {
             parts.pop();
         }
         let [owner, name, path @ ..] = parts.as_slice() else { return None };
@@ -244,6 +248,8 @@ mod tests {
             ("https://github.com/ana/apps/tree/main/a/trips", "ana/apps/a/trips@main"),
             ("https://github.com/ana/apps/tree/v1.0", "ana/apps@v1.0"),
             ("https://github.com/ana/apps/blob/main/trips/salmos.json", "ana/apps/trips@main"),
+            ("https://github.com/ana/skills/blob/main/a/pdf/SKILL.md", "ana/skills/a/pdf@main"),
+            ("ana/skills/pdf/SKILL.md", "ana/skills/pdf"),
             ("ana/apps/tree/oak", "ana/apps/tree/oak"),
             ("ana/apps/trips.salmos@main", "ana/apps/trips.salmos@main"),
         ] {

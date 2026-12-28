@@ -31,6 +31,7 @@ mod scheduled;
 mod seen;
 mod seen_rows;
 mod services;
+mod skills;
 mod suggestions;
 mod together;
 mod undo;

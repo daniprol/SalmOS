@@ -380,10 +380,25 @@ pub enum Command {
     /// Looks for apps in Agora, or puts one there. Lua has no word for it: only the app drawer
     /// uses it. The answers are in [`MarketAction`].
     Market { action: MarketAction },
-    /// Reads the newest version of a saved app from where it came from, for the drawer.
+    /// Reads the newest version of a saved app from where it came from, for the drawer. A skill has the word
+    /// `skill:` before its name.
     ///
     /// `=> update_read { app, package, source, lines }`, with `lines` as in [`crate::UiNode::Diff`]
     ReadUpdate { app: String },
+    /// Reads a skill in a folder of this computer, or in a file such as `report.zip`, without keeping it. The path is
+    /// one of the workspace, or a whole one such as `~/skills/report`. Lua has no word for it, and only the person's
+    /// own hands can do it.
+    ///
+    /// `=> package_read { address, package, source }`, as for `ReadPackage`
+    ReadFolder { path: String },
+    /// Looks for skills in the places where other programs keep theirs. Lua has no word for it either.
+    ///
+    /// `=> skills_found { skills }`, with a [`crate::NearbySkill`] for each
+    FindSkills,
+    /// Reads a file of a skill that is here, for the drawer.
+    ///
+    /// `=> skill_read { skill, file, text }`
+    ReadSkill { skill: String, file: String },
     /// Reads a theme that somebody shares, without keeping it. Lua has no word for it either.
     ///
     /// `=> theme_read { source, id, name }`, where a [`crate::UiNode::Preview`] can show this `id`, or

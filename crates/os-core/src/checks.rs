@@ -46,6 +46,8 @@ pub enum Mark<'a> {
 
 /// Which files these are. Both texts are a SHA-256 in hex: of the manifest without a byte order mark, and of the
 /// file that the app begins with, when that one is not in the manifest. The news of an app are not in it.
+///
+/// A skill has no manifest: there it is `SKILL.md`, and the list of all other files with the hash of each.
 pub fn fingerprint(manifest: &str, entry: Option<&str>) -> String {
     entry.map_or_else(|| manifest.into(), |entry| format!("{manifest}.{entry}"))
 }

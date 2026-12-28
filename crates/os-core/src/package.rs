@@ -1,11 +1,12 @@
 //! The one format in which something of SalmOS goes from one computer to another: an app, a theme, a
-//! workspace with its files, or the settings of a person.
+//! workspace with its files, a skill, or the settings of a person.
 //!
 //! - In a repository it is a file `salmos.json`, with the other files beside it. One repository can have many of
 //!   them, see [`Address`].
 //! - On its own it is one file such as `trips.salmos`: the same JSON, with the text of the other files in
 //!   `files`. So a link, a letter or a message to a friend can carry it, and any editor can show it.
-//! - A plain Lua file or a plain theme is a package too, one without a version, see [`Package::of_file`].
+//! - A plain Lua file or a plain theme is a package too, one without a version, see [`Package::of_file`]. So is a
+//!   folder with a skill, see [`crate::skill`].
 //!
 //! ```json
 //! {
@@ -26,6 +27,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::foreign::Source;
+use crate::skill::{SKILL_FILE, SkillHead};
 use crate::ui::IconName;
 pub use address::{Address, Moment};
 pub use may::May;
@@ -85,6 +87,8 @@ pub enum PackageKind {
     Space,
     /// The settings of a person and what they have installed, for a new computer. Never with a key.
     Settings,
+    /// What an agent has to know for one kind of work, see [`crate::skill`].
+    Skill,
 }
 
 impl PackageKind {
@@ -93,6 +97,7 @@ impl PackageKind {
         match self {
             PackageKind::App => "app.lua",
             PackageKind::Theme => "theme.json",
+            PackageKind::Skill => SKILL_FILE,
             PackageKind::Space | PackageKind::Settings => "",
         }
     }
@@ -263,10 +268,14 @@ impl Package {
     }
 
     /// Reads any file that somebody shares: a package, or only the Lua code of an app or the JSON of a
-    /// theme. Those two have no version, and say nothing about themselves before somebody loads them.
-    /// `name` is the name of the file.
+    /// theme. Those two have no version, and say nothing about themselves before somebody loads them. The text of
+    /// a skill is a package too. `name` is the name of the file.
     pub fn of_file(name: &str, text: &str) -> Result<Package, OsError> {
         let text = text.trim_start_matches('\u{feff}');
+        if name.ends_with(".md") || SkillHead::read(text).is_ok() {
+            let files = [(SKILL_FILE.to_string(), PackedFile::Text(text.into()))].into();
+            return Package::of_skill("", files);
+        }
         let mut kind = PackageKind::App;
         if text.trim_start().starts_with('{') {
             let fields: Value = serde_json::from_str(text)?;
@@ -327,7 +336,7 @@ pub fn newest(changes: &str) -> String {
 }
 
 /// Whether a path stays in its folder, on every system.
-fn is_inside(path: &str) -> bool {
+pub(crate) fn is_inside(path: &str) -> bool {
     let is_name = |part: &str| !part.is_empty() && part != "." && part != "..";
     path.split('/').all(is_name) && !path.contains(['\\', ':', '\0'])
 }

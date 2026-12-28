@@ -29,7 +29,7 @@ const THEN: [(&str, &[(&str, usize)]); 5] = [
 fn new_desktop(folder: &Path) -> Runtime {
     let path = |name: &str| folder.join(name).display().to_string();
     let mut arguments = vec!["salmos".to_string(), "--headless".into()];
-    for name in ["workspace", "data", "keys", "drawer", "builds", "themes"] {
+    for name in ["workspace", "data", "keys", "drawer", "builds", "skills", "themes"] {
         arguments.extend([format!("--{name}"), path(name)]);
     }
     let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");

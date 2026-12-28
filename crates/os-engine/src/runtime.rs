@@ -31,6 +31,7 @@ mod tests;
 mod typing;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -59,6 +60,7 @@ use crate::registry::Registry;
 use crate::reviews::Reviews;
 use crate::search::Search;
 use crate::services::Links;
+use crate::skills::{SkillShelf, Unpack};
 use crate::spelling::Spelling;
 use crate::visits::Visit;
 use crate::wasm::programs::MakeApp;
@@ -177,6 +179,10 @@ pub struct Runtime {
     pub(crate) search: Search,
     pub(crate) drawer: Shelf,
     pub(crate) memory: Memory,
+    pub(crate) skill_shelf: SkillShelf,
+    /// Where other programs keep skills.
+    pub(crate) skill_places: Vec<PathBuf>,
+    pub(crate) unpack: Option<Unpack>,
     /// What the person keeps of an agent's changes to installed apps.
     pub(crate) kept_changes: KeptChanges,
     pub(crate) builds: Projects,

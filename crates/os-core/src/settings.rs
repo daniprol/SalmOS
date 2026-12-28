@@ -41,6 +41,8 @@ pub struct Settings {
     /// The tools of outside services that the person switched on or off, by id. The others are on when
     /// they only read. Nobody can propose a change here, not even with a question.
     pub tools: BTreeMap<String, bool>,
+    /// The skills that the person switched on or off, by name. The others are on. Only `os.switch_skill` changes it.
+    pub skills: BTreeMap<String, bool>,
     /// What is on the desktop. Only `os.pin`, `os.unpin` and `os.reset_icons` change it.
     pub icons: Icons,
     /// The addresses of web pages that the person keeps, in the order in which they came. Without the
@@ -229,6 +231,7 @@ impl Default for Settings {
             budget: Budget::default(),
             shortcuts: ChangedKeys::new(),
             tools: BTreeMap::new(),
+            skills: BTreeMap::new(),
             icons: Icons::default(),
             bookmarks: Vec::new(),
             online: OnlineSettings::default(),

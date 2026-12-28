@@ -62,9 +62,8 @@ impl Runtime {
         let look = self.look_at(&window_id)?;
         let copied = self.copied_text().filter(|_| with_copied).map(String::from);
         self.learn_from_others(id);
-        let is_apart = build_of(&window_id).is_some()
-            || answer_of(&window_id).is_some()
-            || review_of(&window_id).is_some();
+        let is_for_others = answer_of(&window_id).is_some() || review_of(&window_id).is_some();
+        let is_apart = is_for_others || build_of(&window_id).is_some();
         let mut foreign = self.foreign_in(&window_id);
         foreign.extend(copied.as_deref().map(Source::clipboard));
         self.learn(id, foreign);
@@ -88,6 +87,8 @@ impl Runtime {
             // Neither a build nor a review nor an answer for somebody else gets to them.
             services: if is_apart { Vec::new() } else { self.tools_in_words() },
             people: if is_apart { Vec::new() } else { self.people_in_words() },
+            // They say how the person wants things to be, which is not for others.
+            skills: if is_for_others { Vec::new() } else { self.skills_in_words() },
             earlier: self.earlier_runs(id),
             history,
         };

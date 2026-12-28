@@ -44,6 +44,7 @@ use crate::permissions::{Attempt, Verdict, changes_file, check};
 use crate::question::refusal;
 use crate::runtime::Runtime;
 use crate::services::ANSWERED;
+use crate::skills::{SKILL_READ, SKILLS_FOUND};
 
 pub(crate) use chat::{CHAT_SAID, Chats, OPENED};
 pub(crate) use computing::{COMPUTED, Computing, compute_now};
@@ -61,7 +62,8 @@ pub use request::{Outcome, Request};
 pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
 pub(crate) use touch::Hands;
-use web::{PACKAGE_READ, PAGE_LOADED, PAGE_PICTURE};
+pub(crate) use web::PACKAGE_READ;
+use web::{PAGE_LOADED, PAGE_PICTURE};
 pub(crate) use workspace::Stamp;
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
@@ -71,7 +73,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 21] = [
+pub(crate) const UNLOGGED: [&str; 23] = [
     DOCUMENT,
     DOCUMENT_OUTLINE,
     COMPUTED,
@@ -84,6 +86,8 @@ pub(crate) const UNLOGGED: [&str; 21] = [
     PACKAGE_READ,
     FETCHED,
     UPDATE_READ,
+    SKILLS_FOUND,
+    SKILL_READ,
     THEME_READ,
     PAGE_LOADED,
     PAGE_PICTURE,

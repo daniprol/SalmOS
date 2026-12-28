@@ -4,7 +4,9 @@
 
 use std::collections::BTreeMap;
 
-use os_core::{Installed, May, Message, OsError, Package, PackageSource, SavedApp, tr, tr_with};
+use os_core::{
+    Installed, May, Message, OsError, Package, PackageSource, SavedApp, SavedSkill, tr, tr_with,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -17,6 +19,7 @@ use crate::effects::{Outcome, Request};
 use crate::jobs::JobResult;
 use crate::lua::pin::{pin, unpin};
 use crate::runtime::Runtime;
+use crate::skills::{KEY, id_in_key};
 
 /// The answer to [`os_core::Command::ReadUpdate`].
 pub(crate) const UPDATE_READ: &str = "update_read";
@@ -28,7 +31,7 @@ const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 #[derive(Default, Serialize, Deserialize)]
 pub(crate) struct Updates {
     looked_ms: u64,
-    /// The newest version of each app, by its id in the drawer.
+    /// The newest version of each app, by its id in the drawer, and of each skill, by its key.
     newest: BTreeMap<String, String>,
 }
 
@@ -40,6 +43,16 @@ impl Updates {
             now.source.address().is_some() && **it != now.version && **it != now.skipped
         });
         newest.map(|(it, _)| it.clone()).unwrap_or_default()
+    }
+
+    /// The same for a skill.
+    pub fn of_skill(&self, skill: &SavedSkill) -> String {
+        let newest = self.newest.get(&format!("{KEY}{}", skill.id));
+        let newest = newest.filter(|it| {
+            let has_address = skill.source.as_ref().is_some_and(|it| it.address().is_some());
+            has_address && **it != skill.version && **it != skill.skipped
+        });
+        newest.cloned().unwrap_or_default()
     }
 }
 
@@ -76,7 +89,8 @@ impl Runtime {
             let address = app.installed.as_ref()?.source.address()?;
             Some((app.info.id.clone(), address.to_string()))
         };
-        let apps: Vec<(String, String)> = self.drawer.apps().filter_map(address).collect();
+        let mut apps: Vec<(String, String)> = self.drawer.apps().filter_map(address).collect();
+        apps.extend(self.skill_addresses());
         if apps.is_empty() {
             return;
         }
@@ -95,7 +109,9 @@ impl Runtime {
         self.version += 1;
         self.store.set_value(UPDATES, &json!(self.updates))?;
         let new = self.drawer.apps().filter(|app| !self.updates.of(app).is_empty());
-        let apps: Vec<&str> = new.map(|app| app.info.id.as_str()).collect();
+        let mut apps: Vec<String> = new.map(|app| app.info.id.clone()).collect();
+        let skills = self.skills().into_iter().filter(|skill| !skill.update.is_empty());
+        apps.extend(skills.map(|skill| format!("{KEY}{}", skill.id)));
         let payload = json!({ "apps": apps });
         self.finish_job(JobResult::News { app: DRAWER_ID, payload });
         Ok(())
@@ -104,6 +120,9 @@ impl Runtime {
     /// Carries out [`os_core::Command::ReadUpdate`]: the newest version of an app, and what is different in
     /// its code.
     pub(crate) fn read_update(&mut self, request: Request, app: &str) {
+        if let Some(skill) = id_in_key(app) {
+            return self.read_skill_update(request, skill);
+        }
         let saved = self.drawer.apps().find(|it| it.info.id == app);
         let address = saved.and_then(|it| it.installed.as_ref()?.source.address());
         let (Some(address), Some(reader)) = (address, self.package_reader.clone()) else {
@@ -122,6 +141,14 @@ impl Runtime {
                 json!({ "app": app, "package": package, "source": source, "lines": lines });
             Ok(Outcome { msg_type: UPDATE_READ, payload, ..Outcome::default() })
         });
+    }
+
+    /// Whatever the last look found was about the version before.
+    pub(crate) fn forget_update(&mut self, skill: &str) -> Result<(), OsError> {
+        if self.updates.newest.remove(&format!("{KEY}{skill}")).is_some() {
+            self.store.set_value(UPDATES, &json!(self.updates))?;
+        }
+        Ok(())
     }
 
     /// `os.update_app`: puts another version of a saved app in its place, the one that the person looked at.
@@ -181,6 +208,9 @@ impl Runtime {
 
     /// `os.skip_update`: this version is not offered again, but the next one is.
     pub(crate) fn skip_update(&mut self, message: &Message) -> Result<(), OsError> {
+        if let Some(skill) = message.text("app").and_then(id_in_key) {
+            return self.skip_skill_update(message, skill);
+        }
         let (id, title) = self.saved_app(message)?;
         let version = text(message, "version")?;
         let (mut head, code) = self.drawer.text(&id).map(read).unwrap_or_default();

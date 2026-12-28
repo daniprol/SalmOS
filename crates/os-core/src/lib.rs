@@ -39,7 +39,8 @@
 //! 35. [`diff`]: what a file or a piece of code was, and what it becomes.
 //! 36. [`calendar`]: days, as a person and a program write them.
 //! 37. [`error`]: how an operation fails.
-//! 38. [`memory_store`]: an event store in memory, for tests and demos.
+//! 38. [`skill`]: how to do one kind of work, written down for an agent.
+//! 39. [`memory_store`]: an event store in memory, for tests and demos.
 
 pub mod activity;
 pub mod agent;
@@ -78,6 +79,7 @@ pub mod service;
 pub mod settings;
 pub mod share;
 pub mod shortcut;
+pub mod skill;
 pub mod spelling;
 pub mod system;
 pub mod terminal;
@@ -139,6 +141,7 @@ pub use share::{
     Baggage, Device, DeviceAgent, DeviceInfo, DeviceNow, Invite, Pairing, Role, Scope, Space,
 };
 pub use shortcut::{Keys, Shortcut, Shortcuts};
+pub use skill::{NearbySkill, SavedSkill, SkillFile, SkillHead};
 pub use spelling::{Dictionary, Speller, WordHere};
 pub use system::{AppInfo, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo};
 pub use terminal::ShellMode;

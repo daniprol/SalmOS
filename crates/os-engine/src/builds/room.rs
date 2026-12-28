@@ -84,6 +84,9 @@ impl Room {
             }
             Command::OpenPicture { .. } => tr("open pictures"),
             Command::OpenPath { .. } => tr("open other windows"),
+            Command::ReadFolder { .. } | Command::FindSkills | Command::ReadSkill { .. } => {
+                tr("use your skills")
+            }
             Command::Send { msg_type, .. } if !msg_type.starts_with("os.") => {
                 tr("send messages to other windows")
             }

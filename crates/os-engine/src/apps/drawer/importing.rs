@@ -303,6 +303,9 @@ impl Candidate {
                 icon = IconName::Globe;
                 about_space(&package).map_err(|error| error.to_string())
             }
+            (PackageKind::Skill, None) => {
+                Err(tr("this is a skill for your agent, and no app").into())
+            }
             (PackageKind::Settings, None) => Err(tr(
                 "these are settings from another computer. Open Settings, page About, to use them",
             )
