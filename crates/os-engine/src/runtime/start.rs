@@ -242,6 +242,7 @@ impl Runtime {
             harness: Harness::new(config.brain),
             search: Search::default(),
             kept_changes: BTreeMap::new(),
+            shown: Default::default(),
             memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
             builds: Projects::open(config.builds),

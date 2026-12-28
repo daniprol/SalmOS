@@ -26,7 +26,9 @@ use crate::document::{DocumentLook, Seen, Selection};
 use crate::language::Language;
 use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
-pub use desktop::{AgentStatus, Desktop, WINDOW_BUTTON, WindowSign, window_button_id};
+pub use desktop::{
+    AgentStatus, Desktop, Outlined, OutlinedPart, WINDOW_BUTTON, WindowSign, window_button_id,
+};
 pub use interaction::{Interaction, RECORD_KEYS, USE_SKILL};
 pub use menu::{ASK_VIEW, MenuItem, TITLE_MENU, WidgetMenu};
 pub use notice::Notice;

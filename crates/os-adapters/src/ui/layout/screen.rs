@@ -111,7 +111,7 @@ pub fn layout_desktop<'a>(
     let area = work_area(theme, screen.w, screen.h);
     let windows = desktop.windows.iter().map(|node| {
         let mut boxes = window(node, sign_of(node, desktop), theme, view, screen, area);
-        let mark = boxes.first().and_then(|frame| mark_of(frame, desktop, theme));
+        let mark = boxes.first().and_then(|frame| mark_of(frame, desktop, theme, view));
         boxes.extend(mark);
         boxes
     });
@@ -192,14 +192,22 @@ fn sign_of<'a>(node: &UiNode, desktop: &'a Desktop) -> Option<Sign<'a>> {
     Some(Sign { picture: sign(*icon), text, links })
 }
 
-/// The mark in the title of an app that an agent changed. It is a button that nobody can press, because those have
-/// tips.
-fn mark_of<'a>(frame: &Placed<'a>, desktop: &Desktop, theme: &Theme) -> Option<Placed<'a>> {
-    let tip = desktop.changed.get(frame.window)?;
+/// The mark in the title of an app that an agent changed. It is a disabled button, because those have tips and leave
+/// the title as it is: a click on it is one on the title, which shows the changes again.
+fn mark_of<'a>(
+    frame: &Placed<'a>,
+    desktop: &Desktop,
+    theme: &Theme,
+    view: &ViewState,
+) -> Option<Placed<'a>> {
+    let id = frame.window;
+    let is_outlined = view.outlined.contains_key(id);
+    let news = || Some(desktop.outlined.get(id).filter(|_| is_outlined)?.words.join(", "));
+    let tip = desktop.changed.get(id).cloned().or_else(news)?;
     let (UiNode::Window { title, .. }, Parts::Window(part)) = (&*frame.node, &frame.parts) else {
         return None;
     };
-    let mark = UiNode::icon_button(CHANGED_MARK, IconName::Agent, tip, false);
+    let mark = UiNode::icon_button(CHANGED_MARK, IconName::Agent, &tip, false);
     let place = title_mark(theme, &part.boxes, title).into();
     let inside = Inside { window: frame.window, clip: part.title_bar, surface: Surface::Face };
     Some(add_own(&mark, place, inside, Parts::TitleMark))

@@ -44,7 +44,7 @@ use os_core::{
 
 use crate::branches::Branches;
 use crate::builds::Projects;
-use crate::desktop::{BAR_ID, KeptChanges, Windows, was_patched};
+use crate::desktop::{BAR_ID, KeptChanges, Shown, Windows, was_patched};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
 use crate::drawer::{Checks, Memory, Shelf};
@@ -184,6 +184,8 @@ pub struct Runtime {
     pub(crate) unpack: Option<Unpack>,
     /// What the person keeps of an agent's changes to installed apps.
     pub(crate) kept_changes: KeptChanges,
+    /// What the screens outline.
+    pub(crate) shown: Shown,
     pub(crate) builds: Projects,
     pub(crate) branches: Branches,
     pub(crate) fits: Option<FitCheck>,

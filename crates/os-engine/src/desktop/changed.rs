@@ -22,7 +22,7 @@ pub(crate) type KeptChanges = BTreeMap<String, Vec<String>>;
 
 impl Window {
     /// Whether it shows an installed app that an agent changed. A second view goes with its main window.
-    fn is_changed(&self) -> bool {
+    pub(super) fn is_changed(&self) -> bool {
         self.source.is_none() && self.view_of.is_none() && was_patched(self.app.as_ref())
     }
 }
@@ -219,6 +219,10 @@ impl Runtime {
     /// The items about changes in the menu of a title.
     pub(super) fn change_items(&self, window: &Window) -> Vec<MenuItem> {
         let mut items = Vec::new();
+        if window.is_changed() {
+            let words = tr("Show what changed");
+            items.push(MenuItem::new("os.show_changes", words, IconName::Agent));
+        }
         if window.is_changed() && !self.is_kept(window) {
             items.push(MenuItem::new("os.keep_changes", tr("Keep changes"), IconName::Pin));
         }

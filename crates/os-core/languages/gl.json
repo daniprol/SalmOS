@@ -2795,5 +2795,14 @@
   "{service} is not connected. The person can do that in the App drawer, under Connections": "{service} non está conectado. Pódese conectar no Caixón, en Conexións",
   "{service} says that this only reads. SalmOS can't check that.": "{service} di que isto só le. SalmOS non pode comprobalo.",
   "Skills and connections are in the App drawer": "As habilidades e as conexións están no Caixón",
-  "Find an app, a skill or a connection, or paste an address": "Busca unha app, unha habilidade ou unha conexión, ou pega un enderezo"
+  "Find an app, a skill or a connection, or paste an address": "Busca unha app, unha habilidade ou unha conexión, ou pega un enderezo",
+  "Show what changed": "Amosar o que cambiou",
+  "New look": "Novo aspecto",
+  "Works differently now": "Agora funciona doutro xeito",
+  "parts|1 new": "1 nova",
+  "parts|{count} new": "{count} novas",
+  "parts|1 changed": "1 cambiada",
+  "parts|{count} changed": "{count} cambiadas",
+  "parts|1 removed": "1 quitada",
+  "parts|{count} removed": "{count} quitadas"
 }

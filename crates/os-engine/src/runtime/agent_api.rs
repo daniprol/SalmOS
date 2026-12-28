@@ -72,7 +72,7 @@ impl Runtime {
         self.check_moment(&by.actor)?;
         self.follow_main(window_id);
         let app = self.app_mut(window_id)?;
-        let mut before = app.snapshot();
+        let (mut before, old_view) = (app.snapshot(), app.view());
         app.apply_lua_patch(lua)?;
         let view = app.view();
         let mut checked = check_view(&view, window_id, &app.capabilities(), true);
@@ -94,6 +94,7 @@ impl Runtime {
         let event = self.log(Message::new(by.actor.clone(), window_id, "os.patch", patch))?;
         self.record(event.seq, &by, window_id, label, ChangeKind::App { before, after })?;
         self.mark_code(&by, window_id);
+        self.outline_change(window_id, &old_view);
         self.settle()
     }
 

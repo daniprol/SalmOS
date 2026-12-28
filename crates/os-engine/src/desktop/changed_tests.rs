@@ -13,6 +13,9 @@ function view(m, default)
   return window
 end";
 
+/// What the menu offers for a change that is not kept.
+const ALL: [&str; 3] = ["os.show_changes", "os.keep_changes", "os.remove_changes"];
+
 /// The app `pad`, which an agent changed.
 fn changed_pad(store: &SharedStore) -> TestDesk {
     let mut desk = TestDesk::with_store(Box::new(store.clone()));
@@ -54,7 +57,7 @@ fn a_change_that_is_not_kept_is_gone_with_its_window() {
     let mut desk = changed_pad(&SharedStore::default());
     let words = "Changed by the agent. The change goes away when the window closes";
     assert_eq!(mark(&mut desk, "pad").as_deref(), Some(words));
-    assert_eq!(offers(&mut desk, "pad"), ["os.keep_changes", "os.remove_changes"]);
+    assert_eq!(offers(&mut desk, "pad"), ALL);
     person_does(&mut desk, "os.close");
     let again = opens_pad(&mut desk);
     assert!(!has_count(&mut desk, &again));
@@ -69,7 +72,7 @@ fn a_kept_change_is_there_in_each_new_window_also_after_a_restart() {
     person_does(&mut desk, "os.keep_changes");
     let words = "Changed by the agent. It opens like this each time";
     assert_eq!(mark(&mut desk, "pad").as_deref(), Some(words));
-    assert_eq!(offers(&mut desk, "pad"), ["os.remove_changes"]);
+    assert_eq!(offers(&mut desk, "pad"), ["os.show_changes", "os.remove_changes"]);
     assert_eq!(desk.model("pad")["body"], "tea");
     person_does(&mut desk, "os.close");
     drop(desk);
@@ -86,7 +89,7 @@ fn one_more_change_can_be_kept_too() {
     let mut desk = changed_pad(&SharedStore::default());
     person_does(&mut desk, "os.keep_changes");
     desk.os.patch_app(agent(), "pad", &COUNT.replace("'count'", "'more'")).unwrap();
-    assert_eq!(offers(&mut desk, "pad"), ["os.keep_changes", "os.remove_changes"]);
+    assert_eq!(offers(&mut desk, "pad"), ALL);
     let other = opens_pad(&mut desk);
     assert!(desk.window(&other).find("more").is_none());
     person_does(&mut desk, "os.keep_changes");
@@ -115,12 +118,12 @@ fn keeping_and_removing_are_one_step_each_for_undo() {
         desk.person("desktop", msg_type, json!({}));
         (has_count(desk, "pad"), offers(desk, "pad").len())
     };
-    // The button, and whether it is kept: a changed app offers both, a kept one only Remove.
-    assert_eq!(step(&mut desk, "os.undo"), (true, 1), "it is kept again");
-    assert_eq!(step(&mut desk, "os.undo"), (true, 2), "it is not kept yet");
+    // The button, and whether it is kept: a changed app offers all three, a kept one not Keep.
+    assert_eq!(step(&mut desk, "os.undo"), (true, 2), "it is kept again");
+    assert_eq!(step(&mut desk, "os.undo"), (true, 3), "it is not kept yet");
     assert_eq!(step(&mut desk, "os.undo"), (false, 0), "the agent has changed nothing");
+    assert_eq!(step(&mut desk, "os.redo"), (true, 3));
     assert_eq!(step(&mut desk, "os.redo"), (true, 2));
-    assert_eq!(step(&mut desk, "os.redo"), (true, 1));
     assert_eq!(step(&mut desk, "os.redo"), (false, 0));
 }
 
@@ -172,7 +175,7 @@ fn an_agent_can_not_keep_what_it_changed() {
         let guest = Actor::Remote("dani".into());
         assert!(desk.send(guest, "pad", msg_type, json!({})).is_err(), "{msg_type}");
     }
-    assert_eq!(offers(&mut desk, "pad").len(), 2, "nothing has changed");
+    assert_eq!(offers(&mut desk, "pad"), ALL, "nothing has changed");
 }
 
 #[test]

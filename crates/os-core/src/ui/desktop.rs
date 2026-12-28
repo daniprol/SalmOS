@@ -38,6 +38,9 @@ pub struct Desktop {
     /// says while the mouse is on it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub changed: BTreeMap<String, String>,
+    /// The parts of a window that an agent changed last, by its id. A screen outlines them for a moment.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub outlined: BTreeMap<String, Outlined>,
     /// How many new things wait in a window, by its id. Only the windows where something does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub news: BTreeMap<String, usize>,
@@ -75,6 +78,26 @@ pub struct WindowSign {
     /// `Link`s at its right end, such as Stop. Their messages go to the window.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<UiNode>,
+}
+
+/// What a change of an agent did to a window that everybody sees.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Outlined {
+    /// It goes up each time that a screen has to show something, so that it does it only once.
+    pub turn: u64,
+    /// What the title says meanwhile, such as `2 new` and `1 removed`. Without enough room it leaves out the first
+    /// ones, because the outlines show those best.
+    pub words: Vec<String>,
+    pub parts: Vec<OutlinedPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct OutlinedPart {
+    /// The way to the widget, as positions in [`UiNode::children`]. Empty for all that is in the window.
+    pub path: Vec<usize>,
+    /// Only this column of a table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub column: Option<usize>,
 }
 
 /// The conversations with the agent, and whether there is an agent at all.

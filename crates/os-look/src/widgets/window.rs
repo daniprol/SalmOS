@@ -91,6 +91,8 @@ pub struct Title<'a> {
     pub hovered: Option<Act>,
     /// The place of the mark of an app that an agent changed, see [`title_mark`].
     pub mark: Option<Rect>,
+    /// What the agent changed just now, on a label around the mark. It grows out of it, from 0 to 1.
+    pub news: Option<(&'a [String], f32)>,
 }
 
 /// Between the words of a title and the mark behind them.
@@ -211,7 +213,40 @@ impl Ui<'_> {
         self.canvas.label_cut(room, title.text, t.title, look.ink, align);
         if let Some(mark) = title.mark {
             self.sign("sparkles", mark.x, mark.y, mark.w, look.ink, back);
+            if let Some((words, strength)) = title.news.filter(|(_, strength)| *strength > 0.) {
+                self.title_news(parts, mark, words, strength);
+            }
         }
+    }
+
+    /// The label for what the agent changed, with as many of the last words as there is room for. Without any, it is
+    /// only around the mark.
+    fn title_news(&mut self, parts: &WindowBoxes, mark: Rect, words: &[String], strength: f32) {
+        const BESIDE: f32 = 5.;
+        let t = self.theme;
+        let strength = if t.family == Family::Contrast { 1. } else { strength };
+        let h = (mark.h + BESIDE * 2.).min(parts.title.h - 4.);
+        let y = (mark.y + (mark.h - h) / 2.).round();
+        let buttons = parts.buttons.iter().map(|b| b.1.x).filter(|x| *x > mark.x);
+        let end = buttons.fold(parts.title.right(), f32::min) - BESIDE;
+        // It moves a little away from the words of the title.
+        let mark = mark.shift(BESIDE * strength, 0.);
+        let (x, closed) = (mark.x - BESIDE, mark.w + BESIDE * 2.);
+        let width = |words: &str| measure(words, t.small).ceil() + BESIDE + 2.;
+        let mut shown = (0..words.len()).map(|first| words[first..].join(", "));
+        let words = shown.find(|words| x + closed + width(words) <= end).unwrap_or_default();
+        let open = if words.is_empty() { 0. } else { width(&words) };
+        let w = closed + open * strength;
+        let label = rect(x, y, w, h);
+        let round = if t.button.normal.radius[0] > 0. { h / 2. } else { 0. };
+        self.canvas.fade(strength);
+        self.canvas.skin(label, &skin(t.agent, t.on_agent).round(round));
+        self.sign("sparkles", mark.x, mark.y, mark.w, t.on_agent, t.agent);
+        self.canvas.clip(label, [round; 4]);
+        let place = rect(x + closed - 1., y, open, h);
+        self.canvas.label(place, &words, t.small, t.on_agent, 0.);
+        self.canvas.unclip();
+        self.canvas.unfade();
     }
 
     fn title_button(&mut self, act: Act, b: Rect, ink: Rgba, hovered: bool) {

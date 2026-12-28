@@ -33,6 +33,7 @@ impl Runtime {
             trials: self.trials(),
             signs: self.signs(),
             changed: self.changed_windows(),
+            outlined: self.outlined(),
             news: self.all_news(),
             notices: self.notices.clone(),
             focused: self.windows.front().map(|window| window.id.clone()),
