@@ -13,14 +13,15 @@ For Claude, OpenAI and Gemini you need a key, and you pay the provider for what 
 
 ### Two models
 
-SalmOS uses a large model that works on your requests, and a small one that offers suggestions and does
+SalmOS uses a large model that works on your requests and has [ideas](../agents/overview.md#suggestions) when you want some, and a small one
+for small tasks: [a step for each new letter](mail.md#with-the-agent), if you turn that on, and
 [background work near a limit](#what-it-costs). For each of them you can choose:
 
 - **The model.** Any name that the provider knows works, not only those that the page lists.
 - **How much it thinks.** *Usual* is a good start. More thinking takes longer and costs more. Not every model knows every step,
   and the provider says so when one doesn't.
 
-When the small model gives no answer, such as after a wrong name, your work goes on without suggestions. You get one short note,
+When the small model gives no answer for a letter, such as after a wrong name, your work goes on without it. You get one short note,
 and the page **Agent** says why. SalmOS doesn't ask another model instead.
 
 ### Azure
@@ -78,7 +79,7 @@ costs nothing.
 | Tokens a request | 1,000,000 |
 
 - From 80 % of a limit on, work that nobody waits for, such as after a timer, uses the small model.
-- At 100 % the agent stops, also in the middle of a request, and there are no more suggestions. **Go on today
+- At 100 % the agent stops, also in the middle of a request, and has no more ideas. **Go on today
   anyway** in Usage lets it work until midnight.
 - A limit is checked before each question to the model, so the last answer can go a little over it.
 - Without a known price, only the limit for tokens counts.
@@ -116,24 +117,22 @@ from environment variables. [All variables](../reference/command-line.md#the-age
 !!! warning "Your data leaves your computer when the model runs somewhere else"
     - With each request, the model gets the content of that window and what it did there before.
       With its tools it can also read other windows and the files in the workspace.
-    - For suggestions, the small model gets the content of a window after you do something in it.
-      Guests who use a shared desktop count too. This happens without a request from you. Turn it off on
-      the page **Privacy**, or with `--no-suggestions`.
+    - When you ask for [suggestions](../agents/overview.md#suggestions), the model gets the content of the window in front, and what you
+      selected in it. It gets nothing before you press the key.
     - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
       [The clipboard](#the-clipboard).
 
-System apps such as Files, Terminal, History and Settings are never used for suggestions. [Mail](mail.md#with-the-agent)
-has a switch of its own for them, which is off.
+Only one thing goes to a model without a request from you, and only when you turned it on: each new letter in
+[Mail](mail.md#with-the-agent), for its next step.
 
 ## The clipboard
 
 You can copy and paste between SalmOS and your other programs. The agent sees nothing of that, unless you
 open **Settings**, **Privacy** and turn on **Watch the clipboard**. It is off until you do. Then:
 
-- When you copy a text in any program, the small model gets it and may offer something in the front window,
-  such as *Explain this error*. For that, suggestions have to be on too.
-- When you ask the agent something in the next ten minutes, it gets the text with your request, so you can say
-  *Translate what I copied*.
+- When you copy a text in any program and ask the agent something in the next ten minutes, it gets the text with your request.
+  So you can say *Translate what I copied*.
+- When you ask for [suggestions](../agents/overview.md#suggestions) in these minutes, the model gets it too, and may offer something for it, such as *Explain this error*.
 - SalmOS keeps only the latest text, in memory and never on the disk. The history of events notes how long it
   was, and nothing else. A trace that you record with `--record-brain` does have it, like all that the model saw.
 - Guests don't get it when they ask the agent, and neither do [scheduled tasks](apps.md#scheduled).

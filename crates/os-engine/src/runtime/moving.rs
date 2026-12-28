@@ -26,7 +26,7 @@ use crate::search::files::list;
 /// The file in the workspace.
 pub(crate) const SETTINGS_FILE: &str = "settings.salmos";
 /// The settings that make sense on every computer. The scale belongs to a screen.
-const SETTINGS: [&str; 6] = ["language", "sizes", "suggestions", "shortcuts", "icons", "bookmarks"];
+const SETTINGS: [&str; 5] = ["language", "sizes", "shortcuts", "icons", "bookmarks"];
 /// More doesn't go from device to device in one piece.
 const MAX_FILES_BYTES: u64 = 40 * 1024 * 1024;
 

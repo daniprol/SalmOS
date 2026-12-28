@@ -22,7 +22,7 @@ one JSON object:
 | Line from SalmOS | Your answer, on one line |
 | :-- | :-- |
 | `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with `reply` or an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
-| `{"id":2,"tier":"bouncer","event":{...},"state":{...}}` | `{"id":2,"decision":"IGNORE"}`, or a suggestion |
+| `{"id":2,"tier":"ideas","about":"window","state":{...}}` | `{"id":2,"ideas":[...]}`, best first. The list can be empty. Or `{"id":2,"error":"..."}` |
 | `{"id":2,"error":"..."}` | The answer again. This one could not be read, and the text says why |
 | `{"output":"..."}` | None. This is what a command printed |
 
@@ -35,8 +35,7 @@ system prompt.
 
 ## A real exchange
 
-The program started SalmOS with `--no-suggestions`, to keep this short. It opens To-do, adds a task and
-asks for something:
+The program opens To-do, adds a task and asks for something:
 
 ```text
 open todo
@@ -129,33 +128,32 @@ for line in salmos.stdout:
     message = json.loads(line)
     if message.get("tier") == "architect":
         send(json.dumps({"id": message["id"], "tools": answer(message["request"])}))
-    elif message.get("tier") == "bouncer":
-        send(json.dumps({"id": message["id"], "decision": "IGNORE"}))
+    elif message.get("tier") == "ideas":
+        send(json.dumps({"id": message["id"], "ideas": []}))
     else:
         print(message.get("output") or message["error"])
 ```
 
 ## Suggestions
 
-An answer to a `bouncer` question is one of these:
+SalmOS asks an `ideas` question when the person wants [suggestions](overview.md#suggestions) for a window. The answer has up to
+three:
 
 ```json
-{"id": 2, "decision": "IGNORE"}
-{"id": 2, "decision": "SHOW_GHOST_HINT", "label": "Clear done", "msg_type": "clear_done", "payload": {}}
-{"id": 2, "decision": "SHOW_GHOST_HINT", "label": "Sum it up", "msg_type": "os.ask", "prompt": "Add a short summary"}
-{"id": 2, "decision": "WAKE_LLM", "prompt": "Sort the tasks by name"}
+{"id": 2, "ideas": [
+  {"label": "Clear done", "msg_type": "clear_done", "payload": {}},
+  {"label": "Sum it up", "msg_type": "os.ask", "prompt": "Add a short summary"}
+]}
 ```
 
-`msg_type` is one of the window's messages, with its fields in `payload` as in the `fields` of the state, or `os.ask` with a
-`prompt` for the large model. A suggestion appears as
-the button `os.accept_ghost`, so `click todo os.accept_ghost` accepts it.
+`msg_type` is one of the `messages` in the state, with its fields in `payload` as in the `fields` of the state, or `os.ask` with a
+`prompt` for the agent. SalmOS leaves out ideas that can't work. After an answer that can't be read, such as one without a `label`, it says why and
+waits for another.
 
-After an answer that can't be read, such as one without a `label`, SalmOS says why and waits for another.
+`"about":"letter"` is a new letter in Mail, when the person turned on suggestions there. SalmOS takes only the first idea then.
 
-SalmOS asks these questions about what you, your guests and your program do in an app, but not about
-what the agent does. The command that caused the question ends after your answer. While the text of an
-input changes with `type`, SalmOS waits for a pause of 1.5 seconds, so use `wait 2` to get the question.
-System apps such as Files and Terminal cause none, and `--no-suggestions` turns them off.
+Only the person can ask for ideas and choose one. So a program that is only the model never causes these questions by itself. With `--allow-permit`,
+it can send `key ctrl+space`.
 
 ## Who the program is
 

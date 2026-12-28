@@ -119,58 +119,53 @@ fn a_very_long_pause_is_an_error_instead() {
     server.join().unwrap();
 }
 
-/// An answer in the shape that the schema of the bouncer asks for.
-fn hint(label: &str, msg_type: &str, payload: &str, prompt: &str) -> Value {
-    let hint = json!({
-        "decision": "SHOW_GHOST_HINT", "label": label, "msg_type": msg_type,
-        "payload": payload, "prompt": prompt,
-    });
-    anthropic_text(&hint.to_string())
+/// An answer in the shape that the schema for ideas asks for.
+fn one_idea(label: &str, msg_type: &str, payload: &str, prompt: &str) -> Value {
+    let idea =
+        json!({ "label": label, "msg_type": msg_type, "payload": payload, "prompt": prompt });
+    anthropic_text(&json!({ "ideas": [idea] }).to_string())
 }
 
 #[test]
-fn the_bouncer_is_asked_once_and_says_why_it_has_no_answer() {
+fn somebody_who_wants_ideas_hears_why_there_are_none() {
     let (url, server) = serve(vec![
-        ("200 OK", hint("Plan", "plan", "", "")),
-        ("200 OK", hint("", "plan", "", "")),
-        ("404 Not Found", json!({ "error": { "message": "no model `small`, sk-secret" } })),
+        ("200 OK", one_idea("Plan", "plan", "", "")),
+        ("200 OK", one_idea("", "plan", "", "")),
+        ("404 Not Found", json!({ "error": { "message": "no model `large`, sk-secret" } })),
     ]);
     let mut brain = brain(Provider::Anthropic, url);
-    let state = json!({ "text": "TODO" });
-    assert!(matches!(
-        brain.classify_event(&event(), &state),
-        Ok(BouncerDecision::ShowGhostHint { label, .. }) if label == "Plan"
-    ));
-    let mut error = || brain.classify_event(&event(), &state).unwrap_err().to_string();
+    let state = json!({ "model": "TODO" });
+    assert_eq!(brain.suggest(IdeasAbout::Window, &state).unwrap()[0].label, "Plan");
+    let mut error = || brain.suggest(IdeasAbout::Window, &state).unwrap_err().to_string();
     assert!(error().contains("can't be used: it needs `label`"));
     let refused = error();
-    assert!(refused.contains("HTTP 404: no model `small`"), "{refused}");
+    assert!(refused.contains("HTTP 404: no model `large`"), "{refused}");
     assert!(!refused.contains("sk-secret"), "{refused}");
 
     let seen = server.join().unwrap();
+    assert_eq!(seen[0].body["model"], "large");
     let question = seen[0].body["messages"][0]["content"].as_str().unwrap();
     let question: Value = serde_json::from_str(question).unwrap();
-    assert_eq!(question["state"], state);
-    assert_eq!(question["event"]["message"]["msg_type"], "type");
+    assert_eq!(question, json!({ "about": "window", "state": state }));
 }
 
 #[test]
-fn a_hint_arrives_with_its_request_or_its_payload() {
+fn an_idea_arrives_with_its_request_or_its_payload() {
     let (url, server) = serve(vec![
-        ("200 OK", hint("Sum it up", "os.ask", "", "Add a short summary")),
-        ("200 OK", hint("Add milk", "add", r#"{"value":"milk"}"#, "")),
-        ("200 OK", hint("Sum it up", "os.ask", "", "")),
+        ("200 OK", one_idea("Sum it up", "os.ask", "", "Add a short summary")),
+        ("200 OK", one_idea("Add milk", "add", r#"{"value":"milk"}"#, "")),
+        ("200 OK", one_idea("Sum it up", "os.ask", "", "")),
     ]);
     let mut brain = brain(Provider::Anthropic, url);
-    let mut payload = || match brain.classify_event(&event(), &json!({})) {
-        Ok(BouncerDecision::ShowGhostHint { payload, .. }) => Ok(payload),
-        other => Err(format!("{other:?}")),
+    let mut payload = || {
+        let ideas = brain.suggest(IdeasAbout::Letter, &json!({}));
+        ideas.map(|mut ideas| ideas.remove(0).payload).map_err(|error| error.to_string())
     };
     assert_eq!(payload(), Ok(json!({ "prompt": "Add a short summary" })));
     assert_eq!(payload(), Ok(json!({ "value": "milk" })));
     let error = payload().unwrap_err();
     assert!(error.contains("it needs `prompt`"), "{error}");
-    server.join().unwrap();
+    assert!(server.join().unwrap().iter().all(|seen| seen.body["model"] == "small"));
 }
 
 #[test]

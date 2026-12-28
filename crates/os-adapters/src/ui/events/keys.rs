@@ -84,7 +84,10 @@ impl Controller {
             return vec![message];
         }
         let message = match key {
-            Key::Tab => self.tab(mods.shift, scene),
+            Key::Tab => {
+                self.tab(mods.shift, scene);
+                None
+            }
             Key::Escape => self.escape(scene),
             Key::Backspace => self.press_back(scene),
             _ => self.widget_key(key, mods.shift, scene),

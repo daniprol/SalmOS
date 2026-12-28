@@ -21,7 +21,7 @@ everybody else.
 | `seen_rows.rs` | The same for each row of an open table |
 | `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
 | `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
-| `ambient.rs` | The small model that suggests |
+| `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
 
@@ -30,8 +30,14 @@ everybody else.
 | Tier | Code | Rule |
 | :-- | :-- | :-- |
 | Reflexes | The app's `update` | No model |
-| Intuition | `ambient.rs` | A small model gets an event and the state of the window. It can answer *nothing*, or offer one button. It never does anything |
-| Architect | `task.rs` | A large model with tools, only when a person asks, accepts a suggestion, or has made a scheduled task |
+| Ideas | `ideas.rs` | One question to the large model, only when the person asks for it. It gets the state of the window and what is selected, and offers up to three ideas. It never does anything |
+| Architect | `task.rs` | A large model with tools, only when a person asks, chooses an idea, or has made a scheduled task |
+
+**No model watches.** SalmOS once asked a small model after each action. The buttons came when nobody wanted one, cost money all day, and sent windows
+to a provider without a request. So ideas come only for a key. The one exception is a switch in Mail that is off at first.
+
+**What the ideas are about is gone when the window changes.** `after_action` forgets them, and an answer that comes too late is not shown. What the person
+selected goes to the model with `os.suggest`, which is not kept in the history, and to the agent as the `input` of the request.
 
 **No model is called in the loop.** The brain runs on a background thread, and its answer comes back in `tick`.
 

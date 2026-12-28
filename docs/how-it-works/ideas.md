@@ -110,8 +110,8 @@ a source.
 ## 9. The smallest help that works
 
 Models are slow and cost money, and most of what a computer does needs none. So there are three steps. First the code of the app,
-which is immediate and free. Then a small model, which can only *offer* something, as a button with a dotted line. Only then a
-large one, and only when you ask.
+which is immediate and free. Then one short question to a model, when you press a key because you want
+[ideas](../agents/overview.md#suggestions). It can only *offer* something. Only then an agent with tools, and only when you ask or choose an idea.
 
 **What it gives:** a desktop that is fast, also without a network, and that never starts to work by itself in your windows.
 

@@ -293,7 +293,7 @@ define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
       "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag, tone = tone },
   -- "primary" is for the most important button, "plain" has no frame, and "quiet" shows only
-  -- while the pointer is on its row. `tone = "bad"` is for what can't be taken back. "ghost" is a suggestion of the agent, and "fix" its offer to repair
+  -- while the pointer is on its row. `tone = "bad"` is for what can't be taken back. "ghost" is dotted, for a step that the app only suggests, and "fix" is an offer of the agent to repair
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil

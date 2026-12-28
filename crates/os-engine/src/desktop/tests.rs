@@ -3,7 +3,6 @@ use std::time::Duration;
 use os_core::{Actor, Command, InMemoryEventStore, OsError, Rect, ShellMode, UiNode};
 use serde_json::{Value, json};
 
-use super::Hint;
 use crate::harness::MockBrain;
 use crate::runtime::test_app::TestDesk;
 
@@ -174,40 +173,22 @@ fn the_bar_controls_the_desktop_without_filling_the_history() {
 }
 
 #[test]
-fn errors_and_hints_come_after_the_app() {
+fn an_error_comes_after_the_app() {
     let mut desk = TestDesk::new();
     desk.open("one");
     desk.os.set_error("one", Some("it broke\nin line 7".into()));
-    let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
-    desk.os.set_hint("one", Some(hint));
 
     let window = serde_json::to_value(desk.window("one")).unwrap();
     let children = window["children"].as_array().unwrap();
     let types: Vec<_> = children.iter().map(|child| child["type"].as_str().unwrap()).collect();
-    assert_eq!(types, ["text", "row", "button"]);
+    assert_eq!(types, ["text", "row"]);
     let error = children[1]["children"].as_array().unwrap();
     assert_eq!(error[0]["content"], "it broke…", "only the first line");
     assert_eq!(error[1]["id"], "os.dismiss_error", "nobody is there to fix it");
-    assert_eq!(children[2]["id"], "os.accept_ghost");
 }
 
 #[test]
-fn a_hint_that_nobody_wants_goes_away() {
-    let mut desk = TestDesk::new();
-    desk.open("one");
-    let hint = Hint { label: "Add one".into(), msg_type: "add".into(), payload: json!({}) };
-    desk.os.set_hint("one", Some(hint));
-    let is_there = |desk: &mut TestDesk| desk.window("one").find("os.accept_ghost").is_some();
-    desk.now.set(desk.now.get() + 19_000);
-    desk.os.tick();
-    assert!(is_there(&mut desk));
-    desk.now.set(desk.now.get() + 1_000);
-    assert!(desk.os.tick(), "the screen has to show it");
-    assert!(!is_there(&mut desk));
-}
-
-#[test]
-fn an_accepted_hint_has_the_rights_of_an_agent() {
+fn an_accepted_idea_has_the_rights_of_an_agent() {
     let mut desk = TestDesk::new();
     desk.open("one");
     let commands = [Command::RunShell {
@@ -217,15 +198,14 @@ fn an_accepted_hint_has_the_rights_of_an_agent() {
         mode: ShellMode::Quick,
     }];
     let payload = json!({ "commands": commands });
-    let hint = Hint { label: "Summarize".into(), msg_type: "run".into(), payload };
-    desk.os.set_hint("one", Some(hint));
+    desk.os.offer_idea("one", "run", payload);
 
     let agent = Actor::Agent("claude".into());
-    let accepted = desk.send(agent, "one", "os.accept_ghost", json!({}));
+    let accepted = desk.send(agent, "one", "os.accept_idea", json!({ "index": 0 }));
     assert!(matches!(accepted, Err(OsError::Denied(_))));
-    desk.person("one", "os.accept_ghost", json!({}));
+    desk.person("one", "os.accept_idea", json!({ "index": 0 }));
     assert_eq!(desk.question().unwrap().1, "agent:hint");
-    assert!(desk.window("one").find("os.accept_ghost").is_none());
+    assert_eq!(desk.os.agent_status().ideas, None);
 }
 
 #[test]

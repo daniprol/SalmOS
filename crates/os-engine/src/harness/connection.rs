@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentSetup, Brain, Connection, OsError};
+use os_core::{AgentSetup, Brain, Connection, OsError, tr};
 
 use super::Harness;
 use crate::jobs::JobResult;
@@ -48,6 +48,13 @@ impl Harness {
         self.task(id)?.brain = Some((number, brain.clone()));
         Some(brain)
     }
+
+    /// A brain for one question that belongs to no task. It need not wait for the tasks if it can be there
+    /// more than once.
+    pub(super) fn free_brain(&self) -> Option<SharedBrain> {
+        let own = self.spare.as_ref().and_then(|spare| spare.another());
+        own.map(SharedBrain::new).or_else(|| self.brain.clone())
+    }
 }
 
 impl Runtime {
@@ -84,6 +91,41 @@ impl Runtime {
                 Err(error) => Connection::Failed(error.to_string()),
             };
             self.version += 1;
+        }
+    }
+
+    /// The brain for a suggestion about a new letter and its number, when the person wants these and can
+    /// pay for them.
+    pub(crate) fn brain_for_mail(&mut self) -> Option<(u64, SharedBrain)> {
+        let is_wanted = self.settings.mail_hints && self.check_budget().is_ok();
+        let brain = self.harness.brain.clone().filter(|_| is_wanted)?;
+        Some((self.harness.brain_number, brain))
+    }
+
+    /// Remembers whether the small model of this brain could say something about a letter, for the settings.
+    /// A note says it only once, because the next letter would fail in the same way.
+    pub(crate) fn note_letter_model(
+        &mut self,
+        agent: u64,
+        window_id: &str,
+        problem: Option<&OsError>,
+    ) {
+        let harness = &mut self.harness;
+        if agent != harness.brain_number {
+            return;
+        }
+        let problem = problem.map(|problem| match problem {
+            OsError::Brain(why) => why.clone(),
+            other => other.to_string(),
+        });
+        if problem != harness.suggestion_problem {
+            harness.suggestion_problem = problem.clone();
+            self.version += 1;
+        }
+        if problem.is_some() && !std::mem::replace(&mut self.harness.told_problem, true) {
+            let text = tr("The small model gave no answer. The page Agent in Settings says why.");
+            // The window can be gone by now, and then the settings are enough.
+            let _ = self.notify(window_id, tr("No suggestions at the moment"), text);
         }
     }
 

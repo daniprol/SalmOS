@@ -152,7 +152,6 @@ impl Runtime {
                 }
             }
         }
-        self.look_at_noticed();
         if self.version != version {
             self.settle_and_show_errors();
         }

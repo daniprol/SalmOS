@@ -4,8 +4,8 @@ use os_core::{Outcome, Run, RunStep, StepKind, StepState};
 
 use super::*;
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP,
-    UNDO, WIDGET, WINDOW, WORK_STEPS,
+    ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, UNDO, WIDGET, WINDOW,
+    WORK_STEPS,
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
@@ -322,17 +322,6 @@ fn undo_in_the_box_is_about_its_words() {
     assert_eq!(person.draft(), "add tags");
     person.presses(Key::Enter);
     assert_sent(&person.presses_ctrl(Key::Char('z')), &["desktop os.undo {}"]);
-}
-
-#[test]
-fn tab_accepts_the_suggestion_from_the_box_too() {
-    let hint = json!([
-        { "type": "input", "id": "line" },
-        { "type": "button", "id": ACCEPT_SUGGESTION, "label": "Add milk", "kind": "ghost" }
-    ]);
-    let mut person = person(vec![window("todo", [50, 50, 200, 100], hint)]);
-    person.opens_the_box();
-    assert_sent(&person.presses(Key::Tab), &["todo os.accept_ghost {}"]);
 }
 
 #[test]

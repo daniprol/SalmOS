@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use os_core::{
-    BouncerDecision, CallStatus, Command, EventStore, InMemoryEventStore, Tier, ToolCall, Usage,
+    CallStatus, Command, EventStore, IdeasState, InMemoryEventStore, Tier, ToolCall, Usage,
 };
 use serde_json::{Value, json};
 
@@ -35,12 +35,7 @@ fn desk(store: Box<dyn EventStore>, cost: Option<f64>) -> (TestDesk, Arc<Mutex<S
     let look = vec![ToolCall::InspectUi { window_id: None }];
     let done = vec![ToolCall::Reply { text: "Done.".into() }];
     let answers = [look, done].into_iter().cycle().take(40).collect();
-    let hint = BouncerDecision::ShowGhostHint {
-        label: "Try it".into(),
-        msg_type: "run".into(),
-        payload: Value::Null,
-    };
-    let brain = MockBrain::new(answers).with_decisions(vec![hint; 9]).with_usage(usage(cost));
+    let brain = MockBrain::new(answers).with_usage(usage(cost));
     let seen = brain.seen();
     let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
     desk.open("one");
@@ -137,16 +132,17 @@ fn only_work_in_the_background_gets_the_small_model_near_the_limit() {
 }
 
 #[test]
-fn suggestions_stop_at_the_limit_without_a_word() {
+fn ideas_count_and_stop_at_the_limit_too() {
     let (mut desk, seen) = desk(Box::new(InMemoryEventStore::default()), Some(1.0));
     set(&mut desk, "budget.daily_usd", json!(1.0));
-    desk.open("pad");
-    for expected in [1, 1] {
-        desk.person("pad", "body", json!({ "value": format!("{expected}") }));
-        desk.now.set(desk.now.get() + 60_000);
+    for _ in 0..2 {
+        desk.person("one", "os.suggest", json!({}));
         assert!(desk.os.run_until_idle(LONG));
-        assert_eq!(seen.lock().unwrap().events.len(), expected);
+        assert_eq!(seen.lock().unwrap().wishes.len(), 1);
     }
-    let calls = desk.os.store().llm_calls_since(0).unwrap();
-    assert_eq!(calls.len(), 1, "a blocked suggestion is not worth a record");
+    let IdeasState::Failed(why) = desk.os.agent_status().ideas.unwrap().state else {
+        panic!("there are ideas")
+    };
+    assert!(why.contains("Today's limit of $1.00 is reached"), "{why}");
+    assert_eq!(desk.os.store().llm_calls_since(0).unwrap().len(), 1);
 }

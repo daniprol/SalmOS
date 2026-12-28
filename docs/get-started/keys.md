@@ -22,6 +22,7 @@ These work everywhere, and you can [change all of them](#change-the-shortcuts).
 | Make everything smaller | ++ctrl+minus++ |
 | The size that suits the screen | ++ctrl+0++ |
 | Ask the agent, or find something | ++ctrl+k++ |
+| Suggest what to do next | ++ctrl+space++, ++ctrl+shift+space++ |
 | Stop the agent | ++ctrl+shift+x++ |
 | Open the SalmOS menu | ++f10++ |
 | Open App drawer | ++ctrl+shift+a++ |
@@ -38,6 +39,10 @@ These work everywhere, and you can [change all of them](#change-the-shortcuts).
 **Switching windows:** hold ++alt++ or ++ctrl++ and press ++tab++ until the right window is chosen. Then let go.
 The arrows and the mouse choose too, and ++escape++ stops. ++f6++ goes to the next window at once.
 
+**Suggestions:** the agent box opens with up to three [ideas](../agents/overview.md#suggestions) for the window, or for the text that you selected. The arrows and
+++enter++ choose one. Some input methods use ++ctrl+space++ to switch languages, so there is a second combination. On a Mac only
+that one works, as ++cmd+shift+space++, because the system needs the other.
+
 **Stopping the agent:** the keys stop the requests about the window in front. When there are none, they stop the
 only other conversation that goes on. When there are several, the Agents app opens and you choose.
 
@@ -52,9 +57,9 @@ These have one meaning and stay as they are:
 
 | Keys | What they do |
 | :-- | :-- |
-| ++tab++ | Accept the suggestion of the front window. Without one: go to the next widget |
+| ++tab++ | Go to the next widget. In the list of Mail: do [the next step](mail.md#go-through-your-letters) of the selected letter, if it has one |
 | ++shift+tab++ | Go to the widget before |
-| ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
+| ++escape++ | Close the menu or the agent box, cancel a dialog, or leave the widget |
 
 ## Chinese, Japanese and other input methods
 

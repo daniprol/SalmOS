@@ -125,7 +125,6 @@ fn desk_with(brain: MockBrain) -> Desk {
         themes: vec![("salmon".into(), "Salmon".into())],
         clock: Box::new(|| 1_000_000),
         brain: Some(Box::new(brain)),
-        ambient: true,
         browser: Some(Arc::new(move |_, action, scale| {
             seen_scale.store(scale, Ordering::Relaxed);
             seen.lock().unwrap().push(action.clone());
@@ -578,7 +577,7 @@ fn the_agent_waits_for_the_page_and_the_small_model_never_sees_it() {
     let ToolResult { ok, .. } = &seen.requests[1].history[0].1;
     assert!(ok);
     assert_eq!(seen.requests[1].state["page"]["visit"], "second", "the new page is there already");
-    assert!(seen.events.is_empty(), "tier 2 looks at no web page");
+    assert!(seen.wishes.is_empty(), "tier 2 looks at no web page");
 }
 
 #[test]

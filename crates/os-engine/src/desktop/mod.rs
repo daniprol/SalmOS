@@ -47,8 +47,8 @@
 //! | `os.to_screen` | `id` or `arg` | Moves the window to a second screen, or back when it is empty |
 //! | `os.save_settings` | | Writes the settings and the saved apps to a file in the workspace. Never a key. Only [`Actor::Human`], as the next one |
 //! | `os.use_settings` | `path` or `arg` | Uses such a file |
-//! | `os.accept_ghost` | | Sends the hint's message. Only a person, here or remote |
-//! | `os.dismiss_ghost` | | Removes the hint |
+//! | `os.suggest` | `selected?` | Asks a model what the person could do next in the window, or with the text that they selected in it. It is not stored. This and `os.accept_idea` are only for the person, see [`Actor::is_owner`] |
+//! | `os.accept_idea` | `index` or `arg` | Does what one of the ideas says |
 //! | `os.ask` | `prompt` or `value`, `target?`, `copies?` | Asks the agent something about the window. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
@@ -149,11 +149,8 @@ pub(crate) use changed::KeptChanges;
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
 pub(crate) use spaces::folder_of;
-pub use windows::Hint;
 pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
 
-/// How long a suggestion stays.
-const HINT_MS: u64 = 20_000;
 /// The registry id of the app that draws the taskbar, and the `window_id` for its messages.
 pub const BAR_ID: &str = "os_bar";
 /// The `window_id` for messages about the whole desktop.
@@ -176,25 +173,6 @@ impl Runtime {
     /// The id of the theme.
     pub fn theme(&self) -> &str {
         &self.theme
-    }
-
-    /// Offers the person a suggestion from the agent for a moment, as a dotted button.
-    pub fn set_hint(&mut self, window_id: &str, hint: Option<Hint>) {
-        let ends_ms = (self.clock)() + HINT_MS;
-        self.change_window(window_id, |window| {
-            (window.hint, window.hint_ends_ms) = (hint, ends_ms);
-        });
-    }
-
-    /// Nobody wanted these.
-    pub(crate) fn end_old_hints(&mut self) {
-        let now = (self.clock)();
-        for window in self.windows.iter_mut().filter(|window| window.hint.is_some()) {
-            if now >= window.hint_ends_ms {
-                window.hint = None;
-                self.version += 1;
-            }
-        }
     }
 
     /// Shows an error with a `[Fix]` button. Nothing happens when the window is gone. The
@@ -319,8 +297,8 @@ impl Runtime {
             "os.save_settings" => self.save_settings_file(message)?,
             "os.use_settings" => self.use_settings_file(message)?,
             msg_type if changes_devices(msg_type) => self.change_devices(message)?,
-            "os.accept_ghost" => self.accept_hint(message)?,
-            "os.dismiss_ghost" => self.windows.find_mut(id)?.hint = None,
+            "os.suggest" => self.suggest(message)?,
+            "os.accept_idea" => self.accept_idea(message)?,
             "os.ask" => self.ask(message)?,
             "os.fix" => self.fix(message)?,
             "os.cancel" => match message.text("id") {
@@ -477,7 +455,7 @@ fn number(message: &Message, key: &str) -> Result<i32, OsError> {
     number.and_then(|number| i32::try_from(number).ok()).ok_or_else(|| missing(key))
 }
 
-fn missing(key: &str) -> OsError {
+pub(crate) fn missing(key: &str) -> OsError {
     OsError::Invalid(format!("the message needs `{key}`"))
 }
 

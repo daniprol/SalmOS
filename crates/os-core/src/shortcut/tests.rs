@@ -119,7 +119,9 @@ fn the_docs_have_the_usual_keys() {
         let keys = keys.replace(',', "comma").replace('=', "equal").replace('-', "minus");
         format!("++{keys}++")
     };
-    for action in ACTIONS {
+    // The table has no place for the other keys of a Mac.
+    let on_a_mac = cfg!(target_os = "macos");
+    for action in ACTIONS.iter().filter(|action| !on_a_mac || action.id != "suggest") {
         let keys = action.keys.split(' ').map(in_docs);
         let row = format!("| {} | {} |", action.name, keys.collect::<Vec<_>>().join(", "));
         assert!(docs.contains(&row), "docs/get-started/keys.md has no {row}");

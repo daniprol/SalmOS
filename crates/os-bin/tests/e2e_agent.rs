@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use os_adapters::store_sqlite::SqliteEventStore;
 use os_core::agent::FsOp;
-use os_core::{Actor, BouncerDecision, Brain, Message, ToolCall, UiNode};
+use os_core::{Actor, Brain, Idea, IdeasState, Message, ToolCall, UiNode};
 use os_engine::harness::brains::Seen;
 use os_engine::harness::{MockBrain, ReplayBrain, prompt};
 use os_engine::registry::Registry;
@@ -65,7 +65,6 @@ impl Desk {
             themes: vec![("salmon".into(), "Salmon".into())],
             clock: Box::new(move || clock.get()),
             brain: Some(Box::new(brain)),
-            ambient: true,
             ..RuntimeConfig::bare(folder.path(), store, registry)
         })
         .unwrap();
@@ -97,6 +96,16 @@ impl Desk {
         self.os.desktop().windows.last().and_then(|window| window.find(id)).cloned()
     }
 
+    /// The person asks for ideas and takes the first one.
+    fn first_idea(&mut self, window_id: &str) -> String {
+        self.person(window_id, "os.suggest", json!({}));
+        let IdeasState::Found(mut ideas) = self.os.desktop().agent.ideas.unwrap().state else {
+            panic!("no ideas")
+        };
+        self.person(window_id, "os.accept_idea", json!({ "index": 0 }));
+        ideas.remove(0).label
+    }
+
     /// The error of the front window.
     fn has_error(&mut self) -> bool {
         self.widget("os.dismiss_error").is_some()
@@ -112,8 +121,8 @@ impl Desk {
 }
 
 #[test]
-fn a_hint_leads_to_a_new_button_that_works_until_it_is_undone() {
-    let hint = BouncerDecision::ShowGhostHint {
+fn an_idea_leads_to_a_new_button_that_works_until_it_is_undone() {
+    let idea = Idea {
         label: "Add a shout button".into(),
         msg_type: "os.ask".into(),
         payload: json!({ "prompt": "add a shout button" }),
@@ -123,15 +132,10 @@ fn a_hint_leads_to_a_new_button_that_works_until_it_is_undone() {
         lua: ADD_SHOUT.into(),
         new_window: false,
     };
-    let mut desk = Desk::new(MockBrain::new(vec![vec![patch]]).with_decisions(vec![hint]));
+    let mut desk = Desk::new(MockBrain::new(vec![vec![patch]]).with_ideas(vec![vec![idea]]));
     desk.open("notes");
     desk.person("notes", "body", json!({ "value": "fresh salmon" }));
-    assert_eq!(desk.widget("os.accept_ghost"), None, "the person is still typing");
-    desk.now.set(desk.now.get() + 2_000);
-    desk.settle();
-    assert!(desk.widget("os.accept_ghost").is_some());
-
-    desk.person("notes", "os.accept_ghost", json!({}));
+    assert_eq!(desk.first_idea("notes"), "Add a shout button");
     assert!(desk.widget("shout").is_some());
     assert_eq!(desk.body(), "fresh salmon", "a patch keeps what the person wrote");
     desk.person("notes", "shout", json!({}));
@@ -224,15 +228,13 @@ fn one_answer_is_enough_for_five_tasks_but_not_for_the_next_request() {
 }
 
 #[test]
-fn haiku_suggests_to_split_the_costs_and_does_it() {
+fn haiku_splits_the_costs_as_it_suggested() {
     let mut desk = Desk::with_haiku(OLD_APPS, "split_costs.jsonl");
     desk.open("notes");
     desk.person("notes", "new", json!({}));
     let costs = "Boat rental 240\nFuel 65.50\nFood 82.30\nHarbour fee 18\nSplit between 4 people";
     desk.person("notes", "body", json!({ "value": costs }));
-    desk.now.set(desk.now.get() + 2_000);
-    desk.settle();
-    desk.person("notes", "os.accept_ghost", json!({}));
+    assert_eq!(desk.first_idea("notes"), "Work out the split");
     assert!(desk.texts().contains("Total 405.80, each of 4: 101.45"));
     desk.person("notes", "body", json!({ "value": costs.replace("65.50", "95.50") }));
     assert!(desk.texts().contains("Total 435.80"), "it goes on counting");

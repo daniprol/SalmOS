@@ -384,8 +384,8 @@ The fields in the brackets are required, except `value` of `Input`.
 
 - A `Button` whose id starts with `record_keys:` waits for a combination of keys after a click, and sends it as
   `keys`, such as `"ctrl+shift+d"`. Its label has the keys that it stands for now.
-- `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is a suggestion: it is
-  dotted, and ++tab++ presses it. `fix` is the badge that SalmOS shows next to an error.
+- `Button { ..., ghost = true }` is short for `kind = "ghost"`. A ghost button is dotted, for
+  something that the app only suggests. `fix` is the badge that SalmOS shows next to an error.
 - `tip` is a short text that appears below the button when the mouse rests on it for a moment. A button can
   have an `icon` and no `label`. Then say in the `tip` what it does.
 - Three more kinds: `accent` has a colored label, as the operators of the calculator. `plain` has no frame,
@@ -535,5 +535,5 @@ Input { id = "say", value = m.draft, keys = true },
 
 ## What SalmOS adds
 
-SalmOS draws the frame around your window, the taskbar with its **Ask** button, the agent box, suggestions,
+SalmOS draws the frame around your window, the taskbar with its **Ask** button, the agent box,
 errors with their **Fix** button, and the permission question. An app can't create any of these.

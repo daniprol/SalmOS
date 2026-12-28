@@ -1,5 +1,6 @@
 //! The JSON of all providers, without a network.
 
+use super::ideas::Question;
 use super::*;
 use crate::gateway::conversation::{Call, from_history};
 
@@ -197,7 +198,7 @@ fn arguments_that_are_not_json_are_reported_and_not_repeated() {
 }
 
 #[test]
-fn the_bouncer_asks_for_the_decision_schema() {
+fn every_provider_gets_the_same_schema_for_ideas() {
     let schemas = [
         (Provider::Anthropic, "/output_config/format/schema"),
         (Provider::OpenAi, "/text/format/schema"),
@@ -205,30 +206,34 @@ fn the_bouncer_asks_for_the_decision_schema() {
         (Provider::OwnServer, "/response_format/json_schema/schema"),
     ]
     .map(|(provider, place)| {
-        let body = provider.bouncer_body(&config(provider), "an event");
-        assert_eq!(body["model"], "small");
-        body.pointer(place).cloned().unwrap()
+        let config = config(provider);
+        let [window, letter] = [IdeasAbout::Window, IdeasAbout::Letter]
+            .map(|about| provider.ideas_body(&config, &Question::new(&config, about, &json!({}))));
+        assert_eq!((&window["model"], &letter["model"]), (&json!("large"), &json!("small")));
+        window.pointer(place).cloned().unwrap()
     });
     assert!(schemas.iter().all(|schema| *schema == schemas[0]));
-    assert_eq!(schemas[0]["properties"]["decision"]["enum"][1], "SHOW_GHOST_HINT");
     // OpenAI and Azure refuse a schema with a field that can be missing, or an object with free fields.
-    let fields = schemas[0]["properties"].as_object().unwrap();
-    let required = schemas[0]["required"].as_array().unwrap();
-    assert_eq!(schemas[0]["additionalProperties"], false);
-    assert_eq!(fields.len(), required.len());
-    for (name, field) in fields {
-        assert!(required.contains(&json!(name)) && field["type"] == "string", "{name}");
+    let idea = &schemas[0]["properties"]["ideas"]["items"];
+    for object in [&schemas[0], idea] {
+        let fields = object["properties"].as_object().unwrap();
+        let required = object["required"].as_array().unwrap();
+        assert_eq!(
+            (&object["additionalProperties"], fields.len()),
+            (&json!(false), required.len())
+        );
+        assert!(fields.keys().all(|name| required.contains(&json!(name))));
     }
 }
 
 #[test]
-fn a_decision_can_have_text_around_it_but_no_empty_fields() {
-    let wake = bouncer::read_decision(
-        "Sure!\n```json\n{\"decision\":\"WAKE_LLM\",\"prompt\":\"Fix it\",\"label\":\"\"}\n```",
+fn ideas_can_have_text_around_them() {
+    let ideas = ideas::read(
+        "Sure!\n```json\n{\"ideas\":[{\"label\":\"Fix it\",\"msg_type\":\"fix\",\"payload\":\"\"}]}\n```",
     );
-    assert_eq!(wake, Ok(BouncerDecision::WakeLlm { prompt: "Fix it".into() }));
-    for bad in ["", "}{", "IGNORE", r#"{"decision":"SHOW_GHOST_HINT","label":"","msg_type":"a"}"#] {
-        assert!(bouncer::read_decision(bad).is_err(), "{bad}");
+    assert_eq!(ideas.unwrap()[0].label, "Fix it");
+    for bad in ["", "}{", "NONE", r#"{"ideas":[{"label":"","msg_type":"a"}]}"#] {
+        assert!(ideas::read(bad).is_err(), "{bad}");
     }
 }
 

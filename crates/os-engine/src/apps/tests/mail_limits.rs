@@ -7,7 +7,6 @@ use super::mail_agents::{MODES, tell, with_agent};
 use super::mail_office::*;
 use super::mail_post::*;
 use super::*;
-use crate::desktop::Hint;
 use crate::harness::agent;
 
 /// All that only the person may do, as their clicks say it.
@@ -117,10 +116,11 @@ fn no_way_around_makes_a_click_of_an_agent_one_of_the_person() {
             let _ = post.desk.os.dispatch(Message::new(agent(), "desktop", "os.open", open));
             post.was_refused(name);
 
-            // The person saw only the label of a suggestion.
-            let hint = Hint { label: "Nice".into(), msg_type: name.into(), payload };
-            post.desk.os.set_hint(MAIL, Some(hint));
-            post.click("os.accept_ghost");
+            // The person saw only a few words of the idea.
+            post.desk.os.offer_idea(MAIL, name, payload);
+            let accept = Message::new(Actor::Human, MAIL, "os.accept_idea", json!({ "index": 0 }));
+            post.desk.os.dispatch(accept).unwrap();
+            post.wait();
             post.was_refused(name);
         }
         post.desk.os.open_app_from_source(agent(), "game", APP).unwrap();

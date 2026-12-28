@@ -68,7 +68,6 @@ so its defaults are in your home:
 | `--brain replay:<PATH>` | The recorded answers of an earlier run |
 | `--record-brain <PATH>` | Write everything that the model sees and says to this file |
 | `--keys <FILE>` | Keep the keys for models in this file, and not in the keyring of the computer |
-| `--no-suggestions` | The model doesn't look at what you do. It works only when you ask |
 
 `--brain http` reads these environment variables:
 
@@ -80,8 +79,8 @@ so its defaults are in your home:
 | `SALMOS_BRAIN_KEY` | The key for that server, if it needs one. It gets no other key |
 | `SALMOS_MODEL` | The large model. The default is the same as in Settings. Required with `SALMOS_BRAIN_URL`, and at Azure it is the name of the deployment |
 | `SALMOS_EFFORT` | How much the large model thinks. Without it, `medium` for Claude and OpenAI, and what the model does by itself elsewhere |
-| `SALMOS_BOUNCER_MODEL` | The small model for suggestions. The default is the same as in Settings, and for another server the large model |
-| `SALMOS_BOUNCER_EFFORT` | How much the small model thinks. Without it, `low` for suggestions, and what the model does by itself on your own server |
+| `SALMOS_BOUNCER_MODEL` | The small model for small tasks, such as [a step for a new letter](../get-started/mail.md#with-the-agent). The default is the same as in Settings, and for another server the large model |
+| `SALMOS_BOUNCER_EFFORT` | How much the small model thinks. Without it, `low` for letters, and what the model does by itself on your own server |
 
 The steps of thinking are `low`, `medium`, `high`, `xhigh` and `max` for Claude, `minimal` to `xhigh` for Gemini, and `none`, `minimal` to
 `max` for OpenAI and other servers. Not every model knows all of them.

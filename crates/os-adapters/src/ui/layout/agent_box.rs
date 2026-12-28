@@ -17,7 +17,7 @@ use super::talk::{answer_rows, talk_rows};
 use super::taskbar::label_of;
 use super::text_area::{Lettering, TextArea};
 use super::{Parts, Placed, Surface};
-use crate::ui::agent_box::{BoxContent, GROW, POINT, RESUME, STOP, WORK_STEPS, content};
+use crate::ui::agent_box::{BoxContent, GROW, IDEAS, POINT, RESUME, STOP, WORK_STEPS, content};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::{BOX_INPUT, DESKTOP, ViewState};
@@ -156,14 +156,11 @@ fn rows_below(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, 
         notice_row(rows, notice, button.as_ref(), inner, theme);
         return;
     }
+    if let Some((words, failed)) = &content.no_ideas {
+        words_row(rows, words, *failed, inner, theme);
+    }
     found_rows(rows, content, inner, theme);
     ask_rows(rows, content, inner, theme, view);
-    if let Some(suggestion) = &content.suggestion {
-        let size = natural_size(suggestion, inner, theme);
-        rows.y += GAP;
-        rows.put(suggestion.clone(), Rect::new(0, rows.y, size.w.min(inner), size.h));
-        rows.y += size.h;
-    }
 }
 
 fn work_row(rows: &mut Rows, stage: Stage, line: &str, see_work: &str, inner: i32, theme: &Theme) {
@@ -201,6 +198,19 @@ fn notice_row(rows: &mut Rows, notice: &str, button: Option<&UiNode>, inner: i32
     let place = Rect::new(inner - button_w, rows.y, button_w, h);
     button.into_iter().for_each(|button| rows.put(button.clone(), place));
     rows.y += h;
+}
+
+/// What there is to say in the place of ideas.
+fn words_row(rows: &mut Rows, words: &str, failed: bool, inner: i32, theme: &Theme) {
+    let line_h = line_height(theme, TextStyle::Normal);
+    let text_w = inner - indent(theme);
+    let lines = text_lines(theme, words, TextStyle::Normal, text_w).len() as i32;
+    rows.spark(rows.y, line_h, failed, theme);
+    let text = Rect::new(indent(theme), rows.y, text_w, line_h * lines);
+    rows.put(UiNode::text(words, TextStyle::Normal), text);
+    rows.y += line_h * lines + 12;
+    rows.part.line = Some(line_from_edge_to_edge(rows.y, inner, theme));
+    rows.y += 12;
 }
 
 /// The results of the search, best first, and the row that asks the agent. They reach a little
@@ -277,7 +287,7 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
     let icon_w = px(theme.small_icon());
     let mut x = 0;
     let mode_w = content.mode.as_ref().map_or(0, |mode| px(theme.mode_w(label_of(mode))) + 6);
-    let room = inner - tool_w * 2 - 10 - mode_w;
+    let room = inner - tool_w * 3 - 14 - mode_w;
     let most = room / chips.len().max(1) as i32 - 6;
     for chip in chips {
         let UiNode::Button { label, icon, kind, .. } = chip else { continue };
@@ -294,16 +304,20 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         rows.y += chip_h + GAP;
         return;
     }
-    let point = UiNode::Button {
-        id: POINT.into(),
+    let tool = |id: &str, icon, tip, active| UiNode::Button {
+        id: id.into(),
         label: String::new(),
         kind: ButtonKind::Normal,
         disabled: false,
-        icon: Some(IconName::Target),
-        tip: tr("Point at something in a window").into(),
-        active: view.agent_box.is_pointing,
+        icon: Some(icon),
+        tip: String::from(tip),
+        active,
         tone: Tone::Neutral,
     };
+    let is_pointing = view.agent_box.is_pointing;
+    let point = tool(POINT, IconName::Target, tr("Point at something in a window"), is_pointing);
+    let has_ideas = view.agent_box.ideas.is_some();
+    let suggest = tool(IDEAS, IconName::Agent, tr("Suggest what to do next"), has_ideas);
     let mut right = inner - tool_w;
     if content.can_grow {
         let is_grown = view.agent_box.is_grown;
@@ -313,6 +327,8 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         right -= tool_w + 4;
     }
     rows.put(point, Rect::new(right, rows.y, tool_w, chip_h));
+    right -= tool_w + 4;
+    rows.put(suggest, Rect::new(right, rows.y, tool_w, chip_h));
     if let Some(mode) = &content.mode {
         rows.put(mode.clone(), Rect::new(right - mode_w, rows.y, mode_w - 6, chip_h));
     }

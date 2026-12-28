@@ -133,7 +133,7 @@ impl Runtime {
             ChangeKind::Reverted { change, .. } => self.apply_change(window_id, change, !back),
             ChangeKind::App { before, after } => {
                 self.app_mut(window_id)?.restore(if back { before } else { after })?;
-                self.set_hint(window_id, None);
+                self.forget_ideas(window_id);
                 Ok(())
             }
             ChangeKind::WindowClosed { window, timers } if back => {

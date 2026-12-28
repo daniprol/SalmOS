@@ -1,5 +1,5 @@
 //! The `os.` messages that give the agent work, or hold it back: `os.ask`, `os.fix`,
-//! `os.accept_ghost`, and `os.pause_agent` with `os.resume_agent`.
+//! and `os.pause_agent` with `os.resume_agent`.
 
 use os_core::{Actor, Message, OsError, tr};
 
@@ -7,8 +7,7 @@ use super::{FIX_PROMPT, missing};
 use crate::branches::MAX_ATTEMPTS;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::origin::asked_by;
-use crate::permissions::HINT_NAME;
-use crate::runtime::{Cause, Runtime};
+use crate::runtime::Runtime;
 
 impl Runtime {
     /// `os.ask`: asks the agent something about the window, or the agent of a build in a trial window.
@@ -65,22 +64,6 @@ impl Runtime {
             ..AgentPrompt::default()
         };
         self.ask_agent(prompt, false)?;
-        Ok(())
-    }
-
-    /// `os.accept_ghost`: sends the message of the window's hint, the dotted button of the agent.
-    pub(super) fn accept_hint(&mut self, message: &Message) -> Result<(), OsError> {
-        let id = &message.window_id;
-        let hint = self.windows.find_mut(id)?.hint.take();
-        let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
-        // The person saw only the label, so the message gets an agent's rights.
-        let agent = Actor::Agent(HINT_NAME.into());
-        let accepted = Message::new(agent, id, hint.msg_type, hint.payload);
-        // The next message doesn't say who accepted, and a guest must not get this.
-        if matches!(message.actor, Actor::Remote(_)) {
-            self.copied = None;
-        }
-        self.enqueue(accepted, Cause::Action(None));
         Ok(())
     }
 

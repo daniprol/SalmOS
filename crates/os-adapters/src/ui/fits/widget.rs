@@ -144,7 +144,7 @@ fn fault_of_size(placed: &Placed, theme: &Theme) -> Option<Fault> {
     let thin = |is_thin: bool| is_thin.then_some(Fault::Thin);
     match (&*placed.node, &placed.parts) {
         (UiNode::Button { label, .. }, _) if label.is_empty() => thin(w < px(theme.icon)),
-        (node @ UiNode::Button { kind: ButtonKind::Ghost | ButtonKind::Fix, .. }, _) => {
+        (node @ UiNode::Button { kind: ButtonKind::Fix, .. }, _) => {
             short(w + SLACK < natural_size(node, w, theme).w)
         }
         (UiNode::Button { label, icon, .. }, _) => {

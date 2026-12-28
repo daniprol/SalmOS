@@ -38,13 +38,13 @@ SALMOS_MODEL=gpt-6-luna. A variable of the environment wins over the same one in
   SALMOS_BRAIN_KEY      The key for SALMOS_BRAIN_URL, if it needs one
   SALMOS_MODEL          The large model, which works on requests. At Azure, the deployment
   SALMOS_EFFORT         How much it thinks, such as low, medium or high
-  SALMOS_BOUNCER_MODEL  The small model, which offers suggestions
+  SALMOS_BOUNCER_MODEL  The small model, for new mail and to save money
   SALMOS_BOUNCER_EFFORT How much that one thinks
 
 The stdio brain is for a model that plays both sides over one pipe. Every line on stdout is JSON:
   {\"id\":1,\"tier\":\"architect\",\"request\":{...}}   a question. Answer {\"id\":1,\"tools\":[...]}.
                                               `reply` or an empty list ends the task
-  {\"id\":2,\"tier\":\"bouncer\",\"event\":{...}}      a question. Answer {\"id\":2,\"decision\":\"IGNORE\"}
+  {\"id\":2,\"tier\":\"ideas\",\"state\":{...}}        a question. Answer {\"id\":2,\"ideas\":[...]}
   {\"id\":2,\"error\":\"...\"}                     your answer was no use. Send it again
   {\"output\":\"...\"}                           what a command printed
 The command `instructions` prints everything that a model has to know to answer. Every other line on stdin is a command. A command ends when the questions that it caused are
@@ -93,8 +93,8 @@ pub struct Options {
     #[arg(long)]
     pub allow_permit: bool,
 
-    /// Don't let the brain look at what you do to offer suggestions
-    #[arg(long)]
+    /// Does nothing. Scripts for SalmOS 0.5 and older have it, when suggestions came without a question
+    #[arg(long, hide = true)]
     pub no_suggestions: bool,
 
     /// Share this desktop, for example on 0.0.0.0:7070, or encrypted on
@@ -105,7 +105,7 @@ pub struct Options {
     /// Show the desktop of another computer. Takes a link from --server
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
-        "headless", "run", "brain", "record_brain", "no_suggestions", "server", "workspace",
+        "headless", "run", "brain", "record_brain", "server", "workspace",
         "data", "apps", "drawer", "builds", "browser", "keys", "env_file",
     ])]
     pub connect: Option<String>,

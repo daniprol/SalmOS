@@ -106,8 +106,8 @@ By itself, to nearly nobody. Each of these connections begins with something tha
 --8<-- "docs/diagrams/network.svg"
 </div>
 
-- **The model** gets what the agent works on: your request, the window, files that it reads. While suggestions are on, a small model
-  also gets a window after you did something in it. This is the most that ever leaves your computer, and
+- **The model** gets what the agent works on: your request, the window, files that it reads. It gets nothing until you ask
+  something, press the key for suggestions, or turn on steps for new letters in Mail. This is the most that ever leaves your computer, and
   [you choose who gets it](../get-started/models.md#what-the-model-gets-to-see). With a model at home, all of this stays at home.
 - **Your other computers and guests** get widgets, and send messages back. The apps and files stay with you. Your
   [other computers](../devices.md) count as you, [guests](../sharing.md) don't.

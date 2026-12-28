@@ -31,17 +31,6 @@ fn tab_visits_every_widget_and_shift_tab_goes_back() {
 }
 
 #[test]
-fn tab_accepts_a_suggestion_and_escape_refuses_it() {
-    let hint = json!([
-        { "type": "input", "id": "line" },
-        { "type": "button", "id": "os.accept_ghost", "label": "Add milk", "kind": "ghost" }
-    ]);
-    let mut person = person(vec![window("todo", [50, 50, 200, 100], hint)]);
-    assert_sent(&person.presses(Key::Tab), &["todo os.accept_ghost {}"]);
-    assert_sent(&person.presses(Key::Escape), &["todo os.dismiss_ghost {}"]);
-}
-
-#[test]
 fn space_and_enter_use_the_focused_widget() {
     let mut person = notes_and_files();
     person.clicks("notes", "save");

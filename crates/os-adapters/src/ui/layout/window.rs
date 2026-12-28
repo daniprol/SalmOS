@@ -6,7 +6,6 @@ use os_look::widgets::{Act, WindowBoxes, window_boxes};
 
 use super::scroll::ScrollArea;
 use super::size::{is_menu_bar, natural_size};
-use crate::ui::agent_box::ACCEPT_SUGGESTION;
 use crate::ui::rect::{Rect, px};
 
 const GRIP: i32 = 12;
@@ -108,28 +107,21 @@ pub struct WindowContent<'a> {
     pub children: &'a [UiNode],
     /// What went wrong. The OS puts it below the content.
     pub error: Option<&'a UiNode>,
-    /// It hangs at the corner of the window.
-    pub suggestion: Option<&'a UiNode>,
 }
 
 pub fn split_content(mut children: &[UiNode]) -> WindowContent<'_> {
-    let (mut menu_bar, mut error, mut suggestion) = (None, None, None);
+    let (mut menu_bar, mut error) = (None, None);
     if let [first, rest @ ..] = children
         && is_menu_bar(first)
     {
         (menu_bar, children) = (Some(first), rest);
     }
     if let [rest @ .., last] = children
-        && last.id() == Some(ACCEPT_SUGGESTION)
-    {
-        (suggestion, children) = (Some(last), rest);
-    }
-    if let [rest @ .., last] = children
         && is_error_line(last)
     {
         (error, children) = (Some(last), rest);
     }
-    WindowContent { menu_bar, children, error, suggestion }
+    WindowContent { menu_bar, children, error }
 }
 
 /// The row that the OS adds when something went wrong.

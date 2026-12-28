@@ -44,10 +44,12 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" | "os.copy_lines" => actor.is_owner(),
+        // They see what is in the box, and it costs something.
+        "os.suggest" | "os.accept_idea" => actor.is_owner(),
         // Nobody else says which words are right.
         "os.learn_word" => actor.is_owner(),
-        "os.edit" | "os.look" | "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run"
-        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+        "os.edit" | "os.look" | "os.open_path" | "os.undo" | "os.undo_run" | "os.redo"
+        | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
@@ -156,6 +158,7 @@ pub fn is_personal(msg_type: &str) -> bool {
             | "os.look"
             | "os.copy_lines"
             | "os.learn_word"
-            | "os.accept_ghost"
+            | "os.suggest"
+            | "os.accept_idea"
     )
 }

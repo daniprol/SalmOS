@@ -37,7 +37,7 @@ A question is shown by the OS (`question.rs`). It says in one sentence who wants
 - **Another computer of the person is not this one.** `Actor::Device` answers questions and uses the history, but only `Actor::Human`, who sits here,
   changes settings, modes and keys, and shares. `Actor::is_owner` is both, and that is "the person" on these pages.
 - **An actor that nobody knows is a guest.** A new kind of actor starts with the fewest rights.
-- **A suggestion that the person accepted acts as `agent:hint`**, because they saw only its label.
+- **An idea that the person chose acts as `agent:hint`**, because they saw only a few words of it. Nobody else can ask for ideas or choose one.
 
 ## Asking
 

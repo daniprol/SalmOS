@@ -1,6 +1,6 @@
 //! Settings: a list of pages, and the open one. Each page is a file with one function `view`.
 //!
-//! Most widgets on a page need no code here: a checkbox with the id `os.setting:suggestions` changes
+//! Most widgets on a page need no code here: a checkbox with the id `os.setting:clipboard` changes
 //! that setting by itself. See [`os_core::Settings`].
 
 mod about;

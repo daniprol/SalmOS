@@ -182,7 +182,7 @@ fn chosen(
 fn new_config(provider: Provider) -> GatewayConfig {
     GatewayConfig {
         system_prompt: prompt::system_prompt(),
-        bouncer_prompt: prompt::bouncer_prompt(),
+        ideas_prompt: prompt::ideas_prompt(),
         tools: prompt::tool_schemas(),
         render: render_without_history,
         ..GatewayConfig::new(provider, Arc::new(|| Ok(None)))

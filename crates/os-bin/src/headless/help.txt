@@ -43,7 +43,7 @@ Agent
 Time
   undo, redo                         one step in the history of the whole desktop
   wait [seconds]                     until all work is done, or that long for timers,
-                                     suggestions and programs in a terminal
+                                     and programs in a terminal
 Other
   theme <id>                         change the theme
   assert <text>                      fail when `tree` doesn't contain this text

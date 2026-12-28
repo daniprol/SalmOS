@@ -172,30 +172,21 @@ fn nobody_changes_or_keeps_the_app_of_a_trial_as_if_it_were_installed() {
     assert_eq!(title, "Diary");
 }
 
-/// Otherwise the button of a suggestion would send the agent to work on an app that it can't change.
+/// Otherwise an idea would send the agent to work on an app that it can't change.
 #[test]
-fn nobody_makes_suggestions_about_a_trial() {
+fn there_are_no_ideas_for_a_trial() {
     let brain = MockBrain::new(vec![]);
     let seen = brain.seen();
     let store = Box::new(InMemoryEventStore::default());
     let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
-    let looks = |desk: &mut TestDesk, window_id: &str, msg_type: &str| {
-        desk.person(window_id, msg_type, json!({ "value": "x" }));
-        desk.os.copied("a text").unwrap();
-        desk.now.set(desk.now.get() + 5000);
-        assert!(desk.os.run_until_idle(Duration::from_secs(10)));
-        std::mem::take(&mut seen.lock().unwrap().events).len()
-    };
-    let on = json!({ "key": "clipboard", "value": true });
-    desk.person("desktop", "os.setting", on);
-    let main = MAIN.replace(r#", "desktop" }"#, " }");
     let id = desk.finished_build();
-    desk.os.set_build_state(&id, BuildState::Working).unwrap();
-    desk.os.write_build_file(&id, "main.lua", &main).unwrap();
     desk.try_it(&id);
-    assert_eq!(looks(&mut desk, TRIAL, "text"), 0);
     desk.open("pad");
-    assert_eq!(looks(&mut desk, "pad", "body"), 1);
+    for (window_id, wishes) in [(TRIAL, 0), ("pad", 1)] {
+        desk.person(window_id, "os.suggest", json!({}));
+        assert!(desk.os.run_until_idle(Duration::from_secs(10)));
+        assert_eq!(seen.lock().unwrap().wishes.len(), wishes);
+    }
 }
 
 #[test]

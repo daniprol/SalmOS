@@ -5,9 +5,7 @@
 //! letter can't put a text on a button, and the worst they reach is a silly suggestion.
 
 use os_core::mail::{HintAction, Letter, plain_text};
-use os_core::{
-    Actor, BouncerDecision, Brain, EventRecord, Mail, MailAction, MailAnswer, Message, OsError, tr,
-};
+use os_core::{Brain, IdeasAbout, Mail, MailAction, MailAnswer, OsError, tr};
 use serde_json::json;
 
 use super::mail::answered;
@@ -17,8 +15,7 @@ use crate::runtime::Runtime;
 
 /// How much of a letter the model reads.
 const MAX_CHARS: usize = 3000;
-/// The name of the event for the small model, see `harness/bouncer_prompt.md`.
-const NEW_LETTER: &str = "new_letter";
+/// Their names are in `harness/ideas_prompt.md`.
 const STEPS: [(&str, HintAction); 5] = [
     ("reply", HintAction::Reply),
     ("archive", HintAction::Archive),
@@ -39,7 +36,7 @@ impl Runtime {
         let report = self.jobs.reporter();
         self.run_in_background(request, move || {
             let ask = |letter: &Letter| {
-                let ask = |brain: &mut dyn Brain| (ask(brain, letter, now), brain.take_usage());
+                let ask = |brain: &mut dyn Brain| (ask(brain, letter), brain.take_usage());
                 let (action, usage) = brain.call(ask);
                 let problem = action.as_ref().err().cloned();
                 report(JobResult::LetterRead { agent, window_id, problem, usage });
@@ -62,8 +59,7 @@ fn find(mail: &Mail, thread: i64) -> Result<Option<Letter>, OsError> {
     })
 }
 
-fn ask(brain: &mut dyn Brain, letter: &Letter, at_ms: u64) -> Result<Option<HintAction>, OsError> {
-    let message = Message::new(Actor::System, "mail", NEW_LETTER, json!({}));
+fn ask(brain: &mut dyn Brain, letter: &Letter) -> Result<Option<HintAction>, OsError> {
     let state = json!({
         "model": {
             "from": letter.from,
@@ -73,10 +69,7 @@ fn ask(brain: &mut dyn Brain, letter: &Letter, at_ms: u64) -> Result<Option<Hint
         },
         "messages": STEPS.map(|(name, _)| name),
     });
-    Ok(match brain.classify_event(&EventRecord { seq: 0, at_ms, message }, &state)? {
-        BouncerDecision::ShowGhostHint { msg_type, .. } => {
-            STEPS.iter().find(|(name, _)| *name == msg_type).map(|(_, action)| *action)
-        }
-        _ => None,
-    })
+    let ideas = brain.suggest(IdeasAbout::Letter, &state)?;
+    let step = |name: &str| STEPS.iter().find(|(known, _)| *known == name).map(|(_, step)| *step);
+    Ok(ideas.first().and_then(|idea| step(&idea.msg_type)))
 }
