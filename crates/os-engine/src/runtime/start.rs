@@ -231,6 +231,7 @@ impl Runtime {
             grants: Vec::new(),
             harness: Harness::new(config.brain, config.ambient),
             search: Search::default(),
+            kept_changes: BTreeMap::new(),
             memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
             builds: Projects::open(config.builds),
@@ -251,6 +252,7 @@ impl Runtime {
         runtime.load_devices()?;
         runtime.load_schedule()?;
         runtime.load_marks()?;
+        runtime.load_kept_changes()?;
         runtime.load_updates()?;
         runtime.load_opened()?;
         runtime.load_opened_documents()?;

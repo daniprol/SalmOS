@@ -20,6 +20,7 @@ mod confined;
 mod copies;
 mod foreign;
 mod helpers;
+mod keeping;
 mod lasting;
 mod live;
 mod modes;

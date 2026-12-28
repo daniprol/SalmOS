@@ -17,7 +17,8 @@ A saved app opens with a double click, or with its name in the [Ctrl+K box](../g
 the agent changes it again, the drawer offers to save the new version, which replaces the old one.
 ++ctrl+z++ takes back all of this.
 
-The agent's changes to an installed app, such as Notes, are not for the drawer. They stay in that window.
+The agent's changes to an installed app, such as Notes, are not for the drawer. You can
+[keep them](patches.md#keep-a-change) in the app itself.
 
 A larger app that the agent makes in the background comes into the drawer from [Builds](builds.md), when you install
 it there.

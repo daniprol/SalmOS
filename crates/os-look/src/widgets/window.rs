@@ -3,6 +3,7 @@
 use vello_cpu::kurbo::BezPath;
 
 use super::*;
+use crate::text::measure;
 
 /// What a button in the title does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +89,58 @@ pub struct Title<'a> {
     /// Themes with many title colours give each app its own.
     pub color: usize,
     pub hovered: Option<Act>,
+    /// The place of the mark of an app that an agent changed, see [`title_mark`].
+    pub mark: Option<Rect>,
+}
+
+/// Between the words of a title and the mark behind them.
+const BEFORE_MARK: f32 = 7.;
+/// The usual side of that mark.
+const MARK: f32 = 14.;
+
+/// The place behind the words of a title for the mark of an app that an agent changed.
+pub fn title_mark(t: &Theme, parts: &WindowBoxes, words: &str) -> Rect {
+    let room = title_room(t, parts, true);
+    let side = t.icon_size(MARK);
+    let width = measure(words, t.title).min(room.w).max(0.);
+    let start = if t.title_center { room.x + (room.w - width) / 2. } else { room.x };
+    let x = (start + width + BEFORE_MARK).round();
+    rect(x, (room.y + (room.h - side) / 2.).round(), side, side)
+}
+
+/// Where the icon of a title begins, and the space between it and the words.
+fn before_words(t: &Theme) -> (f32, f32) {
+    match t.family {
+        Family::Win95 => (3., 3.),
+        Family::Xp => (8., 5.),
+        Family::Upstream => (15., 9.),
+        Family::Manga | Family::Pop | Family::Material | Family::Shadcn => (12., 9.),
+        _ => (9., 9.),
+    }
+}
+
+/// How much lower the words of a title are than its middle.
+fn lower(t: &Theme) -> f32 {
+    if t.family == Family::Xp { 1. } else { 0. }
+}
+
+/// The room for the words of a title, without that for the mark if there is one.
+fn title_room(t: &Theme, parts: &WindowBoxes, has_mark: bool) -> Rect {
+    let WindowBoxes { title: bar, buttons, .. } = parts;
+    let (left, between) = before_words(t);
+    let before = left + t.small_icon();
+    let first = buttons.iter().map(|b| b.1.x).fold(bar.right(), f32::min);
+    let last = buttons.iter().map(|b| b.1.right()).fold(bar.x, f32::max);
+    let mark = if has_mark { BEFORE_MARK + t.icon_size(MARK) } else { 0. };
+    if t.title_center {
+        // As far from both sides, so that the title is in the middle of the window.
+        let side = if t.caption == Caption::Lights { last - bar.x } else { bar.right() - first };
+        let side = side.max(before) + 8. + mark;
+        rect(bar.x + side, bar.y + lower(t), bar.w - side * 2., bar.h)
+    } else {
+        let start = bar.x + before + between;
+        rect(start, bar.y + lower(t), first - 6. - mark - start, bar.h)
+    }
 }
 
 impl Ui<'_> {
@@ -106,7 +159,7 @@ impl Ui<'_> {
         for (act, b) in &parts.buttons {
             self.title_button(*act, *b, look.ink, title.hovered == Some(*act));
         }
-        self.title_text(bar, look, title, &parts.buttons);
+        self.title_text(parts, look, title);
     }
 
     /// Between the title and the content.
@@ -126,22 +179,16 @@ impl Ui<'_> {
         self.canvas.rect(rect(bar.x, bar.bottom() - up, bar.w, width), color);
     }
 
-    fn title_text(&mut self, bar: Rect, look: &Skin, title: Title, buttons: &[(Act, Rect)]) {
+    fn title_text(&mut self, parts: &WindowBoxes, look: &Skin, title: Title) {
         let t = self.theme;
-        let lower = if t.family == Family::Xp { 1. } else { 0. };
-        let (left, between) = match t.family {
-            Family::Win95 => (3., 3.),
-            Family::Xp => (8., 5.),
-            Family::Upstream => (15., 9.),
-            Family::Manga | Family::Pop | Family::Material | Family::Shadcn => (12., 9.),
-            _ => (9., 9.),
-        };
-        let x = bar.x + left;
+        let bar = parts.title;
+        let x = bar.x + before_words(t).0;
         let icon = t.small_icon();
-        let y = (bar.y + lower + (bar.h - icon) / 2.).round();
+        let y = (bar.y + lower(t) + (bar.h - icon) / 2.).round();
         if t.family == Family::Manga && !self.front {
             // White paper behind the words, so that the dots don't disturb them.
-            let w = self.canvas.measure(title.text, t.title) + 24. + icon;
+            let words = self.canvas.measure(title.text, t.title) + 24. + icon;
+            let w = title.mark.map_or(words, |mark| mark.right() - bar.x);
             self.canvas.rect(rect(bar.x, bar.y, w.min(bar.w) + 8., bar.h - 2.), WHITE);
         }
         let back = match look.fill {
@@ -155,24 +202,16 @@ impl Ui<'_> {
             }
             _ => self.small_picture(title.icon, x, y, icon, Some(look)),
         }
-        let first = buttons.iter().map(|b| b.1.x).fold(bar.right(), f32::min);
-        let last = buttons.iter().map(|b| b.1.right()).fold(bar.x, f32::max);
-        let room = if t.title_center {
-            // As far from both sides, so that the title is in the middle of the window.
-            let side =
-                if t.caption == Caption::Lights { last - bar.x } else { bar.right() - first };
-            let side = side.max(left + icon) + 8.;
-            rect(bar.x + side, bar.y + lower, bar.w - side * 2., bar.h)
-        } else {
-            let start = x + icon + between;
-            rect(start, bar.y + lower, first - 6. - start, bar.h)
-        };
+        let room = title_room(t, parts, title.mark.is_some());
         if t.family == Family::Xp && self.front {
             let shade = hex(0x0a1f6b).alpha(75);
             self.canvas.label_cut(room.shift(1., 1.), title.text, t.title, shade, 0.);
         }
         let align = if t.title_center { 0.5 } else { 0. };
         self.canvas.label_cut(room, title.text, t.title, look.ink, align);
+        if let Some(mark) = title.mark {
+            self.sign("sparkles", mark.x, mark.y, mark.w, look.ink, back);
+        }
     }
 
     fn title_button(&mut self, act: Act, b: Rect, ink: Rgba, hovered: bool) {

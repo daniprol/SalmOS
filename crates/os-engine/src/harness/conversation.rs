@@ -102,6 +102,7 @@ impl Runtime {
         self.harness.runs.iter().map(|run| {
             let mut run = run.clone();
             (run.can_undo, run.changed) = self.changes_of_run(&run.id);
+            self.mark_keepable(&mut run);
             run.build = self.build_from(&run.id).map(String::from);
             let is_asked = |id: &str| self.questions.iter().any(|it| it.request.run() == Some(id));
             if let Some(step) = run.steps.last_mut().filter(|it| it.state == StepState::Running)

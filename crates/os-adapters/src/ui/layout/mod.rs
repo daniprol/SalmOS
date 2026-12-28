@@ -72,7 +72,7 @@ pub use notices::NoticePart;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;
-pub use screen::{ScreenLayout, layout_desktop};
+pub use screen::{CHANGED_MARK, ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
@@ -145,6 +145,8 @@ pub enum Parts {
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),
+    /// The mark behind the title of an app that an agent changed.
+    TitleMark,
     /// The clock of the bar.
     Clock,
     /// The Ask button, with the keys on it.

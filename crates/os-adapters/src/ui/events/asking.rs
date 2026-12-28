@@ -4,10 +4,10 @@
 use os_core::{Desktop, Message, Run, UiNode, tr};
 use serde_json::json;
 
-use super::news::is_worth_reading;
+use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN,
+    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, KEEP, LEAVE_FULL_SCREEN,
     MAKE_APP, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP,
     SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of, conversation_id,
     number_of, shown,
@@ -247,6 +247,12 @@ impl Controller {
                 let run = answer?.id.clone();
                 self.press_in_box(CLOSE_ANSWER, scene);
                 return Some(os_message(DESKTOP, "os.undo_run", json!({ "arg": run })));
+            }
+            KEEP => {
+                let run = answer?.id.clone();
+                // Time to see that it is kept.
+                self.talk.until_ms = self.talk.until_ms.map(|_| scene.now_ms + DONE_MS);
+                return Some(os_message(DESKTOP, "os.keep_changes", json!({ "run": run })));
             }
             SAVE => {
                 let Run { request, reply, .. } = answer?;

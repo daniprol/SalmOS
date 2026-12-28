@@ -85,6 +85,9 @@ If you want to add a line to this table, the change is probably wrong.
 - A patch starts in a new sandbox with the model of now, and has to show a `view` there. Only then it takes the place of the running code. When
   that fails, the app stays as it was.
 - A patch can't add to `capabilities`, `services`, `folders` or `sites`.
+- **Patches on an installed app end with its window, unless the person keeps them.** `desktop/changed.rs` has the kept ones, by the id of the app, and
+  starts each new window with them (`open_installed`). They are the same patches, so the window asks as much as one that an agent changed just now. Only the person can
+  send `os.keep_changes`. A kept patch that fails never keeps an app from opening: the original opens instead.
 - **`| ?` in the terminal gives output as data.** The agent gets it in `AgentRequest.input`, apart from the request.
 
 ## WebAssembly apps

@@ -5,6 +5,8 @@
 //! of everybody else stays. `history/revert.rs` knows what would destroy such work. It is the same
 //! while another agent works, because nobody can change anything in the past.
 
+use std::collections::BTreeSet;
+
 use os_core::{
     Actor, Change, ChangeKind, Conversation, OsError, Outcome, Run, RunStep, StepKind, StepState,
     tr, tr_with,
@@ -37,6 +39,17 @@ impl Runtime {
         });
         let can_undo = deeds(&changes[from..], &family).iter().any(|deed| deed.obstacle.is_none());
         (can_undo, any_text.then_some((from, to)))
+    }
+
+    /// The windows with code of a run that nobody took back.
+    pub(crate) fn patched_by(&self, id: &str) -> Vec<String> {
+        let changes = self.history.part(0..self.history.position());
+        let family = self.harness.family(id);
+        let is_code = |kind: &ChangeKind| matches!(kind, ChangeKind::App { before, after } if before.patches != after.patches);
+        let deeds = deeds(changes, &family).into_iter().map(|deed| deed.change);
+        let patched = deeds.filter(|change| is_code(&change.kind));
+        let ids: BTreeSet<String> = patched.map(|change| change.window_id.clone()).collect();
+        ids.into_iter().collect()
     }
 
     /// Takes back everything that a run changed.
@@ -130,6 +143,7 @@ impl Runtime {
             .filter(|(_, change, _)| matches!(change.kind, ChangeKind::WindowOpened { .. }))
             .map(|(_, change, _)| change.window_id.clone())
             .collect();
+        let as_kept = self.windows_as_kept();
         let (mut done, mut stayed, mut missed) = (0, Vec::new(), sent);
         for (index, change, obstacle) in found {
             // It may have turned out only now that a later one stays.
@@ -156,6 +170,7 @@ impl Runtime {
             }
             stayed.push(change);
         }
+        self.take_back_kept(seq, &actor.clone().into(), &as_kept)?;
         self.tell_what_came_back(id, done > 0, &missed)
     }
 

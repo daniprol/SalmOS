@@ -28,7 +28,7 @@ be another one tomorrow.
 
 **Work can be undone.** Each change to an app's model or code, each file write, each delete and each closed window is one entry in the
 history. So is what an agent arranges: new windows, their places and the theme (`desktop/arranging.rs`). A person's own arranging is not,
-because they press undo to get their work back.
+because they press undo to get their work back. But keeping the changes to an app is one (`ChangesKept`), because it changes what the app is.
 
 - **What has the same cause is one step.** A click that changes the app and writes a file is undone at once. So is typing without a pause of 1.5
   seconds.
@@ -71,7 +71,7 @@ One SQLite file. JSON is stored as text, so that any SQLite program can show it.
 | `agent_steps`, `agent_runs` | What agents did, and the journal of each step | The last 40 requests |
 | `timers` | What windows and tasks wait for | |
 | `llm_calls` | What each question to a model cost | |
-| `settings` | Small values with a name, such as the session, the theme and the people that the person knows | |
+| `settings` | Small values with a name, such as the session, the theme, the changes to apps that the person keeps and the people that they know | |
 
 - `store_sqlite/schema.rs` has a version number. An older file gets the new tables, and a file from a newer SalmOS is refused, with a sentence that says so.
 - A lock file beside it keeps a second SalmOS away.
