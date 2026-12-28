@@ -103,6 +103,7 @@ impl Model {
             selected: None,
             drops: Vec::new(),
             items: entries.into_iter().map(|entry| entry.name).collect(),
+            tones: Vec::new(),
         }
     }
 

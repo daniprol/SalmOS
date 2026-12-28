@@ -5,7 +5,7 @@
 -- which document shows, and which style a button stands for.
 --
 -- `update` looks for a function in `on` with the name of the message. To change what one of them does, a
--- live patch replaces it, such as `function on.find(m) ... end`.
+-- live patch replaces it, such as `function on.rename(m) ... end`.
 
 app = {
   id = "write",
@@ -70,12 +70,9 @@ function init()
     show = nil,      -- where to go in it: { from, to }
     goes_to = nil,   -- the line to go to when the document has changed
     made = "",       -- the PDF that was just made
-    bar = nil,       -- the line above it: { does = "find" }, { does = "replace" }, { does = "rename" }
-                     -- { does = "table" }, { does = "picture", found = paths } or { does = "spelling" }
+    bar = nil,       -- the line above it: { does = "rename" }, { does = "table" }, { does = "picture", found = paths } or { does = "spelling" }
     bars = 0,        -- counts them, so that each one gets the keyboard
-    words = "",      -- to find, and what replaces them
-    with = "",
-    found = nil,     -- { total, index, selection }
+    find = {},       -- what `FindBar` finds in the document
     languages = {},  -- by path: the language that the person chose for a document, or "off"
     dictionary = nil, -- what the OS says about the one for the open document
     refused = {},    -- by language: true when the person doesn't want its dictionary
@@ -90,6 +87,12 @@ end
 on = {}
 
 function update(m, msg)
+  local commands = update_find(m.find, msg, m.path, selection(m))
+  if commands then
+    if m.find.does then m.bar = nil end
+    if msg.type == "document_found" and msg.selection then m.show = msg.selection end
+    return m, commands
+  end
   local does = on[msg.type]
   return m, does and does(m, msg) or {}
 end
@@ -212,8 +215,10 @@ function on.open_file(m, msg) return open(m, msg.path, msg.line) end
 
 function open(m, path, line)
   local commands = path ~= m.path and leave(m) or {}
-  if path ~= m.path then m.about, m.outline, m.found, m.bar, m.made = nil, nil, nil, nil, "" end
-  if path ~= m.path then m.dictionary, m.writing = nil, nil end
+  if path ~= m.path then
+    close_lines(m)
+    m.about, m.outline, m.made, m.dictionary = nil, nil, "", nil
+  end
   m.path, m.picked = path, path
   m.show = line and { from = { line = line, letter = 1 }, to = { line = line, letter = 1 } }
   forget(m, path)
@@ -231,8 +236,8 @@ function leave(m) return m.path ~= "" and { cmd.close_document(m.path) } or {} e
 
 function on.all_documents(m)
   local commands = leave(m)
-  m.path, m.about, m.outline, m.show, m.bar, m.found, m.made = "", nil, nil, nil, nil, nil, ""
-  m.writing = nil
+  close_lines(m)
+  m.path, m.about, m.outline, m.show, m.made = "", nil, nil, nil, ""
   return commands
 end
 
@@ -527,12 +532,14 @@ end
 
 function on.new_comment(m)
   if not side_here(m) then return end
-  m.bars, m.bar, m.margin = m.bars + 1, nil, true
+  close_lines(m)
+  m.bars, m.margin = m.bars + 1, true
   m.writing = { value = "" }
 end
 
 function on.answer(m, msg)
-  m.bars, m.bar = m.bars + 1, nil
+  close_lines(m)
+  m.bars = m.bars + 1
   m.writing = { value = "", id = tonumber(msg.arg) }
 end
 
@@ -626,76 +633,20 @@ function offers_dictionary(m)
 end
 
 ---------------------------------------------------------------------------------------------------
--- The line above the document: find, replace and rename
+-- The line above the document: find and replace (`FindBar`), rename and others
 ---------------------------------------------------------------------------------------------------
 
 function start(m, does, value)
+  update_find(m.find, { type = "find_close" }, m.path)
   m.bars = m.bars + 1
   m.bar = { does = does, value = value or "" }
 end
 
-function on.cancel(m) m.bar, m.found, m.writing = nil, nil, nil end
+function on.cancel(m) close_lines(m) end
 
-function on.find(m, msg)
-  if m.path == "" then return end
-  start(m, "find")
-  if msg.value then m.words = msg.value end
-  return find_here(m)
-end
-
-function on.replace(m)
-  if m.path == "" then return end
-  start(m, "replace")
-  return find_here(m)
-end
-
-function on.words(m, msg)
-  m.words = msg.value
-  if msg.submit then return on.next(m) end
-  return find_here(m)
-end
-
--- The next place can be the same one, now that there are more letters.
-function find_here(m)
-  local from = selection(m).from
-  return find(m, { from = from, to = from })
-end
-
-function on.next(m) return find(m, selection(m)) end
-function on.previous(m) return find(m, selection(m), true) end
-
-function find(m, from, back)
-  m.found = nil
-  if m.path == "" or m.words == "" then return end
-  return { cmd.find_in_document(m.path, m.words, from or selection(m), back) }
-end
-
-function on.document_found(m, msg)
-  if msg.path ~= m.path or msg.words ~= m.words then return end
-  m.found = { total = msg.total, index = msg.index, selection = msg.selection }
-  if msg.selection then m.show = msg.selection end
-end
-
-function on.with(m, msg)
-  m.with = msg.value
-  if msg.submit then return on.replace_one(m) end
-end
-
-function on.replace_one(m)
-  local at = m.found and m.found.selection
-  if not at or not is_same(at, selection(m)) then return on.next(m) end
-  local after = { line = at.from.line, letter = at.from.letter + utf8.len(m.with) }
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with, at = at } },
-    cmd.find_in_document(m.path, m.words, { from = after, to = after }),
-  }
-end
-
-function on.replace_all(m)
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
-    cmd.find_in_document(m.path, m.words),
-  }
+function close_lines(m)
+  update_find(m.find, { type = "find_close" }, m.path)
+  m.bar, m.writing = nil, nil
 end
 
 function on.rename(m)
@@ -736,7 +687,7 @@ function view(m)
   if m.path == "" then
     return Window(tr("Write"), { w = 900, h = 620, flush = true, documents(m), menus = menus(m) })
   end
-  local text = Column { gap = 0, bar(m), offer(m), page(m) }
+  local text = Column { gap = 0, FindBar { find = m.find }, bar(m), offer(m), page(m) }
   if m.writing or m.margin and #comments_here(m) > 0 then
     text = SplitPane { ratio = 0.68, text, margin(m) }
   end
@@ -884,9 +835,8 @@ function short(words)
 end
 
 function page(m)
-  local finds = m.bar and (m.bar.does == "find" or m.bar.does == "replace")
   local language = m.dictionary and m.dictionary.is_here and m.dictionary.language or nil
-  return Document { id = "text", path = m.path, look = "page", show = m.show, find = finds and m.words or nil,
+  return Document { id = "text", path = m.path, look = "page", show = m.show, find = m.find.marks,
     spelling = language }
 end
 
@@ -946,28 +896,6 @@ function bar(m)
       Button { id = "cancel", icon = "close", tip = tr("Close") },
     }
   end
-  local none = not m.found or m.found.total == 0
-  return Column {
-    gap = 4,
-    Row {
-      Input { id = "words:" .. m.bars, value = m.words, placeholder = tr("Find"), select_all = true },
-      Text(count_text(m), "dim"),
-      Button { id = "previous", icon = "up", tip = tr("Previous"), disabled = none },
-      Button { id = "next", label = tr("Next"), disabled = none },
-      Button { id = "cancel", icon = "close", tip = tr("Close") },
-    },
-    m.bar.does == "replace" and Row {
-      Input { id = "with", value = m.with, placeholder = tr("Replace with"), select_all = true },
-      Button { id = "replace_one", label = tr("Replace"), disabled = none },
-      Button { id = "replace_all", label = tr("Replace all"), disabled = none },
-    },
-  }
-end
-
-function count_text(m)
-  if m.words == "" or not m.found then return "" end
-  if m.found.total == 0 then return tr("Nothing found") end
-  return tr("{number} of {total}", { number = m.found.index, total = m.found.total })
 end
 
 function status(m)
@@ -991,7 +919,7 @@ function menus(m)
   local rename = { id = "rename", label = tr("Rename"), icon = "pencil", keys = "f2",
     disabled = current(m) == "" }
   local delete = { id = "delete", label = tr("Delete"), icon = "trash", disabled = current(m) == "" }
-  local cancel = (m.bar or m.writing) and { id = "cancel", label = tr("Cancel"), keys = "escape" } or nil
+  local cancel = (m.bar or m.writing or m.find.does) and { id = "cancel", label = tr("Cancel"), keys = "escape" } or nil
   if m.path == "" then
     local in_list = { id = "delete", label = delete.label, icon = "trash", keys = "delete backspace",
       disabled = delete.disabled }
@@ -1015,8 +943,8 @@ function menus(m)
       disabled = not side_here(m) },
     { label = "-" },
     { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
-    { id = "next", label = tr("Next"), keys = "f3" },
-    { id = "previous", label = tr("Previous"), keys = "shift+f3" },
+    { id = "find_next", label = tr("Next"), keys = "f3" },
+    { id = "find_previous", label = tr("Previous"), keys = "shift+f3" },
     { id = "replace", label = tr("Replace…"), keys = "ctrl+h" },
     { id = "spelling", label = tr("Spelling…"), keys = "f7" },
     cancel,

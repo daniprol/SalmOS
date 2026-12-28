@@ -4,10 +4,11 @@ use os_core::UiNode;
 use os_look::Theme;
 use os_look::text::shorten;
 
-use super::Placed;
 use super::taskbar::is_window_button;
+use super::{Placed, ScreenLayout, numbers_of};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
+use crate::ui::view_state::ChartSpot;
 
 const GAP: i32 = 6;
 
@@ -26,10 +27,28 @@ pub fn tooltip_of(button: &Placed, theme: &Theme, screen: Rect) -> Option<Toolti
     if tip.is_empty() || (is_known && text_width(theme.body, label) <= shown_w) {
         return None;
     }
-    let text = shorten(tip, theme.small, screen.w as f32 - 24.0).into_owned();
+    Some(tip_at(tip, button.rect, theme, screen))
+}
+
+/// The numbers of the bar or the point under the mouse. They are below the chart, so that they hide nothing of it.
+pub fn chart_tip(
+    spot: &ChartSpot,
+    layout: &ScreenLayout,
+    theme: &Theme,
+    screen: Rect,
+) -> Option<Tooltip> {
+    let mut charts = layout.windows.iter().flatten().filter(|placed| placed.rect == spot.chart);
+    let words = charts.find_map(|placed| Some(numbers_of(&placed.node)?.words_at(spot.index)))?;
+    let below = Rect::new(spot.at.0, spot.chart.y, 1, spot.chart.h);
+    (!words.is_empty()).then(|| tip_at(&words, below, theme, screen))
+}
+
+/// A tip below something, or above it.
+fn tip_at(words: &str, about: Rect, theme: &Theme, screen: Rect) -> Tooltip {
+    let text = shorten(words, theme.small, screen.w as f32 - 24.0).into_owned();
     let (w, h) = (px(theme.tip_w(&text)), px(theme.tip_h()));
-    let x = (button.rect.x + centered(button.rect.w, w)).min(screen.w - w - 2).max(2);
-    let (below, above) = (button.rect.bottom() + GAP, button.rect.y - GAP - h);
+    let x = (about.x + centered(about.w, w)).min(screen.w - w - 2).max(2);
+    let (below, above) = (about.bottom() + GAP, about.y - GAP - h);
     let y = if below + h + 2 > screen.h && above >= 0 { above } else { below };
-    Some(Tooltip { text, rect: Rect::new(x, y, w, h) })
+    Tooltip { text, rect: Rect::new(x, y, w, h) }
 }

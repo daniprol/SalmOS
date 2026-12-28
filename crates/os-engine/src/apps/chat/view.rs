@@ -1,7 +1,7 @@
 //! What the window shows: the networks and their conversations at the left, the chosen one in the
 //! middle, and who is in it at the right.
 
-use os_core::{ButtonKind, IconName, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, IconName, TextStyle, Tone, UiNode, tr, tr_with};
 
 use super::model::{LinkState, Model, Page, Place, Spot};
 use super::room::{Room, RoomKind};
@@ -72,6 +72,7 @@ impl Model {
             icons: icons.collect(),
             notes: notes.collect(),
             selected_index: spots.iter().position(|spot| *spot == self.at).filter(|_| is_talk),
+            tones: Vec::new(),
         };
         let add = UiNode::Button {
             id: "add".into(),
@@ -81,6 +82,7 @@ impl Model {
             icon: Some(IconName::Plus),
             tip: String::new(),
             active: false,
+            tone: Tone::Neutral,
         };
         column(vec![list, add])
     }
@@ -114,6 +116,7 @@ impl Model {
                 icon: Some(IconName::Users),
                 tip: tr("Who is here").into(),
                 active: !self.hides_people,
+                tone: Tone::Neutral,
             });
         }
         if room.kind != RoomKind::Server && self.from_os.has_brain {
@@ -132,6 +135,7 @@ impl Model {
                     tr("The agent can't read here").into()
                 },
                 active: room.has_agent,
+                tone: Tone::Neutral,
             });
         }
         let acts = self.acts();
@@ -199,6 +203,7 @@ impl Model {
             icons: Vec::new(),
             notes: Vec::new(),
             selected_index: room.people.iter().position(|it| Some(it.nick.as_str()) == picked),
+            tones: Vec::new(),
         };
         match picked {
             None => list,

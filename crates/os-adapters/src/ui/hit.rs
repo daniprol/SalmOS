@@ -9,10 +9,10 @@ use super::draw::picture_place;
 use super::events::find::selected_rows;
 use super::layout::{
     ALLOW, ALWAYS, DENY, DocumentPart, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea,
-    WindowPart,
+    WindowPart, numbers_of,
 };
 use super::rect::Rect;
-use super::view_state::{DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
+use super::view_state::{ChartSpot, DESKTOP, ViewState, WINDOW_BODY, WidgetKey};
 
 /// Which part of a document the mouse is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +79,20 @@ pub enum Hit {
         key: WidgetKey,
         index: usize,
     },
+    /// The cross of a tab.
+    Cross {
+        key: WidgetKey,
+        index: usize,
+    },
+    /// A bar or a point of a chart, and which one of its series.
+    Chart {
+        /// `None` when no app listens.
+        key: Option<WidgetKey>,
+        spot: ChartSpot,
+        series: usize,
+    },
+    /// The line between the two sides of a `SplitPane`.
+    Line(WidgetKey),
     /// Below or above the rows of a list or table in which several can be selected.
     BesideRows(WidgetKey),
     /// A row of a feed.
@@ -180,6 +194,10 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
     if part.grip.contains(x, y) {
         return Some(Hit::ResizeCorner { window });
     }
+    // It is narrow, so it comes before what is at both sides.
+    if let Some(line) = layer.iter().rev().find_map(|placed| line_at(placed, x, y)) {
+        return Some(line);
+    }
     Some(
         found
             .filter_map(|placed| hit_widget(placed, x, y))
@@ -198,6 +216,7 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(
             Hit::Checkbox { key, .. }
             | Hit::Item { key, .. }
+            | Hit::Cross { key, .. }
             | Hit::BesideRows(key)
             | Hit::FeedRow { key, .. }
             | Hit::Input { key, .. }
@@ -214,6 +233,18 @@ pub fn hover(view: &mut ViewState, layout: &ScreenLayout, hit: Option<&Hit>) {
         Some(
             Hit::Item { index, .. } | Hit::PopupItem { index, .. } | Hit::FeedRow { index, .. },
         ) => Some(*index),
+        _ => None,
+    };
+    view.hovered_cross = match hit {
+        Some(Hit::Cross { index, .. }) => Some(*index),
+        _ => None,
+    };
+    view.hovered_line = match hit {
+        Some(Hit::Line(key)) => Some(key.clone()),
+        _ => None,
+    };
+    view.chart = match hit {
+        Some(Hit::Chart { spot, .. }) => Some(*spot),
         _ => None,
     };
     view.hovered_spot = match hit {
@@ -349,7 +380,20 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         (UiNode::Button { disabled: false, .. }, _) => Some(Hit::Button(key(placed))),
         (UiNode::Icon { .. }, _) => Some(Hit::Icon(key(placed))),
         (UiNode::Preview { .. }, _) => Some(Hit::Button(key(placed))),
-        (UiNode::Menu { .. } | UiNode::Select { .. }, _) => Some(Hit::Opener(key(placed))),
+        (UiNode::Menu { .. } | UiNode::Select { .. } | UiNode::DateInput { .. }, _) => {
+            Some(Hit::Opener(key(placed)))
+        }
+        (UiNode::Chart { id, .. }, Parts::Chart(plot)) => {
+            let chart = numbers_of(&placed.node)?;
+            let (index, series) = chart.at((*plot).into(), x as f32, y as f32)?;
+            let spot = ChartSpot { chart: placed.rect, index, at: (x, y) };
+            Some(Hit::Chart { key: (!id.is_empty()).then(|| key(placed)), spot, series })
+        }
+        (_, Parts::Tabs(part)) => {
+            let on = |boxes: &[Rect]| boxes.iter().position(|it| it.contains(x, y));
+            let cross = on(&part.crosses).map(|index| Hit::Cross { key: key(placed), index });
+            cross.or_else(|| on(&part.tabs).map(item))
+        }
         (UiNode::Checkbox { checked, .. }, _) => {
             Some(Hit::Checkbox { key: key(placed), checked: *checked })
         }
@@ -385,6 +429,12 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         _ => None,
     }
+}
+
+fn line_at(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
+    let Parts::Split(part) = &placed.parts else { return None };
+    let is_on = placed.clip.contains(x, y) && part.is_on_line(x, y);
+    is_on.then(|| Hit::Line(WidgetKey::new(placed.window, &*part.name)))
 }
 
 fn beside_rows(placed: &Placed) -> Option<Hit> {

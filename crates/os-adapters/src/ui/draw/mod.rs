@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 pub use containers::status_letters;
 pub use controls::progress_share;
-use os_core::{Desktop, IconName, OsError, PictureFit, UiNode, tr};
+use os_core::{Desktop, IconName, OsError, PictureFit, TextAlign, TextStyle, UiNode, tr};
 use os_look::skin::{BLACK, Rgba};
 use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
@@ -47,8 +47,8 @@ pub use photo::picture_place;
 use vello_cpu::Pixmap;
 
 use super::layout::{
-    ALLOW, ALWAYS, CarriedPart, DENY, Parts, Placed, ScreenLayout, Strip, Surface, chart_of,
-    layout_desktop,
+    ALLOW, ALWAYS, CarriedPart, DENY, Parts, Placed, ScreenLayout, Strip, Surface, layout_desktop,
+    tone_look,
 };
 use super::rect::Rect;
 use super::themes::Themes;
@@ -264,35 +264,36 @@ impl Painter<'_> {
             (UiNode::Menu { label, .. }, Parts::Start) => self.start(placed, label),
             (UiNode::Text { content, .. }, Parts::Strip(_)) => self.status(placed, content),
             (UiNode::Text { content, .. }, Parts::Front) => self.front_title(placed, content),
-            (UiNode::SplitPane { .. }, parts) => self.split_pane(placed, parts),
+            (UiNode::SplitPane { .. }, Parts::Split(part)) => self.split_pane(placed, part),
             (UiNode::Group { label, .. }, _) => self.ui.group(placed.rect.into(), label),
             (UiNode::Scroll { .. }, Parts::Scroll(area)) => self.scroll(placed, area),
-            (UiNode::Tabs { labels, selected_index, .. }, Parts::Options(boxes)) => {
-                self.tabs(placed, boxes, labels, *selected_index);
+            (UiNode::Tabs { labels, selected_index, .. }, Parts::Tabs(part)) => {
+                self.tabs(placed, part, labels, *selected_index);
             }
             (UiNode::Column { .. }, Parts::AgentBox(part)) => self.agent_box(placed, part),
 
-            (UiNode::Text { content, style, .. }, Parts::Fragments(pieces)) => {
-                self.fragments(placed, pieces, content, *style);
+            (UiNode::Text { content, style, tone, .. }, Parts::Fragments(pieces)) => {
+                self.fragments(placed, pieces, content, (*style, *tone));
             }
             (UiNode::Text { content, .. }, Parts::Clock) => {
                 self.ui.clock(placed.rect.into(), content);
             }
-            (UiNode::Text { content, style, align }, Parts::Lines(lines)) => {
-                self.text(placed, lines, content, *style, *align);
+            (UiNode::Text { content, style: TextStyle::Badge, tone, align }, _) => {
+                let look = tone_look(*tone, self.ui.theme);
+                let align = if *align == TextAlign::Right { 1.0 } else { 0.0 };
+                self.label_in(placed.rect, content, look.as_ref(), align);
+            }
+            (UiNode::Text { content, style, align, tone }, Parts::Lines(lines)) => {
+                self.text(placed, lines, content, (*style, *tone), *align);
             }
             (UiNode::Link { label, style, .. }, Parts::Fragments(pieces)) => {
                 self.link(placed, pieces, label, *style);
             }
             (UiNode::Icon { name, label, .. }, _) => self.icon(placed, *name, label),
-            (UiNode::Progress { value, max }, _) => {
-                self.ui.progress(placed.rect.into(), progress_share(*value, *max));
+            (UiNode::Progress { value, max, tone }, _) => {
+                self.progress(placed, progress_share(*value, *max), *tone);
             }
-            (UiNode::Chart { .. }, _) => {
-                if let Some(chart) = chart_of(&placed.node) {
-                    self.ui.chart(placed.rect.into(), &chart);
-                }
-            }
+            (UiNode::Chart { .. }, _) => self.chart(placed),
             (UiNode::Diff { .. }, Parts::Diff(part)) => self.diff(placed, part),
             (UiNode::Separator, _) => {
                 let line = placed.rect;
@@ -319,6 +320,9 @@ impl Painter<'_> {
             (UiNode::Select { options, selected_index, .. }, _) => {
                 let chosen = options.get(*selected_index).map_or("", String::as_str);
                 self.select(placed, chosen);
+            }
+            (UiNode::DateInput { value, placeholder, .. }, _) => {
+                self.date_field(placed, value, placeholder);
             }
             (UiNode::Slider { .. }, Parts::Slider(part)) => self.slider(placed, part),
             (UiNode::Menu { label, .. }, _) => self.menu(placed, label),

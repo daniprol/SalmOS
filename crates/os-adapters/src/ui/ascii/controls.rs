@@ -5,7 +5,7 @@ use os_core::{ButtonKind, IconName};
 use super::{Grid, columns_of, middle};
 use crate::ui::draw::progress_share;
 use crate::ui::icons::icon_name;
-use crate::ui::layout::{NoticePart, Placed, chart_of};
+use crate::ui::layout::{NoticePart, Placed, TabsPart, numbers_of};
 use crate::ui::rect::Rect;
 
 /// The app, the title and the words of a notice, in a box.
@@ -17,9 +17,12 @@ pub(super) fn draw_notice(grid: &mut Grid, rect: Rect, part: &NoticePart) {
     }
 }
 
-/// The chosen tab is in brackets.
-pub(super) fn draw_tabs(grid: &mut Grid, boxes: &[Rect], labels: &[String], selected: usize) {
-    for (index, (tab, label)) in boxes.iter().zip(labels).enumerate() {
+/// The chosen tab is in brackets. An `x` closes one.
+pub(super) fn draw_tabs(grid: &mut Grid, part: &TabsPart, labels: &[String], selected: usize) {
+    for cross in &part.crosses {
+        grid.text(cross.x, middle(*cross), "x");
+    }
+    for (index, (tab, label)) in part.tabs.iter().zip(labels).enumerate() {
         let label = if index == selected { format!("[{label}]") } else { format!(" {label} ") };
         grid.text(tab.x, middle(*tab), &label);
     }
@@ -32,11 +35,12 @@ pub(super) fn draw_progress(grid: &mut Grid, rect: Rect, value: f32, max: f32) {
     grid.field(rect, '[', &"#".repeat(done), '.', ']');
 }
 
-/// One bar for each column, as high as its share.
+/// One bar for each column, as high as its share. Of several series only the first one fits.
 pub(super) fn draw_chart(grid: &mut Grid, placed: &Placed) {
     let rect = placed.rect;
     let columns = columns_of(rect).count();
-    let shares = chart_of(&placed.node).map(|chart| chart.shares(columns)).unwrap_or_default();
+    let shares = numbers_of(&placed.node).map(|chart| chart.shares(columns)).unwrap_or_default();
+    let shares = shares.into_iter().next().unwrap_or_default();
     let heights = "▁▂▃▄▅▆▇█".chars().collect::<Vec<_>>();
     let bar = |share: &f32| heights[(share * 7.0).round() as usize];
     grid.text(rect.x, middle(rect), &shares.iter().map(bar).collect::<String>());

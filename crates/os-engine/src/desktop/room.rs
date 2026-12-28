@@ -64,9 +64,9 @@ fn width(node: &UiNode) -> i32 {
             let labels = labels.iter().map(|label| letters(label) + EDGE).sum();
             widest(children).max(labels)
         }
-        UiNode::Grid { cols, gap, children } => {
+        UiNode::Grid { cols, least, gap, children } => {
             let cols = usize::from(*cols).min(children.len()) as i32;
-            cols * (widest(children) + space(*gap))
+            cols * (widest(children).max(i32::from(least.unwrap_or(0))) + space(*gap))
         }
         UiNode::Button { label, icon, .. } if icon.is_some() => letters(label) + CONTROL + GAP,
         UiNode::Button { label, .. } => (letters(label) + CONTROL).max(CONTROL * 2),
@@ -74,6 +74,7 @@ fn width(node: &UiNode) -> i32 {
         UiNode::Radio { options, .. } | UiNode::Select { options, .. } => {
             options.iter().map(|option| letters(option)).max().unwrap_or(0) + CONTROL
         }
+        UiNode::DateInput { .. } => LETTER * 11 + CONTROL,
         UiNode::Text { content, style: TextStyle::Heading, .. } => {
             let longest_word = content.split_whitespace().map(|word| word.chars().count()).max();
             longest_word.unwrap_or(0) as i32 * LARGE_LETTER
@@ -102,7 +103,7 @@ fn height(node: &UiNode, room: i32) -> i32 {
             title + GAP * 2 + stack(children, room - EDGE * 2, GAP)
         }
         UiNode::Tabs { children, .. } => CONTROL + GAP + stack(children, room - EDGE, GAP),
-        UiNode::Grid { cols, gap, children } => {
+        UiNode::Grid { cols, gap, children, .. } => {
             let cols = usize::from(*cols).max(1);
             let gap = space(*gap);
             let cell_w = room / cols as i32 - gap;

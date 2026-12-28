@@ -43,6 +43,21 @@ pub enum Grab {
         offset: i32,
     },
     Slider(WidgetKey),
+    /// The line between two sides. The left one is `offset` pixels narrower than the mouse is far from the left.
+    Line {
+        key: WidgetKey,
+        offset: i32,
+    },
+    /// The cross of a tab.
+    Cross {
+        key: WidgetKey,
+        index: usize,
+    },
+    Chart {
+        key: WidgetKey,
+        index: usize,
+        series: usize,
+    },
     /// Selecting text in the focused input or terminal.
     Text(WidgetKey),
     /// Selecting what was said in a conversation.
@@ -173,6 +188,7 @@ impl Controller {
                 }
             }
             Grab::Slider(key) => self.slide_to_mouse(&key, scene),
+            Grab::Line { key, offset } if moved => self.drag_line(&key, offset, scene),
             Grab::Picture(key) if moved => {
                 return self.drag_on_picture(&key, scene).into_iter().collect();
             }
@@ -220,6 +236,7 @@ impl Controller {
                 let (key, side) = (key.clone(), *side);
                 Some(Hit::Document { key, at: Spot::default(), side })
             }
+            Some(Hit::Chart { .. }) => None,
             Some(Hit::Picture { key, .. }) => Some(Hit::Picture { key: key.clone(), at: (0, 0) }),
             other => other.clone(),
         };

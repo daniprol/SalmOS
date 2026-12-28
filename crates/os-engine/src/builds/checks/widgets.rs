@@ -1,13 +1,16 @@
-//! What a person can do with a view, and what they can read in it.
+//! What a person can do with a view.
 
-use os_core::ui::FeedRow;
-use os_core::{Interaction, UiNode};
+use os_core::{Date, Interaction, UiNode};
 use serde_json::{Map, Value, json};
 
 /// What is typed into every input.
 const TYPED: &str = "text";
 /// How many entries of a menu, or of other choices, are tried.
 const MAX_CHOICES: usize = 8;
+/// Where the line of a `SplitPane` is moved.
+const MOVED: f64 = 0.4;
+/// The day that is chosen where nothing says which one can be.
+const SOME_DAY: Date = Date::of(2027, 3, 1);
 
 /// One thing that a person can do with one widget.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +31,10 @@ impl Action {
             Interaction::Toggle(_) => format!("Ticking `{id}`"),
             Interaction::Slide(value) => format!("Moving `{id}` to {value}"),
             Interaction::Pick(index) => format!("Choosing item {} of `{id}`", index + 1),
+            Interaction::Close(index) => format!("Closing tab {} of `{id}`", index + 1),
+            Interaction::Point { index, series } => {
+                format!("Clicking on point {} of series {} in `{id}`", index + 1, series + 1)
+            }
             Interaction::Open(index) => format!("Double-clicking item {} of `{id}`", index + 1),
             Interaction::Choose { index: Some(index), .. } => {
                 format!("Choosing item {} of `{id}`", index + 1)
@@ -93,6 +100,22 @@ fn interactions(node: &UiNode) -> Vec<Interaction> {
             all.extend(hint.map(|at| Interaction::Accept(first.saturating_add(at))));
             all
         }
+        UiNode::DateInput { value, min, max, .. } => {
+            let day = day_for(value, [min.as_deref(), max.as_deref()]);
+            vec![Interaction::Type(day.to_string()), Interaction::Type(String::new())]
+        }
+        // Only where the app listens.
+        UiNode::SplitPane { id, .. } if !id.is_empty() => vec![Interaction::Slide(MOVED)],
+        UiNode::Chart { id, values, series, .. } if !id.is_empty() => {
+            let has_numbers =
+                !values.is_empty() || series.first().is_some_and(|it| !it.values.is_empty());
+            let first = Interaction::Point { index: 0, series: 0 };
+            has_numbers.then_some(first).into_iter().collect()
+        }
+        UiNode::Tabs { labels, closable: true, .. } if !labels.is_empty() => {
+            let choose = (0..labels.len().min(MAX_CHOICES)).map(Interaction::Pick);
+            choose.chain([Interaction::Close(labels.len() - 1)]).collect()
+        }
         UiNode::Menu { items: choices, .. }
         | UiNode::Tabs { labels: choices, .. }
         | UiNode::Radio { options: choices, .. }
@@ -102,6 +125,31 @@ fn interactions(node: &UiNode) -> Vec<Interaction> {
         }
         _ => Vec::new(),
     }
+}
+
+/// Another day than the one in the field, if the field takes one.
+fn day_for(value: &str, [min, max]: [Option<&str>; 2]) -> Date {
+    let (first, last) = (min.and_then(Date::read), max.and_then(Date::read));
+    let now = Date::read(value);
+    let next = now.map(|now| now.plus_days(1)).or(first).or(last).unwrap_or(SOME_DAY);
+    let next = last.map_or(next, |last| next.min(last));
+    first.map_or(next, |first| next.max(first))
+}
+
+/// Fails for a day that nobody can choose in this field.
+fn check_day(id: &str, value: Option<&Value>, ends: [&Option<String>; 2]) -> Result<(), String> {
+    let day = value.and_then(Value::as_str).unwrap_or_default();
+    if day.is_empty() {
+        return Ok(());
+    }
+    let Some(date) = Date::read(day) else {
+        return Err(format!("`{id}` needs a day such as {{ value = \"2027-03-01\" }}"));
+    };
+    let [first, last] = ends.map(|end| end.as_deref().and_then(Date::read));
+    if first.is_some_and(|first| date < first) || last.is_some_and(|last| date > last) {
+        return Err(format!("nobody can choose {day} in `{id}`, because of its `min` and `max`"));
+    }
+    Ok(())
 }
 
 /// Fills in what a test left out, such as the text that is in an input already. Fails when no person
@@ -130,6 +178,26 @@ pub fn complete(node: &UiNode, payload: &mut Map<String, Value>) -> Result<(), S
         UiNode::Slider { value, .. } => {
             or_else("value", json!(value));
             return Ok(());
+        }
+        UiNode::DateInput { value, min, max, .. } => {
+            or_else("value", json!(value));
+            return check_day(id, payload.get("value"), [min, max]);
+        }
+        UiNode::SplitPane { .. } => {
+            or_else("value", json!(MOVED));
+            return Ok(());
+        }
+        UiNode::Chart { values, series, .. } => {
+            or_else("series", json!(0));
+            let wanted = payload.get("series").and_then(Value::as_u64).unwrap_or_default();
+            let row = usize::try_from(wanted).ok().and_then(|wanted| series.get(wanted));
+            row.map_or(values.len(), |row| row.values.len())
+        }
+        UiNode::Tabs { labels, closable, .. } if payload.contains_key("close") => {
+            let at = payload.get("close").and_then(Value::as_u64);
+            let is_there = at.is_some_and(|at| at < labels.len() as u64);
+            let problem = || format!("`{id}` has no such tab with a cross");
+            return if is_there && *closable { Ok(()) } else { Err(problem()) };
         }
         UiNode::List { items: choices, .. }
         | UiNode::Menu { items: choices, .. }
@@ -163,40 +231,6 @@ pub fn complete(node: &UiNode, payload: &mut Map<String, Value>) -> Result<(), S
     Ok(())
 }
 
-/// Whether some text in the view contains this.
-pub fn shows(view: &UiNode, text: &str) -> bool {
-    nodes(view).into_iter().any(|node| texts(node).iter().any(|shown| shown.contains(text)))
-}
-
-/// The view in few words: a line for each widget with its type, its id and its texts.
-pub fn outline(view: &UiNode) -> String {
-    let mut lines = Vec::new();
-    for node in nodes(view) {
-        let (id, texts) = (node.id().unwrap_or_default(), texts(node));
-        if id.is_empty() && texts.is_empty() {
-            continue;
-        }
-        let json = serde_json::to_value(node).unwrap_or_default();
-        let mut line = json["type"].as_str().unwrap_or_default().to_string();
-        if !id.is_empty() {
-            line += &format!(" `{id}`");
-        }
-        if !texts.is_empty() {
-            line += &format!(" {}", texts.join(" | ").replace('\n', "\\n"));
-        }
-        for state in ["disabled", "checked", "selected"] {
-            if json[state] == true {
-                line += &format!(" ({state})");
-            }
-        }
-        if let Some(index) = json["selected_index"].as_u64() {
-            line += &format!(" (selected: {})", index + 1);
-        }
-        lines.push(line);
-    }
-    lines.join("\n")
-}
-
 /// A widget and all that are in it, from the top to the bottom.
 pub fn nodes(view: &UiNode) -> Vec<&UiNode> {
     let mut found = vec![view];
@@ -204,49 +238,4 @@ pub fn nodes(view: &UiNode) -> Vec<&UiNode> {
         found.extend(nodes(child));
     }
     found
-}
-
-/// What a person can read in one widget, also when they have to open it, such as a menu.
-fn texts(node: &UiNode) -> Vec<String> {
-    let mut texts: Vec<String> = match node {
-        UiNode::Window { title: text, .. }
-        | UiNode::Group { label: text, .. }
-        | UiNode::Text { content: text, .. }
-        | UiNode::Icon { label: text, .. }
-        | UiNode::Preview { label: text, .. }
-        | UiNode::Link { label: text, .. }
-        | UiNode::Checkbox { label: text, .. } => vec![text.clone()],
-        UiNode::Button { label, tip, .. } => vec![label.clone(), tip.clone()],
-        UiNode::Input { value, placeholder, .. } => {
-            vec![if value.is_empty() { placeholder.clone() } else { value.clone() }]
-        }
-        UiNode::Slider { value, .. } => vec![value.to_string()],
-        UiNode::Progress { value, max } => vec![format!("{value} of {max}")],
-        UiNode::Chart { values, labels, .. } => {
-            values.iter().map(f64::to_string).chain(labels.iter().cloned()).collect()
-        }
-        UiNode::Tabs { labels: texts, .. }
-        | UiNode::Radio { options: texts, .. }
-        | UiNode::Select { options: texts, .. }
-        | UiNode::List { items: texts, .. } => texts.clone(),
-        UiNode::Menu { label, items, .. } => [std::slice::from_ref(label), items].concat(),
-        UiNode::Table { headers, rows, .. } => {
-            headers.iter().chain(rows.iter().flatten()).cloned().collect()
-        }
-        UiNode::Feed { rows, .. } => {
-            let words = |row: &FeedRow| {
-                [&row.title, &row.line, &row.start, &row.note, &row.hint].map(String::clone)
-            };
-            rows.iter().flat_map(words).collect()
-        }
-        UiNode::Diff { lines } => lines.iter().map(|line| line.text.clone()).collect(),
-        UiNode::Terminal { lines, prompt, value, .. } => {
-            let last = [prompt.clone(), value.clone()];
-            lines.iter().map(|line| line.text.clone()).chain(last).collect()
-        }
-        UiNode::ChatLog { lines, .. } => lines.iter().map(|line| line.text.clone()).collect(),
-        _ => Vec::new(),
-    };
-    texts.retain(|text| !text.is_empty());
-    texts
 }

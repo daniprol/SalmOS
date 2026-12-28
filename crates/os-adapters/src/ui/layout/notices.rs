@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use os_core::{ButtonKind, Desktop, IconName, Notice, TextStyle, UiNode, tr};
+use os_core::{ButtonKind, Desktop, IconName, Notice, TextStyle, Tone, UiNode, tr};
 use os_look::Theme;
 use os_look::text::shorten;
 
@@ -52,6 +52,7 @@ pub fn notices<'a>(desktop: &'a Desktop, theme: &Theme, area: Rect) -> Vec<Place
             icon: Some(IconName::Close),
             tip: tr("Dismiss").into(),
             active: false,
+            tone: Tone::Neutral,
         };
         let size = natural_size(&close, ground.w, theme);
         let corner = Rect::new(ground.right() - size.w - 4, ground.y + 4, size.w, size.h);

@@ -217,7 +217,7 @@ impl Ui<'_> {
 
 impl Theme {
     /// The color of an item that can't be chosen now.
-    fn menu_off(&self) -> Rgba {
+    pub(super) fn menu_off(&self) -> Rgba {
         let ground = if let Fill::Solid(color) = self.menu.fill { color } else { WHITE };
         match self.family {
             Family::Win95 => hex(0x808080),

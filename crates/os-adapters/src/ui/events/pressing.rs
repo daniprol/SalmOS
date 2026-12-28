@@ -36,7 +36,10 @@ impl Controller {
                 self.hold(Grab::Widget(key));
             }
             Hit::Opener(key) => {
-                if matches!(find::node(scene.desktop, &key), Some(UiNode::Select { .. })) {
+                if matches!(
+                    find::node(scene.desktop, &key),
+                    Some(UiNode::Select { .. } | UiNode::DateInput { .. })
+                ) {
                     self.view.focus = Some(key.clone());
                 }
                 self.view.open = Some(key);
@@ -62,6 +65,12 @@ impl Controller {
                 };
                 return Some(message(scene.desktop, &key, interaction));
             }
+            Hit::Cross { key, index } => self.hold(Grab::Cross { key, index }),
+            Hit::Chart { key: Some(key), spot, series } => {
+                self.hold(Grab::Chart { key, index: spot.index, series });
+            }
+            Hit::Chart { .. } => {}
+            Hit::Line(key) => self.press_on_line(key, is_double, scene),
             Hit::BesideRows(key) => {
                 self.view.focus = Some(key.clone());
                 if !mods.ctrl && !mods.shift {

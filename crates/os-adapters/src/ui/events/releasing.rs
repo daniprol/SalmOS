@@ -1,9 +1,9 @@
 //! What letting go of the mouse button does: a click, or the end of a drag.
 
-use os_core::Message;
+use os_core::{Interaction, Message};
 
 use super::mouse::Grab;
-use super::{Controller, Scene, find};
+use super::{Controller, Scene, find, message};
 use crate::ui::hit::{Hit, hit};
 
 impl Controller {
@@ -21,7 +21,7 @@ impl Controller {
             return self.drop_carried(carried, scene).into_iter().collect();
         }
         let hit = hit(scene.layout, x, y);
-        let message = match press.grab {
+        let sent = match press.grab {
             Grab::Row { key, index, collapses: true } if !press.moved => {
                 self.choose_rows(&key, Some(index), vec![index], scene)
             }
@@ -34,6 +34,18 @@ impl Controller {
             }
             Grab::Answer(answer) if hit == Some(Hit::Answer(answer)) => self.answer(answer, scene),
             Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
+            Grab::Cross { key, index } => {
+                let cross = Hit::Cross { key: key.clone(), index };
+                let is_over = hit == Some(cross);
+                is_over.then(|| message(scene.desktop, &key, Interaction::Close(index)))
+            }
+            Grab::Chart { key, index, series } if !press.moved => {
+                Some(message(scene.desktop, &key, Interaction::Point { index, series }))
+            }
+            Grab::Line { key, offset } if press.moved => {
+                self.drag_line(&key, offset, scene);
+                self.let_line_go(&key, scene)
+            }
             Grab::Slider(key) => {
                 self.slide_to_mouse(&key, scene);
                 self.let_slider_go(&key, scene)
@@ -53,15 +65,13 @@ impl Controller {
             }
             _ => None,
         };
-        message.into_iter().collect()
+        sent.into_iter().collect()
     }
 
     fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
         match hit {
             Some(Hit::PopupItem { index, .. }) => {
-                let chosen = self.choose(scene.layout.popup.as_ref()?, index, scene);
-                self.close_popup();
-                chosen
+                self.choose_in_popup(scene.layout.popup.as_ref()?, index, scene)
             }
             // On the menu itself or on a dividing line.
             Some(Hit::Opener(_) | Hit::Blocked) => None,

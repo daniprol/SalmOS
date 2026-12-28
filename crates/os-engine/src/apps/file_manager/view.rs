@@ -110,6 +110,8 @@ impl Model {
             headers: [tr("Name"), tr("Changed"), tr("Size")].map(String::from).to_vec(),
             rows: self.entries.iter().map(row).collect(),
             icons: self.entries.iter().map(Entry::icon).collect(),
+            tones: Vec::new(),
+            tone_column: None,
         }
     }
 

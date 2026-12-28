@@ -37,14 +37,16 @@
 //! 33. [`spelling`]: the words that are spelled wrong.
 //! 34. [`ports`]: the traits that connect the engine to the outside world.
 //! 35. [`diff`]: what a file or a piece of code was, and what it becomes.
-//! 36. [`error`]: how an operation fails.
-//! 37. [`memory_store`]: an event store in memory, for tests and demos.
+//! 36. [`calendar`]: days, as a person and a program write them.
+//! 37. [`error`]: how an operation fails.
+//! 38. [`memory_store`]: an event store in memory, for tests and demos.
 
 pub mod activity;
 pub mod agent;
 pub mod app;
 pub mod branch;
 pub mod build;
+pub mod calendar;
 pub mod chat;
 pub mod checks;
 pub mod circle;
@@ -87,6 +89,7 @@ pub use agent::{AgentRequest, BouncerDecision, Progress, ToolCall, ToolResult};
 pub use app::{App, AppState, CARD, Capability, MessageFields, message_fields};
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
+pub use calendar::{Date, weekday_names};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
@@ -140,7 +143,7 @@ pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{
     ASK_VIEW, AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName,
-    Interaction, MenuItem, Notice, PictureFit, TITLE_MENU, TextAlign, TextStyle, UiNode,
-    WidgetMenu, WindowSign,
+    Interaction, MenuItem, Notice, PictureFit, Series, TITLE_MENU, TextAlign, TextStyle, Tone,
+    UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};

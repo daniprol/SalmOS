@@ -211,6 +211,8 @@ impl Model {
                 rows: rows.iter().map(|PageRow { cells, .. }| cells.clone()).collect(),
                 selected_index: None,
                 icons: Vec::new(),
+                tones: Vec::new(),
+                tone_column: None,
             },
             PagePart::Button { node, label, disabled } => {
                 button(&format!("press:{node}"), &shorten(label, SHORT), !disabled)

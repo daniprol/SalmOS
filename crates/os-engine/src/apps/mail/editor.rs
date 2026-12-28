@@ -1,6 +1,8 @@
 //! The page where the person writes a letter.
 
-use os_core::{ButtonKind, Command, IconName, MailAction, Message, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    ButtonKind, Command, IconName, MailAction, Message, TextStyle, Tone, UiNode, tr, tr_with,
+};
 
 use super::files::FilePicker;
 use super::model::{Model, Page, mail};
@@ -103,6 +105,7 @@ impl Model {
                 icon: Some(IconName::Send),
                 tip: tr("You can take it back for some seconds").into(),
                 active: false,
+                tone: Tone::Neutral,
             },
             UiNode::Menu {
                 id: "send_later".into(),
@@ -214,6 +217,7 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
             selected_index: None,
             selected: None,
             drops: Vec::new(),
+            tones: Vec::new(),
         });
     } else if !picker.words.trim().is_empty() && picker.answered == picker.words {
         parts.push(dim(tr_with("No file is called {name}", &[("name", &picker.words.trim())])));

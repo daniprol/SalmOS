@@ -42,6 +42,11 @@ pub fn theme() -> Theme {
         desk_text: ink,
         wall: Wall::Dots,
         warn: orange,
+        tones: Tones {
+            good: ToneLook { color: hex(0x15803d), ground: lime, ink, line: ink },
+            warning: ToneLook { color: hex(0xb45309), ground: yellow, ink, line: ink },
+            bad: ToneLook { color: hex(0xc81e4a), ground: hex(0xff8fa3), ink, line: ink },
+        },
         term: Terminal {
             back: ink,
             text: WHITE,

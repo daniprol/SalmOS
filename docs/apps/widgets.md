@@ -1,6 +1,6 @@
 # Widgets
 
-`view` returns a `Window` with widgets in it. There are 27 of them. The app Showcase has nearly all in
+`view` returns a `Window` with widgets in it. There are 28 of them, and four [ready-made parts](#ready-made-parts) of several widgets. The app Showcase has nearly all in
 one place, and `apps/showcase.lua` is good to copy from.
 
 ![Four pages of the app Showcase](../images/widgets.png)
@@ -29,6 +29,20 @@ who did it in `msg.actor`. An id with a colon carries a text: `remove:3` sends `
 
 A widget doesn't change by itself. When a checkbox is pressed, `update` has to store the new value,
 and `view` has to show it.
+
+## Colors that mean something
+
+`tone` says what something means, and each theme has a readable color for it:
+
+| `tone` | For |
+| :-- | :-- |
+| `"good"` | Paid, done, more than expected |
+| `"warning"` | Needs a look soon |
+| `"bad"` | Late, wrong, lost, or a button for what can't be taken back |
+
+`Text`, `Badge`, `StatCard`, `Button`, `Progress`, `Chart` and each of its `series` take it. `List` and `Table` have `tones`, with one
+for each row and `"neutral"` for those without a color. There are no other colors to choose, so an app looks right in all
+themes, also in High Contrast. A color alone is not enough for everybody, so the words should say it too.
 
 ## Containers
 
@@ -67,10 +81,19 @@ Flow { Text("Read "), Link { id = "help", label = "the guide" }, Text(" first.")
 
 Children in rows of `cols`, in cells of the same size that fill the width. `gap` is the space between them.
 
+`least` is the width that a cell needs, such as `160`. Where there is less room, the grid has fewer columns:
+
+```lua
+Grid { cols = 4, least = 160, cards }
+```
+
 ### `SplitPane { left, right }`
 
 Two widgets with a line between them. `ratio` is the share of the left one, from 0 to 1. The default
 is 0.5. For more than one widget on a side, use a `Column`.
+
+People can drag the line, and a double click on it brings back `ratio`. The window remembers the place while it is open. With an `id`, the
+app gets the new share as `msg.value` when the line is let go, so that it can keep it in its model.
 
 ### `Group(label, { ... })`
 
@@ -87,9 +110,18 @@ A part of the window that scrolls. The `id` only tells several of them apart. It
 | :-- | :-- |
 | `id`, `labels` | Required |
 | `selected_index` | The open page |
+| `closable` | `true` for a cross on each tab |
 | children | The content of the open page only |
 
-Sends `msg.index`.
+Sends `msg.index`. A click on a cross, or ++delete++ while the tabs have the keyboard, sends `msg.close` instead, the position of the tab to close:
+
+```lua
+if msg.type == "tab" and msg.close then table.remove(m.files, msg.close)
+elseif msg.type == "tab" then m.tab = msg.index end
+```
+
+Use `Tabs` for the pages of an app. A row of buttons that looks like tabs doesn't work with the arrow keys, and the
+[check of an app](builds.md#what-gets-checked) refuses it.
 
 ### `Steps(id, items)`
 
@@ -206,7 +238,8 @@ end
 
 ### `Text(content, style)`
 
-`style` is `"normal"`, `"heading"`, `"strong"`, `"dim"`, `"mono"` or `"error"`. `align = "right"` puts the text at the
+`style` is `"normal"`, `"heading"`, `"strong"`, `"dim"`, `"mono"`, `"error"` or `"badge"`, a word in a small box. `tone` is its
+[color](#colors-that-mean-something). `align = "right"` puts the text at the
 right end of its space, for a number or a short note.
 
 ### `Icon(id, name, label)`
@@ -221,20 +254,30 @@ right end of its space, for a number or a short note.
 
 ### `Progress(value, max)`
 
-A bar. Both numbers are required.
+A bar. Both numbers are required. `tone` colors it.
 
 ### `Chart(kind, values)`
 
-A small chart, as wide as its place. Zero is at the bottom, or above it when there are values below zero.
+A small chart, as wide as its place. Zero is at the bottom, or above it when there are values below zero. The mouse shows
+the numbers of the place where it is.
 
 - `kind`: `"line"` for how something goes on, `"bars"` to compare a few numbers.
 - `values`: a list of numbers.
+- `series`: several rows of numbers instead of `values`, each with a `label`, its `values` and maybe a `tone`. Their names are above the chart. More
+  than four are hard to tell apart.
 - `labels`: texts below the chart, spread over its width. Give one for each bar, or a few for a line, such as the start and the end. Optional.
 - `max`: the value at the top edge. Without it that is the largest value. Optional.
 - `limit`: a dashed line at this value, such as a budget. Optional.
+- `h`: the height of the drawing, when the usual one doesn't fit. Optional.
+- `id`: with it, a click on a bar or a point sends `msg.index` and `msg.series`, both from 1. Optional.
 
 ```lua
 Chart { kind = "bars", values = { 3, 5, 4 }, labels = { "Mon", "Tue", "Wed" }, limit = 4.5 }
+
+Chart { id = "month", kind = "line", labels = { "May", "Jun", "Jul" }, series = {
+  { label = "Income", values = { 2100, 2300, 2250 } },
+  { label = "Costs", values = { 1900, 1700, 2350 } },
+} }
 ```
 
 ### `Diff { lines = ... }`
@@ -272,22 +315,70 @@ Grid(3, {
 
 The picture is as wide as its space, and half as high. The arrow keys move from one preview to the next.
 
+## Ready-made parts
+
+These are made of the widgets on this page, in `crates/os-engine/src/lua/parts.lua`. They belong to SalmOS and are not copied into an app,
+so all apps look alike, and get better together.
+
+| Part | |
+| :-- | :-- |
+| `StatCard(label, value)` | A number with its name. `note` is a short text below. `tone` colors the note, or the value when there is no note. Children go below, such as a `Chart`. Put several in a `Grid` with `least` |
+| `FormField(label, { control })` | The name above a control. `problem` says below it what is wrong, and `note` helps while nothing is |
+| `Badge(label, tone)` | A word in a small box, such as how far an order is |
+| `FindBar(find)` | Finds and replaces words in a `Document`. See below |
+
+```lua
+Grid { cols = 3, least = 160,
+  StatCard { label = "Open bills", value = "3", note = "1 is late", tone = "bad" },
+  StatCard { label = "Paid", value = "1,240 €" },
+}
+FormField { label = "Email", problem = m.problem, Input { id = "email", value = m.email } }
+```
+
+### Find and replace
+
+Code, Sheets and Write all have the same bar. An app needs a part of its model for it, and one call at the start of `update`:
+
+```lua
+function init() return { path = "main.rs", find = {} } end
+
+function update(m, msg)
+  local commands = update_find(m.find, msg, m.path, m.selection)
+  if commands then return m, commands end
+  if msg.type == "document" then m.selection = msg.selection end
+  return m
+end
+
+function view(m)
+  return Window { title = "Editor", flush = true,
+    Row { Button { id = "find", icon = "search", tip = "Find" } },
+    FindBar { find = m.find },
+    Document { id = "text", path = m.path, find = m.find.marks, show = m.find.place },
+  }
+end
+```
+
+- A button or an item of a menu with the id `find` or `replace` opens it. `find_next` and `find_previous` go on, and `find_close` closes it.
+- `update_find` returns commands when the message was for the bar, and otherwise nothing.
+- `read_only = true` is for a document that can't be changed.
+
 ## Controls
 
 | Widget | Fields | Sends |
 | :-- | :-- | :-- |
-| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip` | No fields |
+| `Button(id, label)` | `kind`: `"normal"`, `"primary"`, `"ghost"` or `"fix"`. `disabled`. `icon`: a name, as in `Icon`. `tip`. `tone`: `"bad"` for what can't be taken back | No fields |
 | `Link(id, label)` | `style`, as in `Text`. Words to click, usually in a `Flow` | No fields |
 | `Input(id, value)` | `placeholder`. `rows`: more than 1 makes it a text editor. `plain`: without a box. `style`: `"heading"` has large letters. `select_all`: the first click selects all of it, such as an address. When the input appears in an open window, it gets the keyboard at once, and ++escape++ presses the button with the id `cancel`. `keys`: for the line below a [conversation](#a-conversation). `own`: in a [shared](../sharing.md) window everybody types their own text, and the app hears that of a guest only with ++enter++ | `msg.value` with each change. ++enter++ in a single line, or ++ctrl+enter++ in a text editor, adds `msg.submit == true` |
+| `DateInput(id, value)` | A day such as `"2027-03-01"`, or `""`. `placeholder`. `min` and `max`: the first and the last day that can be chosen. A click opens a calendar, and people can also type a day | `msg.value`, always a real day in the same form, or `""` |
 | `Terminal(id)` | `lines`, `prompt`, `value`, `busy`. See [below](#a-terminal) | `msg.value` with each change, and `msg.submit == true` with ++enter++. For other keys only `msg.key` |
 | `Checkbox(id, label)` | `checked`. `done_style`: when checked, the label is dim and struck through | `msg.checked`, the new value |
 | `Slider(id, value)` | `min`, `max` and `step`: 0, 100 and 1 without them | `msg.value`, a number, when it is let go |
 | `Radio(id, options)` | `selected_index` | `msg.index` |
 | `Select(id, options)` | `selected_index` | `msg.index` |
 | `Menu(id, label, items)` | The item `"-"` is a dividing line. `icons`: one name for each item, also for the lines | `msg.index`. Lines count too |
-| `List(id, items)` | `selected_index`. `selected` and `drops`: see [below](#several-rows). `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"`. `depths`: see [below](#a-tree) | `msg.index`. A double click adds `msg.open == true` |
+| `List(id, items)` | `selected_index`. `selected` and `drops`: see [below](#several-rows). `icons`: one name for each item. `notes`: a short text at the right for each item, such as `"3"`. `depths`: see [below](#a-tree). `tones`: one [color](#colors-that-mean-something) for each item, on its note when it has one | `msg.index`. A double click adds `msg.open == true` |
 | `ChatLog(id, lines)` | See [below](#a-conversation) | A click on a name sends `msg.who` |
-| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row | Like `List` |
+| `Table(id, headers, rows)` | `selected_index`. `rows` is a list of lists of texts. `icons`: one name for each row. `tones`: one [color](#colors-that-mean-something) for each row. `tone_column`: the column that shows it as a badge, and without it the whole row has the color | Like `List` |
 
 The fields in the brackets are required, except `value` of `Input`.
 

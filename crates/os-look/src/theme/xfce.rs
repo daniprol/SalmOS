@@ -50,6 +50,11 @@ pub fn theme() -> Theme {
         desk_text: WHITE,
         desk_shadow: BLACK.alpha(75),
         wall: Wall::Waves,
+        tones: Tones {
+            good: tone(0x2a7f3f, 0xe0f2e4, 0x1c5a2b).lined(hex(0x9ccba7)),
+            warning: tone(0x9c5700, 0xfaf0d2, 0x653800).lined(hex(0xdfc27a)),
+            bad: tone(0xb3261e, 0xf9e0de, 0x82170f).lined(hex(0xdf9d98)),
+        },
         term: Terminal {
             back: hex(0x1f2326),
             text: hex(0xe6e8ea),

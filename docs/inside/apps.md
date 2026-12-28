@@ -83,6 +83,8 @@ If you want to add a line to this table, the change is probably wrong.
   modules. One call has 64 MB of memory, ten million steps and one second.
 - `dsl.lua` is the language, and the [text for the model](agents.md#what-the-model-learns) is made from it. `check.lua` explains
   mistakes, because a model repairs only what it understands.
+- `parts.lua` has the ready-made parts, such as `StatCard` and `FindBar`. They become ordinary widgets before anything else sees them, so agents,
+  guests and themes need to know nothing about them. The top of the file is a part of the text for the model.
 - A patch starts in a new sandbox with the model of now, and has to show a `view` there. Only then it takes the place of the running code. When
   that fails, the app stays as it was.
 - A patch can't add to `capabilities`, `services`, `folders` or `sites`.
@@ -137,6 +139,7 @@ and `examples/earth` an example. Nobody can patch such an app.
 - **A build never installs itself.** The agent of a build works on files in a folder of its own, and has no tool that reaches the desktop
   (`builds/agent.rs`). Only the person can install, and only the version that they saw.
 - **The checks use the app.** `builds/checks/` starts it without a desktop, uses every widget once, and runs its `tests.lua`.
+  `imitations.rs` finds what works and is still not right: buttons that stand for tabs, dates typed by hand, numbers with a long tail.
 - **An app in a trial stays in its room.** The person can try a build before they install it. All commands of that window go to
   `builds/room.rs`, at the top of `Runtime::submit`, and find practice files there instead of the person's. A widget with an `os.`
   id is not shown in it. Nothing of a trial is in the history or the session.
@@ -149,6 +152,10 @@ and `examples/earth` an example. Nobody can patch such an app.
 
 ## When you add something
 
+- **First ask if it is needed.** A new part needs at least two apps that want it. Give it the names that others have: `id`, `label`, `value`, `note`,
+  `problem`, `tone`, `selected_index`. It takes its colors from the theme and offers no others.
+- **A part made of widgets that exist** goes into `lua/parts.lua`. Only one that needs its own drawing, dragging or a fast answer becomes a widget in
+  Rust. Apps can't tell the difference, so a part can move from Lua to Rust later.
 - **A widget:** `os-core/src/ui.rs`, `lua/dsl.lua`, the layout and drawing in `os-adapters/src/ui/`, the painter in `os-look/src/widgets/`,
   the outline for agents, the app Showcase, and [the page about widgets](../apps/widgets.md).
 - **A command:** `os-core/src/event.rs`, `lua/dsl.lua`, its rule in `permissions.rs`, its effect in `effects/`, and

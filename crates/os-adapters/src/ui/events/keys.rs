@@ -187,11 +187,15 @@ impl Controller {
             Does::Pick(index) => {
                 Some(message(scene.desktop, &popup.owner, Interaction::Pick(*index)))
             }
+            Does::Day(day) => self.choose_day(day, popup, scene),
             does => self.do_from_menu(does, scene),
         }
     }
 
     fn popup_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+        if let Some(done) = self.calendar_key(key, scene) {
+            return done;
+        }
         let Some(popup) = &scene.layout.popup else {
             self.close_popup();
             return None;

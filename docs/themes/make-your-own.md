@@ -82,6 +82,7 @@ more real pixels. A color is `"#0369a1"`, or `"#0369a180"` for one that lets hal
 | :-- | :-- |
 | `text`, `dim`, `line`, `accent`, `link` | Colors of texts, thin lines and whatever stands out |
 | `agent`, `on_agent`, `warn` | The color of the agent, texts on it, and errors |
+| `tones` | What is `good`, a `warning` or `bad`. Each has a `color` for texts and charts, and for a label its `ground`, `ink` and `line`. Give all four |
 | `desk_text`, `desk_shadow` | The names of the icons on the desktop |
 | `side`, `view` | What is behind a list at the side, and behind a page. A fill, see below |
 | `term` | The colors `back`, `text`, `prompt`, `error` and `dim` of a terminal, and `ansi`: the sixteen that programs ask for by number |

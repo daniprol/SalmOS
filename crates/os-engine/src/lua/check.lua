@@ -6,7 +6,7 @@ local constructor = ...
 
 -- Apps may use names like `next` for their own functions, so this file keeps its own copies.
 local error, ipairs, pairs, pcall, select = error, ipairs, pairs, pcall, select
-local tostring, type, floor, math_type = tostring, type, math.floor, math.type
+local tostring, tonumber, type, floor, math_type = tostring, tonumber, type, math.floor, math.type
 local concat, insert, sort, format = table.concat, table.insert, table.sort, string.format
 
 ---------------------------------------------------------------------------------------------------
@@ -49,6 +49,15 @@ end
 local function flag(value)
   if type(value) == "boolean" then return value end
   return nil, "must be true or false, not " .. describe(value)
+end
+
+-- A day such as "2027-03-01", or "" for none.
+local function day(value)
+  if value == "" then return value end
+  local month, last = tostring(value):match("^%d%d%d%d%-(%d%d)%-(%d%d)$")
+  month, last = tonumber(month), tonumber(last)
+  if month and month >= 1 and month <= 12 and last >= 1 and last <= 31 then return value end
+  return nil, 'must be a day such as "2027-03-01", or "" for none, not ' .. describe(value)
 end
 
 local function one_of(choices)
@@ -153,6 +162,7 @@ end
 --   order            the fields that values without a name fill, in this order
 --   needs, may       the required and the optional fields, each with its kind
 --   finish           optional: a last step that fills in fields
+--   build            optional: makes the result from other widgets, for the parts in `parts.lua`
 ---------------------------------------------------------------------------------------------------
 
 -- Turns what the app wrote into a clean table, or raises an error without a position.
@@ -221,7 +231,9 @@ local function collect(definition, ...)
 end
 
 local function construct(definition, ...)
-  return check(definition, collect(definition, ...))
+  local result = check(definition, collect(definition, ...))
+  if definition.build then return definition.build(result) end
+  return result
 end
 
 -- Returns the function that apps call, such as `Button`.
@@ -234,7 +246,7 @@ local function define(definition)
 end
 
 return {
-  text = text, number = number, whole = whole, flag = flag, one_of = one_of, list = list,
+  text = text, number = number, whole = whole, flag = flag, day = day, one_of = one_of, list = list,
   pixels = pixels,
   list_of = list_of, fields = fields, record = record, widget = widget, widgets = widgets,
   define = define, check = check, describe = describe, numbered = numbered, is_widget = is_widget,

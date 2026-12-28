@@ -15,6 +15,28 @@ pub enum TextStyle {
     Dim,
     Mono,
     Error,
+    /// A word in a small box, such as how far an order is.
+    Badge,
+}
+
+/// What something means. Each theme has a color for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tone {
+    /// Nothing special.
+    #[default]
+    Neutral,
+    Good,
+    /// Needs a look soon.
+    Warning,
+    /// Wrong, late or lost, or what a button would destroy.
+    Bad,
+}
+
+impl Tone {
+    pub fn is_neutral(&self) -> bool {
+        *self == Tone::Neutral
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -45,6 +67,16 @@ pub enum ChartKind {
     Line,
     /// To compare a few numbers, such as the days of a week.
     Bars,
+}
+
+/// One of several rows of numbers in a chart, such as the costs beside the income.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Series {
+    pub label: String,
+    pub values: Vec<f64>,
+    /// Without one it has a color that is different from its neighbours.
+    #[serde(default, skip_serializing_if = "Tone::is_neutral")]
+    pub tone: Tone,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

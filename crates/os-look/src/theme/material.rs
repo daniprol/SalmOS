@@ -55,6 +55,11 @@ pub fn theme() -> Theme {
         agent: purple,
         desk_text: WHITE,
         wall: Wall::Sheets,
+        tones: Tones {
+            good: tone(0x2e7d32, 0xe8f5e9, 0x1b5e20),
+            warning: tone(0xb45309, 0xfff3e0, 0x7a3d00),
+            bad: tone(0xc62828, 0xffebee, 0xa31515),
+        },
         term: Terminal {
             back: hex(0x263238),
             text: hex(0xeceff1),

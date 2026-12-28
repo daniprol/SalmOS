@@ -166,6 +166,8 @@ impl Model {
             selected_index: cursor.or(selected.first().copied()),
             selected: Some(selected),
             drops: Vec::new(),
+            tones: Vec::new(),
+            tone_column: None,
         }
     }
 

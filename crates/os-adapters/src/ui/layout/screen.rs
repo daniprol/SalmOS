@@ -16,7 +16,7 @@ use super::shortcut_list::{ShortcutList, shortcut_list};
 use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{taskbar, window_of_button, work_area};
-use super::tooltip::{Tooltip, tooltip_of};
+use super::tooltip::{Tooltip, chart_tip, tooltip_of};
 use super::window::{WindowPart, sign_height, split_content};
 use super::{Parts, Placed, Surface, add_own};
 use crate::ui::agent_box::asked_about;
@@ -161,6 +161,8 @@ pub fn layout_desktop<'a>(
             .and_then(|owner| popup_of(owner, view, theme, screen));
     } else if let Some(menu) = &view.context {
         layout.popup = context_popup(menu, desktop, view, &layout, theme);
+    } else if let Some(spot) = &view.chart {
+        layout.tooltip = chart_tip(spot, &layout, theme, screen);
     } else if let Some(key) = &view.tip {
         let button = layout.find(&key.window, &key.widget);
         layout.tooltip = button.and_then(|button| tooltip_of(button, theme, screen));

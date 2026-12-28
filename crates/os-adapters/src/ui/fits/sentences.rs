@@ -47,9 +47,10 @@ fn problem(fault: Fault, names: &[&str]) -> String {
         Fault::Below => ("is too far down to be seen", "are too far down to be seen"),
         Fault::Over => ("overlaps what is beside it", "overlap what is beside them"),
         Fault::Short => ("shows only a part of its text", "show only a part of their text"),
-        Fault::Broken => {
-            ("is so narrow that a word breaks", "are so narrow that words break in the middle")
-        }
+        Fault::Broken => (
+            "is so narrow that a word or number breaks",
+            "are so narrow that words or numbers break",
+        ),
         Fault::Thin => ("has almost no width", "have almost no width"),
     };
     if names.len() > MOST_NAMES {

@@ -3,7 +3,7 @@
 use os_core::ui::StepItem;
 use os_core::{
     ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
-    UiNode, WidgetMenu, fill, tr, tr_with,
+    Tone, UiNode, WidgetMenu, fill, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -62,7 +62,7 @@ pub fn section(title: &str, children: Vec<UiNode>) -> UiNode {
 }
 
 pub fn split(ratio: f32, left: UiNode, right: UiNode) -> UiNode {
-    UiNode::SplitPane { ratio, left: Box::new(left), right: Box::new(right) }
+    UiNode::SplitPane { ratio, left: Box::new(left), right: Box::new(right), id: String::new() }
 }
 
 /// Rows with pictures. The list is a sidebar at the left of a `split` in a window without margins.
@@ -81,6 +81,7 @@ pub fn icon_list(
         icons,
         notes: Vec::new(),
         selected_index,
+        tones: Vec::new(),
     }
 }
 
@@ -173,7 +174,12 @@ pub fn page_picture(id: &str, picture: Picture) -> UiNode {
 
 /// Quiet words at the right end of a row, such as in a toolbar.
 pub fn note(content: impl Into<String>) -> UiNode {
-    UiNode::Text { content: content.into(), style: TextStyle::Dim, align: TextAlign::Right }
+    UiNode::Text {
+        content: content.into(),
+        style: TextStyle::Dim,
+        align: TextAlign::Right,
+        tone: Tone::Neutral,
+    }
 }
 
 pub fn table(
@@ -191,6 +197,8 @@ pub fn table(
         rows,
         icons,
         selected_index: selected,
+        tones: Vec::new(),
+        tone_column: None,
     }
 }
 

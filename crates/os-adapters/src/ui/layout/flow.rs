@@ -27,11 +27,11 @@ pub struct Flowed {
     pub height: i32,
 }
 
-/// The text of a widget that breaks between words. An error has a box around it, so it stays
-/// together.
+/// The text of a widget that breaks between words. An error and a label have a box around
+/// them, so they stay together.
 fn words_of(node: &UiNode) -> Option<(&str, TextStyle)> {
     match node {
-        UiNode::Text { style: TextStyle::Error, .. } => None,
+        UiNode::Text { style: TextStyle::Error | TextStyle::Badge, .. } => None,
         UiNode::Text { content, style, .. } => Some((content, *style)),
         UiNode::Link { label, style, .. } => Some((label, *style)),
         _ => None,

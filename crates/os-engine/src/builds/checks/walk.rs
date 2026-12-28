@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use os_core::{Actor, OsError};
+use os_core::{Actor, Interaction, OsError};
 
 use super::problems::{Fits, Problems};
 use super::running::{Running, Trouble};
@@ -121,10 +121,14 @@ fn step(
 ) -> bool {
     app.troubles.clear();
     app.ends = Instant::now() + STEP_TIME;
+    let before = app.view.clone();
     let message = action.interaction.clone().into_message(Actor::Human, stage.id, &action.id);
     let result = app
         .send(message)
         .and_then(|()| if !app.timers.is_empty() { app.wait(PAUSE_MS) } else { Ok(()) });
+    if action.interaction == Interaction::Click {
+        fits.pressed(when, &before, &action.id, &app.view);
+    }
     note(app, when, result, problems, fits)
 }
 

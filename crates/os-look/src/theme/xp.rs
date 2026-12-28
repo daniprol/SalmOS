@@ -77,6 +77,11 @@ pub fn theme() -> Theme {
         desk_text: WHITE,
         desk_shadow: BLACK.alpha(85),
         wall: Wall::Meadow,
+        tones: Tones {
+            good: tone(0x2f7d1b, 0xe4f5d8, 0x1f5a10).lined(hex(0x8cc070)),
+            warning: tone(0x9a5200, 0xfff4c8, 0x633400).lined(hex(0xe0b84c)),
+            bad: tone(0xc02a10, 0xffe4da, 0x8a1c08).lined(hex(0xe39a80)),
+        },
         term: Terminal {
             back: BLACK,
             text: hex(0xd6d6d6),

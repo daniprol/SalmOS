@@ -5,13 +5,16 @@
 //! - [`widgets`]: what a person can do and read in a view.
 //! - [`walk`]: uses every widget once.
 //! - [`lua_tests`]: runs `tests.lua`, with the words in [`vocabulary`] and [`handle`].
+//! - [`imitations`]: buttons that stand for tabs, and numbers that nobody can read.
 //! - [`problems`]: what went wrong, in few words.
 
 mod commands;
 mod handle;
+mod imitations;
 mod lua_tests;
 mod problems;
 mod running;
+mod shown;
 mod stage;
 mod tested;
 #[cfg(test)]
@@ -146,7 +149,7 @@ fn run(stage: &Stage, fits: Option<&FitCheck>) -> Report {
     (report.passed, report.printed, report.same_as_task) =
         (said.passed, said.printed, said.same_as_task);
     let crashes = crashes.finish("errors when every widget was used once");
-    let misfits = fits.problems.finish("places where something is cut off");
+    let misfits = fits.problems.finish("places where something looks wrong");
     report.problems = [crashes, failed.finish("failing tests"), misfits].concat();
     report
 }

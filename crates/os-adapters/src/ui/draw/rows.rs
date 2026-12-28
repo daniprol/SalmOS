@@ -1,21 +1,29 @@
 //! Lists and tables.
 
-use os_core::{IconName, UiNode};
+use os_core::{IconName, Tone, UiNode};
 use os_look::canvas::rect;
 use os_look::icons;
 use os_look::skin::Rgba;
-use os_look::theme::Family;
+use os_look::theme::{Family, ToneLook};
 
 use super::Painter;
 use crate::ui::events::find::{keyboard_row, selected_rows};
 use crate::ui::icons::picture;
 use crate::ui::layout::rows::CELL_MARGIN;
-use crate::ui::layout::{Placed, RowsPart, Surface};
+use crate::ui::layout::{Placed, RowsPart, Surface, tone_look};
 use crate::ui::rect::Rect;
 use crate::ui::view_state::Cargo;
 
 /// How far an item is to the right for each step below another one.
 const PER_DEPTH: i32 = 14;
+
+/// What the rows mean.
+#[derive(Clone, Copy)]
+struct Tones<'n> {
+    rows: &'n [Tone],
+    /// The column that shows it as a label. Without one, all words of the row have the color.
+    label: Option<usize>,
+}
 
 /// Items that are deep below others still have half of the row.
 fn inset_of(depths: &[u8], index: usize, row_w: i32) -> i32 {
@@ -25,25 +33,27 @@ fn inset_of(depths: &[u8], index: usize, row_w: i32) -> i32 {
 
 impl Painter<'_> {
     pub(super) fn list(&mut self, placed: &Placed, part: &RowsPart) {
-        let UiNode::List { items, icons, notes, depths, .. } = &*placed.node else {
+        let UiNode::List { items, icons, notes, depths, tones, .. } = &*placed.node else {
             return;
         };
         self.rows_ground(placed, part, items.len());
-        self.rows(placed, part, (icons, depths), |row, column| {
+        let tones = Tones { rows: tones, label: (!notes.is_empty()).then_some(1) };
+        self.rows(placed, part, (icons, depths), tones, |row, column| {
             let texts = if column == 0 { items } else { notes };
             texts.get(row).map_or("", String::as_str)
         });
     }
 
     pub(super) fn table(&mut self, placed: &Placed, part: &RowsPart) {
-        let UiNode::Table { headers, rows, icons, .. } = &*placed.node else {
+        let UiNode::Table { headers, rows, icons, tones, tone_column, .. } = &*placed.node else {
             return;
         };
         self.rows_ground(placed, part, rows.len());
         if part.header.h > 0 {
             self.header(part, headers);
         }
-        self.rows(placed, part, (icons, &[]), |row, column| {
+        let tones = Tones { rows: tones, label: *tone_column };
+        self.rows(placed, part, (icons, &[]), tones, |row, column| {
             rows.get(row).and_then(|row| row.get(column)).map_or("", String::as_str)
         });
     }
@@ -89,6 +99,7 @@ impl Painter<'_> {
         placed: &Placed,
         part: &RowsPart,
         (pictures, depths): (&[IconName], &[u8]),
+        tones: Tones,
         text_of: impl Fn(usize, usize) -> &'t str,
     ) {
         let theme = self.ui.theme;
@@ -123,6 +134,16 @@ impl Painter<'_> {
                 let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
                 let is_detail = column > 0 && !pictures.is_empty() && !is_selected;
                 let ink = if is_detail { theme.dim } else { ink };
+                let tone = tones.rows.get(*index).and_then(|tone| tone_look(*tone, theme));
+                let ink = match tone {
+                    Some(look) if tones.label == Some(column) => {
+                        self.label_in(cell, text_of(*index, column), Some(&look), align);
+                        continue;
+                    }
+                    // What is chosen has a ground of its own.
+                    Some(look) if tones.label.is_none() && !is_selected => theme.tone_ink(&look),
+                    _ => ink,
+                };
                 self.ui.canvas.label_cut(
                     cell.into(),
                     text_of(*index, column),
@@ -136,6 +157,24 @@ impl Painter<'_> {
         if let Some(scroll) = &part.scroll {
             self.scrollbar(scroll);
         }
+    }
+
+    /// A label in a cell, at its start or at its end. It never fills a cell that is larger.
+    pub(super) fn label_in(
+        &mut self,
+        cell: Rect,
+        words: &str,
+        look: Option<&ToneLook>,
+        align: f32,
+    ) {
+        if words.is_empty() {
+            return;
+        }
+        let theme = self.ui.theme;
+        let w = (theme.label_w(words) as i32).min(cell.w);
+        let h = (theme.label_h() as i32).min(cell.h);
+        let x = cell.x + ((cell.w - w) as f32 * align) as i32;
+        self.ui.tone_label(Rect::new(x, cell.y + (cell.h - h) / 2, w, h).into(), words, look);
     }
 
     /// The row that takes what the mouse carries.

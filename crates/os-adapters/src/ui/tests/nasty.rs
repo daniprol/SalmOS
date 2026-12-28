@@ -1,12 +1,12 @@
 //! Whatever an app or an agent sends, the UI must keep working.
 
-use os_core::{ChartKind, Desktop, DiffKind, DiffLine, Sizes, UiNode};
+use os_core::{ChartKind, Desktop, DiffKind, DiffLine, Sizes, Tone, UiNode};
 use os_look::Theme;
 use os_look::widgets::Act;
 use serde_json::{Value, json};
 
 use super::{desktop_with, key, node, question, theme, window};
-use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, Selected, WINDOW_BODY};
+use crate::ui::view_state::{BOX_INPUT, BoxState, Caret, ChartSpot, Selected, WINDOW_BODY};
 use crate::ui::*;
 
 /// Wrong, extreme and empty values, which agents and broken apps will send sooner or later.
@@ -87,6 +87,31 @@ fn nasty_previews() -> Value {
     ])
 }
 
+/// Colors that say something, dates and charts with odd values.
+fn nasty_parts() -> Value {
+    let long_word = "x".repeat(500);
+    json!([
+        { "type": "text", "content": long_word, "style": "badge", "tone": "bad" },
+        { "type": "text", "content": "", "style": "badge" },
+        { "type": "date_input", "id": "d1", "value": "soon", "min": "2027-13-01", "max": "" },
+        { "type": "date_input", "id": "d2", "value": "9999-12-31", "min": "9999-12-30" },
+        { "type": "date_input", "id": "d3", "value": "2027-01-01", "min": "2028-01-01", "max": "2026-01-01",
+          "placeholder": long_word },
+        { "type": "tabs", "id": "tc", "labels": vec![long_word.clone(); 40], "closable": true,
+          "selected_index": 99, "children": [] },
+        { "type": "tabs", "id": "tn", "labels": [], "closable": true, "children": [] },
+        { "type": "chart", "id": "c1", "kind": "bars", "h": 65535, "labels": ["a"], "series": [
+            { "label": long_word, "values": [1, 2, 3], "tone": "good" }, { "label": "", "values": [] },
+            { "label": "b", "values": vec![-1e300; 999] }] },
+        { "type": "chart", "id": "c2", "kind": "line", "h": 0, "series": vec![json!({ "label": "", "values": [1] }); 30] },
+        { "type": "list", "id": "lt", "items": ["a"], "notes": [long_word], "tones": vec!["bad"; 9] },
+        { "type": "table", "id": "tt", "headers": ["A"], "rows": [[long_word], []],
+          "tones": ["good"], "tone_column": 77 },
+        { "type": "grid", "cols": 3, "least": 0, "children": [{ "type": "separator" }] },
+        { "type": "grid", "cols": 65535, "least": 65535, "gap": 65535, "children": [{ "type": "separator" }] }
+    ])
+}
+
 /// The same for what the pages of everyday apps are made of.
 fn nasty_page() -> Value {
     let long_word = "x".repeat(500);
@@ -126,7 +151,9 @@ fn nasty_desktop() -> Desktop {
     .enumerate()
     {
         let mut children = nasty_children();
-        children.as_array_mut().unwrap().append(nasty_page().as_array_mut().unwrap());
+        for mut more in [nasty_page(), nasty_parts()] {
+            children.as_array_mut().unwrap().append(more.as_array_mut().unwrap());
+        }
         windows.push(window(&format!("w{index}"), rect, children));
     }
     for (id, rect) in [("terms", [0, 0, 200, 300]), ("term0", [90, 90, 20, 20])] {
@@ -153,7 +180,7 @@ fn nasty_desktop() -> Desktop {
         modal: true,
         flush: true,
         children: vec![
-            UiNode::Progress { value: f32::NAN, max: f32::INFINITY },
+            UiNode::Progress { value: f32::NAN, max: f32::INFINITY, tone: Tone::Neutral },
             UiNode::Slider {
                 id: "nan".into(),
                 value: f64::NAN,
@@ -167,6 +194,10 @@ fn nasty_desktop() -> Desktop {
                 labels: vec!["long ".repeat(99); 50],
                 max: Some(f64::NAN),
                 limit: Some(f64::NEG_INFINITY),
+                id: String::new(),
+                series: Vec::new(),
+                tone: Tone::Neutral,
+                h: None,
             },
             UiNode::Chart {
                 kind: ChartKind::Line,
@@ -174,12 +205,17 @@ fn nasty_desktop() -> Desktop {
                 labels: Vec::new(),
                 max: Some(0.0),
                 limit: Some(1e300),
+                id: String::new(),
+                series: Vec::new(),
+                tone: Tone::Neutral,
+                h: None,
             },
             UiNode::Diff { lines: nasty_changes() },
             UiNode::SplitPane {
                 ratio: f32::NAN,
                 left: Box::new(UiNode::Separator),
                 right: Box::new(UiNode::Separator),
+                id: String::new(),
             },
         ],
     });
@@ -222,8 +258,8 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
     }
 
     let caret = Caret { position: usize::MAX, anchor: 3, scrolled_away: false };
-    let sizes = [(320, 200), (7, 5), (-4, 0)];
-    let focused = [("m", "i1"), ("s0", "p2"), ("none", BOX_INPUT)];
+    let sizes = [(320, 200), (7, 5), (-4, 0), (640, 400)];
+    let focused = [("m", "i1"), ("s0", "p2"), ("none", BOX_INPUT), ("d2", "tc")];
     for (round, (open, focus)) in focused.into_iter().enumerate() {
         let mut view = ViewState {
             open: Some(key("w1", open)),
@@ -234,6 +270,9 @@ fn nothing_an_app_sends_makes_the_ui_panic() {
             hovered_item: Some(1),
             hovered_title: Some(("w1".into(), Act::Close)),
             pressed: Some(key("w1", "long")),
+            hovered_cross: Some(usize::MAX),
+            hovered_line: Some(key("deep", "os.pane:1")),
+            chart: Some(ChartSpot { chart: Rect::default(), index: usize::MAX, at: (-5, 9999) }),
             dragging: Some(("w3".into(), Rect::new(-3, 7, 80, 50))),
             caret,
             selected: Some(Selected { key: key("terms", "term"), from: 9, to: usize::MAX }),

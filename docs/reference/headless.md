@@ -42,7 +42,9 @@ new files in the workspace only, and `patch` reads its file from there.
 | `type <window> <widget> <text>` | Replace the text of an input, or the line in a terminal. In an input, `\n` starts a new line |
 | `submit <window> <widget> <text>` | Type into an input or a terminal and press ++enter++ |
 | `toggle <window> <widget>` | Switch a checkbox |
-| `slide <window> <widget> <value>` | Move a slider |
+| `slide <window> <widget> <value>` | Move a slider, or the line of a split pane that has an `id`, from 0 to 1 |
+| `close <window> <widget> <n>` | Close a tab that has a cross. The first is 0 |
+| `pick <window> <widget> <n> <series>` | Click a point or a bar of a chart that has an `id`. Without a series it is the first one |
 | `pick <window> <widget> <n>` | Choose an entry of a list, table, feed, menu, select, radio or tabs. The first is 0 |
 | `pick <window> <widget> <n> <n>...` | Select these rows and no others, in a list or table where several can be selected. `none` selects nothing |
 | `double-click <window> <widget> <n>` | Open an entry of a list, table or feed |

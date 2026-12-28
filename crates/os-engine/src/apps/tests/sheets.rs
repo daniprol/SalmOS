@@ -114,15 +114,15 @@ fn a_chart_follows_its_cells() {
 fn words_are_found_and_replaced() {
     let mut desk = sheets();
     say(&mut desk, "replace", json!({}));
-    desk.act("sheets", "words:1", Interaction::Type("f".into()));
+    desk.act("sheets", "find_words:1", Interaction::Type("f".into()));
     assert!(desk.text("sheets").contains("1 of 2"));
-    desk.act("sheets", "with", Interaction::Type("F".into()));
+    desk.act("sheets", "find_with", Interaction::Type("F".into()));
     desk.click("sheets", "replace_one");
     assert_eq!(table(&mut desk), BUDGET.replace("food", "Food"));
     desk.click("sheets", "replace_all");
     assert_eq!(table(&mut desk), BUDGET.replace("food", "Food").replace("fun", "Fun"));
-    desk.click("sheets", "close_bar");
-    assert!(desk.window("sheets").find("with").is_none());
+    desk.click("sheets", "find_close");
+    assert!(desk.window("sheets").find("find_with").is_none());
 }
 
 #[test]

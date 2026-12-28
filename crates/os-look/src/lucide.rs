@@ -36,6 +36,8 @@ pub fn line(name: &str) -> &'static str { match name {
     "chevron-down" => "m6 9 6 6 6-6",
     "chevron-right" => "m9 18 6-6-6-6",
     "chevron-left" => "m15 18-6-6 6-6",
+    "chevrons-left" => "m11 17-5-5 5-5 M18 17l-5-5 5-5",
+    "chevrons-right" => "m6 17 5-5-5-5 M13 17l5-5-5-5",
     "chevron-up" => "m18 15-6-6-6 6",
     "check" => "M20 6 9 17l-5-5",
     "arrow-left" => "m12 19-7-7 7-7 M19 12H5",

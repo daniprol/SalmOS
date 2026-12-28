@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use os_core::ui::Stage;
-use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
+use os_core::{ButtonKind, Desktop, IconName, TextStyle, Tone, UiNode, tr};
 use os_look::Theme;
 use os_look::text::shorten;
 use os_look::widgets;
@@ -302,6 +302,7 @@ fn chips(rows: &mut Rows, content: &BoxContent, inner: i32, theme: &Theme, view:
         icon: Some(IconName::Target),
         tip: tr("Point at something in a window").into(),
         active: view.agent_box.is_pointing,
+        tone: Tone::Neutral,
     };
     let mut right = inner - tool_w;
     if content.can_grow {

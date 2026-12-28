@@ -13,7 +13,7 @@ use controls::{
 };
 use document::draw_document;
 use feed::draw_feed;
-use os_core::UiNode;
+use os_core::{TextStyle, UiNode};
 use os_look::widgets::Act;
 
 use super::layout::{Parts, Placed, Popup, ScreenLayout, ScrollArea, WindowPart};
@@ -210,15 +210,23 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::Text { content, .. }, Parts::Strip(_) | Parts::Front) => {
             grid.text(x + CELL_W, middle(rect), content);
         }
-        (UiNode::SplitPane { .. }, Parts::Divider(line)) => grid.fill(*line, '|'),
+        (UiNode::SplitPane { .. }, Parts::Split(part)) => {
+            // A list at the side has a ground of its own.
+            if part.side.is_none() {
+                grid.fill(part.line, '|');
+            }
+        }
         (UiNode::Group { label, .. }, _) => {
             grid.frame(rect, '-');
             grid.text(x + CELL_W, y, &format!(" {label} "));
         }
-        (UiNode::Tabs { labels, selected_index, .. }, Parts::Options(boxes)) => {
-            draw_tabs(grid, boxes, labels, *selected_index);
+        (UiNode::Tabs { labels, selected_index, .. }, Parts::Tabs(part)) => {
+            draw_tabs(grid, part, labels, *selected_index);
         }
         (UiNode::Text { content, .. }, Parts::Clock) => grid.text(x, middle(rect), content),
+        (UiNode::Text { content, style: TextStyle::Badge, .. }, _) => {
+            grid.text(x, middle(rect), &format!("({content})"));
+        }
         (UiNode::Text { content, .. }, Parts::Lines(lines)) => {
             text::draw_lines(grid, rect, content, lines);
         }
@@ -230,7 +238,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.text(x + rect.w / 2 - CELL_W, y + CELL_H, "{#}");
             grid.text(x + 3, rect.bottom() - CELL_H / 2, label);
         }
-        (UiNode::Progress { value, max }, _) => draw_progress(grid, rect, *value, *max),
+        (UiNode::Progress { value, max, .. }, _) => draw_progress(grid, rect, *value, *max),
         (UiNode::Chart { .. }, _) => draw_chart(grid, placed),
         (UiNode::Diff { .. }, Parts::Diff(part)) => rows::draw_diff(grid, rect, part),
         (UiNode::Slider { .. }, Parts::Slider(slider)) => draw_slider(grid, rect, slider.share),
@@ -255,6 +263,10 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
         (UiNode::Select { options, selected_index, .. }, _) => {
             let chosen = options.get(*selected_index).map_or("", String::as_str);
             grid.field(rect, '[', chosen, ' ', 'v');
+        }
+        (UiNode::DateInput { value, placeholder, .. }, _) => {
+            let shown = if value.is_empty() { placeholder } else { value };
+            grid.field(rect, '[', shown, ' ', 'v');
         }
         (UiNode::Menu { label, .. }, _) => grid.text(x + 6, middle(rect), label),
         (UiNode::Input { rows: 0..=1, placeholder, .. }, Parts::TextArea(area)) => {

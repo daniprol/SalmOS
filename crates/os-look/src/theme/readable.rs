@@ -3,7 +3,7 @@
 use super::*;
 
 /// The least contrast between a text and what is behind it (the WCAG AA level).
-const LEAST: f32 = 4.5;
+pub const LEAST: f32 = 4.5;
 /// The title of a window that is not in front may be fainter.
 const LEAST_OFF: f32 = 3.0;
 
@@ -22,7 +22,7 @@ fn light(color: Rgba) -> f32 {
 }
 
 /// The colors that a text can meet on this box. None when it shows what is behind it.
-fn grounds(fill: &Fill) -> Vec<Rgba> {
+pub fn grounds(fill: &Fill) -> Vec<Rgba> {
     match fill {
         Fill::None => Vec::new(),
         Fill::Solid(color) if color.3 < 200 => Vec::new(),
@@ -34,6 +34,13 @@ fn grounds(fill: &Fill) -> Vec<Rgba> {
         }
         Fill::Dots { paper, .. } | Fill::Lines { paper, .. } => vec![*paper],
     }
+}
+
+/// This color, or as much closer to `text` as words on all of these grounds need.
+pub fn readable_on(color: Rgba, text: Rgba, behind: &[Rgba]) -> Rgba {
+    let mut steps = (0..=10).map(|step| color.mix(text, step as f32 / 10.0));
+    let is_clear = |ink: &Rgba| behind.iter().all(|ground| contrast(*ink, *ground) >= LEAST);
+    steps.find(is_clear).unwrap_or(text)
 }
 
 /// One line for each text that is too similar to what is behind it.
@@ -90,6 +97,11 @@ pub fn hard_to_read(theme: &Theme) -> Vec<String> {
     {
         let own = grounds(&skin.fill);
         check(name, skin.ink, if own.is_empty() { &view } else { &own }, least);
+    }
+
+    let tones = [("good", t.tones.good), ("warning", t.tones.warning), ("bad", t.tones.bad)];
+    for (name, look) in tones {
+        check(name, look.ink, &[look.ground], LEAST);
     }
 
     let term = t.term;

@@ -5,10 +5,11 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
-use os_core::{Found, Spot};
+use os_core::{Date, Found, Spot};
 use os_look::widgets::Act;
 
 use super::context_menu::ContextMenu;
+use super::layout::split::Moved;
 use super::layout::{DocumentState, DocumentView, FeedPlace, FeedSpot};
 use super::mode::Choosing;
 use super::rect::Rect;
@@ -128,8 +129,18 @@ pub struct ViewState {
     pub open: Option<WidgetKey>,
     /// The highlighted item of the open menu or select.
     pub popup_item: Option<usize>,
+    /// The day that the keyboard is on in the open calendar. At first that is the chosen one.
+    pub day: Option<Date>,
     /// The menu after a right click.
     pub context: Option<ContextMenu>,
+    /// The lines between two sides that the person moved.
+    pub panes: HashMap<WidgetKey, Moved>,
+    /// The place in a chart that the mouse is on.
+    pub chart: Option<ChartSpot>,
+    /// The cross under the mouse, on the tab with this number of the hovered widget.
+    pub hovered_cross: Option<usize>,
+    /// The line between two sides that the mouse is on or moves.
+    pub hovered_line: Option<WidgetKey>,
     /// A slider that is being moved, and its value for now.
     pub sliding: Option<(WidgetKey, f64)>,
     pub agent_box: BoxState,
@@ -147,6 +158,8 @@ pub struct ViewState {
     pub pointed: Option<WidgetKey>,
     /// Such as `18:42`. Empty where nobody looks at the time.
     pub clock: String,
+    /// `None` where nobody looks at the calendar.
+    pub today: Option<Date>,
     /// Where the turning sign is while the agent works, below `os_look::widgets::TURNS`.
     pub beat: u8,
     /// The button whose tip is showing.
@@ -155,6 +168,15 @@ pub struct ViewState {
     pub carried: Option<Carried>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
+}
+
+/// A bar or a point under the mouse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChartSpot {
+    /// Where the chart is. Few of them have an id.
+    pub chart: Rect,
+    pub index: usize,
+    pub at: (i32, i32),
 }
 
 /// Rows or an icon under the mouse, while its button is held down.

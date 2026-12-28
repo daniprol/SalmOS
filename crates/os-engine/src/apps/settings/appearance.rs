@@ -31,7 +31,10 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
     }
     vec![
         section(tr("Language"), vec![language(system)]),
-        section(tr("Theme"), vec![UiNode::Grid { cols: 3, gap: None, children }, row(buttons)]),
+        section(
+            tr("Theme"),
+            vec![UiNode::Grid { cols: 3, gap: None, children, least: None }, row(buttons)],
+        ),
     ]
 }
 

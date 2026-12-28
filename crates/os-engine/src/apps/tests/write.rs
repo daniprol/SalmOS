@@ -194,20 +194,20 @@ fn a_document_gets_another_name_only_when_it_is_free() {
 fn words_are_found_and_replaced() {
     let mut desk = write_with_plan();
     say(&mut desk, "find", json!({}));
-    desk.write("write", "words:1", "l");
+    desk.write("write", "find_words:1", "l");
     assert!(desk.text("write").contains("1 of 4"));
-    desk.click("write", "next");
+    desk.click("write", "find_next");
     assert!(desk.text("write").contains("2 of 4"));
     // The other line of the bar stays at the same place.
     say(&mut desk, "replace", json!({}));
     assert!(desk.text("write").contains("2 of 4"));
-    desk.write("write", "words:2", "milk");
-    desk.write("write", "with", "tea");
+    desk.write("write", "find_words:2", "milk");
+    desk.write("write", "find_with", "tea");
     desk.click("write", "replace_all");
     assert!(plan(&desk).contains("Buy tea and bread."));
     assert!(desk.text("write").contains("Nothing found"));
-    desk.click("write", "cancel");
-    assert!(desk.window("write").find("words:2").is_none());
+    desk.click("write", "find_close");
+    assert!(desk.window("write").find("find_words:2").is_none());
 }
 
 #[test]

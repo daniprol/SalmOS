@@ -11,7 +11,7 @@ use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
 use super::Headless;
-use super::widgets::{entry, find_widget, menu_item, pick};
+use super::widgets::{day, entry, find_widget, menu_item, pick};
 
 const HELP: &str = include_str!("help.txt");
 
@@ -50,9 +50,10 @@ impl Headless {
             "type" => self.interact(rest, |node, text| match node {
                 UiNode::Input { secret: true, .. } => Err("use `submit` for a key".into()),
                 UiNode::Input { .. } => Ok(Interaction::Type(text.replace("\\n", "\n"))),
+                UiNode::DateInput { min, max, .. } => day(text, min.as_deref(), max.as_deref()),
                 // In a command, `\n` belongs to the command.
                 UiNode::Terminal { .. } => Ok(Interaction::Type(text.into())),
-                _ => Err("this is not an input or a terminal".into()),
+                _ => Err("this is not an input, a date field or a terminal".into()),
             }),
             "submit" => self.interact(rest, |node, text| match node {
                 UiNode::Input { .. } | UiNode::Terminal { .. } => {
@@ -65,12 +66,16 @@ impl Headless {
                 _ => Err("this is not a checkbox".into()),
             }),
             "slide" => self.interact(rest, |node, n| match node {
-                UiNode::Slider { .. } => {
+                UiNode::Slider { .. } | UiNode::SplitPane { .. } => {
                     n.parse().map(Interaction::Slide).map_err(|_| format!("`{n}` is not a number"))
                 }
-                _ => Err("this is not a slider".into()),
+                _ => Err("this is not a slider or a line that can be dragged".into()),
             }),
             "pick" => self.interact(rest, pick),
+            "close" => self.interact(rest, |node, n| match node {
+                UiNode::Tabs { closable: true, .. } => entry(node, n).map(Interaction::Close),
+                _ => Err("these are not tabs that can be closed".into()),
+            }),
             "double-click" => self.interact(rest, |node, n| match node {
                 UiNode::List { .. }
                 | UiNode::Table { .. }

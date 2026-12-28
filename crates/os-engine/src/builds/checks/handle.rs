@@ -31,9 +31,10 @@ use serde_json::{Map, Value, json};
 
 use super::problems::short;
 use super::running::Running;
+use super::shown::{outline, shows};
 use super::stage::Stage;
 use super::vocabulary::Notebook;
-use super::widgets::{complete, nodes, outline, shows};
+use super::widgets::{complete, nodes};
 use crate::builds::code::WROTE;
 use crate::lua::data::{from_lua, shift_positions, to_lua};
 use crate::lua::error_at_call;

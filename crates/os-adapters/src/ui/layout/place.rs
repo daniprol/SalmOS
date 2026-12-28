@@ -14,10 +14,11 @@ use super::flush::{page_margin, page_top};
 use super::rows::{list_edge, radio_boxes, rows_in_box};
 use super::scroll::ScrollArea;
 use super::size::{
-    gap_or_default, group_inside, is_menu_bar, is_tall, is_wide, line_height, natural_size,
-    tab_parts, text_lines,
+    chart_of, gap_or_default, group_inside, is_menu_bar, is_tall, is_wide, line_height,
+    natural_size, tab_parts, text_lines,
 };
 use super::slider::{SliderPart, SliderRange};
+use super::split::shared_room;
 use super::text_area::{Lettering, TextArea};
 use super::window::WindowPart;
 use super::{Parts, Placed, Surface};
@@ -38,11 +39,13 @@ pub struct Placer<'a, 'v> {
     pub view: &'v ViewState,
     /// Parents come before their children, so drawing in this order is right.
     pub placed: Vec<Placed<'a>>,
+    /// How many `SplitPane`s have a place already.
+    pub panes: usize,
 }
 
 impl<'a, 'v> Placer<'a, 'v> {
     pub fn new(theme: &'v Theme, view: &'v ViewState) -> Self {
-        Placer { theme, view, placed: Vec::new() }
+        Placer { theme, view, placed: Vec::new(), panes: 0 }
     }
 
     pub fn add(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>, parts: Parts) {
@@ -78,17 +81,19 @@ impl<'a, 'v> Placer<'a, 'v> {
                     self.place_in_flow(child, pieces, rect, inside);
                 }
             }
-            UiNode::SplitPane { ratio, left, right } => {
-                let (left_w, right_w) = split_widths(w, *ratio, theme);
+            UiNode::SplitPane { ratio, left, right, .. } => {
+                let share = self.share_of(node, inside.window);
+                let (left_w, right_w) = split_widths(w, share.share, theme);
                 let gap = split_gap(theme);
-                let divider = Rect::new(x + left_w + gap / 2, y, 1, h);
-                self.add(node, rect, inside, Parts::Divider(divider));
+                let line = Rect::new(x + left_w + gap / 2, y, 1, h);
+                let part = share.part(*ratio, line, (left_w, shared_room(w, theme)), theme);
+                self.add(node, rect, inside, Parts::Split(part));
                 self.place(left, Rect::new(x, y, left_w, h), inside);
                 self.place(right, Rect::new(x + left_w + gap, y, right_w, h), inside);
             }
-            UiNode::Tabs { labels, children, .. } => {
-                let (labels, page) = tab_parts(rect, labels, theme);
-                self.add(node, rect, inside, Parts::Options(labels));
+            UiNode::Tabs { labels, closable, children, .. } => {
+                let (labels, page) = tab_parts(rect, labels, *closable, theme);
+                self.add(node, rect, inside, Parts::Tabs(labels));
                 let on_page = Inside { surface: Surface::Face, ..inside };
                 self.place_column(children, page, px(theme.gap), on_page);
             }
@@ -193,6 +198,10 @@ impl<'a, 'v> Placer<'a, 'v> {
                     TextArea::with_one_line(value, rect, shown, caret, look)
                 })
             }
+            UiNode::Chart { .. } => match chart_of(node, theme) {
+                Some(chart) => Parts::Chart(chart.plot(theme, rect.into()).into()),
+                None => Parts::None,
+            },
             UiNode::Diff { lines } => Parts::Diff(DiffPart::new(lines, rect.w, theme)),
             UiNode::Slider { id, value, min, max, step } => {
                 let range = SliderRange { min: *min, max: *max, step: *step };

@@ -148,12 +148,16 @@ impl<'a> Placer<'a, '_> {
                     top += h + gap;
                 }
             }
-            UiNode::SplitPane { ratio, left, right } => {
-                let (left_w, right_w, is_side) = sides(w, *ratio, left, theme);
+            UiNode::SplitPane { ratio, left, right, .. } => {
+                let share = self.share_of(node, inside.window);
+                let limit = !share.is_chosen;
+                let (left_w, right_w, is_side) = sides((w, share.share), limit, left, theme);
                 let left_rect = Rect::new(x, y, left_w, h);
                 let line = Rect::new(x + left_w - 1, y, 1, h);
-                let parts = if is_side { Parts::Side(left_rect) } else { Parts::Divider(line) };
-                self.add(node, rect, inside, if right_w > 0 { parts } else { Parts::None });
+                let mut part = share.part(*ratio, line, (left_w, w), theme);
+                part.side = is_side.then_some(left_rect);
+                let parts = if right_w > 0 { Parts::Split(part) } else { Parts::None };
+                self.add(node, rect, inside, parts);
                 let surface = if is_side { Surface::Side } else { inside.surface };
                 let within = |rect: Rect, surface| Inside {
                     clip: rect.intersect(inside.clip),

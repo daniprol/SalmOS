@@ -15,6 +15,7 @@
 | **Check your spelling everywhere** | [Write](../get-started/write.md#spelling) does it in seven languages. Notes, Mail and the other apps don't yet, and nothing checks grammar |
 | **Show long notes fast** | From about 500,000 letters, Notes needs a moment for each one. Code and Write don't |
 | **Draw freely** | No games, no photo editor, no video |
+| **Sort a table with a click** on its header | An app can offer a `Select` for the order |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |
 | **Keep a very long history** | About the latest 1,000 changes and 2,000 events |

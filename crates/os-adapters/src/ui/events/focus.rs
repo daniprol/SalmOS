@@ -85,7 +85,7 @@ impl Controller {
             UiNode::Terminal { .. } if key.widget == FIX => Interaction::Click,
             UiNode::Preview { .. } => Interaction::Click,
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
-            UiNode::Select { .. } => {
+            UiNode::Select { .. } | UiNode::DateInput { .. } => {
                 self.view.open = Some(key.clone());
                 return None;
             }
@@ -121,6 +121,10 @@ impl Controller {
         };
         let pick = |index| Some(message(scene.desktop, &focus, Interaction::Pick(index)));
         match node {
+            UiNode::Tabs { labels, selected_index, closable: true, .. } if key == Key::Delete => {
+                let close = Interaction::Close(*selected_index);
+                (*selected_index < labels.len()).then(|| message(scene.desktop, &focus, close))
+            }
             UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
                 self.row_key(key, extends, &focus, node, scene)
             }
@@ -135,7 +139,9 @@ impl Controller {
                 (index < choices.len()).then(|| pick(index)).flatten()
             }
             UiNode::Slider { .. } => self.slider_key(key, &focus, scene),
-            UiNode::Select { .. } if matches!(key, Key::Up | Key::Down) => {
+            UiNode::Select { .. } | UiNode::DateInput { .. }
+                if matches!(key, Key::Up | Key::Down) =>
+            {
                 self.activate(&focus, scene)
             }
             UiNode::Icon { .. } if focus.window.is_empty() && key != Key::Enter => {
@@ -233,6 +239,7 @@ fn can_focus(placed: &Placed) -> bool {
                 | UiNode::Checkbox { .. }
                 | UiNode::Radio { .. }
                 | UiNode::Select { .. }
+                | UiNode::DateInput { .. }
                 | UiNode::Slider { .. }
                 | UiNode::List { .. }
                 | UiNode::Table { .. }

@@ -24,7 +24,7 @@ mod notify;
 mod pixels;
 mod screen;
 
-use os_core::{Desktop, Display, Found, Message, OsError};
+use os_core::{Date, Desktop, Display, Found, Message, OsError};
 use winit::event_loop::EventLoop;
 
 use crate::ui::Themes;
@@ -37,8 +37,8 @@ pub struct WindowOptions {
     /// so it is larger there, and only smaller when the screen is.
     pub width: u32,
     pub height: u32,
-    /// The time for the taskbar, such as `18:42`. Asked once a minute.
-    pub clock: fn() -> String,
+    /// The time for the taskbar, such as `18:42`, and the day for calendars. Asked once a minute.
+    pub clock: fn() -> (String, Option<Date>),
 }
 
 /// What the window tells the OS behind it.

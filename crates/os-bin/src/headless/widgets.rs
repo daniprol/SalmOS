@@ -1,6 +1,6 @@
 //! Finds the widgets, entries and items of menus that a command names.
 
-use os_core::{Desktop, Interaction, MenuItem, UiNode};
+use os_core::{Date, Desktop, Interaction, MenuItem, UiNode};
 use os_engine::desktop::{BAR_ID, DESKTOP_ID};
 
 pub(super) fn find_widget<'a>(
@@ -37,10 +37,29 @@ pub(super) fn entry(node: &UiNode, number: &str) -> Result<usize, String> {
         UiNode::Feed { first, rows, total, .. } => (*total).max(first.saturating_add(rows.len())),
         UiNode::Select { options, .. } | UiNode::Radio { options, .. } => options.len(),
         UiNode::Tabs { labels, .. } => labels.len(),
+        UiNode::Chart { values, series, .. } => {
+            series.iter().map(|row| row.values.len()).max().unwrap_or(values.len())
+        }
         _ => return Err("this widget has no entries".into()),
     };
     let index = number.parse().map_err(|_| format!("`{number}` is not the number of an entry"))?;
     if index < length { Ok(index) } else { Err(format!("there are only {length} entries")) }
+}
+
+/// A day that the calendar of a date field has, or nothing.
+pub(super) fn day(
+    words: &str,
+    min: Option<&str>,
+    max: Option<&str>,
+) -> Result<Interaction, String> {
+    let read = |words: Option<&str>| words.and_then(Date::read);
+    if !words.is_empty() {
+        let day = Date::read(words).ok_or(format!("`{words}` is not a day such as 2027-03-01"))?;
+        if read(min).is_some_and(|min| day < min) || read(max).is_some_and(|max| day > max) {
+            return Err(format!("{day} can't be chosen here"));
+        }
+    }
+    Ok(Interaction::Type(words.into()))
 }
 
 /// `3`, or for a list in which several rows can be selected also `3 5 6` or `none`.
@@ -49,6 +68,12 @@ pub(super) fn pick(node: &UiNode, numbers: &str) -> Result<Interaction, String> 
         node,
         UiNode::List { selected: Some(_), .. } | UiNode::Table { selected: Some(_), .. }
     );
+    if let UiNode::Chart { .. } = node {
+        let (index, series) = numbers.split_once(' ').unwrap_or((numbers, "0"));
+        let series =
+            series.parse().map_err(|_| format!("`{series}` is not the number of a series"))?;
+        return entry(node, index).map(|index| Interaction::Point { index, series });
+    }
     if !several {
         return entry(node, numbers).map(Interaction::Pick);
     }
@@ -131,6 +156,14 @@ mod tests {
         assert!(pick("files", "").is_err() && pick("files", "3").is_err());
         assert_eq!(pick("places", "0"), Ok(Interaction::Pick(0)));
         assert!(pick("places", "none").is_err());
+    }
+
+    #[test]
+    fn a_day_has_to_be_one_that_the_calendar_offers() {
+        let day = |words| day(words, Some("2027-03-01"), None);
+        assert_eq!(day("2027-03-01"), Ok(Interaction::Type("2027-03-01".into())));
+        assert_eq!(day(""), Ok(Interaction::Type(String::new())));
+        assert!(day("2027-02-28").is_err() && day("2027-02-30").is_err() && day("May").is_err());
     }
 
     #[test]

@@ -2,12 +2,14 @@
 
 use std::ops::Range;
 
-use os_core::{TextAlign, TextStyle};
+use os_core::{TextAlign, TextStyle, Tone};
 use os_look::canvas::rect;
 use os_look::skin::Rgba;
 
 use super::Painter;
-use crate::ui::layout::{Fragment, Placed, Surface, error_padding, line_height, text_font};
+use crate::ui::layout::{
+    Fragment, Placed, Surface, error_padding, line_height, text_font, tone_look,
+};
 
 impl Painter<'_> {
     pub(super) fn text(
@@ -15,14 +17,15 @@ impl Painter<'_> {
         placed: &Placed,
         lines: &[Range<usize>],
         content: &str,
-        style: TextStyle,
+        (style, tone): (TextStyle, Tone),
         align: TextAlign,
     ) {
         let theme = self.ui.theme;
         let (font, line_h) = (text_font(theme, style), line_height(theme, style) as f32);
-        let ink = match style {
-            TextStyle::Error => self.ui.problem(placed.rect.into()),
-            TextStyle::Dim => self.dim_ink(placed),
+        let ink = match (style, tone_look(tone, theme)) {
+            (TextStyle::Error, _) => self.ui.problem(placed.rect.into()),
+            (_, Some(look)) => theme.tone_ink(&look),
+            (TextStyle::Dim, _) => self.dim_ink(placed),
             _ => self.ink(placed),
         };
         let (aside, above) = error_padding(style);
@@ -52,10 +55,13 @@ impl Painter<'_> {
         placed: &Placed,
         pieces: &[Fragment],
         content: &str,
-        style: TextStyle,
+        (style, tone): (TextStyle, Tone),
     ) {
-        let is_dim = style == TextStyle::Dim;
-        let ink = if is_dim { self.dim_ink(placed) } else { self.ink(placed) };
+        let ink = match tone_look(tone, self.ui.theme) {
+            Some(look) => self.ui.theme.tone_ink(&look),
+            None if style == TextStyle::Dim => self.dim_ink(placed),
+            None => self.ink(placed),
+        };
         self.write(pieces, content, style, ink);
     }
 

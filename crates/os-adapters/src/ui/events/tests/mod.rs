@@ -16,6 +16,7 @@ mod keys;
 mod making;
 mod mouse;
 mod news;
+mod parts;
 mod previews;
 mod program;
 mod scrolling;

@@ -2,15 +2,16 @@
 
 use std::ops::Range;
 
-use os_core::{ButtonKind, ChartKind, PictureFit, TextStyle, UiNode, tr};
+use os_core::{ButtonKind, ChartKind, Date, PictureFit, Series, TextStyle, Tone, UiNode, tr};
 use os_look::Theme;
-use os_look::widgets::{Chart, tab_boxes};
+use os_look::theme::ToneLook;
+use os_look::widgets::{Chart, ChartRow, tab_boxes, tab_cross};
 
 use super::content::window_height;
 use super::diff::DiffPart;
 use super::fit::{heights, row_sizes, split_widths, total};
 use super::flow::flow;
-use super::grid::grid_cell;
+use super::grid::{grid_cell, grid_cols};
 use super::key_caps::{keys_button_size, keys_on_button};
 use super::preview::preview_size;
 use super::rows::{all_rows_height, list_edge, radio_pitch};
@@ -22,6 +23,7 @@ use crate::ui::rect::{Rect, px};
 /// Pictures and gaps larger than this are mistakes.
 const MAX_PICTURE: u32 = 4096;
 const MAX_GAP: u16 = 256;
+const MAX_CHART: u16 = 800;
 /// Before and after the label of a plain button.
 pub const PLAIN_MARGIN: i32 = 8;
 /// Around the words of an error.
@@ -57,6 +59,8 @@ pub fn is_wide(node: &UiNode) -> bool {
         | UiNode::Checkbox { .. }
         | UiNode::Radio { .. }
         | UiNode::Select { .. }
+        | UiNode::DateInput { .. }
+        | UiNode::Text { style: TextStyle::Badge, .. }
         | UiNode::Menu { .. }
         | UiNode::Icon { .. }
         | UiNode::BitmapBox { fit: PictureFit::None, .. }
@@ -110,6 +114,7 @@ pub fn text_font(theme: &Theme, style: TextStyle) -> Font {
         TextStyle::Heading => theme.heading,
         TextStyle::Strong => theme.strong,
         TextStyle::Mono => theme.mono,
+        TextStyle::Badge => theme.label_font(),
         TextStyle::Normal | TextStyle::Dim | TextStyle::Error => theme.body,
     }
 }
@@ -128,11 +133,41 @@ pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) ->
     wrap(text_font(theme, style), content, width - error_padding(style).0 * 2)
 }
 
-/// What the look needs to know about a `Chart`. `None` for other widgets.
-pub fn chart_of(node: &UiNode) -> Option<Chart<'_>> {
-    let UiNode::Chart { kind, values, labels, max, limit } = node else { return None };
+/// How a theme shows what is good, what needs a look, and what is wrong. `None` for everything else.
+pub fn tone_look(tone: Tone, theme: &Theme) -> Option<ToneLook> {
+    match tone {
+        Tone::Neutral => None,
+        Tone::Good => Some(theme.tones.good),
+        Tone::Warning => Some(theme.tones.warning),
+        Tone::Bad => Some(theme.tones.bad),
+    }
+}
+
+/// The numbers of a `Chart`, without its colors. `None` for other widgets.
+pub fn numbers_of(node: &UiNode) -> Option<Chart<'_>> {
+    let UiNode::Chart { kind, values, series, labels, max, limit, .. } = node else { return None };
+    let mut rows = Vec::new();
+    for Series { label, values, .. } in series {
+        rows.push(ChartRow { label, values, tone: None });
+    }
+    if rows.is_empty() {
+        rows.push(ChartRow { label: "", values, tone: None });
+    }
     let has_bars = *kind == ChartKind::Bars;
-    Some(Chart { has_bars, values, labels, max: *max, limit: *limit })
+    Some(Chart { has_bars, rows, labels, max: *max, limit: *limit, h: None })
+}
+
+/// What the look needs to know about a `Chart`.
+pub fn chart_of<'a>(node: &'a UiNode, theme: &Theme) -> Option<Chart<'a>> {
+    let UiNode::Chart { series, tone, h, .. } = node else { return None };
+    let mut chart = numbers_of(node)?;
+    let tones = series.iter().map(|it| it.tone).chain(series.is_empty().then_some(*tone));
+    for (row, tone) in chart.rows.iter_mut().zip(tones) {
+        row.tone = tone_look(tone, theme);
+    }
+    // As high as a page at most.
+    chart.h = h.map(|h| theme.space(f32::from(h.min(MAX_CHART))));
+    Some(chart)
 }
 
 /// The room inside of a `Group`.
@@ -140,17 +175,29 @@ pub fn group_inside(group: Rect, label: &str, theme: &Theme) -> Rect {
     theme.group_inside(group.into(), label).into()
 }
 
+/// The labels of tabs, and the cross on each one that can be closed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TabsPart {
+    pub tabs: Vec<Rect>,
+    pub crosses: Vec<Rect>,
+}
+
 /// The labels of tabs, and the room for their page.
-pub fn tab_parts(tabs: Rect, labels: &[String], theme: &Theme) -> (Vec<Rect>, Rect) {
-    let (boxes, page) = tab_boxes(theme, tabs.into(), labels);
-    (boxes.into_iter().map(Rect::from).collect(), page.into())
+pub fn tab_parts(tabs: Rect, labels: &[String], closable: bool, theme: &Theme) -> (TabsPart, Rect) {
+    let (boxes, page) = tab_boxes(theme, tabs.into(), labels, closable);
+    let crosses = boxes.iter().filter(|_| closable).map(|tab| tab_cross(theme, *tab).into());
+    let part = TabsPart {
+        crosses: crosses.collect(),
+        tabs: boxes.iter().map(|tab| (*tab).into()).collect(),
+    };
+    (part, page.into())
 }
 
 /// The width of a page when the tabs have `width`, and the height that is not for the page. Tabs
 /// without a page are only a strip.
 pub fn tab_page_space(children: &[UiNode], width: i32, theme: &Theme) -> (i32, i32) {
-    let (tabs, page) = tab_parts(Rect::new(0, 0, width, ANY_H), &["A".into()], theme);
-    match tabs.first() {
+    let (part, page) = tab_parts(Rect::new(0, 0, width, ANY_H), &["A".into()], false, theme);
+    match part.tabs.first() {
         // Below them is as much space as above.
         Some(tab) if children.is_empty() => (page.w, tab.bottom() + tab.y),
         _ => (page.w, ANY_H - page.h),
@@ -167,6 +214,9 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     let full_width = |h| Size { w: width, h };
     let stacked = |children, width| total(&heights(children, width, theme), px(theme.gap));
     match node {
+        UiNode::Text { content, style: TextStyle::Badge, .. } => {
+            Size { w: px(theme.label_w(content)).min(width), h: px(theme.label_h()) }
+        }
         UiNode::Text { content, style, .. } => {
             let lines = text_lines(theme, content, *style, width).len() as i32;
             full_width(lines * line_height(theme, *style) + error_padding(*style).1 * 2)
@@ -211,7 +261,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width((*h).min(MAX_PICTURE) as i32)
         }
         UiNode::Chart { .. } => {
-            full_width(chart_of(node).map_or(0, |chart| px(chart.height(theme))))
+            full_width(chart_of(node, theme).map_or(0, |chart| px(chart.height(theme))))
         }
         UiNode::Diff { lines } => full_width(DiffPart::new(lines, width, theme).height()),
         UiNode::BitmapBox { w, h, .. } => {
@@ -223,6 +273,10 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         UiNode::Select { options, .. } => {
             let longest = options.iter().map(|option| px(theme.select_w(option)));
             Size { w: longest.max().unwrap_or(0).max(64), h: control_h }
+        }
+        UiNode::DateInput { placeholder, .. } => {
+            let widest = px(theme.date_w(&date_words(LONG_DAY))).max(px(theme.date_w(placeholder)));
+            Size { w: widest.min(width), h: control_h }
         }
         UiNode::Tabs { children, .. } => {
             let (page_w, around) = tab_page_space(children, width, theme);
@@ -250,16 +304,14 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(TERMINAL_H)
         }
         UiNode::Preview { label, .. } => preview_size(label, width, theme),
-        UiNode::Grid { cols, gap, children } => {
+        UiNode::Grid { cols, least, gap, children } => {
             let gap = gap_or_default(*gap, theme);
-            let (cell_w, cell_h) = grid_cell(children, *cols, width, gap, theme);
-            let rows = children.len().div_ceil(usize::from(*cols).max(1));
-            Size {
-                w: cell_w * i32::from(*cols) + gap * (i32::from(*cols) - 1).max(0),
-                h: total(&vec![cell_h; rows], gap),
-            }
+            let cols = grid_cols((*cols, children.len()), *least, width, gap, theme);
+            let (cell_w, cell_h) = grid_cell(children, cols, width, gap, theme);
+            let rows = children.len().div_ceil(cols as usize);
+            Size { w: cell_w * cols + gap * (cols - 1), h: total(&vec![cell_h; rows], gap) }
         }
-        UiNode::SplitPane { ratio, left, right } => {
+        UiNode::SplitPane { ratio, left, right, .. } => {
             let (left_w, right_w) = split_widths(width, *ratio, theme);
             let left_h = natural_size(left, left_w, theme).h;
             full_width(left_h.max(natural_size(right, right_w, theme).h))
@@ -279,6 +331,14 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
         }
         UiNode::Permission { .. } => Size { w: 0, h: 0 },
     }
+}
+
+/// A day with a long name, to know how much room any other one needs.
+const LONG_DAY: &str = "2028-09-28";
+
+/// A day as the person reads it. Words that are no day stay as they are.
+pub fn date_words(value: &str) -> String {
+    Date::read(value).map_or_else(|| value.into(), Date::short_name)
 }
 
 /// The width of what is on a button: its picture and its whole label.

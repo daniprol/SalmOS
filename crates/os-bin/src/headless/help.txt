@@ -13,7 +13,8 @@ Use. <window> is an id from `tree`, `os_bar` for the taskbar or `desktop` for th
   type <window> <widget> <text>      replace the text of an input. \n starts a new line
   submit <window> <widget> <text>    type into an input and press Enter
   toggle <window> <widget>           switch a checkbox
-  slide <window> <widget> <value>    move a slider
+  slide <window> <widget> <value>    move a slider, or the line of a split pane (0 to 1)
+  close <window> <widget> <n>        close a tab that has a cross
   pick <window> <widget> <n>         choose an entry of a list, table, feed, menu, select,
                                      radio or tabs. The first one is 0. Where several rows
                                      can be selected also `3 5 6` or `none`

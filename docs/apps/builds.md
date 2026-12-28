@@ -154,6 +154,20 @@ row, and looks for errors, for text and
 buttons that are cut off, and for commands that the app is not allowed to use. A build has at most 100 tests, and
 all of them together may take 20 seconds.
 
+## What gets checked
+
+Before a build is ready, SalmOS starts the app without a window and uses each of its widgets once, with the practice data. It runs the tests, and
+sends the agent back with a list when something is wrong:
+
+- An error, a view that can't be drawn, a loop that never ends, or an app that needs a file that is not there yet.
+- **Buttons that stand for tabs or a choice.** When one of a row of buttons is always the chosen one, it has to be
+  [`Tabs`](widgets.md#tabs-id-labels), a `Radio` or a `Select`.
+- **A date that people have to type.** [`DateInput`](widgets.md#controls) opens a calendar.
+- **Numbers that nobody can read**, such as `33.333333333333`, `nil` or `inf`.
+- A button that looks like a suggestion of the agent of the desktop.
+
+An app that is installed already keeps running as it is, also when it would not pass today.
+
 ## How large can an app be?
 
 It depends on the model. In our experiments the smallest Claude model, Haiku, made each of these in one go, without
