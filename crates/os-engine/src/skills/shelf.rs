@@ -80,8 +80,9 @@ pub(super) fn bytes_of(file: &PackedFile) -> Vec<u8> {
     }
 }
 
-/// When the files that matter were changed last, to see that somebody else did something here.
-type Stamp = Vec<(String, [Option<SystemTime>; 3])>;
+/// When the files that matter were changed last, to see that somebody else did something here. With their sizes,
+/// because two changes shortly after each other can have the same time on Windows.
+type Stamp = Vec<(String, [Option<(SystemTime, u64)>; 3])>;
 
 pub struct SkillShelf {
     folder: PathBuf,
@@ -219,8 +220,10 @@ impl SkillShelf {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let place = entry.path();
                 let is_skill = skill_id(&name) == name && place.join(SKILL_FILE).is_file();
-                let changed =
-                    |place: PathBuf| fs::metadata(place).and_then(|it| it.modified()).ok();
+                let changed = |place: PathBuf| {
+                    let about = fs::metadata(place).ok()?;
+                    Some((about.modified().ok()?, about.len()))
+                };
                 let (head, note) = (place.join(SKILL_FILE), place.join(NOTE));
                 is_skill.then(|| (name, [changed(place), changed(head), changed(note)]))
             })
