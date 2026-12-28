@@ -203,10 +203,13 @@ pub enum Command {
     /// gets the same message again whenever the document has changed or was saved, if it lists `document` in
     /// its `messages`.
     ///
-    /// `=> document { path, lines, version, saved, problem?, selection?, style? }`, where `lines` is how many it
-    /// has, and `style` a [`crate::document::StyleHere`] when the file can have styles. For a CSV file
-    /// also `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the keyboard, and
-    /// `numbers? { count, sum, average, min, max }`. In a table of a Word file, there is only `cells`
+    /// `=> document { path, lines, version, saved, problem?, read_only?, refused?, selection?, style? }`, where
+    /// `lines` is how many it has, `read_only` and `refused` say why it can't be changed, or not be saved as it is
+    /// now, and `style` is a [`crate::document::StyleHere`] when the file can have styles. For a CSV file also
+    /// `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the keyboard, and
+    /// `numbers? { count, sum, average, min, max }`. For an Excel file also `sheets`, each `{ name, hidden }`,
+    /// `sheet`, the name of the one that shows, and `charts?`, those on it. In a table of a Word file, there is
+    /// only `cells`
     OpenDocument { path: String },
     /// This window doesn't need a document any more. What was typed is saved first.
     CloseDocument { path: String },

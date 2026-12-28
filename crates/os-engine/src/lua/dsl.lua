@@ -53,7 +53,7 @@
 --                                             and remove { at } for rows "3:4" or columns "B", fill
 --                                             { at, from }, which goes on with the cells `from` in those
 --                                             of `at`, and sort { by, down, at } by the column of "B2",
----                                             with the rows around it up to an empty one. Only in an
+--                                             with the rows around it up to an empty one. Only in an
 --                                             Excel file: look { at, look, on }, where `look` is "bold",
 --                                             "italic", "underlined", "struck" or one of { ink = "#ff8800" },
 --                                             { ground = "#ffeeaa" }, { side = "center" } and

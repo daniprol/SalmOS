@@ -1,3 +1,5 @@
+//! Tests for how the agent is connected from environment variables or from the settings.
+
 use super::*;
 
 fn from(variables: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {

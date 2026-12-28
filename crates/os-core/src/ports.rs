@@ -1,5 +1,17 @@
 //! The traits between the engine and the outside world. Together with [`crate::App`] these
 //! are the only five traits in the OS.
+//!
+//! Smaller ports are plain functions, `Arc<dyn Fn ..>`, that `os-bin` gives the engine. Each one is next to
+//! what it is about:
+//!
+//! - web pages: `page::Browser`, `page::Fetcher`; pictures: `picture::PictureReader`
+//! - documents: `document::files` (`FileReader`, `FileWriter`, `PictureFinder`, `PictureAdder`, `Printer`),
+//!   `document::results::Calculator`
+//! - themes: `ThemeReader`, `ThemeRemover` below; apps: `package::PackageReader`, `build::FitCheck`,
+//!   `program::Computer`
+//! - people and services: `mail::TellNews` and the functions in `mail::Mail`, `chat::ChatConnect`,
+//!   `remote::JoinDesktop`, `online::Call`, `service::CallService`, `service::SignInTo`
+//! - the rest: `settings::KeepSecret`, `spelling::WrongWords`, `spelling::Suggest`
 
 use std::sync::Arc;
 
