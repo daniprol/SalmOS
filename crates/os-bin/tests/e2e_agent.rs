@@ -1,10 +1,8 @@
 //! The agent on the real desktop: the real apps and the real database, with a scripted brain
-//! and a clock that the test controls. The files in `haiku/` are real answers of Claude Haiku,
+//! and a clock that stands still. The files in `haiku/` are real answers of Claude Haiku,
 //! recorded with `--brain stdio --record-brain`.
 
-use std::cell::Cell;
 use std::path::Path;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -39,7 +37,6 @@ end";
 
 struct Desk {
     os: Runtime,
-    now: Rc<Cell<u64>>,
     folder: TempDir,
 }
 
@@ -58,17 +55,15 @@ impl Desk {
         lua_apps.into_iter().for_each(|(info, make)| registry.add(info, make, false));
         apps::add_built_in(&mut registry);
 
-        let now = Rc::new(Cell::new(1_000_000));
-        let clock = now.clone();
         let store = Box::new(SqliteEventStore::open(&folder.path().join("salmos.db")).unwrap());
         let os = Runtime::new(RuntimeConfig {
             themes: vec![("salmon".into(), "Salmon".into())],
-            clock: Box::new(move || clock.get()),
+            clock: Box::new(|| 1_000_000),
             brain: Some(Box::new(brain)),
             ..RuntimeConfig::bare(folder.path(), store, registry)
         })
         .unwrap();
-        Desk { os, now, folder }
+        Desk { os, folder }
     }
 
     /// Haiku answers again what it answered in a live session. `apps` are the ones of that time.
