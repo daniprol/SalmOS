@@ -8,4 +8,4 @@ check
 only
 reply has stamps
 reply has plants
-reply lacks rent
+reply lacks pay the rent

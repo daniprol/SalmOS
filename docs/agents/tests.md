@@ -16,27 +16,30 @@ by GPT-6 Luna, a small and cheap model, over the API of its provider. Each ran t
 | :-- | --: | --: | --: | --: |
 | **Change an app** | | | | |
 | "Show me at the top how many tasks are still open" | 3 of 3 | 4 to 6 s | 3 of 3 | 2 to 4 s |
-| "When I finish a task, move it to the end of the list" | |  |  | 3 of 3 | 2 to 3 s |
+| "When I finish a task, move it to the end of the list" | 0 of 3 | 6 to 8 s | 3 of 3 | 2 to 3 s |
 | A button that sorts the lines of a note | 0 of 3 | 6 to 16 s | 3 of 3 | 3 to 10 s |
 | The last five results in the calculator | 0 of 3 |  | 3 of 3 | 8 to 12 s |
 | The size of all files together, below the list in Files | 3 of 3 | 5 to 8 s | 3 of 3 | 4 to 5 s |
 | Find and repair a mistake in an app | 3 of 3 | 9 to 15 s | 3 of 3 | 3 to 4 s |
 | A filter for a table and its total | 3 of 3 | 8 to 38 s | 3 of 3 | 7 to 11 s |
 | **A small new app** | | | | |
-| Share a bill with a tip | |  |  | 3 of 3 | 4 to 7 s |
-| Expenses with a total for each category | |  |  | 3 of 3 | 10 to 12 s |
-| A timer | |  |  | 3 of 3 | 11 to 13 s |
-| Habits, with days in a row | |  |  | 3 of 3 | 15 to 21 s |
-| Learn Spanish words | |  |  | 3 of 3 | 15 s |
-| Search in a CSV file | |  |  | 3 of 3 | 15 to 25 s |
+| Share a bill with a tip | 3 of 3 | 6 to 10 s | 3 of 3 | 4 to 7 s |
+| Expenses with a total for each category | 2 of 2 | 54 to 143 s | 3 of 3 | 10 to 12 s |
+| A timer | 3 of 3 | 9 to 16 s | 3 of 3 | 11 to 13 s |
+| Habits, with days in a row | 3 of 3 | 57 to 173 s | 3 of 3 | 15 to 21 s |
+| Learn Spanish words | 2 of 2 | 53 to 104 s | 3 of 3 | 15 s |
+| Search in a CSV file | 2 of 3 | 14 to 51 s | 3 of 3 | 15 to 25 s |
 | **Files and desktop** | | | | |
-| "Which of my notes say something about the dentist?" | |  |  | 3 of 3 | 2 to 3 s |
-| Write a shopping list | |  |  | 2 of 3 | 4 to 6 s |
-| Put invoices into a folder for each year | |  |  | 3 of 3 | 8 to 10 s |
-| Take tasks out of a text and add them to the list | |  |  | 3 of 3 | 6 to 7 s |
-| "What do I still have to do?" | |  |  | 3 of 3 | 1 to 2 s |
-| Remind me in 20 minutes | |  |  | 3 of 3 | 1 to 3 s |
-| Two windows next to each other | |  |  | 3 of 3 | 3 s |
+| "Which of my notes say something about the dentist?" | 3 of 3 | 9 to 12 s | 3 of 3 | 2 to 3 s |
+| Write a shopping list | 3 of 3 | 4 s | 2 of 3 | 4 to 6 s |
+| Put invoices into a folder for each year | 0 of 3 | 26 to 32 s | 3 of 3 | 8 to 10 s |
+| Take tasks out of a text and add them to the list | 3 of 3 | 9 to 18 s | 3 of 3 | 6 to 7 s |
+| "What do I still have to do?" | 3 of 3 | 1 to 3 s | 3 of 3 | 1 to 2 s |
+| Remind me in 20 minutes | 2 of 2 | 4 to 5 s | 3 of 3 | 1 to 3 s |
+| Two windows next to each other | 1 of 1 | 5 s | 3 of 3 | 3 s |
+
+The time is from the request to the answer, without the questions to the person. Where "before" has fewer than three runs, the limit of the provider stopped the others, which SalmOS
+now waits for. Right means that the app still works after the change and has saved what it should: before, some patches showed the right thing and lost it.
 
 Nearly all of the time is the model. SalmOS itself needs less than half a second for a request, with every try on a copy. What made the difference:
 
