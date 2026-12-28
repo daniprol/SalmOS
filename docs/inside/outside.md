@@ -26,6 +26,9 @@ like every other, and its words are data that a stranger may have written.
 `secrets.rs` keeps all keys in the keyring of the computer, or in a file for this account alone when there is none. Each adapter gets a function for its own keys, and
 nobody can list more than their names.
 
+**A key for a language model belongs to one server.** Its name has the server in it, such as `openai@https://my-resource.openai.azure.com`, unless that is the usual one of the
+provider (`Provider::key_name` in `os-core`). So another address never gets it, no matter who changes the setting.
+
 ## Browser
 
 - **A real Chromium reads the pages**, without a window of its own (`browser/launch.rs`). All windows share one, and each has cookies of its own. It starts with the first page

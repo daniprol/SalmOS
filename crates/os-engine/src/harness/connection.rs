@@ -75,6 +75,14 @@ impl Runtime {
         );
     }
 
+    /// Whether the key with this name is for the agent that the settings describe.
+    pub(crate) fn is_key_of_agent(&self, name: &str) -> bool {
+        let agent = &self.settings.agent;
+        let mut providers = self.agents.iter().flat_map(|agents| &agents.providers);
+        let provider = providers.find(|provider| provider.id == agent.provider);
+        provider.is_some_and(|provider| provider.key_name(&agent.address) == name)
+    }
+
     /// Remembers whether the brain of this number could be reached.
     pub(crate) fn note_connection(&mut self, agent: u64, result: Result<(), OsError>) {
         if agent == self.harness.brain_number {

@@ -111,8 +111,10 @@ fn the_settings_can_have_azure_in_two_places() {
         ..AgentSettings::default()
     };
     assert!(chosen(&settings("openai"), &keys, from(&outside)).is_none(), "Azure has other keys");
+    keys.keep("openai", "not for Azure").unwrap();
+    assert!(chosen(&settings("openai"), &keys, from(&outside)).is_none(), "nor is the saved one");
     for provider in ["openai", "own"] {
-        keys.keep(provider, "secret").unwrap();
+        keys.keep(&format!("{provider}@https://my-resource.openai.azure.com"), "secret").unwrap();
         let config = chosen(&settings(provider), &keys, from(&outside)).unwrap();
         assert_eq!((config.provider, config.base_url.as_str()), (Provider::OpenAi, AZURE));
         assert_eq!(
@@ -145,9 +147,37 @@ fn the_settings_need_a_key_and_every_provider_gets_only_its_own() {
     let openai = chosen(&openai, &keys, from(&both)).unwrap();
     assert_eq!(openai.base_url, Provider::OpenAi.base_url());
     assert_eq!(key(&openai), Some("from outside".into()));
+    let address = "https://api.openai.com/v1/".into();
+    let same = AgentSettings { address, ..settings("openai") };
+    let same = chosen(&same, &keys, from(&both)).unwrap();
+    assert_eq!(key(&same), Some("from outside".into()), "it is the same server");
 
     assert!(chosen(&settings("own"), &keys, from(&both)).is_none(), "it has no model");
     let own = AgentSettings { large_model: "qwen".into(), ..settings("own") };
     let own = chosen(&own, &keys, from(&both)).unwrap();
     assert_eq!((key(&own), own.bouncer_model.as_str()), (None, "qwen"));
+}
+
+#[test]
+fn a_saved_key_never_goes_to_another_server() {
+    let folder = tempfile::tempdir().unwrap();
+    let keys = Arc::new(Keys::in_file(folder.path().join("keys.json")));
+    keys.keep("own", "for Ollama").unwrap();
+    keys.keep("own@https://one.example", "for one").unwrap();
+    for (address, expected) in [
+        ("http://localhost:11434/v1", Some("for Ollama")),
+        ("https://one.example/v1", Some("for one")),
+        ("https://one.example/other", Some("for one")),
+        ("http://one.example/v1", None),
+        ("https://two.example/v1", None),
+    ] {
+        let settings = AgentSettings {
+            provider: "own".into(),
+            address: address.into(),
+            large_model: "qwen".into(),
+            ..AgentSettings::default()
+        };
+        let config = chosen(&settings, &keys, from(&[])).unwrap();
+        assert_eq!(key(&config).as_deref(), expected, "{address}");
+    }
 }

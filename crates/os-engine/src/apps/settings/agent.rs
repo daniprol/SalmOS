@@ -1,4 +1,4 @@
-//! The page of the settings about the agent: who it is, the key for it, and how much it may use.
+//! The page of the settings about the agent: who it is, and how much it may use. Its key is in `agent_key`.
 
 use std::collections::BTreeMap;
 
@@ -8,6 +8,7 @@ use os_core::{
 };
 use serde_json::json;
 
+use super::agent_key::key;
 use crate::apps::widgets::{
     button, change_setting, checkbox, dim, forget_secret, input, press_to_ask, row, section,
     spaced, text,
@@ -45,7 +46,10 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
             return vec![change_setting("agent", json!(agent))];
         }
         "try_again" => return vec![change_setting("agent", json!(now))],
-        "forget_key" => return vec![forget_secret(&now.provider)],
+        "forget_key" => {
+            let name = provider_of(system).map(|it| it.key_name(address(drafts, system, it)));
+            return name.iter().map(|name| forget_secret(name)).collect();
+        }
         "field" => {
             if let (Some(name), Some(value)) = (msg.text("arg"), msg.text("value")) {
                 drafts.insert(name.into(), value.into());
@@ -114,8 +118,19 @@ fn provider_of(system: &SystemInfo) -> Option<&Provider> {
 }
 
 /// A server of the person's own has no page where one gets a key.
-fn is_own(provider: &Provider) -> bool {
+pub(super) fn is_own(provider: &Provider) -> bool {
     provider.key_page.is_empty()
+}
+
+/// The address as the page shows it, also when it is not saved yet.
+pub(super) fn address<'a>(
+    drafts: &'a Drafts,
+    system: &'a SystemInfo,
+    provider: &'a Provider,
+) -> &'a str {
+    let saved = &system.settings.agent.address;
+    let usual = if saved.is_empty() { &provider.address } else { saved };
+    drafts.get("address").unwrap_or(usual)
 }
 
 pub fn view(drafts: &Drafts, system: &SystemInfo) -> Vec<UiNode> {
@@ -186,7 +201,7 @@ fn choice(drafts: &Drafts, system: &SystemInfo, setup: &AgentSetup) -> Vec<UiNod
     let now = &system.settings.agent;
     let is_own = is_own(provider);
     if !provider.address.is_empty() {
-        let address = if now.address.is_empty() { &provider.address } else { &now.address };
+        let address = address(drafts, system, provider);
         first.push(field(tr("Address"), "address", drafts, address, "http://…/v1"));
         first.push(dim(if is_own {
             tr("Ollama, LM Studio, or any server with the chat format of OpenAI.").to_string()
@@ -201,7 +216,7 @@ fn choice(drafts: &Drafts, system: &SystemInfo, setup: &AgentSetup) -> Vec<UiNod
     parts.push(section(tr("Who answers"), first));
 
     let models = section(tr("Models"), models(drafts, now, provider));
-    let key = section(tr("Key"), key(system, setup, provider));
+    let key = section(tr("Key"), key(drafts, system, setup, provider));
     parts.extend(if is_own { [models, key] } else { [key, models] });
     parts
 }
@@ -235,42 +250,6 @@ fn effort(id: &str, now: &str, provider: &Provider) -> UiNode {
         selected_index: place.map_or(0, |place| place + 1),
     };
     spaced(6, vec![dim(tr("How much it thinks")), select])
-}
-
-/// The key is only ever in an input that shows stars and belongs to the OS.
-fn key(system: &SystemInfo, setup: &AgentSetup, provider: &Provider) -> Vec<UiNode> {
-    let is_saved = system.secrets.contains(&provider.id);
-    let is_needed = !is_own(provider);
-    let is_elsewhere = is_needed && !system.settings.agent.address.is_empty();
-    let example = match (is_saved, is_needed) {
-        (true, _) => tr("Paste another key to replace it"),
-        (_, true) => tr("Paste the key here and press Enter"),
-        _ => tr("If the server wants one"),
-    };
-    let mut field = input(&format!("os.secret:{}", provider.id), "", example);
-    if let UiNode::Input { secret, .. } = &mut field {
-        *secret = true;
-    }
-    if is_saved {
-        let words =
-            text(tr_with("Saved in {place}", &[("place", &setup.keys_go_to)]), TextStyle::Normal);
-        return vec![row(vec![words, button("forget_key", tr("Remove"), true)]), field];
-    }
-    let mut words = Vec::new();
-    if is_elsewhere {
-        // Neither the variable nor the page of the provider is for that server.
-    } else if !provider.key_variable.is_empty() {
-        words
-            .push(tr_with("The key in {place} is used now.", &[("place", &provider.key_variable)]));
-    } else if is_needed {
-        words.push(tr_with("Get one at {page}.", &[("page", &provider.key_page)]));
-    }
-    let place = &setup.keys_go_to;
-    words.push(tr_with(
-        "It is kept in {place}. No app and no agent can read it.",
-        &[("place", &place)],
-    ));
-    vec![field, dim(words.join(" "))]
 }
 
 fn limits(drafts: &Drafts, budget: &Budget) -> UiNode {
