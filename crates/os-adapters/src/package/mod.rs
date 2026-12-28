@@ -1,4 +1,5 @@
-//! Gets a package that somebody shares: from a repository on GitHub, or from a link to one file. There is
+//! Gets a package that somebody shares: from a repository on GitHub, or from a link to one file. `skill` reads the
+//! packages that are a whole folder. There is
 //! no server of SalmOS in between.
 //!
 //! It is only data here. Nothing in it runs, and the person sees it before they keep it. [`fetch`] gets the
@@ -7,11 +8,13 @@
 mod fetch;
 pub(crate) mod github;
 mod link;
+mod skill;
 #[cfg(test)]
 pub(crate) mod website;
 
 pub use fetch::fetch;
 pub use github::packed;
+pub use skill::{pack, unpack};
 
 use std::io::Read;
 use std::time::Duration;

@@ -246,5 +246,6 @@ pub(crate) fn name_of(kind: PackageKind) -> &'static str {
         PackageKind::Theme => "theme",
         PackageKind::Space => "space",
         PackageKind::Settings => "settings",
+        PackageKind::Skill => "skill",
     }
 }

@@ -1,6 +1,6 @@
 //! Which widget has the keyboard, and what the keys do to it.
 
-use os_core::ui::RECORD_KEYS;
+use os_core::ui::{RECORD_KEYS, USE_SKILL};
 use os_core::{Interaction, Message, UiNode};
 
 use super::scrolling::area_of;
@@ -61,6 +61,10 @@ impl Controller {
         let interaction = match find::node(scene.desktop, key)? {
             UiNode::Button { disabled: false, .. } if key.widget.starts_with(RECORD_KEYS) => {
                 self.view.recording = Some(key.clone());
+                return None;
+            }
+            UiNode::Button { disabled: false, .. } if key.widget.starts_with(USE_SKILL) => {
+                self.start_with_skill(&key.widget[USE_SKILL.len()..], scene.desktop);
                 return None;
             }
             UiNode::Button { disabled: false, .. } | UiNode::Link { .. } | UiNode::Icon { .. } => {

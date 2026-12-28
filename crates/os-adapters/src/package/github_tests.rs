@@ -132,7 +132,7 @@ fn every_folder_is_a_package_of_its_own() {
         assert_eq!((package.code(), source.address()), (Some(code), Some(address)));
     }
     let error = read_from("ana/apps/tea", &here).unwrap_err().to_string();
-    assert!(error.contains("ana/apps has no file tea/salmos.json"), "{error}");
+    assert!(error.contains("ana/apps has no file tea/salmos.json and no tea/SKILL.md"), "{error}");
     assert!(read_from("ana/apps", &here).is_err());
 }
 

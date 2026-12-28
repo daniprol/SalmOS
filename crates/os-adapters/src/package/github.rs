@@ -3,7 +3,7 @@
 //!
 //! It asks the same address as `git clone` and the plain files, and not GitHub's API: that one answers only
 //! 60 questions an hour without an account, and looking for updates would use them up. Only an address with
-//! a commit needs it, and such an app has no updates.
+//! a commit needs it, and such an app has no updates, and a folder with a skill, once for each look.
 
 use std::fmt::Display;
 
@@ -12,11 +12,12 @@ use base64::prelude::BASE64_STANDARD;
 use os_core::checks::fingerprint;
 use os_core::language::fill;
 use os_core::package::{Address, CHANGES, Moment, newest};
+use os_core::skill::SKILL_FILE;
 use os_core::{OsError, Package, PackageSource, PackedFile, tr};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::{MAX_BYTES, ask, beginning, content};
+use super::{MAX_BYTES, ask, beginning, content, skill};
 
 /// The main branch is the first in the list of all branches and tags.
 const FIRST: u64 = 4096;
@@ -52,13 +53,24 @@ pub fn read(address: &Address, places: &Places) -> Result<(Package, PackageSourc
             content(answer, MAX_BYTES).map(Some)
         }
     };
+    // The beginning of a commit could be another one some day.
+    let mut exact = address.clone();
+    if address.may_be_commit() && commit.starts_with(&address.version.to_lowercase()) {
+        exact.version = commit.clone();
+    }
+    let repo = exact.to_string();
     let path = address.manifest();
-    let manifest = file(&path)?.ok_or_else(|| {
-        problem(
-            tr("{repo} has no file {file}, so there is no package for SalmOS"),
-            &[("repo", &address.repo), ("file", &path)],
-        )
-    })?;
+    let Some(manifest) = file(&path)? else {
+        let skill = address.beside(SKILL_FILE);
+        if address.is_file() || file(&skill)?.is_none() {
+            return Err(problem(
+                tr("{repo} has no file {file} and no {skill}, so there is nothing for SalmOS"),
+                &[("repo", &address.repo), ("file", &path), ("skill", &skill)],
+            ));
+        }
+        let (package, fingerprint) = skill::read(address, &commit, places)?;
+        return Ok((package, PackageSource::Repo { repo, commit, is_fixed, fingerprint }));
+    };
     let manifest = String::from_utf8(manifest);
     let manifest = manifest.map_err(|_| OsError::Web(tr("that file is no text").into()))?;
     let manifest_hash = hash(manifest.trim_start_matches('\u{feff}').as_bytes());
@@ -86,12 +98,7 @@ pub fn read(address: &Address, places: &Places) -> Result<(Package, PackageSourc
     {
         package.news = newest(&String::from_utf8_lossy(&changes));
     }
-    let mut exact = address.clone();
-    if address.may_be_commit() && commit.starts_with(&address.version.to_lowercase()) {
-        exact.version = commit.clone();
-    }
-    let (repo, fingerprint) =
-        (exact.to_string(), fingerprint(&manifest_hash, entry_hash.as_deref()));
+    let fingerprint = fingerprint(&manifest_hash, entry_hash.as_deref());
     Ok((package, PackageSource::Repo { repo, commit, is_fixed, fingerprint }))
 }
 

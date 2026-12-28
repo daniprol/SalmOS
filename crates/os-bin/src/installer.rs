@@ -42,7 +42,7 @@ fn words(job: &Job, powershell: bool) -> Vec<&str> {
             words.extend(delete_files.then_some(named("--delete-files", "-DeleteFiles")));
             words
         }
-        Job::ForgetKeys | Job::App(_) => Vec::new(),
+        Job::ForgetKeys | Job::App(_) | Job::Skill(_) => Vec::new(),
     }
 }
 

@@ -44,7 +44,7 @@ impl Workspace {
     }
 
     /// Like [`Workspace::inside`], but the trash is out of reach too.
-    pub(super) fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
+    pub(crate) fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
         let full = self.inside(path)?;
         let in_trash = || OsError::Denied(tr_with("`{path}` is in the bin", &[("path", &path)]));
         if full.starts_with(&self.trash) {

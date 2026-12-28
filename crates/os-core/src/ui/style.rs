@@ -229,6 +229,8 @@ pub enum IconName {
     Cast,
     Table,
     Feather,
+    /// Something that the agent knows how to do.
+    Skill,
     Bold,
     Italic,
     Underlined,

@@ -74,6 +74,9 @@ pub fn start_runtime(
         workspace: options.workspace.clone(),
         drawer: options.drawer.clone(),
         builds: options.builds.clone(),
+        skills: options.skills.clone(),
+        skill_places: skills_of_others(),
+        unpack: Some(package::unpack),
         fits: Some(fit_check()),
         themes: themes.all().iter().map(|theme| (theme.id.clone(), theme.name.clone())).collect(),
         theme_shelf: Some(theme_shelf(themes, &options.themes)),
@@ -110,6 +113,13 @@ pub fn start_runtime(
         runtime.set_scale(options.scale)?;
     }
     Ok(runtime)
+}
+
+/// Where other programs keep the skills of their agents.
+fn skills_of_others() -> Vec<PathBuf> {
+    let home = std::env::home_dir().filter(|home| home.is_absolute());
+    let places = [".agents/skills", ".claude/skills"];
+    home.iter().flat_map(|home| places.map(|place| home.join(place))).collect()
 }
 
 /// The paper that people have where this computer is.
@@ -193,6 +203,7 @@ fn check_workspace(options: &Options) -> Result<(), OsError> {
         ("--apps", &options.apps),
         ("--drawer", &options.drawer),
         ("--builds", &options.builds),
+        ("--skills", &options.skills),
         ("--themes", &options.themes),
         ("--data", &options.data),
         ("--keys", &keys),

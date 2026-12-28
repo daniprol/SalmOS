@@ -38,6 +38,13 @@ impl Runtime {
         sources
     }
 
+    /// The same for a folder that the person takes as a whole, such as one with a skill.
+    pub(crate) fn foreign_folder(&self, path: &str) -> Vec<Source> {
+        let mut sources = self.foreign_file(path);
+        add_all(&mut sources, self.foreign_around(&self.real_path(path)));
+        sources
+    }
+
     /// The same for everything in a folder.
     fn foreign_around(&self, real_path: &str) -> Vec<Source> {
         let mut sources = self.marks.around(real_path);

@@ -45,6 +45,11 @@ impl Runtime {
                 let address = address.clone();
                 self.read_package(request, address);
             }
+            Command::ReadFolder { path } => {
+                let path = path.clone();
+                self.read_skill_folder(request, path);
+            }
+            Command::FindSkills => self.find_skills(request),
             Command::Market { action } => {
                 let action = action.clone();
                 self.use_market(request, action);
@@ -179,6 +184,7 @@ impl Runtime {
                 Ok(Outcome::default())
             }
             Command::ReadBuild { build } => self.read_build(build),
+            Command::ReadSkill { skill, file } => self.show_skill(skill, file),
             Command::ReadTheme { source } => Ok(Outcome {
                 msg_type: THEME_READ,
                 payload: self.read_theme(source),
@@ -189,6 +195,8 @@ impl Runtime {
             | Command::Browse { .. }
             | Command::Fetch { .. }
             | Command::ReadPackage { .. }
+            | Command::ReadFolder { .. }
+            | Command::FindSkills
             | Command::Market { .. }
             | Command::ReadUpdate { .. }
             | Command::Mail { .. }

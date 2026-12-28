@@ -105,10 +105,14 @@ impl Runtime {
         }
         let window = self.windows.get(window_id);
         if window.is_some_and(|it| it.app_id == DRAWER_ID) {
-            // The names of shared apps, and the code of one that the person is looking at.
+            // The names of shared apps and skills, and the code of one that the person is looking at.
             for app in self.drawer.apps() {
                 add_all(&mut sources, self.marks.of_app(&app.info.id));
             }
+            for skill in self.skill_shelf.skills() {
+                add_all(&mut sources, skill.foreign.clone());
+            }
+            add_all(&mut sources, carried(&app.state_json()["skills"]));
             add_all(&mut sources, carried(&app.state_json()["importing"]));
             add_all(&mut sources, carried(&app.state_json()["agora"]));
         }

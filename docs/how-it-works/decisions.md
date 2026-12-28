@@ -187,6 +187,17 @@ look again.
 
 **Said no to:** locks. A lock that an agent forgets would keep you out of your own file.
 
+### Skills in the open format, as words and nothing else
+
+A [skill](../agents/skills.md) is a folder with `SKILL.md`, as other agents use it. Your agent sees one line about each, and reads the rest when it needs it.
+
+**Why:** people have such skills already, and can take theirs along. A hundred of them cost no more to think about than a few.
+
+**And a skill can't allow anything.** The format has a line for tools that need no question. SalmOS doesn't follow it: whoever writes a text for
+your agent would otherwise decide what it may do on your computer. A skill of somebody else counts like a web page until you say that you read it.
+
+**Price:** a skill that you didn't mark as read brings more questions than in other programs.
+
 ### Copies as plain folders
 
 [Work on a copy](../agents/copies.md) copies your folder. When you keep the result, files that you changed too are your decision.

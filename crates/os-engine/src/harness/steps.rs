@@ -182,6 +182,12 @@ impl Runtime {
                     name.clone(),
                 ),
             },
+            ToolCall::UseSkill { name, .. } => Words::new(
+                StepKind::Look,
+                tr("Reading the skill {what}"),
+                tr("Used the skill {what}"),
+                self.title_of_skill(name),
+            ),
             ToolCall::ReadPage { url, link, .. } => {
                 let what = match (url, link) {
                     (Some(url), _) => cut_line(url, MAX_COMMAND),

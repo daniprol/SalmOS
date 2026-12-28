@@ -37,6 +37,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
+- **Skills written for other agents.** SalmOS reads their format, but some expect tools that only the other agent has.
 - **Reviews of apps** by your agent. They were tried with two apps, and one of these tried to fool the reader.
 - **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.
 - **Cloud Status with a real account** of Cloudflare.

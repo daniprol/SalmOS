@@ -23,6 +23,7 @@ everybody else.
 | `seen_rows.rs` | The same for each row of an open table |
 | `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
 | `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
+| `../skills/` | The [skills](../agents/skills.md) of the agent: the folder, the tool, updates |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
@@ -86,6 +87,21 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
   [everybody else](safety.md), also when it was written in YOLO.
 - **An agent never gives itself work.** Code that it wrote can ask the agent something only when a person just used it.
 
+## Skills
+
+`skills/` has all of it, `os-core/src/skill.rs` the format, and `os-adapters/src/package/skill.rs` reads one from a repository.
+
+- **The model sees one line for each.** A request has the names and descriptions, 12,000 letters at most together, and `use_skill` reads the rest. A request
+  that begins with `/name` has it as its first step. A skill is always the result of a tool, never a part of the instructions, so nothing that a stranger
+  wrote stands there, and a cache of the instructions stays valid.
+- **A skill gives no right.** No rule in `permissions.rs` knows about them. `allowed-tools` is shown nowhere as a promise and allows nothing.
+- **Whose words it has is known.** One from somebody else has their mark, and `use_skill` gives it to the run, as for a web page. The person can say that they
+  have read it. That is a hash of all of its files (`Note.trusted`), so it ends with every change.
+- **Only the person decides which there are.** The folder is outside of the workspace. An agent writes a new one into `skills/` in the workspace, and the
+  person adds it.
+- **The folder is the truth.** `SkillShelf::refresh` looks at it before each request, because the command line and an editor change it too. A skill that can't
+  be read is shown with the reason and never used.
+
 ## Work on a copy
 
 `branches/` has all of it. The code says *branch*, people read *copy*.
@@ -129,6 +145,7 @@ it what went wrong. This is the list that we go through when a task is slow or f
 | Open, arrange, remind | `send_message` with `os.*` | Which windows are open, all apps, the time | The new state in the answer |
 | Look something up | `read_page`, and `browser` when the person wants to see it | | |
 | Services and other people | `use_service`, `ask_people` | Which ones are there | |
+| What the person wants done in their way | `use_skill` | The name of each skill, and what it is for | |
 | Long jobs | `plan`, `start_agents`, `work_on_copy` | | The person looks at the copy |
 
 What is always needed is in the instructions, because they are nearly free: a provider keeps them, and reads them again for a tenth of the price. What only one app needs is

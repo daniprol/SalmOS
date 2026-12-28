@@ -23,6 +23,10 @@ The agent's changes to an installed app, such as Notes, are not for the drawer. 
 A larger app that the agent makes in the background comes into the drawer from [Builds](builds.md), when you install
 it there.
 
+## Skills
+
+**Skills** at the left has what your agent knows how to do. You add them, read them and switch them off there. They have [a page of their own](../agents/skills.md).
+
 ## Tags
 
 Choose an app and write some words with commas in the field at the right: `time, kitchen`. ++enter++ keeps

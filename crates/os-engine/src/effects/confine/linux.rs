@@ -34,13 +34,17 @@ const NEWEST: ABI = ABI::V10;
 pub fn is_possible() -> bool {
     static IS_POSSIBLE: OnceLock<bool> = OnceLock::new();
     *IS_POSSIBLE.get_or_init(|| {
-        Confinement::new(Path::new("/"), false).and_then(|it| it.start(|| Ok(()))).is_ok()
+        Confinement::new(Path::new("/"), Path::new("/"), false)
+            .and_then(|it| it.start(|| Ok(())))
+            .is_ok()
     })
 }
 
 /// The limits of one command. Its private folder is gone when this is.
 pub struct Confinement {
     workspace: PathBuf,
+    /// A folder that it can only read.
+    skills: PathBuf,
     network: bool,
     /// The newest rules for files to use. Only the tests have others than `NEWEST`.
     pub(super) newest: ABI,
@@ -49,7 +53,7 @@ pub struct Confinement {
 }
 
 impl Confinement {
-    pub fn new(workspace: &Path, network: bool) -> io::Result<Self> {
+    pub fn new(workspace: &Path, skills: &Path, network: bool) -> io::Result<Self> {
         let private = tempfile::Builder::new().prefix("salmos-").tempdir()?;
         // The tools find their files where they always look for them.
         for folder in places::in_home(network) {
@@ -60,7 +64,8 @@ impl Confinement {
                 symlink(real, link)?;
             }
         }
-        Ok(Confinement { workspace: workspace.into(), network, newest: NEWEST, private })
+        let (workspace, skills) = (workspace.into(), skills.into());
+        Ok(Confinement { workspace, skills, network, newest: NEWEST, private })
     }
 
     /// The variables that are different for this command.
@@ -96,6 +101,7 @@ impl Confinement {
             readable.extend(places::programs(&home));
             readable.extend(places::in_home(self.network).map(|folder| home.join(folder)));
         }
+        readable.push(self.skills.clone());
         let writable = [self.workspace.as_path(), self.private.path()];
         let (read, all) = (AccessFs::from_read(self.newest), AccessFs::from_all(self.newest));
         let status = Ruleset::default()

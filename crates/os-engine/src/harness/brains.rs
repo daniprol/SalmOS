@@ -271,6 +271,7 @@ mod tests {
             desktop: json!(null),
             files: Vec::new(),
             services: Vec::new(),
+            skills: Vec::new(),
             people: Vec::new(),
             messages: vec![],
             fields: Default::default(),

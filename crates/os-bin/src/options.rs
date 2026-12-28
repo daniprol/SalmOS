@@ -7,6 +7,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::folders::Folders;
 use crate::packages::AppJob;
+use crate::skills::SkillOptions;
 
 const EXAMPLES: &str = "\
 Examples:
@@ -19,6 +20,7 @@ Examples:
   salmos --env-file azure.env               Take the model and its key from a file
   salmos --headless --run 'open notes' --run tree
   salmos app new coffee-list                Start an app that you can share
+  salmos skill add ana/skills/weekly-report Teach your agent something. Shows it first
   salmos update                             Look for a new version, and install it after a yes
   salmos uninstall                          Remove SalmOS. It asks if your files should stay
 
@@ -106,7 +108,7 @@ pub struct Options {
     #[cfg(feature = "gui")]
     #[arg(long, value_name = "LINK", conflicts_with_all = [
         "headless", "run", "brain", "record_brain", "server", "workspace",
-        "data", "apps", "drawer", "builds", "browser", "keys", "env_file",
+        "data", "apps", "drawer", "builds", "skills", "browser", "keys", "env_file",
     ])]
     pub connect: Option<String>,
 
@@ -152,6 +154,10 @@ pub struct Options {
     #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().builds)]
     pub builds: PathBuf,
 
+    /// The folder with the skills of your agent, one folder with SKILL.md each
+    #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().skills)]
+    pub skills: PathBuf,
+
     /// A folder with your own themes, one JSON file each
     #[arg(long, value_name = "FOLDER", default_value_os_t = Folders::new().themes)]
     pub themes: PathBuf,
@@ -188,6 +194,9 @@ pub enum Job {
     /// Make an app for others: start a package, check it, and put it in one file
     #[command(subcommand)]
     App(AppJob),
+
+    /// The skills of your agent: add one from a folder or an address, list them, or make one for others
+    Skill(SkillOptions),
 
     /// For the install script: removes the keys from the keyring
     #[command(hide = true)]

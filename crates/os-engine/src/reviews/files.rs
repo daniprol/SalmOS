@@ -8,8 +8,9 @@ use similar::TextDiff;
 
 use crate::question::visible;
 
+/// What the agent has to read of an app, and of a skill, where it has every file.
 pub const CODE: &str = "app.lua";
-const BEFORE: &str = "before/app.lua";
+pub const SKILL: &str = "SKILL.md";
 const CHANGES: &str = "changes.diff";
 /// How much comes at once, in letters. A tool says no more than this.
 const MAX_PART: usize = 18_000;
@@ -19,30 +20,30 @@ const AROUND: usize = 6;
 const TIME_LIMIT: Duration = Duration::from_millis(300);
 
 /// Each with its name and its lines. The first one is what the agent has to read to the end.
-pub struct Files(Vec<(&'static str, Vec<String>)>);
+pub struct Files(Vec<(String, Vec<String>)>);
 
 impl Files {
-    pub fn new(code: &str, before: Option<&str>) -> Self {
+    pub fn new(name: &str, code: &str, before: Option<&str>) -> Self {
         let lines = |text: &str| text.lines().map(String::from).collect::<Vec<_>>();
-        let mut files = vec![(CODE, lines(code))];
+        let mut files = vec![(name.to_string(), lines(code))];
         if let Some(before) = before {
             let diff = TextDiff::configure().timeout(TIME_LIMIT).diff_lines(before, code);
             let changes = diff.unified_diff().context_radius(AROUND).to_string();
-            files.insert(0, (CHANGES, lines(&changes)));
-            files.push((BEFORE, lines(before)));
+            files.insert(0, (CHANGES.into(), lines(&changes)));
+            files.push((format!("before/{name}"), lines(before)));
         }
         Files(files)
     }
 
     /// The names, and how many lines each has.
     pub fn names(&self) -> Value {
-        self.0.iter().map(|(name, lines)| (name.to_string(), json!(lines.len()))).collect()
+        self.0.iter().map(|(name, lines)| (name.clone(), json!(lines.len()))).collect()
     }
 
     fn lines(&self, path: &str) -> Result<&[String], String> {
         let path = path.trim_start_matches("./");
-        let file = self.0.iter().find(|(name, _)| *name == path);
-        let names: Vec<&str> = self.0.iter().map(|(name, _)| *name).collect();
+        let file = self.0.iter().find(|(name, _)| name == path);
+        let names: Vec<&str> = self.0.iter().map(|(name, _)| name.as_str()).collect();
         file.map(|(_, lines)| lines.as_slice())
             .ok_or_else(|| format!("there is no file `{path}`, only {}", names.join(", ")))
     }
@@ -78,7 +79,7 @@ impl Files {
         let Some((name, lines)) = self.0.first() else { return Ok(()) };
         let was_read = |number: &usize| {
             read.iter().any(|(path, [first, last])| {
-                path.trim_start_matches("./") == *name && (*first..=*last).contains(number)
+                path.trim_start_matches("./") == name && (*first..=*last).contains(number)
             })
         };
         match (1..=lines.len()).find(|number| !was_read(number)) {

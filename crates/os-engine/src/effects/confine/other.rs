@@ -11,7 +11,7 @@ pub fn is_possible() -> bool {
 pub enum Confinement {}
 
 impl Confinement {
-    pub fn new(_: &Path, _: bool) -> io::Result<Self> {
+    pub fn new(_: &Path, _: &Path, _: bool) -> io::Result<Self> {
         Err(io::ErrorKind::Unsupported.into())
     }
 

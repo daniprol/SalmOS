@@ -217,6 +217,20 @@ pub fn tool_schemas() -> Value {
             &["text"],
         ),
         tool(
+            "use_skill",
+            "Reads one of the skills under SKILLS: how to do a certain kind of work here. Use it before you \
+             begin with such work. Returns the instructions, the names of its other files, and the folder \
+             with its scripts for `run_command`.",
+            json!({
+                "name": text("Such as `weekly-report`"),
+                "file": text("Another file of the skill, when the instructions name it, such as \
+                              `references/style.md`"),
+                "part": { "type": "integer", "minimum": 1,
+                          "description": "Another part of a text that has several" },
+            }),
+            &["name"],
+        ),
+        tool(
             "start_build",
             "Hands a whole app to an agent that makes and tests it in the background. The person \
              can go on meanwhile, and installs it from the app Agents, under Builds, when it is done.",
@@ -280,6 +294,7 @@ mod tests {
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({}),
             json!({ "text": "Done." }),
+            json!({ "name": "pdf", "file": "forms.md", "part": 2 }),
             json!({ "name": "Trips", "goal": "Plan trips", "app": "trips", "samples": ["a.txt"] }),
             json!({}),
         ];

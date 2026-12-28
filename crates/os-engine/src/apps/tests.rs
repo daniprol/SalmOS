@@ -43,6 +43,7 @@ mod scheduled;
 mod sheets;
 mod sheets_book;
 mod shortcuts_page;
+mod skills;
 mod spaces;
 mod system_apps;
 mod terminal;

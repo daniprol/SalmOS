@@ -35,7 +35,7 @@ impl Runtime {
                 self.finish_build(build, text)?;
                 Ok(ToolAnswer::Usual)
             }
-            ToolCall::Plan { .. } => Ok(ToolAnswer::Usual),
+            ToolCall::Plan { .. } | ToolCall::UseSkill { .. } => Ok(ToolAnswer::Usual),
             _ => Err(
                 "you work on a build now, and not on the desktop of the person. Use `fs_ops` for \
                       the files of the app, `check_app` to run it, and `reply` at the end"

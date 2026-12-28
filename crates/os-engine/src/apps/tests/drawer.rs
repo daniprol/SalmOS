@@ -32,7 +32,10 @@ fn an_app_is_saved_tagged_found_and_exported() {
     assert_eq!(may(&mut desk), ["fs_read"]);
 
     desk.act("drawer", "tags", Interaction::Submit("health, home".into()));
-    assert_eq!(desk.items("drawer", "shelf"), ["Your apps", "Not saved", "health", "home"]);
+    assert_eq!(
+        desk.items("drawer", "shelf"),
+        ["Your apps", "Skills", "Not saved", "health", "home"]
+    );
     desk.click("drawer", "share");
     desk.click("drawer", "export");
     let package = Package::read(&desk.file("apps/water.salmos").unwrap()).unwrap();
@@ -131,14 +134,14 @@ fn the_side_and_the_words_choose_what_shows() {
     desk.click("drawer", "save");
     desk.act("drawer", "tags", Interaction::Submit("health".into()));
     // The new app is selected, and the others wait under "Not saved".
-    desk.act("drawer", "shelf", Interaction::Pick(1));
+    desk.choose("drawer", "shelf", "Not saved");
     assert_eq!(desk.items("drawer", "pick").len(), 2);
     desk.click("drawer", "save");
     assert_eq!(desk.items("drawer", "pick").len(), 2);
-    desk.act("drawer", "shelf", Interaction::Pick(2));
+    desk.choose("drawer", "shelf", "health");
     assert_eq!(desk.items("drawer", "pick").len(), 1);
 
-    desk.act("drawer", "shelf", Interaction::Pick(0));
+    desk.choose("drawer", "shelf", "Your apps");
     desk.act("drawer", "find", Interaction::Type("nothing".into()));
     assert!(desk.text("drawer").contains("No app has this name"));
     desk.act("drawer", "find", Interaction::Type("HEAL".into()));

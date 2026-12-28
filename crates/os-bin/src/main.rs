@@ -12,6 +12,7 @@
 //! - `people`: who else is here, in the taskbar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
 //! - [`packages`]: `salmos app`, for people who write apps.
+//! - [`skills`]: `salmos skill`, for the skills of the agent.
 //! - [`installer`]: `salmos update` and `salmos uninstall`.
 
 mod brains;
@@ -29,6 +30,7 @@ mod packages;
 #[cfg(feature = "gui")]
 mod people;
 mod sharing;
+mod skills;
 mod start;
 #[cfg(feature = "gui")]
 mod viewer;
@@ -67,6 +69,7 @@ fn main() -> ExitCode {
     let result = match &options.job {
         Some(Job::ForgetKeys) => installer::forget_keys(&options),
         Some(Job::App(job)) => packages::run(job),
+        Some(Job::Skill(skill)) => skills::run(skill),
         Some(job) => installer::run(job),
         None if options.headless => headless::run(&options),
         None => open_window(&options),

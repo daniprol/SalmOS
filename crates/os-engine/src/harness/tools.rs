@@ -132,6 +132,9 @@ impl Runtime {
                 }
                 self.start_command(id, window_id, Command::AskPeople { people, question })
             }
+            ToolCall::UseSkill { name, file, part } => {
+                self.use_skill(&name, file.as_deref(), part).map(Ran::Now)
+            }
             ToolCall::ReadPage { .. } => self.read_page(id, window_id, call),
             ToolCall::StartBuild { .. } => {
                 let started = self.start_build_tool(id, call);

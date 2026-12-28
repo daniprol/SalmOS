@@ -7,6 +7,9 @@ use crate::event::{Actor, Message};
 /// A button whose id starts with this waits for a combination of keys after a click, and sends it as
 /// [`Interaction::Keys`]. Its label has the keys that it stands for now, such as `alt+n f6`.
 pub const RECORD_KEYS: &str = "record_keys:";
+/// A button whose id begins with this and goes on with the name of a skill opens the agent box, which then begins with
+/// `/name`. The app gets no message.
+pub const USE_SKILL: &str = "use_skill:";
 
 /// What a person did to a widget. The mouse, the keyboard, the headless prompt and remote
 /// viewers all turn into messages here, so an app can't tell them apart.

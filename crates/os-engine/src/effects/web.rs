@@ -9,7 +9,7 @@ use crate::harness::pages::page_of_run;
 use crate::runtime::Runtime;
 
 /// The answer to [`os_core::Command::ReadPackage`].
-pub(super) const PACKAGE_READ: &str = "package_read";
+pub(crate) const PACKAGE_READ: &str = "package_read";
 /// All of the text of a page.
 pub(super) const PAGE_LOADED: &str = "page_loaded";
 pub(super) const PAGE_PICTURE: &str = "page_picture";

@@ -128,6 +128,11 @@ agent did for it, and what it said. The buttons below it belong to the last answ
   conversations with every step.
 - A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
+## Skills
+
+What you explain again and again can be a [skill](skills.md): a text that your agent reads when it fits. Type `/` in the box to choose one.
+When the agent has just done something the way you want it, **Make a skill** below its answer keeps how it was done.
+
 ## Ask for a whole app
 
 For something larger, such as *Build me an app for my trips*, the agent works in the background, with several files

@@ -1,4 +1,4 @@
-//! "Review with my agent": the person's own agent reads the code of an app that somebody else made, before or after
+//! "Review with my agent": the person's own agent reads the code of an app or a skill that somebody else made, before or after
 //! the person gets it, and says what it found.
 //!
 //! - It starts only when the person wants it, with the model and the key that they chose.
@@ -15,8 +15,8 @@ mod files;
 mod tests;
 
 use os_core::{
-    May, Message, OsError, Outcome, Package, PackageSource, Review, ReviewState, Source, ToolCall,
-    tr, tr_with,
+    May, Message, OsError, Outcome, Package, PackageKind, PackageSource, Review, ReviewState,
+    Source, ToolCall, tr, tr_with,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -27,6 +27,7 @@ use crate::harness::AgentPrompt;
 use crate::lua::pin::unpin;
 use crate::question::visible;
 use crate::runtime::Runtime;
+use crate::skills::all_texts;
 use crate::wasm::packages::program_in;
 use crate::wasm::programs::{is_program, name_of};
 use files::Files;
@@ -56,6 +57,13 @@ pub(crate) fn code_id(code: &str, may: &May) -> String {
     name_of(format!("{}\n{}", may.words().join(", "), unpin(read(code).1)).as_bytes())
 }
 
+/// All that an agent could read in a skill, and which text it is.
+pub(crate) fn skill_code(package: &Package) -> (String, String) {
+    let text = all_texts(&package.files);
+    let id = name_of(text.as_bytes());
+    (text, id)
+}
+
 /// Every review on this computer, oldest first.
 #[derive(Default)]
 pub(crate) struct Reviews(Vec<Kept>);
@@ -66,6 +74,9 @@ struct Kept {
     review: Review,
     /// The code without what the drawer writes at its top.
     code: String,
+    /// It is a skill, and `code` has all of its files.
+    #[serde(default)]
+    is_skill: bool,
     /// What the app wants to do, as the words of a [`May`].
     may: Vec<String>,
     /// What its author says about it, and about this version.
@@ -101,7 +112,8 @@ impl Reviews {
         let kept = self.get(id).ok_or_else(gone)?;
         // The person can have started it before another one ended.
         let before = self.before(&kept.review).filter(|it| it.review.version == kept.review.since);
-        Ok(Files::new(&kept.code, before.map(|it| it.code.as_str())))
+        let name = if kept.is_skill { files::SKILL } else { files::CODE };
+        Ok(Files::new(name, &kept.code, before.map(|it| it.code.as_str())))
     }
 
     /// Makes room. The latest stay.
@@ -171,10 +183,15 @@ impl Runtime {
         kept.review.id = format!("{}-{}", self.last_seq(), self.next_id());
         let id = kept.review.id.clone();
         let name = visible(&kept.review.name);
+        let prompt = if kept.is_skill {
+            tr_with("Review the skill {name}", &[("name", &name)])
+        } else {
+            tr_with("Review the app {name}", &[("name", &name)])
+        };
         self.reviews.0.push(kept);
         let prompt = AgentPrompt {
             window_id: format!("{CONVERSATION}{id}"),
-            prompt: tr_with("Review the app {name}", &[("name", &name)]),
+            prompt,
             by_person: true,
             foreign,
             max_turns: Some(MAX_TURNS),
@@ -194,6 +211,15 @@ impl Runtime {
         package: Package,
         source: PackageSource,
     ) -> Result<(Kept, Vec<Source>), OsError> {
+        if package.kind == PackageKind::Skill {
+            let foreign = self.marks_of_package(&source);
+            let (code, id) = skill_code(&package);
+            let Package { name, version, about, news, .. } = package;
+            let review = self.new_review(name, version, Some(source), id);
+            let may = Vec::new();
+            let kept = Kept { review, code, is_skill: true, may, about, news, read: Vec::new() };
+            return Ok((kept, foreign));
+        }
         let code = match program_in(&package) {
             Some(_) => String::new(),
             None => self.code_in(&package)?,
@@ -207,7 +233,10 @@ impl Runtime {
         let foreign = self.marks_of_package(&source);
         let Package { name, version, about, news, .. } = package;
         let review = self.new_review(name, version, Some(source), code_id(&code, &may));
-        Ok((Kept { review, code, may: may.words(), about, news, read: Vec::new() }, foreign))
+        Ok((
+            Kept { review, code, is_skill: false, may: may.words(), about, news, read: Vec::new() },
+            foreign,
+        ))
     }
 
     fn app_to_review(&self, id: &str) -> Result<(Kept, Vec<Source>), OsError> {
@@ -220,7 +249,8 @@ impl Runtime {
         let review = self.new_review(app.info.title.clone(), version, source, app.code.clone());
         let about = installed.map(|it| it.about.clone()).unwrap_or_default();
         let (may, news) = (app.asks.words(), String::new());
-        Ok((Kept { review, code, may, about, news, read: Vec::new() }, self.marks.of_app(id)))
+        let kept = Kept { review, code, is_skill: false, may, about, news, read: Vec::new() };
+        Ok((kept, self.marks.of_app(id)))
     }
 
     fn new_review(
@@ -256,8 +286,9 @@ impl Runtime {
     /// What the agent sees at first: what the author says, what the app wants to do, and which files there are.
     pub(crate) fn look_at_review(&self, id: &str) -> Result<Value, OsError> {
         let kept = self.reviews.get(id).ok_or_else(gone)?;
+        let what = if kept.is_skill { "skill" } else { "app" };
         let mut state = json!({
-            "app": kept.review.name,
+            what: kept.review.name,
             "version": kept.review.version,
             "from": kept.review.source.as_ref().map(ToString::to_string),
             "author_says": { "about": kept.about, "new_in_this_version": kept.news },
@@ -294,7 +325,7 @@ impl Runtime {
                 kept.review.at_ms = (self.clock)();
                 Ok(json!("the person can read it"))
             }
-            _ => Err("you review an app now, and can only read its files with `fs_ops`, `list` \
+            _ => Err("you do a review now, and can only read its files with `fs_ops`, `list` \
                       and `read`, and end with `reply`"
                 .into()),
         }
