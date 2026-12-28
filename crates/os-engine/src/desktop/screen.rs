@@ -271,8 +271,8 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
     ))
 }
 
-/// An app's view in its place on the screen, with the parts that the OS adds at the end while there
-/// is a reason: an error, and the agent's hint. Only an agent can fix an error.
+/// An app's view in its place on the screen, with its error at the end when there is one. Only
+/// an agent can fix it.
 fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let mut view = window.app.view();
     let id = &window.id;
@@ -308,9 +308,6 @@ fn window_view(window: &Window, has_agent: bool) -> UiNode {
         }
         line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, tr("Dismiss"), true));
         children.push(UiNode::Row { gap: None, children: line });
-    }
-    if let Some(hint) = &window.hint {
-        children.push(UiNode::button("os.accept_ghost", &hint.label, ButtonKind::Ghost));
     }
     view
 }

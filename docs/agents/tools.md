@@ -5,10 +5,10 @@ The large model does everything with these tools. Each call goes through the sam
 
 | Tool | Input | What it does |
 | :-- | :-- | :-- |
-| `inspect_ui` | `window_id?` | Reads a window: its state, widgets, messages, and the code that agents wrote for it. Without an id: the whole desktop |
+| `inspect_ui` | `window_id?`, `code_lines?` | Reads a window: its state, widgets, messages and code. `code_lines` is for a part of a long app: `[120, 180]`. Without an id: the whole desktop |
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
-| `patch_window` | `window_id`, `lua`, `new_window?` | [Changes a running app](../apps/patches.md), or opens a new one |
-| `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
+| `patch_window` | `window_id`, `lua`, `new_window?`, `old?` | [Changes a running app](../apps/patches.md), or opens a new one, after [a try on a copy](#every-change-of-an-app-is-tried-first). `old` is for repairing only a part of code that was refused |
+| `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?`, `to?`, `words?` | `op` is `list`, `read`, `write`, `edit`, `delete`, `move`, `copy` or `find`, in the workspace. `move` and `copy` need the new path in `to`, and make the folders that are missing. `find` looks for `words` in the names and texts of all files below `path`. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
 | `read_page` | `url`, `link` or `part` | [Reads a web page](../get-started/browser.md#with-an-agent) in the background: an address or a search, a link of the page that it read last, or another part of that page |
@@ -32,9 +32,11 @@ As JSON, a call is one object with the name in `tool`:
 
 ## How a request runs
 
-1. The model gets the request, the state of the window, its widgets, the messages it understands, and
-   the earlier requests of the same conversation. When you connected a service, also its tools that are on.
-2. It answers with one or more calls. They run in order.
+1. The model gets the request and the window in front: its state, its widgets, the messages it understands, and the
+   code of its app. It also gets the names of the other windows, of the apps and of your files, and the earlier
+   requests of the same conversation. When you connected a service, also its tools that are on.
+2. It answers with one or more calls. They run in order. The last one can have the words for you in the field `reply`: when
+   all calls worked, you get them at once, without another round.
 3. The results go back to the model, with the state of the window as it is now.
 4. This repeats until the model uses `reply`, or answers without a call. After 30 rounds SalmOS stops it.
 
@@ -52,6 +54,17 @@ A write, a delete or a patch also fails when
 looked at it. The error says who it was, and with which tool to look again.
 
 A call that needs your permission waits until you answer. Your "no" goes back to the model as an error.
+
+## Every change of an app is tried first
+
+`patch_window` first runs the new code in a copy of the app, with the same data, copies of the files that the app
+works with, and a folder of its own. There SalmOS uses every widget once, for about a second and a half. When
+something crashes, is cut off, forgets what was chosen, or when a function of the patch has no effect, nothing in your window changes. The agent
+gets the errors and repairs its code, and has to send only the part that was wrong. An error that the app had before doesn't
+count. This finds what crashes and not whether the app does what you want.
+
+There is no copy for an app that is written in Rust, for one that controls other windows or uses the web, mail or
+chat, and in the demo in a web page. There a change is only refused when the code has an error or the view can't be drawn.
 
 ## The agent of a build
 

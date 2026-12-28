@@ -224,7 +224,7 @@ fn messages_that_are_not_allowed_never_arrive() {
         assert_eq!(host.server.poll(), []);
 
         let mut editor = host.join("eve", EDITOR);
-        for msg_type in ["os.permit", "os.deny", "os.accept_ghost", "save"] {
+        for msg_type in ["os.permit", "os.deny", "os.suggest", "os.accept_idea", "save"] {
             editor.remote.send(click(msg_type)).unwrap();
         }
         let arrived = host.next_messages();

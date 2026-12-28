@@ -94,7 +94,7 @@ pub trait App {
     }
 
     /// Whether the app is about the person's private words, such as their mail. Then what they type
-    /// and click there is not stored, and no model suggests anything about it. What [`App::snapshot`]
+    /// and click there is not stored. What [`App::snapshot`]
     /// has is stored in the history, so those words can't be in it.
     fn is_private(&self) -> bool {
         false

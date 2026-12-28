@@ -85,7 +85,7 @@ fn salmos(folder: &TempDir, flags: &[&str], commands: &[&str]) -> Output {
 
 #[track_caller]
 fn run(folder: &TempDir, commands: &[&str]) -> String {
-    run_with(folder, &["--no-suggestions"], commands)
+    run_with(folder, &[], commands)
 }
 
 #[track_caller]
@@ -168,7 +168,7 @@ fn a_file_with_variables_is_all_that_somebody_needs() {
     fs::write(folder.path().join("my.env"), file).unwrap();
     let flags = ["--env-file", "my.env"];
     let ask = ["ask notes say hello", "assert Hello from the fake model."];
-    run_with(&folder, &[&flags[..], &["--no-suggestions"]].concat(), &ask);
+    run_with(&folder, &flags, &ask);
     let seen = std::mem::take(&mut *requests.lock().unwrap());
     assert!(seen[0].0.contains(&format!("authorization: bearer {KEY}\r\n")));
     assert_eq!(
@@ -176,19 +176,20 @@ fn a_file_with_variables_is_all_that_somebody_needs() {
         (&json!("qwen"), &json!("high"))
     );
 
-    // The answer of this server is no decision. That is in nobody's way, but one can look it up.
+    // The answer of this server has no ideas in it, and the box says so.
     let commands = [
         "open notes",
         "click notes new",
         "open settings",
         "pick settings tab 2",
-        "assert The last suggestion failed",
         "assert chosen with --brain or --env-file",
     ];
     run_with(&folder, &flags, &commands);
+    assert!(requests.lock().unwrap().is_empty(), "nobody asked the model for anything");
+    let text = run_with(&folder, &flags, &["open notes", "key ctrl+shift+space", "wait", "ascii"]);
+    assert!(text.contains("the answer of the model"), "{text}");
     let seen = requests.lock().unwrap();
-    assert_eq!(seen[0].1["model"], "qwen-mini");
-    assert_eq!(seen[0].1["reasoning_effort"], Value::Null, "nobody chose one");
+    assert_eq!((seen.len(), &seen[0].1["model"]), (1, &json!("qwen")));
 }
 
 #[test]

@@ -42,8 +42,12 @@ fn code_of_an_agent_cannot_give_the_agent_work() {
             "'ask_agent', 'desktop'",
             &format!("if msg.type == 'files_changed' then return m, {{ {command} }} end"),
         );
-        let open =
-            ToolCall::PatchWindow { window_id: "clock".into(), lua: source, new_window: true };
+        let open = ToolCall::PatchWindow {
+            window_id: "clock".into(),
+            lua: source,
+            new_window: true,
+            old: String::new(),
+        };
         let brain = MockBrain::new(vec![vec![open]]);
         let seen = brain.seen();
         let store = Box::new(InMemoryEventStore::default());

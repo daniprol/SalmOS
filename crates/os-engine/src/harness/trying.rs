@@ -10,6 +10,7 @@ use super::task::Wait;
 use super::tools::Ran;
 use crate::builds::checks::rehearsal::{Rehearsal, Tried, can_rehearse, rehearse};
 use crate::builds::code::{Files, SAMPLES};
+use crate::builds::replace_once;
 use crate::history::Author;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
@@ -23,17 +24,31 @@ const MAX_NAME: usize = 200;
 /// How many texts are looked up.
 const MAX_NAMES: usize = 500;
 
+/// How often a change is refused that works but looks wrong. The checks can be wrong too.
+const MAX_MISFITS: usize = 2;
+/// Added to every refusal, because a model writes a whole app for longer than it thinks.
+const REPAIR: &str = "Don't write all of it again: call `patch_window` with the part that is wrong in `old`, \
+                      copied exactly, and what takes its place in `lua`. The rest of your code is kept";
+
 /// What `patch_window` wants.
+#[derive(Clone)]
 pub struct AppChange {
     pub run: String,
     pub window_id: String,
     pub lua: String,
+    /// The part of the code that was refused before whose place `lua` takes.
+    pub old: String,
     pub is_new: bool,
 }
 
 impl Runtime {
     pub(super) fn change_app(&mut self, change: AppChange) -> Result<Ran, String> {
-        let rehearsal = self.rehearsal_of(&change).map_err(|error| self.explain(error))?;
+        let change = self.repaired(change)?;
+        let rehearsal = self.rehearsal_of(&change).map_err(|error| {
+            let is_in_code = matches!(error, OsError::Lua(_));
+            let problem = self.explain(error);
+            if is_in_code { self.ask_for_repair(&change, &problem) } else { problem }
+        })?;
         let Some(rehearsal) = rehearsal else { return self.make_change(&change).map(Ran::Now) };
         let ticket = self.next_id();
         let fits = self.fits.clone();
@@ -44,6 +59,28 @@ impl Runtime {
             move |tried| JobResult::AppTried { ticket, code, change, tried },
         );
         Ok(Ran::Later(ticket))
+    }
+
+    /// Remembers the code, so that the agent has to send only what is wrong in it.
+    fn ask_for_repair(&mut self, change: &AppChange, problem: &str) -> String {
+        if let Some(task) = self.harness.task(&change.run) {
+            task.refused = Some(change.clone());
+        }
+        format!("{problem}\n{REPAIR}")
+    }
+
+    /// The whole change, when only a part of the code that was refused is new.
+    fn repaired(&mut self, change: AppChange) -> Result<AppChange, String> {
+        if change.old.is_empty() {
+            return Ok(change);
+        }
+        let refused = self.harness.task(&change.run).and_then(|task| task.refused.clone());
+        let refused = refused.ok_or(
+            "`old` is only for code that was refused before, and there is none. Leave it out, and define again \
+             what is different",
+        )?;
+        let lua = replace_once("your code", &refused.lua, &change.old, &change.lua);
+        Ok(AppChange { lua: lua.map_err(|error| error.to_string())?, ..refused })
     }
 
     /// The rehearsal is over. `code` is what agents had written for the window when it began.
@@ -58,23 +95,29 @@ impl Runtime {
         let Some(task) = self.harness.tasks.iter().find(|task| waits(task)) else {
             return;
         };
-        // Looks are worth one more round, but not two.
-        let failed_before = task.history.iter().any(|(call, result)| {
-            matches!(call, os_core::ToolCall::PatchWindow { .. }) && !result.ok
-        });
+        let may_refuse = task.misfits < MAX_MISFITS;
         let result = match tried {
             // The checks themselves crashed, which says nothing about the app.
             Err(_) => self.make_change(change),
-            Ok(Tried { crashes, .. }) if !crashes.is_empty() => Err(format!(
-                "nothing was changed. The code was tried in a copy of the app first, with every widget \
-                 used once, and this went wrong there:\n- {}",
-                crashes.join("\n- ")
-            )),
-            Ok(Tried { misfits, .. }) if !misfits.is_empty() && !failed_before => Err(format!(
-                "nothing was changed yet. The code works in a copy of the app, but this looks wrong \
-                 there. Send it again with these repaired:\n- {}",
-                misfits.join("\n- ")
-            )),
+            Ok(Tried { crashes, .. }) if !crashes.is_empty() => {
+                let problem = format!(
+                    "nothing was changed. The code was tried in a copy of the app first, with every widget \
+                     used once, and this went wrong there:\n- {}",
+                    crashes.join("\n- ")
+                );
+                Err(self.ask_for_repair(change, &problem))
+            }
+            Ok(Tried { misfits, .. }) if !misfits.is_empty() && may_refuse => {
+                if let Some(task) = self.harness.task(&change.run) {
+                    task.misfits += 1;
+                }
+                let problem = format!(
+                    "nothing was changed yet. The code works in a copy of the app, but this looks wrong \
+                     there:\n- {}",
+                    misfits.join("\n- ")
+                );
+                Err(self.ask_for_repair(change, &problem))
+            }
             Ok(_) if !change.is_new && self.agent_code(&change.window_id) != code => Err(format!(
                 "the code of `{}` was changed by somebody else meanwhile. Look at it again with \
                  `inspect_ui`, then decide",
@@ -88,7 +131,7 @@ impl Runtime {
 
     /// Changes what the person sees. The answer has the widgets, so that nobody has to look again.
     fn make_change(&mut self, change: &AppChange) -> Result<Value, String> {
-        let AppChange { run, window_id, lua, is_new } = change;
+        let AppChange { run, window_id, lua, is_new, .. } = change;
         let by = Author::run(run);
         let changed = if *is_new {
             self.open_app_from_source(by, window_id, lua)

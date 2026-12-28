@@ -35,7 +35,7 @@ Then open SalmOS from your menu. To try it with a small demo agent, which needs 
 after your yes, and `salmos uninstall` [removes it](https://daniprol.github.io/SalmOS/get-started/install/#remove-it),
 with or without your files. You can also [build it yourself](https://daniprol.github.io/SalmOS/get-started/install/#build-it-yourself).
 
-Write a few words in Notes, wait for the dotted button and press <kbd>Tab</kbd>. Then press
+Write a few words in Notes, press <kbd>Ctrl</kbd>+<kbd>Space</kbd> for ideas and <kbd>Enter</kbd> for the first one. Then press
 <kbd>Ctrl</kbd>+<kbd>K</kbd> and type `make a timer`.
 
 For Claude, OpenAI or Gemini, choose the agent in Settings and paste your key there. Models on your own computer

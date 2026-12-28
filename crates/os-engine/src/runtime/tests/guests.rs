@@ -76,7 +76,12 @@ fn a_yes_to_a_guest_who_went_back_meanwhile_ends_nothing() {
 #[test]
 fn a_guest_cannot_end_it_through_the_agent() {
     let source = agent_app("", "");
-    let open = ToolCall::PatchWindow { window_id: "clock".into(), lua: source, new_window: true };
+    let open = ToolCall::PatchWindow {
+        window_id: "clock".into(),
+        lua: source,
+        new_window: true,
+        old: String::new(),
+    };
     let brain = MockBrain::new(vec![vec![open]]);
     let store = Box::new(InMemoryEventStore::default());
     let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));

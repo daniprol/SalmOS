@@ -29,7 +29,6 @@ impl Runtime {
             message.window_id = self.who_hears(&message.window_id);
         }
         let picture = take_pixels(&mut message);
-        let is_private = self.is_private_window(&message.window_id);
         let event = self.put_on_bus(message)?;
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
@@ -78,19 +77,19 @@ impl Runtime {
             self.windows.grow(&keeper);
         }
         if is_action {
-            let is_noticed = !is_trial && !is_private;
-            self.after_action(&event, changed, is_noticed);
+            self.after_action(message, changed);
         }
         self.submit_all(commands, message, code_was_patched, step, &capabilities);
         self.close_when_saved(&message.window_id)
     }
 
     /// Puts the message on the event bus, without the words of a private app. Some messages are
-    /// not worth remembering: the view that an agent asks for, and the system's own routine work.
+    /// not worth remembering: the view that an agent asks for, what the person selected when they want ideas,
+    /// and the system's own routine work.
     fn put_on_bus(&mut self, message: Message) -> Result<EventRecord, OsError> {
         let is_routine =
             message.actor == Actor::System && UNLOGGED.contains(&message.msg_type.as_str());
-        if message.msg_type == "os.look" || is_routine {
+        if matches!(message.msg_type.as_str(), "os.look" | "os.suggest") || is_routine {
             return Ok(self.unlogged(message));
         }
         self.log_without_words(message)
@@ -130,10 +129,8 @@ impl Runtime {
         self.history.record_app(self.store.as_mut(), event, keeper, step, before, after)
     }
 
-    /// What follows when somebody did something new in a window. `is_noticed` says whether the
-    /// ambient agent may look at it: not in a trial, and not in a private app.
-    fn after_action(&mut self, event: &EventRecord, changed: bool, is_noticed: bool) {
-        let message = &event.message;
+    /// What follows when somebody did something new in a window.
+    fn after_action(&mut self, message: &Message, changed: bool) {
         // A person who uses the window wants to keep it open.
         if !matches!(message.actor, Actor::Agent(_))
             && let Some(window) = self.windows.get_mut(&message.window_id)
@@ -141,10 +138,7 @@ impl Runtime {
             window.closes_for = None;
         }
         if changed {
-            self.set_hint(&message.window_id, None);
-        }
-        if is_noticed {
-            self.notice(event);
+            self.forget_ideas(&message.window_id);
         }
     }
 

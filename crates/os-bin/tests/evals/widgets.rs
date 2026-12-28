@@ -35,6 +35,9 @@ fn all(desktop: &Value, kind: &str) -> Option<Vec<(Vec<String>, String)>> {
 }
 
 fn best(found: Vec<(Vec<String>, String)>, names: &str) -> Option<String> {
+    if names.is_empty() {
+        return found.into_iter().next().map(|(_, place)| place);
+    }
     let names: Vec<String> = names.split(" | ").map(|it| it.trim().to_lowercase()).collect();
     let is_exact = |name: &String| found.iter().find(|(words, _)| words.contains(name));
     let has = |name: &String| {

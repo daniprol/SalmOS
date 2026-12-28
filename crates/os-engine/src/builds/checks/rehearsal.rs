@@ -87,6 +87,11 @@ fn walk_through(rehearsal: &Rehearsal, code: Code, fits: Option<&FitCheck>) -> T
         Ok(mut app) => {
             walk::first_view(&stage, &mut app, true, ends, &mut crashes, &mut fits);
             walk::long_walk(&stage, &mut app, ends, &mut crashes, &mut fits);
+            if !app.app.app().remembers().is_empty()
+                && let Err(error) = app.reopen()
+            {
+                crashes.add("When the window is closed and opened again", &error);
+            }
         }
     }
     Tried {
@@ -171,6 +176,24 @@ mod tests {
         assert_eq!(misfits("msg.index"), "");
         assert!(misfits("msg.index % 3 + 1").contains("both count from 1"));
         assert!(misfits("m.kind").contains("is lost"));
+    }
+
+    #[test]
+    fn a_form_is_filled_in_with_a_number_too() {
+        let patch = "local old, before = view, update
+            function update(m, msg)
+              if msg.type == 'much' then m.much = msg.value return m end
+              if msg.type == 'add' then m.entry = tonumber(m.much) return m end
+              return before(m, msg)
+            end
+            function view(m, default)
+              local window = old(m, default)
+              table.insert(window.children, Input { id = 'much', value = m.much or '' })
+              if m.entry then table.insert(window.children, Table { rows = { { Button { id = 'x', label = 'X' } } } }) end
+              return window
+            end";
+        let crashes = tried(Some(patch), json!({ "n": 0 })).crashes;
+        assert!(crashes[0].contains("must be text"), "{crashes:?}");
     }
 
     #[test]

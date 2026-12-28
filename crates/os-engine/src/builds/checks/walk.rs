@@ -15,7 +15,9 @@ use super::widgets::{Action, actions};
 /// How many steps the long walk has.
 const MAX_STEPS: usize = 100;
 /// After so many turns with everything on the screen, there is nothing new to find.
-const MAX_TURNS: usize = 2;
+const MAX_TURNS: usize = 3;
+/// What is typed in the second turn. Many forms take an entry only when there is a number in one of their inputs.
+const NUMBER: &str = "7";
 /// How often the same thing is done with rows that only differ in the argument of their id.
 const MAX_ALIKE: usize = 2;
 /// Goes by after each step when there are timers.
@@ -93,11 +95,17 @@ pub fn long_walk(
     for _ in 0..MAX_STEPS {
         let key = |action: &Action| format!("{} {:?}", action.id, action.interaction);
         let count = |action: &Action| done.get(&key(action)).copied().unwrap_or_default();
-        let Some(action) = actions(&app.view).into_iter().min_by_key(count) else { return };
+        let Some(mut action) = actions(&app.view).into_iter().min_by_key(count) else { return };
         if count(&action) >= MAX_TURNS || problems.is_full() || Instant::now() > ends {
             return;
         }
-        *done.entry(key(&action)).or_default() += 1;
+        let turn = done.entry(key(&action)).or_default();
+        *turn += 1;
+        if *turn > 1
+            && let Interaction::Type(text) | Interaction::Submit(text) = &mut action.interaction
+        {
+            *text = NUMBER.into();
+        }
         let mut when = action.in_words();
         if !path.is_empty() {
             when += &format!(" after {}", path[path.len().saturating_sub(3)..].join(", "));

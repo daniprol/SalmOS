@@ -2,7 +2,6 @@ use std::io;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use os_core::{Actor, Message};
 use serde_json::json;
 
 use super::*;
@@ -29,11 +28,6 @@ fn brain() -> (StdioBrain, Writes, Sender<String>) {
     (StdioBrain::new(Box::new(writes.clone()), receiver), writes, answers)
 }
 
-fn event() -> EventRecord {
-    let message = Message::new(Actor::Human, "notes", "type", json!({ "text": "a\nb" }));
-    EventRecord { seq: 1, at_ms: 5, message }
-}
-
 fn request() -> AgentRequest {
     serde_json::from_value(json!({
         "task_id": "t1", "window_id": "notes", "prompt": "Help", "state": {}, "ui_tree": {},
@@ -56,40 +50,32 @@ fn correction_of(answer: impl ToString) -> String {
 #[test]
 fn a_question_is_one_flushed_line_and_the_ids_count_up() {
     let (mut brain, writes, answers) = brain();
-    let hint = json!({
-        "id": 1, "decision": "SHOW_GHOST_HINT", "label": "Summarize", "msg_type": "sum"
-    });
-    answers.send(hint.to_string()).unwrap();
+    let ideas = json!({ "id": 1, "ideas": [{ "label": "Summarize", "msg_type": "sum" }] });
+    answers.send(ideas.to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [{ "tool": "inspect_ui" }] }).to_string()).unwrap();
 
-    let decision = brain.classify_event(&event(), &json!({ "count": 1 }));
-    assert_eq!(
-        decision,
-        Ok(BouncerDecision::ShowGhostHint {
-            label: "Summarize".into(),
-            msg_type: "sum".into(),
-            payload: json!({})
-        })
-    );
+    let ideas = brain.suggest(IdeasAbout::Window, &json!({ "text": "a\nb" }));
+    let sum = Idea { label: "Summarize".into(), msg_type: "sum".into(), payload: json!({}) };
+    assert_eq!(ideas, Ok(vec![sum]));
     let calls = brain.reason(&request(), &mut |_| {}).unwrap();
     assert_eq!(calls, [ToolCall::InspectUi { window_id: None, code_lines: None }]);
 
     let writes = writes.0.lock().unwrap();
-    let [bouncer, flush, architect, _] = writes.as_slice() else { panic!("{writes:?}") };
+    let [ideas, flush, architect, _] = writes.as_slice() else { panic!("{writes:?}") };
     assert_eq!(flush, "flush");
-    assert!(bouncer.starts_with(r#"{"id":1,"tier":"bouncer","event":{"#), "{bouncer}");
-    assert_eq!(bouncer.matches('\n').count(), 1);
+    assert!(ideas.starts_with(r#"{"id":1,"tier":"ideas","about":"window","state":{"#), "{ideas}");
+    assert_eq!(ideas.matches('\n').count(), 1);
     assert!(architect.starts_with(r#"{"id":2,"tier":"architect","request":{"#), "{architect}");
 }
 
 #[test]
 fn late_answers_are_skipped() {
     let (mut brain, _, answers) = brain();
-    brain.bouncer_timeout = Duration::ZERO;
-    let error = brain.classify_event(&event(), &json!({})).unwrap_err().to_string();
+    brain.ideas_timeout = Duration::ZERO;
+    let error = brain.suggest(IdeasAbout::Window, &json!({})).unwrap_err().to_string();
     assert!(error.contains("no answer to question 1"), "{error}");
 
-    answers.send(json!({ "id": 1, "decision": "IGNORE" }).to_string()).unwrap();
+    answers.send(json!({ "id": 1, "ideas": [] }).to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [] }).to_string()).unwrap();
     assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![]));
 }
@@ -130,25 +116,18 @@ fn silence_ends_the_task() {
 }
 
 #[test]
-fn a_bad_bouncer_answer_is_corrected_like_any_other() {
+fn an_answer_with_bad_ideas_is_corrected_like_any_other() {
     let (mut brain, writes, answers) = brain();
-    let hint = |prompt: &str| {
-        json!({
-            "id": 1, "decision": "SHOW_GHOST_HINT", "label": "Sum", "msg_type": "os.ask",
-            "prompt": prompt
-        })
-    };
-    answers.send(hint("").to_string()).unwrap();
-    answers.send(hint("Sum it up").to_string()).unwrap();
-    assert!(matches!(
-        brain.classify_event(&event(), &json!({})),
-        Ok(BouncerDecision::ShowGhostHint { payload, .. }) if payload["prompt"] == "Sum it up"
-    ));
+    let idea = |prompt: &str| json!({ "id": 1, "ideas": [{ "label": "Sum", "msg_type": "os.ask", "prompt": prompt }] });
+    answers.send(idea("").to_string()).unwrap();
+    answers.send(idea("Sum it up").to_string()).unwrap();
+    let ideas = brain.suggest(IdeasAbout::Letter, &json!({})).unwrap();
+    assert_eq!(ideas[0].request(), Some("Sum it up"));
     let correction = writes.0.lock().unwrap()[2].clone();
     assert!(correction.contains("it needs `prompt`"), "{correction}");
 
     drop(answers);
-    let error = brain.classify_event(&event(), &json!({})).unwrap_err().to_string();
+    let error = brain.suggest(IdeasAbout::Window, &json!({})).unwrap_err().to_string();
     assert!(error.contains("the input closed"), "{error}");
 }
 

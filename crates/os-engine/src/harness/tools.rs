@@ -87,9 +87,8 @@ impl Runtime {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 self.send_message(id, message)
             }
-            ToolCall::PatchWindow { window_id, lua, new_window } => {
-                self.change_app(AppChange { run: id.into(), window_id, lua, is_new: new_window })
-            }
+            ToolCall::PatchWindow { window_id, lua, new_window, old } => self
+                .change_app(AppChange { run: id.into(), window_id, lua, old, is_new: new_window }),
             ToolCall::FsOps { op, path, content, old, lines, to, words } => {
                 let missing = match op {
                     FsOp::Move | FsOp::Copy if to.is_empty() => Some("the new path in `to`"),

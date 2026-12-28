@@ -1,9 +1,9 @@
 //! Buttons, icons and the other small things that a person clicks.
 
-use os_core::{ButtonKind, IconName, Tone, UiNode, tr};
+use os_core::{ButtonKind, IconName, Tone, UiNode};
 use os_look::canvas::rect;
 use os_look::skin::{BLACK, Fill};
-use os_look::theme::{Family, State};
+use os_look::theme::Family;
 use os_look::widgets::Kind;
 
 use super::Painter;
@@ -42,7 +42,6 @@ impl Painter<'_> {
         let mut radius =
             if look == Kind::Primary { &theme.primary } else { &theme.button }.normal.radius[0];
         match (kind, icon) {
-            (ButtonKind::Ghost, _) => return self.suggestion(placed, label, state),
             (ButtonKind::Fix, _) => self.ui.button(rect, label, Some("sparkles"), look, state),
             // Among the keys of a calculator it is a key too.
             (_, Some(icon)) if label.is_empty() && rect.w < theme.tool_size() * 1.3 => {
@@ -62,27 +61,6 @@ impl Painter<'_> {
         if self.is_focused(placed) {
             self.ui.focus(rect, radius);
         }
-    }
-
-    /// What the agent would do next. The key `Tab` accepts it.
-    fn suggestion(&mut self, placed: &Placed, label: &str, state: State) {
-        let theme = self.ui.theme;
-        let all = placed.rect;
-        self.ui.button(all.into(), "", None, Kind::Ghost, state);
-        let (key_w, key_h) = (theme.key_w(tr("key|Tab")), theme.key_h());
-        let size = theme.small_icon();
-        let icon = rect((all.x + 10) as f32, all.y as f32, size, all.h as f32);
-        let left = 16.0 + size;
-        self.ui.icon("sparkles", icon, theme.agent);
-        let word = rect(
-            all.x as f32 + left,
-            all.y as f32,
-            all.w as f32 - left - key_w - 16.0,
-            all.h as f32,
-        );
-        self.ui.canvas.label_cut(word, label, theme.control, theme.agent, 0.0);
-        let y = all.y as f32 + ((all.h as f32 - key_h) / 2.0).round();
-        self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), tr("key|Tab"));
     }
 
     pub(super) fn checkbox(&mut self, placed: &Placed, label: &str, checked: bool) {

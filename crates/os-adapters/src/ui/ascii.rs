@@ -29,7 +29,6 @@ pub fn ascii(layout: &ScreenLayout) -> String {
     for boxes in &layout.windows {
         draw_window(&mut grid, boxes, layout.focused);
     }
-    layout.suggestion.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.bar.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.dock.iter().for_each(|placed| draw_widget(&mut grid, placed));
     layout.notices.iter().for_each(|placed| draw_widget(&mut grid, placed));

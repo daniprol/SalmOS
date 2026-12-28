@@ -1,6 +1,6 @@
 //! A private app, such as Mail: its words are nowhere but in the app.
 
-use os_core::{BouncerDecision, Command, EventStore, InMemoryEventStore};
+use os_core::{Command, EventStore};
 use serde_json::{Value, json};
 
 use super::{LONG, claude};
@@ -46,20 +46,20 @@ fn what_a_person_writes_in_a_private_app_is_not_stored() {
 }
 
 #[test]
-fn nothing_is_suggested_in_a_private_app() {
-    let hint = BouncerDecision::WakeLlm { prompt: "Answer it".into() };
-    let brain = MockBrain::new(vec![]).with_decisions(vec![hint]);
-    let mut desk =
-        TestDesk::with_brain(Box::new(InMemoryEventStore::default()), Some(Box::new(brain)));
+fn ideas_for_a_private_app_come_from_what_it_shows_and_leave_no_words() {
+    let brain = MockBrain::new(vec![]);
+    let seen = brain.seen();
+    let store = SharedStore::default();
+    let mut desk = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
     desk.open(LETTERS);
-    desk.open("weak");
-    let mut has_hint = |window: &str| {
-        desk.person(window, "add", json!({}));
-        desk.now.set(desk.now.get() + 60_000);
-        assert!(desk.os.run_until_idle(LONG));
-        desk.window(window).find("os.accept_ghost").is_some()
-    };
-    assert_eq!((has_hint(LETTERS), has_hint("weak")), (false, true));
+    desk.person(LETTERS, "os.suggest", json!({ "selected": WORDS }));
+    assert!(desk.os.run_until_idle(LONG));
+    let state = seen.lock().unwrap().wishes[0].1.clone();
+    assert_eq!(
+        (&state["widgets"]["title"], &state["selected"]),
+        (&json!("Letters"), &json!(WORDS))
+    );
+    assert!(!stored(&store).contains(WORDS));
 }
 
 #[test]

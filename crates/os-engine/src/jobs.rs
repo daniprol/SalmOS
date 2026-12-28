@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
-use os_core::{BouncerDecision, Check, Heard, Language, OsError, ToolCall, Transport, Usage};
+use os_core::{Check, Heard, Idea, Language, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -41,13 +41,8 @@ pub enum JobResult {
         answer: Result<Vec<ToolCall>, OsError>,
         usage: Vec<Usage>,
     },
-    /// What the small model says about an event in a window.
-    Decision {
-        agent: u64,
-        window_id: String,
-        decision: Result<BouncerDecision, OsError>,
-        usage: Vec<Usage>,
-    },
+    /// The ideas for a window. `number` says which question this answers.
+    Ideas { number: u64, window_id: String, ideas: Result<Vec<Idea>, OsError>, usage: Vec<Usage> },
     /// The small model looked at a letter for a window, and maybe it could not.
     LetterRead { agent: u64, window_id: String, problem: Option<OsError>, usage: Vec<Usage> },
     /// What the checks say about version `version` of a build.

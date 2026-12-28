@@ -17,7 +17,7 @@ use super::size::natural_size;
 use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{taskbar, window_of_button, work_area};
 use super::tooltip::{Tooltip, chart_tip, tooltip_of};
-use super::window::{WindowPart, sign_height, split_content};
+use super::window::{WindowPart, sign_height};
 use super::{Parts, Placed, Surface, add_own};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
@@ -46,8 +46,6 @@ pub struct ScreenLayout<'a> {
     pub icons: Vec<Placed<'a>>,
     /// One list per window. The first box is the window itself.
     pub windows: Vec<Vec<Placed<'a>>>,
-    /// The agent's suggestion for the front window, at its corner.
-    pub suggestion: Vec<Placed<'a>>,
     /// The taskbar. The first box is the bar itself.
     pub bar: Vec<Placed<'a>>,
     /// The apps at the bottom, in themes that have a dock. The first box is its ground.
@@ -83,7 +81,6 @@ impl<'a> ScreenLayout<'a> {
         self.icons
             .iter()
             .chain(windows)
-            .chain(&self.suggestion)
             .chain(&self.bar)
             .chain(&self.dock)
             .chain(&self.notices)
@@ -131,7 +128,6 @@ pub fn layout_desktop<'a>(
         height: screen.h,
         area,
         icons,
-        suggestion: suggestion(desktop, &windows, theme, view, area),
         windows,
         bar: taskbar(desktop, theme, view, screen),
         dock: dock.placed,
@@ -178,34 +174,6 @@ fn icon_names(desktop: &Desktop) -> Vec<(&str, IconName)> {
         _ => None,
     });
     names.collect()
-}
-
-/// Half on the frame of the front window, near its corner. While the agent box is open, it is in
-/// there.
-fn suggestion<'a>(
-    desktop: &'a Desktop,
-    windows: &[Vec<Placed<'a>>],
-    theme: &Theme,
-    view: &ViewState,
-    area: Rect,
-) -> Vec<Placed<'a>> {
-    let front = desktop.focused.as_deref().filter(|_| !view.agent_box.open);
-    let front = front.and_then(|id| {
-        let mut both = desktop.windows.iter().zip(windows);
-        both.find(|(node, _)| node.id() == Some(id))
-    });
-    let Some((UiNode::Window { id, children, .. }, boxes)) = front else { return Vec::new() };
-    let (Some(node), Some(frame)) = (split_content(children).suggestion, boxes.first()) else {
-        return Vec::new();
-    };
-    let size = natural_size(node, area.w, theme);
-    let w = size.w.min(area.w);
-    let x = (frame.rect.right() - w - 16).clamp(0, area.w - w);
-    let y = (frame.rect.bottom() - size.h / 2).min(area.bottom() - size.h - 6);
-    let mut placer = Placer::new(theme, view);
-    let inside = Inside { window: id, clip: area, surface: Surface::Face };
-    placer.place(node, Rect::new(x, y, w, size.h), inside);
-    placer.placed
 }
 
 /// What the strip below a title says.

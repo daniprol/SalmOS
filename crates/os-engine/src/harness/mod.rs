@@ -3,7 +3,7 @@
 //! | Tier | Where | What it does |
 //! | :-- | :-- | :-- |
 //! | 1, reflexes | an app's own `update` | Code. The harness has no part in it |
-//! | 2, intuition | `ambient` | A small model sees what somebody did and may suggest something |
+//! | 2, ideas | `ideas` | A model says what the person could do next, when they ask for that |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
 //! Start reading in `task`, which leads every request from its first question to its end. `think`
@@ -23,7 +23,6 @@
 //! commands like everybody else, as [`AGENT_NAME`], and everything destructive goes through the gate
 //! in [`crate::permissions`].
 
-mod ambient;
 mod around;
 pub mod brains;
 mod calls;
@@ -35,6 +34,7 @@ pub mod demo;
 mod edits;
 mod follow;
 mod helpers;
+mod ideas;
 mod inspect;
 mod memory;
 mod modes;
@@ -57,9 +57,7 @@ mod undo;
 
 use std::collections::VecDeque;
 
-use os_core::{
-    Actor, Attempt, Brain, Capability, Connection, Conversation, EventRecord, Run, Source,
-};
+use os_core::{Actor, Attempt, Brain, Capability, Connection, Conversation, Run, Source};
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
@@ -71,6 +69,7 @@ pub(crate) use trying::AppChange;
 use connection::SharedBrain;
 pub(crate) use conversation::cut_line;
 use costs::Ledger;
+use ideas::Asked;
 use task::{Task, Wait};
 pub(crate) use tools::{Ran, ToolAnswer};
 
@@ -121,22 +120,20 @@ pub struct AgentPrompt {
 
 /// The state of the harness.
 pub(crate) struct Harness {
-    /// For suggestions, and for all runs when the brain can't be there more than once.
+    /// For everything when the brain can't be there more than once.
     brain: Option<SharedBrain>,
-    /// Never asked anything. It only makes a brain for each run, so that they need not wait for each
-    /// other.
+    /// Never asked anything. It only makes a brain for each run and for ideas, so that they need not wait
+    /// for each other.
     spare: Option<Box<dyn Brain>>,
     brain_name: Option<String>,
     /// Grows with every new brain, so that nobody takes news about an old one for news about it.
     brain_number: u64,
     /// Whether the brain could be reached.
     pub connection: Connection,
-    /// Why the small model gave no answer the last time.
+    /// Why the small model said nothing about a letter the last time.
     pub suggestion_problem: Option<String>,
     /// Whether the person got a note about that already.
     told_problem: bool,
-    /// Whether tier 2 may look at what the person does.
-    ambient: bool,
     /// Why all agents are paused.
     paused: Option<String>,
     /// What the agents have not finished, oldest first.
@@ -145,8 +142,10 @@ pub(crate) struct Harness {
     runs: VecDeque<Run>,
     /// What people chose for a conversation. Most have nothing to remember and are not here.
     conversations: Vec<Conversation>,
-    /// The latest thing a person did that tier 2 has not looked at, and when it may.
-    noticed: Option<(u64, EventRecord)>,
+    /// What the person wanted ideas for last.
+    ideas: Option<Asked>,
+    /// How often they wanted some.
+    asked: u64,
     /// What everything cost.
     pub ledger: Ledger,
 }
@@ -157,7 +156,7 @@ impl Harness {
         self.tasks.iter().filter(|task| matches!(task.waiting_for, Wait::Brain)).count()
     }
 
-    pub fn new(brain: Option<Box<dyn Brain>>, ambient: bool) -> Self {
+    pub fn new(brain: Option<Box<dyn Brain>>) -> Self {
         let mut harness = Harness {
             brain: None,
             spare: None,
@@ -166,12 +165,12 @@ impl Harness {
             connection: Connection::Untried,
             suggestion_problem: None,
             told_problem: false,
-            ambient,
             paused: None,
             tasks: Vec::new(),
             runs: VecDeque::new(),
             conversations: Vec::new(),
-            noticed: None,
+            ideas: None,
+            asked: 0,
             ledger: Ledger::default(),
         };
         harness.set_brain(brain);

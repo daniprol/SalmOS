@@ -368,7 +368,7 @@ fn a_mistake_in_an_app_costs_no_text() {
 fn a_program_that_is_not_the_person_reaches_only_the_workspace() {
     let computer = Computer::new();
     fs::write(computer.path("secret.lua"), "secret words").unwrap();
-    let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio", "--no-suggestions"]));
+    let mut pipes = Pipes::open(computer.salmos(&["--brain", "stdio"]));
     for (command, answer) in [
         ("screenshot ../secret.lua", "outside the workspace"),
         ("screenshot notes/Welcome.txt", "already exists"),
@@ -435,7 +435,7 @@ fn a_model_learns_how_to_answer_and_can_correct_itself() {
     let mut pipes = Pipes::open(computer.salmos(&flags));
     pipes.write("instructions");
     let instructions = pipes.output();
-    for part in ["patch_window", "define_widget(\"Button\"", "SHOW_GHOST_HINT", "\"tools\": []"] {
+    for part in ["patch_window", "define_widget(\"Button\"", "\"ideas\": [", "\"tools\": []"] {
         assert!(instructions.contains(part), "{part} is missing");
     }
 
@@ -561,7 +561,7 @@ fn an_editor_types_into_a_shared_desktop_and_a_viewer_only_watches() {
 fn the_apps_that_come_with_it_show_everything_when_they_open() {
     let (computer, check) = (Computer::new(), fit_check());
     for app in ["notes", "todo", "calculator", "showcase"] {
-        let printed = computer.run_ok(&["--no-suggestions"], &[&format!("open {app}"), "json"]);
+        let printed = computer.run_ok(&[], &[&format!("open {app}"), "json"]);
         let json = &printed[printed.find("\n{").unwrap()..];
         let desktop: Desktop = serde_json::from_str(json).unwrap();
         let window = desktop.windows.last().unwrap();

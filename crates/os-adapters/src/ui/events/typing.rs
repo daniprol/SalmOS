@@ -45,6 +45,12 @@ enum FieldKind {
     Secret,
 }
 
+impl Field {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
 /// Positions after the end mean the end.
 pub fn caret_at_end() -> Caret {
     Caret { position: usize::MAX, anchor: usize::MAX, scrolled_away: false }
@@ -157,6 +163,10 @@ impl Controller {
                 if let Some(order) = self.order_app(scene.desktop) {
                     return Some(vec![order]);
                 }
+                let idea = self.picked_idea(scene.desktop).filter(|_| !mods.ctrl);
+                if let Some(index) = idea {
+                    return Some(self.accept_idea(index, scene.desktop).into_iter().collect());
+                }
                 let picked = self.view.agent_box.picked.filter(|_| !mods.ctrl);
                 if let Some(index) = picked {
                     return Some(self.open_found(index).into_iter().collect());
@@ -180,7 +190,10 @@ impl Controller {
                 }
                 return Some(vec![submit]);
             }
-            Key::Up | Key::Down if field.kind == FieldKind::AgentBox && self.move_pick(key) => {
+            Key::Up | Key::Down
+                if field.kind == FieldKind::AgentBox
+                    && (self.move_in_ideas(key, scene.desktop) || self.move_pick(key)) =>
+            {
                 return Some(Vec::new());
             }
             Key::Up | Key::Down
@@ -251,6 +264,7 @@ impl Controller {
         if !self.view.is_asking() {
             return self.view.cell.take().is_some();
         }
+        self.view.agent_box.ideas = None;
         let draft = &mut self.view.agent_box.draft;
         if draft.is_empty() {
             let Some(cleared) = self.cleared_draft.take() else { return false };
@@ -291,7 +305,7 @@ impl Controller {
         }
         if field.kind == FieldKind::AgentBox {
             self.view.agent_box.draft = text;
-            self.view.agent_box.choosing = None;
+            (self.view.agent_box.choosing, self.view.agent_box.ideas) = (None, None);
             self.cleared_draft = None;
             return Vec::new();
         }

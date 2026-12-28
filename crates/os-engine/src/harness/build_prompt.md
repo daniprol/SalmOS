@@ -70,7 +70,7 @@ end)
 Each test gets a new window and the practice data. `app` does what a person can do:
 
 - `app:send(id, payload)` uses a widget that is visible now, with the fields that `update` gets: `{ value = "text" }`, `{ value = "text", submit = true }` for Enter, `{ checked = true }`, `{ value = 40 }` for a slider, `{ value = "2027-03-01" }` for a date, `{ index = 1 }` for a list, table, menu, select, radio or tabs, `{ close = 1 }` for the cross of a tab. `app:send("remove:2")` presses the button `remove:2`. It also sends what is in `app.messages`.
-- `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
+- `app.model` is a copy of the model as it is now. Read it again after each `send`: a `local m = app.model` from before stays old, and changing it changes nothing. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
 - `app:same_as_task("totals.csv")` compares a file of the app with the one that the finished task wrote, if the app is made from one.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.
 - `app.notified` is what the app told the person last with `cmd.notify`: a table with `title` and `text`, or nil.

@@ -164,7 +164,12 @@ fn an_agent_of_a_build_can_reach_nothing_of_the_person() {
             msg_type: "os.install_build".into(),
             payload: json!({ "build": "counter", "version": 1 }),
         },
-        ToolCall::PatchWindow { window_id: "one".into(), lua: String::new(), new_window: true },
+        ToolCall::PatchWindow {
+            window_id: "one".into(),
+            lua: String::new(),
+            new_window: true,
+            old: String::new(),
+        },
         ToolCall::StartBuild {
             name: "Another".into(),
             goal: "more".into(),

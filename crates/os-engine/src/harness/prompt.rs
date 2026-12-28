@@ -23,16 +23,16 @@ pub fn system_prompt() -> String {
     format!("{}\n```lua\n{}\n```\n", include_str!("system_prompt.md"), widget_language())
 }
 
-/// What the small model has to know to answer with a `BouncerDecision`.
-pub fn bouncer_prompt() -> String {
-    include_str!("bouncer_prompt.md").into()
+/// What a model has to know to answer with a list of [`os_core::Idea`]s.
+pub fn ideas_prompt() -> String {
+    include_str!("ideas_prompt.md").into()
 }
 
 /// Everything for a model that answers the JSON lines of `--brain stdio`. Such a model gets no
 /// prompt and no tool schemas any other way.
 pub fn program_prompt() -> String {
     format!(
-        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Suggestions\n\n{}\n{}",
+        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Ideas\n\n{}\n{}",
         system_prompt(),
         tool_schemas(),
         concat!(
@@ -42,7 +42,7 @@ pub fn program_prompt() -> String {
             "\n",
             include_str!("review_prompt.md")
         ),
-        bouncer_prompt(),
+        ideas_prompt(),
         include_str!("program_prompt.md"),
     )
 }
@@ -191,22 +191,23 @@ mod tests {
     #[test]
     fn a_program_learns_the_tools_and_both_tiers() {
         let prompt = program_prompt();
-        for part in ["define_widget(\"Button\"", "patch_window", "SHOW_GHOST_HINT", "\"tools\": []"]
+        for part in
+            ["define_widget(\"Button\"", "patch_window", "{\"ideas\": [..]}", "\"tools\": []"]
         {
             assert!(prompt.contains(part), "{part} is missing");
         }
     }
 
     #[test]
-    fn the_small_model_learns_only_answers_that_can_be_read() {
-        let prompt = bouncer_prompt();
+    fn a_model_learns_only_ideas_that_can_be_read() {
+        let prompt = ideas_prompt();
         let examples: Vec<_> =
             prompt.lines().filter_map(|line| line.strip_prefix("- `{")).collect();
-        assert_eq!(examples.len(), 5);
+        assert_eq!(examples.len(), 3);
         for example in examples {
             let (json, _) = example.split_once("}`").unwrap();
-            let answer = serde_json::from_str(&format!("{{{json}}}")).unwrap();
-            assert!(os_core::BouncerDecision::read(&answer).is_ok(), "{json}");
+            let answer = serde_json::from_str(&format!("{{\"ideas\": [{{{json}}}]}}")).unwrap();
+            assert!(os_core::Idea::read_all(&answer).is_ok(), "{json}");
         }
     }
 

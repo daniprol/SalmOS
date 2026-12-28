@@ -64,6 +64,8 @@ pub struct LuaApp {
 #[serde(default)]
 pub struct Manifest {
     title: Option<String>,
+    /// One that nobody drew is no reason to refuse an app: then it has the usual one.
+    #[serde(deserialize_with = "known_icon")]
     icon: Option<IconName>,
     capabilities: Vec<Capability>,
     /// The tools of outside services that it uses, such as `github.list_issues`.
@@ -99,6 +101,10 @@ fn names<'de, D: Deserializer<'de>, T: DeserializeOwned>(
         return Ok(BTreeMap::new());
     }
     serde_json::from_value(table).map_err(|error| D::Error::custom(format!("`fields`: {error}")))
+}
+
+fn known_icon<'de, D: Deserializer<'de>>(name: D) -> Result<Option<IconName>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(name)?).ok())
 }
 
 /// Starts an app and shows its first view once, so that a broken app fails here.

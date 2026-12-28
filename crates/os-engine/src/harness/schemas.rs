@@ -45,11 +45,14 @@ pub fn tool_schemas() -> Value {
         tool(
             "patch_window",
             "Changes a running app with Lua code, or opens a new app when new_window is true. \
-             The app stays as it was when the code has an error.",
+             The code is tried in a copy first: when something goes wrong there, you get the errors, and \
+             nothing is changed.",
             json!({
                 "window_id": text("The window to change, or a short name for the new app"),
                 "lua": text("The Lua code. For a new app, all of it"),
                 "new_window": { "type": "boolean", "description": "Open a new app" },
+                "old": text("Only to repair code that was refused right before: a part of it, copied exactly. \
+                             `lua` takes its place, and the rest is kept"),
                 "reply": reply,
             }),
             &["window_id", "lua"],
@@ -263,7 +266,7 @@ mod tests {
         let examples = [
             json!({ "window_id": "notes", "code_lines": [1, 2] }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
-            json!({ "window_id": "notes", "lua": "", "new_window": true, "reply": "" }),
+            json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
             json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],
                     "old": "", "to": "", "words": "", "reply": "" }),
             json!({ "command": "ls", "network": true }),

@@ -5,8 +5,7 @@
 use std::fmt::Display;
 
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall, to_translate,
-    tr, tr_with,
+    AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, ToolCall, to_translate, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -61,10 +60,9 @@ function view(m)
   })
 end"#;
 
-/// Its one suggestion is a word count, after the person wrote a few words.
+/// Its ideas are its examples: a word count for a window with a text, and a timer.
 #[derive(Default)]
 pub struct DemoBrain {
-    suggested: bool,
     /// The task that already got its tool calls.
     answered: String,
 }
@@ -74,23 +72,22 @@ impl Brain for DemoBrain {
         "the demo".into()
     }
 
-    fn classify_event(
-        &mut self,
-        _event: &EventRecord,
-        state: &Value,
-    ) -> Result<BouncerDecision, OsError> {
+    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
         let model = &state["model"];
-        let text = model["body"].as_str().unwrap_or_default();
-        let is_counted = model["counts_words"] == true;
-        if self.suggested || is_counted || text.split_whitespace().count() < 5 {
-            return Ok(BouncerDecision::Ignore);
+        let has_words = model["body"].as_str().is_some_and(|body| !body.trim().is_empty());
+        let mut ideas = Vec::new();
+        if about == IdeasAbout::Letter {
+            return Ok(ideas);
         }
-        self.suggested = true;
-        Ok(BouncerDecision::ShowGhostHint {
-            label: tr("Count the words").into(),
-            msg_type: "os.ask".into(),
-            payload: json!({ "prompt": tr(COUNT_WORDS) }),
-        })
+        let mut add = |label: &str, prompt: &str| {
+            let payload = json!({ "prompt": prompt });
+            ideas.push(Idea { label: label.into(), msg_type: "os.ask".into(), payload });
+        };
+        if has_words && model["counts_words"] != true {
+            add(tr("Count the words"), tr(COUNT_WORDS));
+        }
+        add(tr("Make a timer"), tr(MAKE_A_TIMER));
+        Ok(ideas)
     }
 
     fn reason(
@@ -134,7 +131,12 @@ fn help() -> String {
 }
 
 fn patch(window_id: &str, lua: &str, new_window: bool) -> ToolCall {
-    ToolCall::PatchWindow { window_id: window_id.into(), lua: lua.into(), new_window }
+    ToolCall::PatchWindow {
+        window_id: window_id.into(),
+        lua: lua.into(),
+        new_window,
+        old: String::new(),
+    }
 }
 
 #[cfg(test)]
@@ -150,17 +152,14 @@ mod tests {
         let mut notes = load("notes", &std::fs::read_to_string(path).unwrap()).unwrap();
         let words = json!({ "value": "now I have written enough" });
         notes.update(Message::new(Actor::Human, "notes", "body", words));
-        assert!(suggests_something(&notes));
+        assert_eq!(ideas(&notes), 2);
         notes.apply_lua_patch(WORD_COUNT).unwrap();
         assert!(format!("{:?}", notes.view()).contains("Words: 5"));
-        assert!(!suggests_something(&notes), "there is a word count already");
+        assert_eq!(ideas(&notes), 1, "there is a word count already");
     }
 
-    /// Asks a brain that has just started, as after a restart.
-    fn suggests_something(app: &dyn App) -> bool {
-        let message = Message::new(Actor::Human, "notes", "body", json!({}));
-        let event = EventRecord { seq: 1, at_ms: 1, message };
+    fn ideas(app: &dyn App) -> usize {
         let state = json!({ "model": app.state_json(), "messages": app.available_messages() });
-        DemoBrain::default().classify_event(&event, &state) != Ok(BouncerDecision::Ignore)
+        DemoBrain::default().suggest(IdeasAbout::Window, &state).unwrap().len()
     }
 }

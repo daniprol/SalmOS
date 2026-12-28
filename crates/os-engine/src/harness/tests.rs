@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use os_core::agent::FsOp;
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
-    JournalStep, OsError, Outcome, Progress, Run, StepState, ToolCall, ToolResult, UiNode,
+    AgentRequest, Brain, Command, EventStore, Idea, IdeasAbout, InMemoryEventStore, JournalStep,
+    OsError, Outcome, Progress, Run, StepState, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ mod confined;
 mod copies;
 mod foreign;
 mod helpers;
+mod ideas;
 mod keeping;
 mod lasting;
 mod live;
@@ -31,7 +32,6 @@ mod scheduled;
 mod seen;
 mod seen_rows;
 mod services;
-mod suggestions;
 mod together;
 mod undo;
 
@@ -43,7 +43,12 @@ function view(m, default)
 end";
 
 fn patch(window_id: &str, lua: &str) -> ToolCall {
-    ToolCall::PatchWindow { window_id: window_id.into(), lua: lua.into(), new_window: false }
+    ToolCall::PatchWindow {
+        window_id: window_id.into(),
+        lua: lua.into(),
+        new_window: false,
+        old: String::new(),
+    }
 }
 
 fn send(window_id: &str, msg_type: &str, payload: Value) -> ToolCall {
@@ -87,10 +92,6 @@ impl TestDesk {
 
     fn ask(&mut self, window_id: &str, prompt: &str) {
         self.person(window_id, "os.ask", json!({ "prompt": prompt }));
-    }
-
-    fn hint(&self, window_id: &str) -> Option<String> {
-        self.os.windows.get(window_id).unwrap().hint.as_ref().map(|hint| hint.label.clone())
     }
 
     /// The first request for the window that is not finished.
@@ -333,8 +334,12 @@ fn the_agent_can_read_the_code_that_agents_wrote() {
         function init() return {} end
         function update(m) return m end
         function view() return Window('Tip') end";
-    let new_app =
-        ToolCall::PatchWindow { window_id: "tip".into(), lua: source.into(), new_window: true };
+    let new_app = ToolCall::PatchWindow {
+        window_id: "tip".into(),
+        lua: source.into(),
+        new_window: true,
+        old: String::new(),
+    };
     let look =
         vec![new_app, inspect("pad"), patch("pad", WORD_COUNT), inspect("pad"), inspect("tip")];
     let (mut desk, seen) = desk(vec![look]);
@@ -343,6 +348,29 @@ fn the_agent_can_read_the_code_that_agents_wrote() {
     let code = |step: usize| requests(&seen)[1].history[step].1.output["code"].clone();
     assert_eq!((code(1), code(4)), (json!([PAD]), json!([source])));
     assert_eq!((code(3), json!(requests(&seen)[0].code)), (json!([PAD, WORD_COUNT]), json!([PAD])));
+}
+
+#[test]
+fn only_what_is_wrong_in_refused_code_is_sent_again() {
+    let source = "app = { title = 'Tip' }
+        function init() return { n = 0 } end
+        function update(m, msg) if msg.type == 'add' then m.n = m.n + nil end return m end
+        function view(m) return Window('Tip', { Button { id = 'add', label = 'Add' } }) end";
+    let call = |old: &str, lua: &str| {
+        let (window_id, lua, old) = ("tip".into(), lua.into(), old.into());
+        vec![ToolCall::PatchWindow { window_id, lua, new_window: true, old }]
+    };
+    let answers = vec![call("", source), call("m.n - 1", "m.n + 1"), call("m.n + nil", "m.n + 1")];
+    let (mut desk, seen) = desk(answers);
+    desk.ask("pad", "make a counter");
+    desk.wait();
+    let history = requests(&seen).last().unwrap().history.clone();
+    let problem = |step: usize| history[step].1.output.as_str().unwrap_or_default().to_string();
+    assert!(problem(0).contains("Pressing `add`") && problem(0).contains("`old`"), "{history:?}");
+    assert!(problem(1).contains("doesn't have this text"), "{history:?}");
+    assert_eq!(history[2].1.output["opened"], "tip");
+    desk.person("tip", "add", json!({}));
+    assert_eq!(desk.model("tip")["n"], 1);
 }
 
 #[test]
@@ -396,11 +424,7 @@ fn an_empty_answer_is_not_a_success() {
 fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
     struct Fragile(MockBrain);
     impl Brain for Fragile {
-        fn classify_event(
-            &mut self,
-            _: &EventRecord,
-            _: &Value,
-        ) -> Result<BouncerDecision, OsError> {
+        fn suggest(&mut self, _: IdeasAbout, _: &Value) -> Result<Vec<Idea>, OsError> {
             panic!("no intuition");
         }
         fn reason(
@@ -413,7 +437,7 @@ fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
         }
     }
     let mut desk = desk_with(Fragile(MockBrain::new(vec![vec![patch("pad", WORD_COUNT)]])));
-    desk.person("pad", "clear", json!({}));
+    desk.person("pad", "os.suggest", json!({}));
     desk.wait();
     desk.ask("pad", "boom");
     desk.wait();
@@ -500,8 +524,12 @@ fn a_new_app_opens_and_survives_a_restart() {
         function init() return { count = 0 } end
         function update(m, msg) if msg.type == 'add' then m.count = m.count + 1 end return m end
         function view(m) return Window('Counter', { Button { id = 'add', label = m.count } }) end";
-    let call =
-        ToolCall::PatchWindow { window_id: "counter".into(), lua: source.into(), new_window: true };
+    let call = ToolCall::PatchWindow {
+        window_id: "counter".into(),
+        lua: source.into(),
+        new_window: true,
+        old: String::new(),
+    };
     let brain = MockBrain::new(vec![vec![call]]);
     let seen = brain.seen();
     let store = SharedStore::default();

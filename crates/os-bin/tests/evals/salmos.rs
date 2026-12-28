@@ -89,7 +89,7 @@ impl Salmos {
         let program = std::env::var("SALMOS_EVAL_PROGRAM");
         let program = program.unwrap_or_else(|_| env!("CARGO_BIN_EXE_salmos").into());
         let mut command = Command::new(program);
-        command.args(["--headless", "--brain", "stdio", "--allow-permit", "--no-suggestions"]);
+        command.args(["--headless", "--brain", "stdio", "--allow-permit"]);
         command.arg("--apps").arg(apps).current_dir(folder);
         command.arg("--workspace").arg(files);
         for (flag, name) in [

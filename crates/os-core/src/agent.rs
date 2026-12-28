@@ -114,6 +114,10 @@ pub enum ToolCall {
         lua: String,
         #[serde(default)]
         new_window: bool,
+        /// A text of the code that was refused last. Then `lua` only takes its place, and the rest of that code
+        /// need not be written again.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        old: String,
     },
     FsOps {
         op: FsOp,

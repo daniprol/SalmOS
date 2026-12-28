@@ -64,7 +64,12 @@ impl TestDesk {
 }
 
 fn new_app(id: &str) -> ToolCall {
-    ToolCall::PatchWindow { window_id: id.into(), lua: CLOCK.into(), new_window: true }
+    ToolCall::PatchWindow {
+        window_id: id.into(),
+        lua: CLOCK.into(),
+        new_window: true,
+        old: String::new(),
+    }
 }
 
 /// The desk where `first` waits for an answer while `second` does all of its work.

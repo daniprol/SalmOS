@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use super::cut;
 use crate::runtime::Runtime;
 
+/// Instead of the code of an app that is written in Rust, so that nobody looks for it.
+const IN_RUST: &str = "-- This app is written in Rust, so there is no code to read. A patch can change its view, \
+                       with the default as its second argument. The model is read-only.";
 /// An app with more characters is described by its parts.
 const MAX_CODE: usize = 16_000;
 
@@ -19,12 +22,16 @@ impl Runtime {
     /// The whole code of a window: the app itself, unless it is written in Rust, and then the patches. A long
     /// app is only an outline here.
     pub(super) fn code_in_brief(&self, window_id: &str) -> Vec<String> {
-        let source = self.source_of(window_id).map(|source| match source.chars().count() {
-            ..=MAX_CODE => source,
-            _ => outline(&source),
-        });
+        if self.app(window_id).is_none() {
+            return Vec::new();
+        }
+        let source = match self.source_of(window_id) {
+            Some(source) if source.chars().count() > MAX_CODE => outline(&source),
+            Some(source) => source,
+            None => IN_RUST.into(),
+        };
         let patches = self.patches_of(window_id).into_iter().map(|patch| cut(&patch, MAX_CODE));
-        source.into_iter().chain(patches).collect()
+        [source].into_iter().chain(patches).collect()
     }
 
     /// Some lines of an app that is too long for [`Runtime::code_in_brief`].
@@ -34,7 +41,8 @@ impl Runtime {
         [first, last]: [usize; 2],
     ) -> Result<Value, String> {
         let source = self.source_of(window_id);
-        let source = source.ok_or("this window has no Lua code of its own, only patches")?;
+        let source =
+            source.ok_or("this window has no Lua code of its own: it is written in Rust")?;
         let lines: Vec<&str> = source.lines().collect();
         let end = last.min(lines.len());
         let start = first.saturating_sub(1).min(end);
