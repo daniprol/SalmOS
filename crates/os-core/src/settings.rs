@@ -156,7 +156,7 @@ impl Budget {
 /// Somebody whose language models can be the agent, as the settings show them.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Provider {
-    /// Also the name of its key.
+    /// Also the name of its key, see [`Provider::key_name`].
     pub id: String,
     /// For people.
     pub name: String,
@@ -172,6 +172,26 @@ pub struct Provider {
     pub key_variable: String,
     /// The usual address, when the person can write another one. Empty when they can't.
     pub address: String,
+}
+
+impl Provider {
+    /// The name of the key for the server at `address`, which is empty for the usual one. Each server has a
+    /// key of its own, so that none ever gets the key of another after the address was changed.
+    pub fn key_name(&self, address: &str) -> String {
+        let server = server_of(address);
+        if self.address.is_empty() || server.is_empty() || server == server_of(&self.address) {
+            return self.id.clone();
+        }
+        format!("{}@{server}", self.id)
+    }
+}
+
+/// The part of an address that says who gets what is sent there, such as `https://example.com:8080`.
+fn server_of(address: &str) -> String {
+    let address = address.trim();
+    let start = address.find("://").map_or(0, |place| place + "://".len());
+    let end = address[start..].find(['/', '?', '#']).map_or(address.len(), |place| start + place);
+    address[..end].to_lowercase()
 }
 
 /// How the person can choose the agent, for the settings.
@@ -232,3 +252,39 @@ pub struct Secrets {
 /// Keeps a key under a name: `keep(name, key)`. An empty key means to forget it. It may take as long
 /// as it needs, because the person may have to unlock something first.
 pub type KeepSecret = Arc<dyn Fn(&str, &str) -> Result<(), OsError> + Send + Sync>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_server_has_a_key_of_its_own() {
+        let mut cloud = Provider {
+            id: "cloud".into(),
+            address: "https://cloud.example/v1".into(),
+            ..Provider::default()
+        };
+        for same in [
+            "",
+            " ",
+            "https://cloud.example/v1/",
+            "https://Cloud.example",
+            "https://cloud.example?x",
+        ] {
+            assert_eq!(cloud.key_name(same), "cloud", "{same}");
+        }
+        for (other, name) in [
+            ("https://Other.example/openai/v1 ", "cloud@https://other.example"),
+            ("https://other.example/v2", "cloud@https://other.example"),
+            ("http://cloud.example/v1", "cloud@http://cloud.example"),
+            ("https://cloud.example:8080/v1", "cloud@https://cloud.example:8080"),
+            ("https://cloud.example.evil.example/v1", "cloud@https://cloud.example.evil.example"),
+            ("https://cloud.example@evil.example/v1", "cloud@https://cloud.example@evil.example"),
+            ("cloud.example/v1", "cloud@cloud.example"),
+        ] {
+            assert_eq!(cloud.key_name(other), name);
+        }
+        cloud.address.clear();
+        assert_eq!(cloud.key_name("https://other.example"), "cloud", "it has only one address");
+    }
+}
