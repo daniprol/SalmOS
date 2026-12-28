@@ -55,7 +55,7 @@ Everything happens on your computer: no word goes anywhere.
 - **English, Spanish, French and Portuguese** are there from the beginning.
 - **German, Italian and Galician** have a licence, the GPL, that keeps them out of SalmOS. Write offers to download the dictionary once, and says before how
   large it is, where it comes from and which licence it has. **Not now** means that it doesn't ask again. ++f7++ still has the language.
-- **The English is that of the United States**, and the Portuguese that of Portugal. So *neighbours* gets its dots.
+- **British and American English** are both right, also in one document. The Portuguese is that of Portugal.
 - **Not checked** are addresses, code, words in capitals and words with numbers in them. Nothing checks the grammar.
 
 [Who made the dictionaries](https://github.com/daniprol/salmos/blob/main/crates/os-adapters/dictionaries/licenses/README.md), and their licences.
