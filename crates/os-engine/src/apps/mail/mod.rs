@@ -45,9 +45,10 @@ mod writing;
 use os_core::{
     Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, tr,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::MAIL_ID;
+use super::private_app::{empty_snapshot, only_the_owner};
 use model::Model;
 
 #[derive(Default)]
@@ -77,6 +78,7 @@ impl App for Mail {
             .collect()
     }
 
+    /// Each sender has a method of its own, as in every private app: see [`super::private_app`].
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match &msg.actor {
             Actor::System => self.model.take_from_os(&msg),
@@ -84,11 +86,7 @@ impl App for Mail {
             _ if msg.msg_type == "closing" => self.model.put_away(),
             Actor::Human => self.model.take_from_person(&msg),
             Actor::Device(_) if !self.model.is_for_owner() => self.model.take_from_person(&msg),
-            Actor::Device(_) | Actor::Remote(_) if self.model.is_for_owner() => {
-                vec![Command::ReportError {
-                    error: tr("Only the person at this computer can do that").into(),
-                }]
-            }
+            Actor::Device(_) | Actor::Remote(_) if self.model.is_for_owner() => only_the_owner(),
             Actor::Device(_) | Actor::Remote(_) => self.model.take_from_guest(&msg),
         }
     }
@@ -108,7 +106,7 @@ impl App for Mail {
     }
 
     fn snapshot(&self) -> AppState {
-        AppState { model: json!({}), patches: Vec::new() }
+        empty_snapshot()
     }
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
@@ -142,18 +140,10 @@ impl App for Mail {
     }
 
     fn observe(&mut self, system: &SystemInfo) {
+        let title = tr("Mail");
         let model = &mut self.model;
-        model.secrets.clone_from(&system.secrets);
-        model.has_brain = system.agent.is_some();
+        model.from_os.observe(system, title);
         model.has_hints = system.settings.mail_hints;
-        if let Some(setup) = &system.agent_setup {
-            model.keys_go_to.clone_from(&setup.keys_go_to);
-        }
-        // There is one window of this app at most, but its id can have a number.
-        let title = self.title();
-        let mut windows = system.windows.iter();
-        self.model.is_minimized = windows.any(|it| it.title == title && it.minimized);
-        let model = &mut self.model;
         if let Some(event) = system.events.last() {
             model.times.set_now(event.at_ms);
         }

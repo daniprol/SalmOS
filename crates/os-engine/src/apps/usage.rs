@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::settings::AGENT;
-use super::widgets::{send, send_to};
+use super::widgets::{change_setting, open_app, send, send_to};
 use super::{SETTINGS_ID, USAGE_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -69,12 +69,10 @@ impl App for Usage {
             // The day makes the permission end by itself.
             "go_on" => {
                 let day = &self.system.usage.day;
-                return vec![send("os.setting", json!({ "key": "budget.go_on", "value": day }))];
+                return vec![change_setting("budget.go_on", json!(day))];
             }
             "limits" => {
-                let show = json!({ "msg_type": "tab", "payload": { "index": AGENT } });
-                let open = json!({ "app": SETTINGS_ID, "reuse": true, "message": show });
-                return vec![send("os.open", open)];
+                return vec![open_app(SETTINGS_ID, "tab", json!({ "index": AGENT }), true)];
             }
             _ => {}
         }

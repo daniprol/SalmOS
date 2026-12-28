@@ -10,7 +10,7 @@ use os_core::{TextStyle, UiNode};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
+use crate::apps::widgets::{button, change_setting, dim, input, row, section, spaced, text};
 
 const HOW: &str = to_translate(
     "Click on some keys, and then press the new ones. Backspace takes them away. If \
@@ -69,7 +69,7 @@ pub fn update(draft: &mut Draft, system: &SystemInfo, msg: &Message) -> Vec<Comm
         }
         "reset_all_now" => {
             *draft = Draft::default();
-            return vec![send("os.setting", json!({ "key": "shortcuts", "value": {} }))];
+            return vec![change_setting("shortcuts", json!({}))];
         }
         NEW_APP => draft.app = msg.index("index").unwrap_or_default(),
         NEW_REQUEST => draft.request = msg.text("value").unwrap_or_default().into(),
@@ -79,7 +79,7 @@ pub fn update(draft: &mut Draft, system: &SystemInfo, msg: &Message) -> Vec<Comm
 }
 
 fn set(action: &str, keys: Value) -> Command {
-    send("os.setting", json!({ "key": format!("shortcuts.{action}"), "value": keys }))
+    change_setting(&format!("shortcuts.{action}"), keys)
 }
 
 fn change(draft: &mut Draft, system: &SystemInfo, action: String, keys: &str) -> Vec<Command> {

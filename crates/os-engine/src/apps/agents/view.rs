@@ -9,7 +9,7 @@ use os_core::{
 use super::{Agents, Page};
 use crate::apps::usage::{money, short};
 use crate::apps::widgets::{
-    button, column, dim, input, note, page, row, section, shorten, split, text,
+    button, column, dim, input, note, page, row, section, shorten, split, steps, text,
 };
 use crate::builds::build_of;
 
@@ -220,7 +220,7 @@ impl Agents {
 
     /// Such as `On a copy · Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.
     fn facts(&self, run: &Run) -> String {
-        let helpers: Vec<&Run> = self.helpers(&run.id).collect();
+        let helpers = self.helpers(&run.id);
         let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
         let mut facts: Vec<String> = self.copies.about(run).into_iter().collect();
         facts.push(match run.window_title.as_str() {
@@ -263,10 +263,6 @@ impl Agents {
         let detail = took_ms.map(time).unwrap_or_default();
         StepItem { stage, label: step.label.clone(), detail, depth: 0 }
     }
-}
-
-fn steps(id: &str, items: Vec<StepItem>, selected_index: Option<usize>) -> UiNode {
-    UiNode::Steps { id: id.into(), items, selected_index, follow: false }
 }
 
 /// The first one that is not done is what it works on.

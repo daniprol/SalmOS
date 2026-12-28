@@ -11,7 +11,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Row;
-use crate::apps::widgets::{button, column, dim, icon_list, input, row, section, send_to, text};
+use crate::apps::widgets::{
+    button, checkbox, column, dim, icon_list, input, row, section, send_to, text,
+};
 use crate::desktop::{DESKTOP_ID, folder_of};
 
 #[derive(Default, Serialize)]
@@ -104,12 +106,6 @@ impl Model {
         ];
         if let Some(folder) = folder_of(space) {
             page.push(dim(tr_with("Its files are in the folder {folder}", &[("folder", &folder)])));
-            let check = |id: &str, label: &str, checked: bool| UiNode::Checkbox {
-                id: id.into(),
-                label: label.into(),
-                checked,
-                done_style: false,
-            };
             let path = format!("{}{ENDING}", space.name);
             let is_saved = self.saved.as_ref() == Some(id);
             let saved = tr_with("Saved as {path}", &[("path", &path)]);
@@ -121,8 +117,8 @@ impl Model {
                 tr("Save it as one file"),
                 vec![
                     dim(about),
-                    check("space_files", tr("With its files"), !self.leaves_files),
-                    check("space_talk", tr("With what people wrote in Talk"), self.with_talk),
+                    checkbox("space_files", tr("With its files"), !self.leaves_files),
+                    checkbox("space_talk", tr("With what people wrote in Talk"), self.with_talk),
                     row(vec![
                         button(&format!("space_save:{id}"), tr("Save as a file"), true),
                         dim(saved),

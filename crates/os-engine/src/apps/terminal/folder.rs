@@ -1,8 +1,7 @@
 //! The folder that the terminal is in. Every command gets a shell of its own, so `cd` can't be a
 //! shell command: the app remembers the folder and starts the next command there.
 
-/// The workspace itself.
-pub const ROOT: &str = ".";
+use crate::apps::file_manager::ROOT;
 
 /// `~/docs $`. The workspace is the person's home here.
 pub fn prompt(folder: &str) -> String {

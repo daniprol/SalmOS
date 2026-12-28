@@ -3,7 +3,7 @@
 use os_core::{Command, Language, SystemInfo, UiNode, tr, tr_with};
 use serde_json::json;
 
-use crate::apps::widgets::{button, row, section, send};
+use crate::apps::widgets::{button, change_setting, row, section};
 
 /// The message of the list of languages.
 pub const LANGUAGE: &str = "language";
@@ -53,5 +53,5 @@ fn language(system: &SystemInfo) -> UiNode {
 /// The person chose a language from the list.
 pub fn change_language(index: usize) -> Command {
     let language = index.checked_sub(1).and_then(|place| Language::ALL.get(place));
-    send("os.setting", json!({ "key": "language", "value": language }))
+    change_setting("language", json!(language))
 }

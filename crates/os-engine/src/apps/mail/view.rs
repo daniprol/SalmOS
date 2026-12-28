@@ -8,7 +8,7 @@ use super::model::{Model, Page, TimeFor};
 use crate::apps::SETTINGS_ID;
 use crate::apps::settings::PRIVACY;
 use crate::apps::widgets::{
-    button, column, dim, input, page, row, scroll, send, spaced, split, text,
+    button, column, dim, input, open_app, page, row, scroll, spaced, split, text,
 };
 
 /// What the menu for the whole window can do.
@@ -131,9 +131,7 @@ impl Model {
             Some(Act::Accounts) => return self.show_accounts(),
             // The page says what it means before anything is switched on.
             Some(Act::Hints) => {
-                let page = json!({ "msg_type": "tab", "payload": { "index": PRIVACY } });
-                let open = json!({ "app": SETTINGS_ID, "message": page });
-                return vec![send("os.open", open)];
+                return vec![open_app(SETTINGS_ID, "tab", json!({ "index": PRIVACY }), false)];
             }
             Some(Act::Keys) => return self.leave_for(Page::Keys),
             Some(Act::Line) | None => {}

@@ -63,8 +63,10 @@ impl App for Bin {
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.model.update(&msg))
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        self.model.update(&msg)
     }
 
     fn view(&self) -> UiNode {
@@ -95,9 +97,9 @@ impl Model {
             "bin_listed" => {
                 let entries = msg.payload["entries"].clone();
                 let new: Vec<Deleted> = serde_json::from_value(entries).unwrap_or_default();
-                let old = self.entries.iter().map(|entry| &*entry.item);
+                let old: Vec<&str> = self.entries.iter().map(|entry| entry.item.as_str()).collect();
                 let is_there = |item: &str| new.iter().any(|entry| entry.item == item);
-                self.selected = kept_or_next(old, &self.selected, is_there);
+                self.selected = kept_or_next(&old, &self.selected, is_there);
                 self.entries = new;
             }
             "pick" => {

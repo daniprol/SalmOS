@@ -3,7 +3,7 @@
 use os_core::{Command, Message, UiNode, tr};
 use serde::Serialize;
 
-use crate::apps::widgets::{button, dim, input, row, section, spaced};
+use crate::apps::widgets::{button, checkbox, dim, input, row, section, spaced};
 
 /// More would hide the rest of the page. The person can type the others.
 const MAX_SHOWN: usize = 12;
@@ -33,12 +33,8 @@ impl Model {
         let others = self.known.iter().filter(|it| !chosen.contains(it));
         let others = others.take(MAX_SHOWN.saturating_sub(chosen.len()));
         let boxes = chosen.iter().map(|it| (it, true)).chain(others.map(|it| (it, false)));
-        let boxes = boxes.map(|(folder, checked)| UiNode::Checkbox {
-            id: format!("{page}_folder:{folder}"),
-            label: folder.clone(),
-            checked,
-            done_style: false,
-        });
+        let boxes = boxes
+            .map(|(folder, checked)| checkbox(&format!("{page}_folder:{folder}"), folder, checked));
         let another = row(vec![
             input(&format!("{page}_path"), draft, tr("Another folder, such as trips/lisbon")),
             button(&format!("{page}_folder"), tr("Add"), !draft.trim().is_empty()),

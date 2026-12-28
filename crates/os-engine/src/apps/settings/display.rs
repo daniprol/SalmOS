@@ -5,7 +5,7 @@ use os_core::display::{PARTS, SizePart};
 use os_core::{Command, Message, Sizes, SystemInfo, TextStyle, UiNode, to_translate, tr, tr_with};
 use serde_json::{Value, json};
 
-use crate::apps::widgets::{button, dim, row, section, send, spaced, text};
+use crate::apps::widgets::{button, change_setting, dim, row, section, spaced, text};
 use crate::runtime::sizes::{automatic, percent};
 
 const SCALE: &str = "scale";
@@ -122,8 +122,7 @@ fn scale(system: &SystemInfo) -> Vec<UiNode> {
 }
 
 pub fn update(system: &SystemInfo, msg: &Message) -> Vec<Command> {
-    let set =
-        |key: &str, value: Value| vec![send("os.setting", json!({ "key": key, "value": value }))];
+    let set = |key: &str, value: Value| vec![change_setting(key, value)];
     let index = msg.index("index").unwrap_or(0);
     match msg.msg_type.as_str() {
         SCALE => {

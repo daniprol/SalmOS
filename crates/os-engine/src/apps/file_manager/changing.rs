@@ -6,7 +6,7 @@ use os_core::{Command, Message, UiNode, tr, tr_with};
 use serde::Serialize;
 use serde_json::json;
 
-use super::{Model, ROOT};
+use super::{Model, ROOT, within};
 use crate::apps::widgets::{input, send};
 use crate::effects::next_name;
 
@@ -229,8 +229,4 @@ fn remember(paths: Vec<String>, cut: bool) -> Command {
 
 fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
-}
-
-pub fn within(folder: &str, name: &str) -> String {
-    if folder == ROOT { name.into() } else { format!("{folder}/{name}") }
 }

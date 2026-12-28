@@ -1,12 +1,14 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
+use os_core::ui::StepItem;
 use os_core::{
     ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
-    UiNode, WidgetMenu, tr, tr_with,
+    UiNode, WidgetMenu, fill, tr, tr_with,
 };
 use serde_json::{Value, json};
 
 use super::BROWSER_ID;
+use crate::desktop::DESKTOP_ID;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
@@ -84,19 +86,36 @@ pub fn icon_list(
 
 /// Keeps the selected rows as long as they are there. When all of them are gone, the next one is selected, so
 /// that the keyboard can go on from there.
-pub fn kept_or_next<'a>(
-    old: impl Iterator<Item = &'a str>,
+/// `old` are the rows as they were, and `is_there` says whether a row is there now.
+pub fn kept_or_next(
+    old: &[&str],
     selected: &[String],
     is_there: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let old: Vec<&str> = old.collect();
+    let mut kept = Vec::new();
+    for name in selected {
+        if is_there(name) {
+            kept.push(name.clone());
+        }
+    }
+    if !kept.is_empty() {
+        return kept;
+    }
+    // All of them are gone. The search starts at the last row that was selected.
     let is_selected = |name: &&str| selected.iter().any(|it| it == name);
-    let kept = selected.iter().filter(|name| is_there(name));
-    let kept: Vec<String> = kept.cloned().collect();
-    let last = old.iter().rposition(is_selected);
-    let Some(last) = last.filter(|_| kept.is_empty()) else { return kept };
-    let mut near = old[last..].iter().chain(old[..last].iter().rev());
-    near.find(|name| is_there(name)).map(|name| name.to_string()).into_iter().collect()
+    let Some(last) = old.iter().rposition(is_selected) else { return Vec::new() };
+    // First the rows below it, then those above it, from near to far.
+    for name in &old[last..] {
+        if is_there(name) {
+            return vec![name.to_string()];
+        }
+    }
+    for name in old[..last].iter().rev() {
+        if is_there(name) {
+            return vec![name.to_string()];
+        }
+    }
+    Vec::new()
 }
 
 /// The rows that are selected after a click on a list or table where a person can select several. Agents
@@ -130,6 +149,11 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
         *disabled = !enabled;
     }
     button
+}
+
+/// Steps of a plan or of a check, one below the other, with what each one has come to.
+pub fn steps(id: &str, items: Vec<StepItem>, selected_index: Option<usize>) -> UiNode {
+    UiNode::Steps { id: id.into(), items, selected_index, follow: false }
 }
 
 pub fn checkbox(id: &str, label: &str, checked: bool) -> UiNode {
@@ -179,10 +203,45 @@ pub fn send_to(window_id: &str, msg_type: &str, payload: Value) -> Command {
     Command::Send { window_id: Some(window_id.into()), msg_type: msg_type.into(), payload }
 }
 
+/// Opens an app and gives it a first message, as if a person clicked there. With `reuse`, a window of the
+/// app that is open already gets the message, instead of a new window.
+pub fn open_app(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Command {
+    send("os.open", opening(app, msg_type, payload, reuse))
+}
+
+/// The same as [`open_app`], but the desktop asks for it and not this window, as for the taskbar.
+pub fn open_app_from_desktop(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Command {
+    send_to(DESKTOP_ID, "os.open", opening(app, msg_type, payload, reuse))
+}
+
+/// The payload of `os.open`. The OS reads a missing `reuse` as false, so it is only there when it is true.
+fn opening(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Value {
+    let message = json!({ "msg_type": msg_type, "payload": payload });
+    let mut opening = json!({ "app": app, "message": message });
+    if reuse {
+        opening["reuse"] = json!(true);
+    }
+    opening
+}
+
 /// Opens a web page in the Browser, where its address stands at the top.
 pub fn browse(url: &str) -> Command {
-    let go = json!({ "msg_type": "go", "payload": { "value": url } });
-    send("os.open", json!({ "app": BROWSER_ID, "message": go }))
+    open_app(BROWSER_ID, "go", json!({ "value": url }), false)
+}
+
+/// Changes a setting of the OS, such as `language`.
+pub fn change_setting(key: &str, value: Value) -> Command {
+    send("os.setting", json!({ "key": key, "value": value }))
+}
+
+/// Forgets a password or a key that the OS keeps under this name.
+pub fn forget_secret(name: &str) -> Command {
+    send("os.secret", json!({ "name": name, "value": "" }))
+}
+
+/// Takes away the error that the window shows.
+pub fn dismiss_error() -> Command {
+    send("os.dismiss_error", json!({}))
 }
 
 /// How to reach the agent, such as `Press Ctrl+K`.
@@ -191,6 +250,21 @@ pub fn press_to_ask(system: &SystemInfo) -> String {
         Some(keys) => tr_with("Press {keys}", &[("keys", &keys)]),
         None => tr("Click on Ask").into(),
     }
+}
+
+/// Such as `1 line` or `12 lines`, from a translated text for one and one for all other numbers, where
+/// `{count}` stands for the number.
+pub fn count(number: usize, one: &str, many: &str) -> String {
+    if number == 1 { one.into() } else { fill(many, &[("count", &number)]) }
+}
+
+/// Such as `18:42`, or `12-24 18:42` when it was not on the same day as `latest`. Both times are written
+/// like `2026-12-24 18:42`.
+pub fn short_time<'a>(time: &'a str, latest: &str) -> &'a str {
+    let day = "2026-12-24".len();
+    let is_same_day = time.get(..day) == latest.get(..day);
+    let from = if is_same_day { day + 1 } else { "2026-".len() };
+    time.get(from..).unwrap_or_default()
 }
 
 /// At most `max` characters of a text.

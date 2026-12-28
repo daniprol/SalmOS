@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::{folders, talks};
-use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
+use crate::apps::widgets::{button, checkbox, dim, input, row, section, send, spaced, text};
 use crate::people::group_handle;
 
 #[derive(Default, Serialize)]
@@ -134,13 +134,11 @@ impl Model {
 
 /// A checkbox for everybody whom the person knows.
 fn who(chosen: &[String], system: &SystemInfo) -> UiNode {
-    let boxes = system.circle.contacts.iter().map(|contact| UiNode::Checkbox {
-        id: format!("group_person:{}", contact.card.key),
-        label: contact.card.name.clone(),
-        checked: chosen.contains(&contact.card.key),
-        done_style: false,
-    });
-    let boxes: Vec<UiNode> = boxes.collect();
+    let mut boxes = Vec::new();
+    for contact in &system.circle.contacts {
+        let id = format!("group_person:{}", contact.card.key);
+        boxes.push(checkbox(&id, &contact.card.name, chosen.contains(&contact.card.key)));
+    }
     let nobody = || vec![dim(tr("You know nobody yet. Type a @name above."))];
     section(tr("Who is in it"), if boxes.is_empty() { nobody() } else { vec![spaced(6, boxes)] })
 }

@@ -4,6 +4,10 @@
 //!
 //! The OS gives this app the long inputs and outputs of the steps, and only while its window shows.
 
+// Only this app shows builds and copies, so their pages live inside it. The builds themselves are in
+// `crate::builds`.
+mod builds;
+mod copies;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -16,9 +20,10 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::builds::{self, Builds};
-use super::copies::{self, Copies};
-use super::widgets::send;
+use builds::Builds;
+use copies::Copies;
+
+use super::widgets::{open_app, send};
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -121,9 +126,9 @@ impl App for Agents {
             }
         }
         match (msg.msg_type.as_str(), self.page) {
-            ("build_read", _) | (_, Page::Builds) => self.builds.change(&msg).into_iter().collect(),
-            (_, Page::Copies) => self.copies.change(&msg),
-            (_, Page::Runs) => self.change(&msg).into_iter().collect(),
+            ("build_read", _) | (_, Page::Builds) => self.builds.handle(&msg).into_iter().collect(),
+            (_, Page::Copies) => self.copies.handle(&msg),
+            (_, Page::Runs) => self.handle(&msg).into_iter().collect(),
         }
     }
 
@@ -158,7 +163,7 @@ impl App for Agents {
 
 impl Agents {
     /// A message to the page with the runs.
-    fn change(&mut self, msg: &Message) -> Option<Command> {
+    fn handle(&mut self, msg: &Message) -> Option<Command> {
         let id = self.shown().map(|run| run.id.clone());
         let to_run = |name: &str| id.map(|id| send(name, json!({ "arg": id, "id": id })));
         match msg.msg_type.as_str() {
@@ -185,9 +190,7 @@ impl Agents {
             "pause" if self.is_paused() => to_run("os.resume_agent"),
             "pause" => to_run("os.pause_agent"),
             "changes" => self.shown().and_then(|run| run.changed).map(|(from, to)| {
-                let show = json!({ "msg_type": "show", "payload": { "from": from, "to": to } });
-                let open = json!({ "app": HISTORY_ID, "message": show, "reuse": true });
-                send("os.open", open)
+                open_app(HISTORY_ID, "show", json!({ "from": from, "to": to }), true)
             }),
             _ => None,
         }
@@ -202,7 +205,7 @@ impl Agents {
             "see_app" => {
                 let show = json!({ "build": run.build.as_ref()? });
                 self.page = Page::Builds;
-                return self.builds.change(&Message::new(Actor::Human, AGENTS_ID, "show", show));
+                return self.builds.handle(&Message::new(Actor::Human, AGENTS_ID, "show", show));
             }
             "make_app" if self.making(&id).is_some() => self.making = None,
             "make_app" if can_make => {
@@ -245,17 +248,30 @@ impl Agents {
     /// The newest request first, and the helpers of each below it in the order in which they began.
     /// The number is how deep a run is.
     fn lines(&self) -> Vec<(&Run, u8)> {
-        let known = |id: &String| self.runs.iter().any(|run| run.id == *id);
-        let requests = self.runs.iter().rev().filter(|run| !run.parent.as_ref().is_some_and(known));
-        let with_helpers = requests.flat_map(|request| {
-            let helpers = self.helpers(&request.id).map(|helper| (helper, 1));
-            std::iter::once((request, 0)).chain(helpers)
-        });
-        with_helpers.collect()
+        let mut lines = Vec::new();
+        for request in self.runs.iter().rev() {
+            // A helper stands below the run that started it, as long as that one is in the list.
+            let is_known = |id: &String| self.runs.iter().any(|run| run.id == *id);
+            if request.parent.as_ref().is_some_and(is_known) {
+                continue;
+            }
+            lines.push((request, 0));
+            for helper in self.helpers(&request.id) {
+                lines.push((helper, 1));
+            }
+        }
+        lines
     }
 
-    fn helpers<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Run> {
-        self.runs.iter().filter(move |run| run.parent.as_deref() == Some(id))
+    /// The runs that this run started, in the order in which they began.
+    fn helpers(&self, id: &str) -> Vec<&Run> {
+        let mut helpers = Vec::new();
+        for run in &self.runs {
+            if run.parent.as_deref() == Some(id) {
+                helpers.push(run);
+            }
+        }
+        helpers
     }
 
     fn is_paused(&self) -> bool {

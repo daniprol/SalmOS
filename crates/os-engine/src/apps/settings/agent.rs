@@ -6,9 +6,12 @@ use os_core::{
     AgentSettings, AgentSetup, Budget, ButtonKind, Command, Connection, Message, Provider,
     SystemInfo, TextStyle, UiNode, tr, tr_with, translation,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::apps::widgets::{button, dim, input, press_to_ask, row, section, send, spaced, text};
+use crate::apps::widgets::{
+    button, change_setting, checkbox, dim, forget_secret, input, press_to_ask, row, section,
+    spaced, text,
+};
 
 /// What the person wrote in a field, by its name, until it is saved.
 pub type Drafts = BTreeMap<String, String>;
@@ -24,12 +27,13 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
             let index = msg.index("index").unwrap_or_default();
             let chosen = [None].into_iter().chain(providers.map(Some)).nth(index).flatten();
             let provider = chosen.map(|it| it.id.clone()).unwrap_or_default();
-            return vec![set("agent", json!(AgentSettings { provider, ..Default::default() }))];
+            return vec![change_setting(
+                "agent",
+                json!(AgentSettings { provider, ..Default::default() }),
+            )];
         }
-        "try_again" => return vec![set("agent", json!(now))],
-        "forget_key" => {
-            return vec![send("os.secret", json!({ "name": now.provider, "value": "" }))];
-        }
+        "try_again" => return vec![change_setting("agent", json!(now))],
+        "forget_key" => return vec![forget_secret(&now.provider)],
         "field" => {
             if let (Some(name), Some(value)) = (msg.text("arg"), msg.text("value")) {
                 drafts.insert(name.into(), value.into());
@@ -42,10 +46,6 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
     } else {
         vec![]
     }
-}
-
-fn set(key: &str, value: Value) -> Command {
-    send("os.setting", json!({ "key": key, "value": value }))
 }
 
 fn save(drafts: &mut Drafts, system: &SystemInfo) -> Vec<Command> {
@@ -69,10 +69,10 @@ fn save(drafts: &mut Drafts, system: &SystemInfo) -> Vec<Command> {
     drafts.clear();
     let mut commands = Vec::new();
     if new_agent != *agent {
-        commands.push(set("agent", json!(new_agent)));
+        commands.push(change_setting("agent", json!(new_agent)));
     }
     if new_budget != *budget {
-        commands.push(set("budget", json!(new_budget)));
+        commands.push(change_setting("budget", json!(new_budget)));
     }
     commands
 }
@@ -241,12 +241,11 @@ fn limits(drafts: &Drafts, budget: &Budget) -> UiNode {
         tr("Limits"),
         vec![
             UiNode::Grid { cols: 3, gap: Some(16), children },
-            UiNode::Checkbox {
-                id: "os.setting:budget.save".into(),
-                label: tr("Use the small model for background work after 80 % of a limit").into(),
-                checked: budget.save,
-                done_style: false,
-            },
+            checkbox(
+                "os.setting:budget.save",
+                tr("Use the small model for background work after 80 % of a limit"),
+                budget.save,
+            ),
             dim(tr(
                 "The money is an estimate from public prices. Your provider's bill can differ.",
             )),

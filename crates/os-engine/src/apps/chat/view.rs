@@ -121,7 +121,7 @@ impl Model {
                 active: !self.hides_people,
             });
         }
-        if room.kind != RoomKind::Server && self.has_brain {
+        if room.kind != RoomKind::Server && self.from_os.has_brain {
             if room.has_agent {
                 parts.push(button("catch_up", tr("What did I miss?"), !room.lines.is_empty()));
             }
