@@ -41,8 +41,17 @@ function pcall(action, ...)
   return after_pcall(original_pcall(action, ...))
 end
 
+-- `tonumber(text:gsub(",", "."))` is what most people and models write. But `gsub` also returns how often it
+-- replaced something, which the original takes for the base of the number and refuses. No base is that small.
+local to_number, type = tonumber, type
+function tonumber(value, ...)
+  local base = ...
+  if type(value) == "string" and (base == 0 or base == 1) then return to_number(value) end
+  return to_number(value, ...)
+end
+
 -- Without a function, the original compares inside C, which takes hours for many huge texts.
-local sort, type = table.sort, type
+local sort = table.sort
 local function is_less(a, b) return a < b end
 function table.sort(list, comes_first)
   if type(list) ~= "table" then

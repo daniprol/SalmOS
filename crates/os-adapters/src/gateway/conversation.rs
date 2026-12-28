@@ -71,7 +71,13 @@ impl Conversation {
         model: &str,
         request: &AgentRequest,
     ) -> Option<Vec<Value>> {
-        let new = request.history.get(self.known_history..)?;
+        let mut new = request.history.get(self.known_history..)?;
+        // The provider knows nothing of a reply that was in the field of another call.
+        if let Some(((ToolCall::Reply { .. }, _), others)) = new.split_last()
+            && others.len() == self.waiting.len()
+        {
+            new = others;
+        }
         let is_same = self.task_id == request.task_id && self.model == model;
         if !is_same || new.len() != self.waiting.len() {
             return None;

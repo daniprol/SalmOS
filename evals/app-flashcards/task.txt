@@ -1,0 +1,10 @@
+# An app with two screens
+
+ask desktop Make an app to learn Spanish words. I add a word with its translation. Then I can practise: it shows me the word, I press "Show" to see the translation, and then "I knew it" or "Not yet". Words that I didn't know come again.
+allow
+install
+type {input word | spanish} perro
+type {input translation | english | meaning} dog
+click {button Add | Save}
+click {button Start | Practi | Add}
+assert perro

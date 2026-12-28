@@ -31,7 +31,10 @@ fn ask(desk: &mut TestDesk) {
 
 #[test]
 fn it_cannot_look_at_windows() {
-    let look = |id: Option<&str>| ToolCall::InspectUi { window_id: id.map(String::from) };
+    let look = |id: Option<&str>| ToolCall::InspectUi {
+        window_id: id.map(String::from),
+        code_lines: None,
+    };
     let (mut desk, seen) = desk(vec![vec![look(Some("pad"))], vec![look(None)]]);
     desk.open("pad");
     desk.person("pad", "body", json!({ "value": "my secret diary" }));

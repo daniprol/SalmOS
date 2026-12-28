@@ -150,7 +150,11 @@ fn a_folder_that_the_person_put_there_is_theirs() {
     assert!(desk.own_skills().is_empty());
     desk.os.look_at_skills();
     assert_eq!((desk.report().source, desk.report().foreign), (None, vec![]));
+    // Some systems count time in steps of 15 ms, so a file can change without a new time.
+    let time = fs::metadata(desk.skill_file(SKILL_FILE)).unwrap().modified().unwrap();
     fs::write(desk.skill_file(SKILL_FILE), "nothing").unwrap();
+    let file = fs::File::options().write(true).open(desk.skill_file(SKILL_FILE)).unwrap();
+    file.set_modified(time).unwrap();
     desk.os.look_at_skills();
     let problem = desk.report().problem.unwrap();
     assert!(problem.contains("description"), "{problem}");

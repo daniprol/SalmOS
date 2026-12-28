@@ -52,6 +52,8 @@ impl Problems {
 pub struct Fits<'a> {
     pub check: Option<&'a FitCheck>,
     pub problems: Problems,
+    /// Whether to look for widgets that forget what the person did. A build has tests for that.
+    pub wants_controls: bool,
     seen: Vec<UiNode>,
     /// How large the window opens. It grows with its content, and never shrinks.
     opens: Option<(i32, i32)>,
@@ -59,7 +61,13 @@ pub struct Fits<'a> {
 
 impl<'a> Fits<'a> {
     pub fn new(check: Option<&'a FitCheck>, limit: usize) -> Fits<'a> {
-        Fits { check, problems: Problems::new(limit), seen: Vec::new(), opens: None }
+        Fits {
+            check,
+            problems: Problems::new(limit),
+            wants_controls: false,
+            seen: Vec::new(),
+            opens: None,
+        }
     }
 
     pub fn look(&mut self, when: &str, views: Vec<UiNode>) {

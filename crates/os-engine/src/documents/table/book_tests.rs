@@ -122,9 +122,9 @@ fn large_cells_keep_their_size_and_only_the_first_words() {
 fn sheets_get_other_names_and_new_ones_come() {
     let lines = texts(json!([
         { "change": "rename_sheet", "sheet": "prices", "name": "All prices" },
-        { "change": "add_sheet", "name": "More" },
-        { "change": "put", "at": "More!B1", "text": "='All prices'!B1" },
         { "change": "put", "at": "A1", "text": "x" },
+        { "change": "add_sheet", "name": "More" },
+        { "change": "put", "at": "B1", "text": "='All prices'!B1" },
     ]));
     assert_eq!(lines[..3], ["Rate|='All prices'!$B$3|", "All prices", "x|3|=B2*Rate"]);
     assert_eq!(lines[5..], ["Sum", "='All prices'!B2+A2", "1", "More", "|='All prices'!B1"]);

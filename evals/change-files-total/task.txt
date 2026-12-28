@@ -1,0 +1,9 @@
+# Change an app of SalmOS that is written in Rust
+
+open files
+ask files Show below the list how large all the files in this folder are together, like "12.3 kB together".
+allow
+assert B together
+
+check
+only

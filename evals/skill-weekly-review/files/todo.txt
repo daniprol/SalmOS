@@ -1,0 +1,4 @@
+[x] send the offer to the bakery
+[x] renew the passport
+[ ] pay the electricity bill
+[ ] call the plumber

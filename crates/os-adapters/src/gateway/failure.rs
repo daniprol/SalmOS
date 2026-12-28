@@ -27,9 +27,16 @@ impl From<Failure> for OsError {
     }
 }
 
+/// Who used too many tokens in a minute gets new ones little by little, and a stream doesn't say when.
+const NEW_TOKENS: Duration = Duration::from_secs(10);
+
 /// A stream without a good end. Once the person has seen a part of the answer, another try would
 /// begin a different one.
 pub(super) fn cut_off(url: &str, broken: Broken, has_begun: bool) -> Failure {
+    let retry_after = match &broken {
+        Broken::Server { text, .. } if text.contains("rate limit") => Some(NEW_TOKENS),
+        _ => None,
+    };
     let (text, can_retry) = match broken {
         Broken::Connection(error) => {
             let error = ureq::Error::from(error);
@@ -58,7 +65,7 @@ pub(super) fn cut_off(url: &str, broken: Broken, has_begun: bool) -> Failure {
         maybe_billed: true,
         can_retry: can_retry && !has_begun,
         refuses_stream: false,
-        retry_after: None,
+        retry_after,
     }
 }
 

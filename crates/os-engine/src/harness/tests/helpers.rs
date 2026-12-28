@@ -140,7 +140,7 @@ fn the_limit_of_a_request_counts_its_helpers() {
         latency_ms: 1,
         status: CallStatus::Ok,
     };
-    let look = || vec![ToolCall::InspectUi { window_id: None }];
+    let look = || vec![ToolCall::InspectUi { window_id: None, code_lines: None }];
     let brain = MockBrain::for_requests(vec![
         ("go", vec![vec![start(&[("A", "a")])], vec![reply("Done.")]]),
         ("a", vec![look(), look(), look(), look()]),
@@ -182,6 +182,8 @@ fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let (mut desk, _) = busy_desk(vec![
         ("go", vec![vec![start(&[("A", "a")])], vec![write("b.txt", "2"), reply("Done.")]]),
@@ -207,6 +209,8 @@ fn what_the_person_allowed_ends_when_a_helper_has_read_something_foreign() {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let (mut desk, _) = busy_desk(vec![
         (

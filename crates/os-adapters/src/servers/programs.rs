@@ -4,11 +4,14 @@
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use os_core::{OsError, tr, tr_with};
 use rmcp::transport::child_process::TokioChildProcess;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{ChildStderr, Command};
+use tokio::sync::watch;
+use tokio::time::timeout;
 
 use super::command_line::is_runner;
 use crate::lock::lock;
@@ -82,8 +85,25 @@ const JOBS: [&str; 6] = ["run", "tool", "x", "exec", "dlx", "start"];
 /// What is kept of the words that a program says about itself.
 const MAX_WORDS: usize = 600;
 
+/// How long to wait for the rest of its words. Another program that it started can hold on to them for ever.
+const LAST_WORDS: Duration = Duration::from_secs(1);
+
 /// What a program said about itself last, for the person when it fails.
-pub type LastWords = Arc<Mutex<String>>;
+#[derive(Clone)]
+pub struct LastWords {
+    text: Arc<Mutex<String>>,
+    /// Closed as soon as the program can say no more.
+    is_speaking: watch::Receiver<()>,
+}
+
+impl LastWords {
+    /// Waits for what an ended program said. Its end can be known here before its words are.
+    pub async fn all(&self) -> &LastWords {
+        let mut is_speaking = self.is_speaking.clone();
+        let _ = timeout(LAST_WORDS, is_speaking.changed()).await;
+        self
+    }
+}
 
 /// Everything about a program, with its secrets.
 pub struct Program {
@@ -119,15 +139,16 @@ pub fn start(
             &[("program", &program.command), ("error", &error)],
         ))
     })?;
-    let words = LastWords::default();
+    let (speaking, is_speaking) = watch::channel(());
+    let words = LastWords { text: Arc::default(), is_speaking };
     if let Some(errors) = errors {
-        tokio::spawn(listen(errors, words.clone()));
+        tokio::spawn(listen(errors, words.text.clone(), speaking));
     }
     Ok((process, words))
 }
 
 /// Reads all that a program says, because it would wait otherwise, and keeps the end.
-async fn listen(errors: ChildStderr, words: LastWords) {
+async fn listen(errors: ChildStderr, words: Arc<Mutex<String>>, _speaking: watch::Sender<()>) {
     let mut lines = BufReader::new(errors).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let mut words = lock(&words);
@@ -193,7 +214,7 @@ fn search_path(home: &Path) -> std::ffi::OsString {
 
 /// Why a program ended, in its own last words.
 pub fn ended(words: &LastWords) -> String {
-    let words = lock(words).trim().to_string();
+    let words = lock(&words.text).trim().to_string();
     if words.is_empty() {
         return tr("the program ended without a word").into();
     }

@@ -198,7 +198,7 @@ impl App for TestApp {
 pub const LETTERS: &str = "letters";
 
 /// A text editor in Lua. `trash` deletes the file `a.txt`.
-const PAD: &str = r#"
+pub const PAD: &str = r#"
 app = { title = "Pad", capabilities = { "fs_delete", "ask_agent" } }
 function init() return { body = "" } end
 function update(m, msg)

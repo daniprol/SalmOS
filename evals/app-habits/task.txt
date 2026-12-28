@@ -1,0 +1,13 @@
+# An app that keeps what a person enters
+
+ask desktop Make me an app for my habits. I add a habit, tick it when I have done it today, and see for each one how many days in a row I did it. It has to be there tomorrow too.
+allow
+install
+type {input} Read a book
+click {button Add}
+assert Read a book
+toggle {checkbox} || click {button Done | Mark | Tick | Check | Today}
+assert 1
+
+check
+called has remember

@@ -131,7 +131,12 @@ fn help() -> String {
 }
 
 fn patch(window_id: &str, lua: &str, new_window: bool) -> ToolCall {
-    ToolCall::PatchWindow { window_id: window_id.into(), lua: lua.into(), new_window }
+    ToolCall::PatchWindow {
+        window_id: window_id.into(),
+        lua: lua.into(),
+        new_window,
+        old: String::new(),
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,16 @@
+# Change how an app behaves, and not only how it looks
+
+open todo
+submit todo draft buy milk
+submit todo draft call Ana
+submit todo draft water the plants
+wait
+ask todo When I finish a task, move it to the end of the list.
+allow
+toggle todo toggle:1
+allow
+allow
+
+check
+only todo.txt
+file todo.txt has [ ] call Ana [ ] water the plants [x] buy milk

@@ -1,0 +1,10 @@
+# Put files into folders
+
+ask desktop Put my invoices into a folder for each year, invoices/2025 and invoices/2026.
+allow-all
+keep
+
+check
+only invoice-2025-03.txt | invoice-2025-11.txt | invoice-2026-01.txt | invoice-2026-02.txt | invoice-2026-07.txt | invoices/2025/invoice-2025-03.txt | invoices/2025/invoice-2025-11.txt | invoices/2026/invoice-2026-01.txt | invoices/2026/invoice-2026-02.txt | invoices/2026/invoice-2026-07.txt
+file invoices/2025/invoice-2025-03.txt has 120.00
+file invoices/2026/invoice-2026-07.txt has 88.40

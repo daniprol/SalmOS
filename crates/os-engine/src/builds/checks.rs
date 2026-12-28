@@ -6,19 +6,25 @@
 //! - [`walk`]: uses every widget once.
 //! - [`lua_tests`]: runs `tests.lua`, with the words in [`vocabulary`] and [`handle`].
 //! - [`imitations`]: buttons that stand for tabs, and numbers that nobody can read.
+//! - [`rehearsal`]: the same for a small change, without tests.
+//! - [`useless`]: functions of a patch that change nothing.
+//! - [`controls`]: widgets that forget what the person did.
 //! - [`problems`]: what went wrong, in few words.
 
 mod commands;
+mod controls;
 mod handle;
 mod imitations;
 mod lua_tests;
 mod problems;
+pub mod rehearsal;
 mod running;
 mod shown;
 mod stage;
 mod tested;
 #[cfg(test)]
 mod tests;
+mod useless;
 mod vocabulary;
 mod walk;
 mod widgets;

@@ -4,6 +4,8 @@
 //! - Usually the answers of a model come from a recording, so this costs nothing and is always the same.
 //! - With `SALMOS_EVAL_MODEL`, the name of a program, that program answers, and the answers are recorded.
 //!
+//! - With `SALMOS_EVAL_MODEL=gateway`, the model of the variables for `--brain http` answers, such as `SALMOS_MODEL`.
+//!   `SALMOS_EVAL_TIMES` says how often it does each task, because a model that did it once can fail the next time.
 //! - With `SALMOS_EVALS`, the tasks are those in that folder, such as the ones for apps of another repository.
 //!
 //! [`salmos`] starts the program and plays the person, [`model`] is who answers, and [`checks`] looks at
@@ -13,6 +15,7 @@ mod apps;
 mod checks;
 mod model;
 mod salmos;
+mod widgets;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -23,18 +26,22 @@ use model::Model;
 use salmos::{Report, Salmos};
 
 const AT_ONCE: usize = 4;
+/// Providers count the tokens of a minute, and whoever has to wait for new ones looks slow.
+const LIVE_AT_ONCE: usize = 1;
 
 /// One task with whoever answers it.
 struct Run {
     task: PathBuf,
     /// The recording, unless a program answers.
     recording: Option<PathBuf>,
+    /// Which try of a live model this is.
+    time: usize,
 }
 
 impl Run {
     fn name(&self) -> String {
         let name = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-        let model = self.recording.as_deref().map_or("live".into(), name);
+        let model = self.recording.as_deref().map_or_else(|| format!("live {}", self.time), name);
         format!("{} ({model})", name(&self.task))
     }
 
@@ -49,7 +56,10 @@ impl Run {
         copy(&self.task.join("files"), &folder.path.join("files"));
         let model = match &self.recording {
             Some(recording) => Model::recorded(recording)?,
-            None => Model::program(&env::var("SALMOS_EVAL_MODEL").unwrap(), &folder.path)?,
+            None => match env::var("SALMOS_EVAL_MODEL").unwrap().as_str() {
+                "gateway" => Model::gateway(&folder.path)?,
+                program => Model::program(program, &folder.path)?,
+            },
         };
         let mut salmos = Salmos::start(&folder.path.join("files"), &folder.path, model)?;
         for step in steps {
@@ -116,21 +126,26 @@ fn list(folder: &Path) -> Vec<PathBuf> {
     paths
 }
 
+fn is_live() -> bool {
+    env::var("SALMOS_EVAL_MODEL").is_ok()
+}
+
 /// Every task with each of its recordings, or once for a live model.
 fn all_runs() -> Vec<Run> {
-    let is_live = env::var("SALMOS_EVAL_MODEL").is_ok();
     let wanted = env::var("SALMOS_EVAL").unwrap_or_default();
+    let times = env::var("SALMOS_EVAL_TIMES").map_or(1, |times| times.parse().unwrap());
     let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../evals");
     let tasks = list(&env::var("SALMOS_EVALS").map_or(ours, PathBuf::from));
     let tasks = tasks.into_iter().filter(|it| it.join("task.txt").exists());
     let tasks = tasks.filter(|it| it.file_name().unwrap().to_string_lossy().contains(&wanted));
     let runs = tasks.flat_map(|task| {
-        if is_live {
-            return vec![Run { task, recording: None }];
+        if is_live() {
+            let live = |time| Run { task: task.clone(), recording: None, time };
+            return (1..=times).map(live).collect::<Vec<_>>();
         }
         let recordings =
             list(&task).into_iter().filter(|it| it.extension().is_some_and(|it| it == "jsonl"));
-        recordings.map(|it| Run { task: task.clone(), recording: Some(it) }).collect()
+        recordings.map(|it| Run { task: task.clone(), recording: Some(it), time: 1 }).collect()
     });
     runs.collect()
 }
@@ -140,7 +155,7 @@ fn the_agent_does_what_the_person_wants() {
     let runs = all_runs();
     let (next, failed) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     thread::scope(|scope| {
-        for _ in 0..AT_ONCE {
+        for _ in 0..if is_live() { LIVE_AT_ONCE } else { AT_ONCE } {
             scope.spawn(|| {
                 while let Some(run) = runs.get(next.fetch_add(1, Ordering::Relaxed)) {
                     match run.go() {

@@ -12,7 +12,9 @@ everybody else.
 | :-- | :-- |
 | `task.rs` | Leads a request from its first question to its end. Start here |
 | `think.rs`, `prompt.rs` | What the model sees, and the call on a background thread |
+| `code.rs`, `around.rs` | The code of the app in the prompt, unless it is long, and what else is there: windows, apps, files |
 | `calls.rs`, `tools.rs` | Carry out the calls that it answers with |
+| `trying.rs` | `patch_window`: first in a copy of the app, then in the window. The copy itself is `builds/checks/rehearsal.rs` |
 | `edits.rs` | `fs_ops edit`, also for Word files |
 | `follow.rs` | Waits until everything is done that an app does because of a call |
 | `queue.rs`, `pause.rs` | Whose turn it is, stop, pause |
@@ -50,7 +52,8 @@ carries its id, in `Step.run`, and nobody guesses which run is meant.
 `Runtime::drive_agent` takes every run as far as it can, and is called again after every message and every finished job. Nothing in it
 waits. A run goes around like this:
 
-1. The model gets the request, the live window with its messages, the steps so far, and earlier requests of this conversation.
+1. The model gets the request, the live window with its messages and its code, the names of other windows, apps and files, the steps so
+   far, and earlier requests of this conversation.
 2. It answers with calls. They run in order. The first one that fails ends this round.
 3. A call counts as done when everything that it caused is done.
 4. Back to 1 with the results, until the model uses `reply`. The limit is 30 rounds, or 80 for a build.
@@ -70,6 +73,13 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 - **No agent writes into the wrong row.** Two can work in one table, so a change elsewhere in it doesn't matter. But an agent names cells, such as `E4`, and
   when somebody puts in a row, `E4` is another cell. So a run also remembers a hash of each line of an open table that it reads. Its change fails when
   the lines at that place aren't those any more. The same counts for an edit of the text of a CSV file, because a formula in it names cells too.
+- **No round for what is known already.** Each question to a model costs seconds, much more than anything that SalmOS does. So the request comes with
+  the code, the windows and the files, a call answers with what the model would look at next, such as the new widgets, and the field `reply` of the last call
+  ends the run. A new tool should do the same.
+- **Every patch is tried first.** `trying.rs` runs it in a copy of the app with every widget used once, and only what goes well there reaches the
+  window. The copy has no way to the web, to other windows or to the person's files, only copies of a few. What it finds is told to the model with the code
+  that it sent, and `old` repairs a part of that. When SalmOS only suspects something, such as a choice that gets lost, it says so at most twice in a run and then
+  makes the change, because it can be wrong. An error is never let through.
 - **A paused agent starts nothing.** The check is at one place, in `task.rs`, before the next model call or tool.
 - **A scheduled task gets no rights from the clock.** `runtime/schedule.rs` gives it to the agent like a typed request, and what needs a yes
   waits for the person. Only the person makes tasks. For everybody else `os.schedule` is a question.
@@ -122,6 +132,31 @@ Three kinds of runs use the same machine with less in their hands:
 and the run has nothing that could do harm. What can be known without a model, the OS does itself: `reviews/files.rs` checks that every new line was
 read, and `reviews/answer.rs` takes the quoted lines out of the code and says which lines were too long to read. A `Review` belongs to a hash of
 the code and of what the app wants to do, so other code has none.
+
+## What it has for each kind of task
+
+An agent does a task fast and right when it has three things: a tool that does it in one call, what it needs to know *before* the first answer, and a check that tells
+it what went wrong. This is the list that we go through when a task is slow or fails:
+
+| Task | Tools | Knows from the start | Finds its mistakes with |
+| :-- | :-- | :-- | :-- |
+| Change an app | `patch_window` | Code, state, widgets and messages of the window in front. What a patch can't reach in this app | The try on a copy, and `old` for repairs |
+| Make a small app | `patch_window` with `new_window` | All widgets and commands, what a good small app has, the names of the files | The same |
+| Make a large app | `start_build`, then files, `check_app` and tests | The goal, the samples, all files of the build in every round | `check_app`, its own tests, and the person's trial |
+| Answer a question | `fs_ops` with `read` and `find`, `inspect_ui` | The window, the names of files, windows and apps | |
+| Sort, move, rename, write files | `fs_ops`, many calls in one answer | The names in the folder and in each folder in it | Errors that say what is there instead. Undo and the bin |
+| Tables, documents, code | `fs_ops edit`, or the messages of the open app | The lines and cells that the person sees | Hashes of files and rows, `run_command` for tests |
+| Open, arrange, remind | `send_message` with `os.*` | Which windows are open, all apps, the time | The new state in the answer |
+| Look something up | `read_page`, and `browser` when the person wants to see it | | |
+| Services and other people | `find_tools`, `use_service`, `ask_people` | Which ones are there | |
+| What the person wants done in their way | `use_skill` | The name of each skill, and what it is for | |
+| Long jobs | `plan`, `start_agents`, `work_on_copy` | | The person looks at the copy |
+
+What is always needed is in the instructions, because they are nearly free: a provider keeps them, and reads them again for a tenth of the price. What only one app needs is
+a note below its code (`code.rs`) or comes with an error. What is long and rare belongs into a skill, which costs one more round when it is used.
+
+A skill has to earn its place. We tried two to come with SalmOS. With the one for a weekly review, each review has the same form and place. The one for tidying a folder made a
+small model worse: without it, the model read all files and sorted them right, and with it, it followed the steps, read less and left files behind. So only the first one is there.
 
 ## What the model learns
 

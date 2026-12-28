@@ -283,6 +283,11 @@ impl Projects {
         self.folder_of(id, CHECKS).join(number.to_string())
     }
 
+    /// The same for a change that is tried before the person sees it. It belongs to no build.
+    pub fn rehearsal_folder(&self, number: u64) -> PathBuf {
+        self.check_folder(TRASH, number)
+    }
+
     fn folder_of(&self, id: &str, what: &str) -> PathBuf {
         self.folder.join(id).join(what)
     }

@@ -107,7 +107,7 @@ pub(super) fn collect(
         }
         match provider {
             Provider::Anthropic => messages::add(&mut partial, &event, listener)?,
-            Provider::OpenAi => responses::add(&mut partial, &event, listener),
+            Provider::OpenAi => responses::add(&mut partial, &event, listener)?,
             Provider::Gemini | Provider::OwnServer => chat::add(&mut partial, &event, listener),
         }
     }
@@ -147,13 +147,18 @@ fn problem(event: &Value) -> Option<Broken> {
         return None;
     }
     let text = [&error["message"], error, &event["message"]].into_iter().find_map(Value::as_str);
-    let is_passing = [&error["type"], &error["code"], &event["code"]].into_iter().any(|kind| {
+    let is_passing = is_passing(error) || is_passing(event);
+    Some(Broken::Server { text: text.unwrap_or("it gave no reason").into(), is_passing })
+}
+
+/// Whether the same question can work a moment later.
+fn is_passing(error: &Value) -> bool {
+    [&error["type"], &error["code"]].into_iter().any(|kind| {
         let name = kind.as_str().unwrap_or_default();
-        let words = ["overloaded", "rate_limit", "server_error", "api_error"];
+        let words = ["overloaded", "rate_limit", "too_many_requests", "server_error", "api_error"];
         words.iter().any(|word| name.contains(word))
             || kind.as_u64().is_some_and(|status| status == 429 || status >= 500)
-    });
-    Some(Broken::Server { text: text.unwrap_or("it gave no reason").into(), is_passing })
+    }) || error["message"].as_str().is_some_and(|text| text.contains("rate limit"))
 }
 
 /// Adds a piece to a text in the JSON, which may not be there yet.

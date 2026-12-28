@@ -22,6 +22,8 @@ fn read(path: &str) -> ToolCall {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 

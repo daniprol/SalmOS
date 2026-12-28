@@ -14,6 +14,9 @@ invoices, what to check before a release. It is a folder with a file `SKILL.md`,
 
 The agent box says which skill it used. To keep one for the times when you name it, clear the box **Your agent uses it when it fits**.
 
+SalmOS comes with two: **Make a skill**, and **Weekly review**, which reads your to-do list and your notes and writes `reviews/<date>.md`, in the same form each
+week. You can switch them off.
+
 ## Get one
 
 Open the **App drawer** and choose **Skills** at the left, then **Add a skill**.

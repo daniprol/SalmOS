@@ -150,7 +150,7 @@ impl Runtime {
                     self.note_all_files(id);
                 }
             }
-            ToolCall::InspectUi { window_id: Some(window_id) }
+            ToolCall::InspectUi { window_id: Some(window_id), .. }
             | ToolCall::PatchWindow { window_id, .. }
                 if result.ok =>
             {

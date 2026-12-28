@@ -13,30 +13,48 @@ pub fn tool_schemas() -> Value {
         "type": "object",
         "description": "The fields of the message, such as { \"value\": \"text\" }",
     });
+    let reply = text(
+        "Words for the person that end the request, as in the tool `reply`. Only in the last call of an \
+         answer. They get them when all calls worked. Say what is done, and never what you will do: nothing \
+         happens after it. Leave it out while something is still to do, or when you have to see the result",
+    );
     let msg_type = text("One of the window's messages, or an `os.` message");
     json!([
         tool(
             "inspect_ui",
-            "Reads a window: its state, widgets, messages, and as `code` what agents wrote for it. \
-             Without window_id it reads the whole desktop: windows, apps and themes. All but the \
-             code of the request's window is already in the request.",
-            json!({ "window_id": window }),
+            "Reads a window: its state, widgets, messages and code. Without window_id it reads the whole \
+             desktop: windows, apps and themes. The request has all of that for its own window already.",
+            json!({
+                "window_id": window,
+                "code_lines": {
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1 },
+                    "description": "Only these lines of the code of a long app: the first and the last, such \
+                                    as [120, 180]",
+                },
+            }),
             &[],
         ),
         tool(
             "send_message",
             "Uses an app the way a person would, or controls the desktop with an `os.` message.",
-            json!({ "window_id": window, "msg_type": msg_type, "payload": payload }),
+            json!({
+                "window_id": window, "msg_type": msg_type, "payload": payload, "reply": reply,
+            }),
             &["window_id", "msg_type"],
         ),
         tool(
             "patch_window",
             "Changes a running app with Lua code, or opens a new app when new_window is true. \
-             The app stays as it was when the code has an error.",
+             The code is tried in a copy first: when something goes wrong there, you get the errors, and \
+             nothing is changed.",
             json!({
                 "window_id": text("The window to change, or a short name for the new app"),
                 "lua": text("The Lua code. For a new app, all of it"),
                 "new_window": { "type": "boolean", "description": "Open a new app" },
+                "old": text("Only to repair code that was refused right before: a part of it, copied exactly. \
+                             `lua` takes its place, and the rest is kept"),
+                "reply": reply,
             }),
             &["window_id", "lua"],
         ),
@@ -50,7 +68,8 @@ pub fn tool_schemas() -> Value {
              open it in the app `sheets`. A Word file is text too, with a row of a table on each line and tabs between its \
              cells. Edit works there, also for a new row, and keeps how everything looks.",
             json!({
-                "op": { "type": "string", "enum": ["list", "read", "write", "edit", "delete"] },
+                "op": { "type": "string",
+                        "enum": ["list", "read", "write", "edit", "delete", "move", "copy", "find"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
                 "content": text("For write the whole new text, for edit what takes the place of `old`"),
                 "old": text("Only for edit: a text that is in the file exactly once"),
@@ -60,6 +79,10 @@ pub fn tool_schemas() -> Value {
                     "description": "Only for read: the first and the last line, such as [120, 180], also \
                                     of a file that is too long to read at once",
                 },
+                "to": text("Only for move and copy: the new path. Missing folders are made"),
+                "words": text("Only for find: what to look for in the names and texts of all files in \
+                               `path` and below"),
+                "reply": reply,
             }),
             &["op", "path"],
         ),
@@ -87,6 +110,7 @@ pub fn tool_schemas() -> Value {
                 "delay_ms": { "type": "integer", "minimum": 0, "description": "Milliseconds" },
                 "msg_type": msg_type,
                 "payload": payload,
+                "reply": reply,
             }),
             &["window_id", "delay_ms", "msg_type"],
         ),
@@ -196,7 +220,7 @@ pub fn tool_schemas() -> Value {
         tool(
             "reply",
             "Says something to the person: the answer to a question, or in one sentence what you \
-             changed. Put it last, because it ends the request.",
+             changed. It ends the request, so put it last, and never say that you are still doing something.",
             json!({ "text": text("Plain text, as short as possible") }),
             &["text"],
         ),
@@ -263,12 +287,14 @@ mod tests {
     #[test]
     fn every_tool_has_a_schema_that_fits_its_type() {
         let examples = [
-            json!({ "window_id": "notes" }),
-            json!({ "window_id": "notes", "msg_type": "save", "payload": {} }),
-            json!({ "window_id": "notes", "lua": "", "new_window": true }),
-            json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2], "old": "" }),
+            json!({ "window_id": "notes", "code_lines": [1, 2] }),
+            json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
+            json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
+            json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],
+                    "old": "", "to": "", "words": "", "reply": "" }),
             json!({ "command": "ls", "network": true }),
-            json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {} }),
+            json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {},
+                    "reply": "" }),
             json!({ "name": "github.get_me", "arguments": {} }),
             json!({ "query": "issues" }),
             json!({ "url": "a.example", "link": 12, "part": 2 }),

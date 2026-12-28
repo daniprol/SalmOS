@@ -1,0 +1,3 @@
+{"tools":[{"content":"","op":"move","path":"invoice-2025-03.txt","to":"invoices/2025/invoice-2025-03.txt","tool":"fs_ops"}]}
+{"tools":[{"content":"","op":"move","path":"invoice-2025-11.txt","to":"invoices/2025/invoice-2025-11.txt","tool":"fs_ops"},{"content":"","op":"move","path":"invoice-2026-01.txt","to":"invoices/2026/invoice-2026-01.txt","tool":"fs_ops"},{"content":"","op":"move","path":"invoice-2026-02.txt","to":"invoices/2026/invoice-2026-02.txt","tool":"fs_ops"},{"content":"","op":"move","path":"invoice-2026-07.txt","to":"invoices/2026/invoice-2026-07.txt","tool":"fs_ops"}]}
+{"tools":[{"text":"Moved the invoices into invoices/2025 and invoices/2026, grouped by year.","tool":"reply"}]}

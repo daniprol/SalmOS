@@ -1,0 +1,15 @@
+# A new button that works on what the person has written
+
+open notes
+send notes open_file {"path": "notes/fruit.txt"}
+wait
+ask notes Add a button "Sort" that puts the lines of my note in alphabetical order.
+allow
+click {button Sort}
+wait 2
+allow
+
+check
+only notes/fruit.txt
+file notes/fruit.txt has apple banana cherry pear
+called lacks "tool":"fs_ops"

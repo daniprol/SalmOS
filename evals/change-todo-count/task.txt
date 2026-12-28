@@ -1,0 +1,21 @@
+# Show a number at the top of an app that is open
+#
+# The number has to stay right while the person goes on working.
+
+open todo
+submit todo draft buy milk
+submit todo draft call Ana
+submit todo draft water the plants
+toggle todo toggle:1
+wait
+ask todo Show me at the top how many tasks are still open, like "5 open".
+allow
+assert 2 open
+submit todo draft write to Marta
+assert 3 open
+toggle todo toggle:2
+assert 2 open
+
+check
+only todo.txt
+called lacks start_build

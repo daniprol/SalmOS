@@ -111,6 +111,8 @@ fn the_agent_of_the_person_reads_an_app_before_they_get_it() {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let reply = |text: &str| ToolCall::Reply { text: text.into() };
     let brain = MockBrain::new(vec![
