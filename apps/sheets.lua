@@ -17,7 +17,7 @@ app = {
     open_file = { path = "an Excel or CSV file, such as `budget.xlsx`" },
     change = {
       changes = "a list as in `cmd.edit_document`, such as `{ change = \"put\", at = \"B2\", text = \"=SUM(B3:B9)\" }`. "
-        .. "Without the name of a sheet, as in `Prices!B2`, it is about the one that shows. What follows from other cells is a formula, such as a "
+        .. "Without the name of a sheet, as in `Prices!B2`, it is about the one that shows, or after `add_sheet` about the new one. What follows from other cells is a formula, such as a "
         .. "sum, so that it is right after the next change too",
     },
     show_chart = { at = "the cells with the numbers, such as `B2:B9`", kind = "`bars` or `line`, else `bars`" },

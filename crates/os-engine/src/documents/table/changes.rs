@@ -41,7 +41,11 @@ pub fn steps_for(
             TableChange::Width { at, letters } => work.width(at, *letters)?,
             TableChange::Merge { at } => work.merge(at, true)?,
             TableChange::Unmerge { at } => work.merge(at, false)?,
-            TableChange::AddSheet { name } => work.add_sheet(name)?,
+            TableChange::AddSheet { name } => {
+                work.add_sheet(name)?;
+                // Whoever makes a sheet fills it next. Otherwise its first cells would overwrite the sheet that shows.
+                work.home = name.clone();
+            }
             TableChange::RenameSheet { sheet, name } => work.rename_sheet(sheet, name)?,
             TableChange::RemoveSheet { sheet } => work.remove_sheet(sheet)?,
         }

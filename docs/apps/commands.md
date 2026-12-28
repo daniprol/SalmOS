@@ -195,7 +195,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   cells. What is no text has a name, such as `[picture 1]`: where the name goes, the picture goes.
 - `cmd.edit_document { path = "a.csv", table = { ... } }` changes a table, and the formulas follow. It takes a list of these, with
   cells named as in every spreadsheet: `B2`, `B2:C5`, the rows `3:4` or the columns `B:C`. In an Excel file this is about the first sheet, and
-  `Prices!B2` or `'My prices'!B2` about another one.
+  `Prices!B2` or `'My prices'!B2` about another one. After `add_sheet` it is about the new one, for the rest of the list.
 
     | | |
     | :-- | :-- |
