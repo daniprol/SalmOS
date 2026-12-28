@@ -42,9 +42,11 @@ mod window;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use os_core::{Browsed, Browser, OsError, PageAction};
+
+use crate::lock::lock;
 
 #[cfg(windows)]
 pub use bridge::{BRIDGE, run as run_bridge};
@@ -117,8 +119,4 @@ impl Engine {
             }
         }
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

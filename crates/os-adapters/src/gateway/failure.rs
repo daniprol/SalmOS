@@ -8,9 +8,6 @@ use serde_json::Value;
 use super::stream::Broken;
 use crate::http::{self, is_unheard};
 
-/// A proxy may answer with a whole web page.
-const MAX_ERROR_CHARS: usize = 400;
-
 /// Why there is no answer.
 #[derive(Debug)]
 pub(super) struct Failure {
@@ -65,13 +62,9 @@ pub(super) fn cut_off(url: &str, broken: Broken, has_begun: bool) -> Failure {
     }
 }
 
-/// Removes the key first, because some servers repeat it, and then makes the text short.
+/// The failure without the key, and short enough to read.
 pub(super) fn presentable(failure: Failure, key: Option<&str>) -> Failure {
-    let text = match key {
-        Some(key) => failure.text.replace(key, "(hidden)"),
-        None => failure.text,
-    };
-    Failure { text: text.chars().take(MAX_ERROR_CHARS).collect(), ..failure }
+    Failure { text: http::without_secrets(&failure.text, key.as_slice()), ..failure }
 }
 
 /// After a timeout, trying again would only double the wait.

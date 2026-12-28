@@ -29,11 +29,13 @@ pub mod undo;
 
 use std::fs::OpenOptions;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use os_core::OsError;
 use rusqlite::{Connection, OptionalExtension, Params, Row, TransactionBehavior};
+
+use crate::lock::lock;
 
 /// Two connections, so that a list never waits for letters that are being stored.
 pub struct Store {
@@ -104,10 +106,6 @@ fn connect(path: &Path) -> Result<Connection, OsError> {
     )
     .map_err(store_error)?;
     Ok(db)
-}
-
-fn lock(db: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
-    db.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub fn store_error(error: rusqlite::Error) -> OsError {

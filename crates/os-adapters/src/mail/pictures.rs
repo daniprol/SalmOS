@@ -20,6 +20,7 @@ use url::{Host, Url};
 
 use super::letters::original::picture_data;
 use crate::http::certificates;
+use crate::lock::lock;
 
 /// What isn't here by then is missing in the picture.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -47,10 +48,10 @@ pub(super) fn load_with(
         for _ in 0..AT_ONCE {
             scope.spawn(|| {
                 loop {
-                    let next = wanted.lock().unwrap_or_else(PoisonError::into_inner).pop();
+                    let next = lock(&wanted).pop();
                     let Some(address) = next else { return };
                     let Some(bytes) = get(agent, &address, until, may_ask) else { continue };
-                    let mut found = found.lock().unwrap_or_else(PoisonError::into_inner);
+                    let mut found = lock(&found);
                     if let Some(data) = picture_data(&bytes)
                         && found.1 + bytes.len() <= MOST_BYTES_OF_ALL
                     {

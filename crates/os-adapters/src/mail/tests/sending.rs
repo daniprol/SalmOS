@@ -157,3 +157,14 @@ fn an_invitation_is_answered_once() {
     assert_eq!(desk.rows(MailPlace::Inbox)[0].hint, None);
     desk.act(MailAction::KeepHint { thread: row.thread, action });
 }
+
+#[test]
+fn only_the_big_servers_keep_what_is_sent_on_their_own() {
+    let saves_sent = |host: &str| {
+        let outgoing = MailServer { host: host.into(), ..MailServer::default() };
+        crate::mail::saves_sent(&MailAccount { outgoing, ..MailAccount::default() })
+    };
+    assert!(saves_sent("smtp.gmail.com") && saves_sent("SMTP.Office365.com"));
+    assert!(saves_sent("gmail.com"));
+    assert!(!saves_sent("mail.notgmail.com") && !saves_sent("smtp.here.example"));
+}

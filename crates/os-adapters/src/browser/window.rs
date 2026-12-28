@@ -6,10 +6,11 @@ use std::sync::{Arc, Mutex, Weak};
 
 use os_core::{Browsed, OsError, Page, PageAction, tr};
 
+use super::Engine;
 use super::chromium::Space;
 use super::tab::Tab;
 use super::visit::host;
-use super::{Engine, lock};
+use crate::lock::lock;
 
 /// More tabs have no space on the screen, and each needs memory.
 const MOST_TABS: usize = 8;

@@ -20,9 +20,6 @@ pub(crate) use sign_in::open_browser;
 use sign_in::sign_in;
 use tokens::Tokens;
 
-/// The longest text of a server that a person has to read.
-const MAX_ERROR_CHARS: usize = 400;
-
 /// The services with the keys that the person entered.
 pub fn connect(keys: Arc<Keys>) -> Services {
     with_browser(keys, open_browser)
@@ -48,13 +45,4 @@ fn with_browser(
         }),
         sign_in: Arc::new(move |service, scopes| sign_in(&keys, service, scopes, &open)),
     }
-}
-
-/// The text of a server for a person. Some servers repeat the key.
-fn presentable(text: &str, secrets: &[&str]) -> String {
-    let mut text = text.to_string();
-    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
-        text = text.replace(secret, "(hidden)");
-    }
-    text.chars().take(MAX_ERROR_CHARS).collect()
 }

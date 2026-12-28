@@ -7,7 +7,7 @@ mod identity;
 #[cfg(test)]
 mod tests;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::online::{
@@ -27,6 +27,7 @@ use ureq::{AsSendBody, Body};
 use url::Url;
 
 use crate::http::{certificates, is_this_computer, no_answer};
+use crate::lock::lock;
 use crate::secrets::Keys;
 use crate::services::open_browser;
 use identity::Identity;
@@ -96,7 +97,7 @@ fn online(way: Arc<Way>) -> Online {
         send: Arc::new(move |letter| send.send(letter)),
         receive: Arc::new(move || {
             // Two at the same time would get the same letters.
-            let mut arrived = arrived.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut arrived = lock(&arrived);
             way.receive(&mut arrived)
         }),
     }
@@ -203,7 +204,7 @@ impl Way {
 
     /// The keys of the person. They are made when somebody needs them for the first time.
     fn identity(&self) -> Result<Arc<Identity>, OsError> {
-        let mut known = self.identity.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut known = lock(&self.identity);
         if let Some(identity) = known.as_ref() {
             return Ok(identity.clone());
         }
