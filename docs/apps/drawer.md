@@ -152,7 +152,7 @@ code that its author shows.
 <!-- The notes of version 0.4.0 link here. -->
 <a id="discover"></a>
 
-Agora is a list of apps, themes and workspaces that people published. It is at the left of the drawer, and
+Agora is a list of apps, [skills](../agents/skills.md), themes and workspaces that people published. It is at the left of the drawer, and
 comes from the [online server](../reference/server.md) of SalmOS.
 
 ![Agora: one large card, the kinds of apps, and a card for each app](../images/agora.png)
@@ -178,7 +178,7 @@ press **Check the repository**, and then **Take it out of Agora**.
 
 Each folder is an app of its own in Agora. With a branch in the address, such as `ana/apps/trips@stable`, everybody gets the app from
 that branch, and with a tag exactly that version. Publishing another version of the same folder replaces the one before.
-SalmOS 0.4 only knows `owner/repo`, so it doesn't show apps with a folder or a version.
+SalmOS 0.4 only knows `owner/repo`, so it doesn't show apps with a folder or a version. SalmOS 0.5 and before don't show skills.
 
 ![Publishing an app: the form, how others will see it, and what is done](../images/publish.png)
 

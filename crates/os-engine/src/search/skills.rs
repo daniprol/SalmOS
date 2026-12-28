@@ -38,6 +38,7 @@ impl Runtime {
     }
 }
 
-fn first_sentence(text: &str) -> String {
+/// What a skill does. The rest of its description says when to use it, which is for the agent.
+pub(crate) fn first_sentence(text: &str) -> String {
     text.split_once(". ").map_or(text, |(first, _)| first).trim_end_matches('.').into()
 }

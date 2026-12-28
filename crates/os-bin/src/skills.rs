@@ -237,13 +237,21 @@ fn in_a_line(skill: &SavedSkill) -> String {
         || visible(&skill.head.about),
         |problem| format!("can't be used: {}", visible(problem)),
     );
-    format!("{:<24}{from:<32}{about}", skill.id)
+    format!("{:<23} {from:<31} {about}", skill.id)
 }
 
 /// What somebody else would stumble over.
 fn problems(package: &Package, folder: &str) -> Result<Vec<String>, OsError> {
-    let (head, text) = SkillHead::read(package.code().unwrap_or_default())?;
+    let code = package.code().unwrap_or_default();
+    let (head, text) = SkillHead::read(code)?;
     let mut problems = head.mistakes(folder);
+    // SalmOS understands it, but it is no YAML.
+    let about = code.lines().find_map(|line| line.strip_prefix("description:")).unwrap_or_default();
+    if about.contains(": ") && !about.trim_start().starts_with(['"', '\'']) {
+        problems.push(
+            "the description has a colon, so other programs can't read it. Put it in quotes".into(),
+        );
+    }
     let lines = text.lines().count();
     if lines == 0 {
         problems.push(format!("{SKILL_FILE} has no instructions below its description"));
@@ -332,11 +340,11 @@ mod tests {
 
     #[test]
     fn a_check_finds_what_others_would_stumble_over() {
-        let text = "---\nname: Report\ndescription: x\n---\nSee [the table](a/table.md) and [it](https://a.b).";
+        let text = "---\nname: Report\ndescription: Two parts: x\n---\nSee [the table](a/table.md) and [it](https://a.b).";
         let files = [(SKILL_FILE.to_string(), PackedFile::Text(text.into()))].into();
         let package = Package::of_skill("x", files).unwrap();
         let problems = problems(&package, "report").unwrap().join("\n");
         assert!(problems.contains("a/table.md") && !problems.contains("https"), "{problems}");
-        assert!(problems.contains("`name`"), "{problems}");
+        assert!(problems.contains("`name`") && problems.contains("has a colon"), "{problems}");
     }
 }

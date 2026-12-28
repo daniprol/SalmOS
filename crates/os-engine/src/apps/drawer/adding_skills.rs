@@ -10,9 +10,9 @@ use os_core::{
 use super::Drawer;
 use super::choosing::Shelf;
 use super::mine::titled;
-use super::skills::{Change, Page, back};
+use super::skills::{Change, Page, back, in_short};
 use crate::apps::widgets::{
-    button, column, count, dim, icon_list, input, row, scroll, spaced, text,
+    button, column, count, dim, icon_list, input, noted_list, row, scroll, spaced, text,
 };
 use crate::question::visible;
 use crate::skills::is_outside;
@@ -106,13 +106,22 @@ impl Drawer {
             tr("Skills that you have for other agents work here too: a folder with SKILL.md."),
             button("skill_folder", tr("Choose it"), true),
         ));
+        if self.has_market() {
+            ways.push(way(
+                IconName::Store,
+                tr("Get one from Agora"),
+                tr("Skills that other people use, with all of their text to read first."),
+                button("skills_in_agora", tr("Look around"), true),
+            ));
+        }
         let cols = ways.len() as u16;
         let mut parts =
             vec![head, UiNode::Grid { cols, gap: Some(16), children: ways, least: Some(220) }];
         parts.extend(self.nearby_rows(false));
         if !has_back {
-            let list = self.skill_list(None);
-            parts.push(titled(tr("Skills that you have"), vec![list]));
+            let rows = self.skills().into_iter();
+            let rows = rows.map(|skill| (IconName::Skill, skill.title.clone(), in_short(skill)));
+            parts.push(titled(tr("Skills that you have"), vec![noted_list(rows)]));
         }
         let command = text("salmos skill add ~/skills/weekly-report", TextStyle::Mono);
         parts.push(UiNode::Flow { children: vec![dim(tr("In the terminal:")), dim(" "), command] });

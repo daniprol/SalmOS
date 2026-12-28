@@ -23,6 +23,8 @@ Open the **App drawer** and choose **Skills** at the left, then **Add a skill**.
   drawer finds it. You read it and add it. The agent can't do that itself.
 - **Add a folder**, or a `.zip` or `.skill` file. The drawer also shows the skills that other agents have on this computer, in
   `~/.claude/skills` and `~/.agents/skills`. The folder is copied and stays as it is.
+- **From Agora**, where people publish what they made. **Look around** opens its page **Skills**. You read all of a skill there before you get it, and
+  see whether SalmOS [checked](../apps/drawer.md#checked-by-salmos) exactly these files.
 - **From GitHub.** Write the [address](../apps/packages.md#addresses) of its folder into the field at the top, such as `ana/skills/weekly-report`.
 - **In the terminal**, with [`salmos skill add`](../reference/command-line.md#skills). A SalmOS that is open sees it at once.
 
@@ -61,11 +63,19 @@ description: Writes the report of the week from my notes. Use it when I ask for 
 ```
 
 - **The description decides when it is used**, because it is all that an agent sees at first. Say what the skill does and when to use it.
+- Put the description in quotes when it has a colon. SalmOS understands it without them, and other programs don't.
 - The rest is for later, so it can be longer. Put large parts into files of their own, such as `references/template.md`, and say when to read them.
 - Write only what an agent wouldn't do right by itself, and never a password.
 
 `salmos skill new weekly-report` makes such a folder, `salmos skill check` looks if it is right, and `salmos skill add` adds it. **Share it** in
 the drawer writes the folder of a skill to `skills/<name>` in your SalmOS folder. In a public repository, others can add it by its address.
+
+## Publish it in Agora
+
+Choose the skill in the drawer and press **Publish…**. It is like [publishing an app](../apps/drawer.md#publish-your-app): **Write its files** puts
+the folder into `skills/<name>`, you put it into a public repository of yours, and SalmOS looks if all of the files are the same there before it
+tells the server. What others see on its card is the first sentence of its description. To take it out again, remove its `SKILL.md` from the
+repository, press **Check the repository**, and then **Take it out of Agora**.
 
 A skill can have up to 200 files and 4 MB. Yours are in `.salmos/skills`, or in `skills` beside your
 [other data](../reference/command-line.md#the-desktop), one folder for each. Apps and agents can't change this folder. You can.

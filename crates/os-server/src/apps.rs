@@ -7,7 +7,8 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use os_core::online::{Got, Publish, Search, Signed};
-use os_core::package::{Address, Moment};
+use os_core::package::{Address, MANIFEST, Moment};
+use os_core::skill::SKILL_FILE;
 use os_core::{Listing, Package, PackageKind};
 use serde_json::{Value, json};
 
@@ -19,7 +20,7 @@ use crate::{Answer, Outside, Refusal, column, is_fresh, nothing, read};
 /// An app with this tag is in a repository for its friends, and not in the list.
 const UNLISTED: &str = "unlisted";
 const MAX_NAME: usize = 60;
-const MAX_ABOUT: usize = 200;
+pub(crate) const MAX_ABOUT: usize = 200;
 const MAX_TAGS: usize = 8;
 
 pub async fn find(
@@ -41,6 +42,7 @@ pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Lis
         json!(kind),
         json!(tag),
         json!(i32::from(search.folders)),
+        json!(i32::from(search.skills)),
     ];
     let rows = if search.newest {
         outside.sql(
@@ -87,14 +89,16 @@ pub async fn publish(
     body: Result<Bytes, BytesRejection>,
 ) -> Answer<Listing> {
     let signed: Signed = read(body)?;
-    let address = check_publisher(&outside, &signed).await?;
+    let order: Publish = content(&signed)?;
+    let address = check_publisher(&outside, &signed, &order).await?;
     let id = address.id();
     let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
     let known = known.first();
     if known.is_some_and(|row| row["blocked"] == 1) {
         return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Agora"));
     }
-    let Latest { moment, package, fingerprint } = latest_or_take_out(&outside, &address).await?;
+    let Latest { moment, package, fingerprint } =
+        latest_or_take_out(&outside, &address, &order.files).await?;
     check(&package)?;
     let before: Option<Listing> = known.and_then(listing);
     let at_ms = match &before {
@@ -114,12 +118,15 @@ pub async fn publish(
 
 /// The repository that somebody asks to publish, when they may: the message is new, and they are its owner on
 /// GitHub.
-async fn check_publisher(outside: &Outside, signed: &Signed) -> Result<Address, Refusal> {
-    let Publish { repo, at_ms } = content(signed)?;
-    if !is_fresh(at_ms, outside.now()) {
+async fn check_publisher(
+    outside: &Outside,
+    signed: &Signed,
+    Publish { repo, at_ms, .. }: &Publish,
+) -> Result<Address, Refusal> {
+    if !is_fresh(*at_ms, outside.now()) {
         return Err(Refusal::wrong("the clock of this computer is wrong"));
     }
-    let Some(address) = Address::read(&repo) else {
+    let Some(address) = Address::read(repo) else {
         let problem =
             format!("“{repo}” is no repository. Write it as owner/name or owner/name/folder");
         return Err(Refusal::wrong(problem));
@@ -138,8 +145,12 @@ async fn check_publisher(outside: &Outside, signed: &Signed) -> Result<Address, 
 
 /// The newest version of the app in its repository. When there is none, or it doesn't want to be in the list, it
 /// is taken out of Agora, and the answer says why.
-async fn latest_or_take_out(outside: &Outside, address: &Address) -> Result<Latest, Refusal> {
-    match latest(outside, address).await? {
+async fn latest_or_take_out(
+    outside: &Outside,
+    address: &Address,
+    files: &[String],
+) -> Result<Latest, Refusal> {
+    match latest(outside, address, files).await? {
         Some(Latest { package, .. }) if package.tags.iter().any(|tag| tag == UNLISTED) => {
             take_out(outside, &address.id()).await?;
             Err(Refusal::new(StatusCode::GONE, "it has the tag `unlisted`, so it is not in Agora"))
@@ -148,9 +159,10 @@ async fn latest_or_take_out(outside: &Outside, address: &Address) -> Result<Late
         None => {
             take_out(outside, &address.id()).await?;
             let problem = format!(
-                "there is no public repository {} with a file {}, so it is not in Agora",
+                "there is no public repository {} with a file {} or {}, so it is not in Agora",
                 address.repo,
-                address.manifest()
+                address.manifest(),
+                address.beside(SKILL_FILE)
             );
             Err(Refusal::new(StatusCode::NOT_FOUND, problem))
         }
@@ -214,7 +226,8 @@ fn check(package: &Package) -> Result<(), Refusal> {
         }
         _ => return Ok(()),
     };
-    Err(Refusal::wrong(format!("salmos.json: {problem}")))
+    let file = if package.kind == PackageKind::Skill { SKILL_FILE } else { MANIFEST };
+    Err(Refusal::wrong(format!("{file}: {problem}")))
 }
 
 fn listing(row: &Value) -> Option<Listing> {

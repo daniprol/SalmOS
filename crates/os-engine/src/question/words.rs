@@ -282,7 +282,7 @@ impl Question {
                 MarketAction::Find { search } => {
                     (tr("look for apps in Agora").into(), search.words.clone())
                 }
-                MarketAction::Publish { repo } | MarketAction::Got { repo } => {
+                MarketAction::Publish { repo, .. } | MarketAction::Got { repo } => {
                     (tr("publish an app").into(), repo.clone())
                 }
                 MarketAction::Check { wish } => {

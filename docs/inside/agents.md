@@ -89,6 +89,8 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
   have read it. That is a hash of all of its files (`Note.trusted`), so it ends with every change.
 - **Only the person decides which there are.** The folder is outside of the workspace. An agent writes a new one into `skills/` in the workspace, and the
   person adds it.
+- **Agora tells old versions nothing about skills.** `Search::skills` says that whoever asks knows them, because SalmOS 0.5 would refuse the whole list for a
+  kind that it can't read. `Publish::files` has the names of the files, for a server that can only read files by their name.
 - **The folder is the truth.** `SkillShelf::refresh` looks at it before each request, because the command line and an editor change it too. A skill that can't
   be read is shown with the reason and never used.
 

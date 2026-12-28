@@ -5,8 +5,8 @@ use std::io::{Cursor, Read, Write};
 use std::thread;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use os_core::checks::fingerprint;
-use os_core::package::{Address, CHANGES, newest};
+use os_core::checks::fingerprint_of_skill;
+use os_core::package::{Address, CHANGES, in_web_address, newest};
 use os_core::skill::{MAX_BYTES, MAX_FILES, SKILL_FILE};
 use os_core::{OsError, Package, PackedFile, tr, tr_with};
 use serde::Deserialize;
@@ -20,8 +20,6 @@ use super::{ask, content};
 const AT_ONCE: usize = 8;
 /// The mode of a link, which could lead anywhere.
 const LINK: &str = "120000";
-/// Without a version of its author, a skill has the beginning of its hash.
-const SHORT_HASH: usize = 7;
 
 /// What GitHub says about everything in a folder.
 #[derive(Deserialize)]
@@ -48,7 +46,7 @@ pub(super) fn read(
 ) -> Result<(Package, String), OsError> {
     let paths = paths(address, commit, places)?;
     let read = |path: &String| {
-        let whole = address.beside(path);
+        let whole = in_web_address(&address.beside(path));
         let answer = ask(&format!("{}/{}/{commit}/{whole}", places.files, address.repo))?;
         Ok((path.clone(), content(answer, MAX_BYTES as u64)?))
     };
@@ -61,14 +59,15 @@ pub(super) fn read(
         });
         files.extend(read.into_iter().collect::<Result<Vec<_>, _>>()?);
     }
-    let fingerprint = fingerprint_of(&files);
+    let hashes = files.iter().map(|(path, bytes)| (path.clone(), hash_in_skill(path, bytes)));
+    let (fingerprint, version) = fingerprint_of_skill(&hashes.collect(), hash);
     let folder = address.place().rsplit('/').next().unwrap_or_default().to_string();
     let news = files.get(CHANGES).map(|text| newest(&String::from_utf8_lossy(text)));
     let files = files.into_iter().map(|(path, bytes)| (path, packed(bytes))).collect();
     let mut package = Package::of_skill(&folder, files)?;
     package.news = news.unwrap_or_default();
     if package.version.is_empty() {
-        package.version = hash(fingerprint.as_bytes())[..SHORT_HASH].into();
+        package.version = version;
     }
     Ok((package, fingerprint))
 }
@@ -93,12 +92,10 @@ fn paths(address: &Address, commit: &str, places: &Places) -> Result<Vec<String>
     Ok(files.into_iter().map(|it| it.path).collect())
 }
 
-/// That of a skill: `SKILL.md`, and a list with the names and the hashes of all other files.
-pub fn fingerprint_of(files: &BTreeMap<String, Vec<u8>>) -> String {
-    let head = files.get(SKILL_FILE).map(|bytes| hash(bytes)).unwrap_or_default();
-    let others = files.iter().filter(|(path, _)| *path != SKILL_FILE);
-    let others: String = others.map(|(path, bytes)| format!("{} {path}\n", hash(bytes))).collect();
-    fingerprint(&head, (!others.is_empty()).then(|| hash(others.as_bytes())).as_deref())
+/// As for a manifest, a byte order mark in front of `SKILL.md` doesn't count, because not every program shows it.
+fn hash_in_skill(path: &str, bytes: &[u8]) -> String {
+    let mark: &[u8] = if path == SKILL_FILE { "\u{feff}".as_bytes() } else { &[] };
+    hash(bytes.strip_prefix(mark).unwrap_or(bytes))
 }
 
 /// Reads a skill in an archive, which often has one folder with everything. `name` is the name of the file.
@@ -196,7 +193,7 @@ mod tests {
             (list, page("200 OK", tree.as_bytes())),
         ];
         for (path, text) in files {
-            let path = format!("/ana/skills/{COMMIT}/office/pdf/{path}");
+            let path = format!("/ana/skills/{COMMIT}/office/pdf/{}", in_web_address(path));
             pages.push((path, page("200 OK", text.as_bytes())));
         }
         let here = website(pages);

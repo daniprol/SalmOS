@@ -76,6 +76,8 @@ pub struct Search {
     /// Whoever asks can get an app from a folder or a version of a repository, and knows the word `site:*`. SalmOS
     /// 0.4.0 can't, so it doesn't say so, and the server leaves these apps out.
     pub folders: bool,
+    /// Whoever asks knows what a skill is. SalmOS 0.5.0 doesn't, so the server leaves them out for it.
+    pub skills: bool,
 }
 
 /// What the person does in Agora. Each `repo` is a [`crate::package::Address`].
@@ -85,7 +87,8 @@ pub enum MarketAction {
     /// `=> apps_found { search, apps }`, with a [`Listing`] each, or with `problem`
     Find { search: Search },
     /// `=> app_published { repo, listing }`, or with `problem`
-    Publish { repo: String },
+    /// `files` are those of a skill, see [`Publish`].
+    Publish { repo: String, files: Vec<String> },
     /// Says that the person got an app. Nothing comes back.
     Got { repo: String },
     /// Gives an app the mark "Checked by SalmOS", or takes it back.
@@ -99,6 +102,11 @@ pub enum MarketAction {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Publish {
     pub repo: String,
+    /// The files of a skill, by their paths in its folder. Only the API of GitHub could tell the server which there
+    /// are, and that one answers too rarely. The server reads each of them itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+    /// The way to the server fills it in.
     pub at_ms: u64,
 }
 
@@ -252,8 +260,7 @@ pub type Call<In, Out> = Arc<dyn Fn(In) -> Result<Out, OsError> + Send + Sync>;
 #[derive(Clone)]
 pub struct Online {
     pub find_apps: Call<Search, Vec<Listing>>,
-    /// Takes a [`crate::package::Address`].
-    pub publish: Call<String, Listing>,
+    pub publish: Call<Publish, Listing>,
     /// Says that the person got the app from this address.
     pub got: Call<String, ()>,
     /// Every app that SalmOS checked. It asks for all of them, so that the server never learns which app somebody

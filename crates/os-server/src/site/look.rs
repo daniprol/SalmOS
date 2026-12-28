@@ -27,6 +27,7 @@ pub const CATEGORIES: &[Known] = &[
     ("Money", Finds::Tag("money"), "chart", "#f1d48c", INK),
     ("Games", Finds::Tag("games"), "shapes", "#b6c8ea", INK),
     ("Themes", Finds::Kind(PackageKind::Theme), "palette", "#2f6f80", "#eefafd"),
+    ("Skills", Finds::Kind(PackageKind::Skill), "skill", "#c9c4a0", INK),
     ("Workspaces", Finds::Kind(PackageKind::Space), "apps", "#a5d6c8", INK),
 ];
 

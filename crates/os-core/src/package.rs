@@ -336,9 +336,17 @@ pub fn newest(changes: &str) -> String {
 }
 
 /// Whether a path stays in its folder, on every system.
-pub(crate) fn is_inside(path: &str) -> bool {
+pub fn is_inside(path: &str) -> bool {
     let is_name = |part: &str| !part.is_empty() && part != "." && part != "..";
     path.split('/').all(is_name) && !path.contains(['\\', ':', '\0'])
+}
+
+/// The path of a file as a part of a web address, where a space and most other letters are written as numbers.
+pub fn in_web_address(path: &str) -> String {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"/-_.~".contains(&byte);
+    let one =
+        |byte: u8| if plain(byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") };
+    path.bytes().map(one).collect()
 }
 
 #[cfg(test)]

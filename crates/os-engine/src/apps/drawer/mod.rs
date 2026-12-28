@@ -180,6 +180,10 @@ impl App for Drawer {
             (self.model.shelf, self.model.expects_app) = (Some(Shelf::All), false);
             self.model.words.clear();
         }
+        if system.skills.len() > self.system.skills.len() {
+            // Undo has brought one back.
+            self.model.news.clear();
+        }
         self.system = system.clone();
         self.learn_times();
     }
