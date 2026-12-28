@@ -4,6 +4,8 @@
 //! still on their way would replace those words. So the message also says what the text was before, in
 //! [`WAS`], and the OS puts the change into the text as it is now with [`merged`].
 
+use crate::diff::same_ends;
+
 /// The field of the payload with the text before the change. Apps never see it.
 pub const WAS: &str = "was";
 
@@ -19,10 +21,7 @@ impl Edit {
     /// The smallest single change that makes `new` of `old`.
     pub fn between(old: &str, new: &str) -> Edit {
         let (old, new): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
-        let same = |(a, b): &(&char, &char)| a == b;
-        let at = old.iter().zip(&new).take_while(same).count();
-        let ends = old[at..].iter().rev().zip(new[at..].iter().rev());
-        let end = ends.take_while(same).count();
+        let (at, end) = same_ends(&old, &new, |a, b| a == b);
         Edit { at, removed: old.len() - at - end, added: new[at..new.len() - end].to_vec() }
     }
 

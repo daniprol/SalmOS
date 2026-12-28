@@ -3,6 +3,7 @@
 
 use super::Mark;
 use super::typing::moved;
+use crate::diff::same_ends;
 
 /// When there are more pairs of words than this, two lines are compared by their beginnings and ends only.
 const MOST_PAIRS: usize = 1_000_000;
@@ -78,10 +79,7 @@ fn words(line: &str) -> Vec<Word<'_>> {
 /// The places of the words that are in both lines in the same order: those at both ends, and between them as many as
 /// possible. `None` when that is too much work.
 fn same_words(old: &[Word], new: &[Word]) -> Option<Vec<(usize, usize)>> {
-    let is_same = |(old, new): &(&Word, &Word)| old.text == new.text;
-    let start = old.iter().zip(new).take_while(is_same).count();
-    let ends = old[start..].iter().rev().zip(new[start..].iter().rev());
-    let end = ends.take_while(is_same).count();
+    let (start, end) = same_ends(old, new, |old, new| old.text == new.text);
     let (old_end, new_end) = (old.len() - end, new.len() - end);
     let (between_old, between_new) = (&old[start..old_end], &new[start..new_end]);
     if between_old.len() * between_new.len() > MOST_PAIRS {

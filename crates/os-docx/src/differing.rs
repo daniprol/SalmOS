@@ -2,18 +2,15 @@
 
 use std::ops::Range;
 
+use os_core::diff::same_ends;
 use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 /// Which letters others take the place of. Whole words are compared, so that a new word doesn't look like three old
 /// ones.
 pub fn changes(old: &[char], new: &[char]) -> Vec<(Range<usize>, Range<usize>)> {
     let trimmed = |gone: Range<usize>, come: Range<usize>| {
-        let same =
-            old[gone.clone()].iter().zip(&new[come.clone()]).take_while(|(a, b)| a == b).count();
-        let (gone, come) = (gone.start + same..gone.end, come.start + same..come.end);
-        let same = old[gone.clone()].iter().rev().zip(new[come.clone()].iter().rev());
-        let same = same.take_while(|(a, b)| a == b).count();
-        (gone.start..gone.end - same, come.start..come.end - same)
+        let (start, end) = same_ends(&old[gone.clone()], &new[come.clone()], |a, b| a == b);
+        (gone.start + start..gone.end - end, come.start + start..come.end - end)
     };
     let (gone, come) = trimmed(0..old.len(), 0..new.len());
     if gone.is_empty() || come.is_empty() {
