@@ -1,6 +1,6 @@
 # What it can't do yet
 
-*A short and honest list, for version 0.4.0.*
+*A short and honest list, for version 0.5.0.*
 
 ## What it can't do
 
@@ -13,6 +13,7 @@
 | **Show everything in an Excel file** | Pictures and pivot tables stay in the file, but [you don't see them](../get-started/sheets.md#your-excel-files), and charts are simple ones |
 | **Show a Word file as Word does** | Write shows the text, its styles, tables and pictures. The rest [stays in the file](../get-started/write.md#word-files) |
 | **Check your spelling everywhere** | [Write](../get-started/write.md#spelling) does it in seven languages. Notes, Mail and the other apps don't yet, and nothing checks grammar |
+| **Show long notes fast** | From about 500,000 letters, Notes needs a moment for each one. Code and Write don't |
 | **Draw freely** | No games, no photo editor, no video |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |
@@ -34,6 +35,8 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
+- **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.
+- **Cloud Status with a real account** of Cloudflare.
 - **Publishing an app** from a real repository. [Agora](../apps/drawer.md#agora) is still empty.
 - **The translations.** No native speaker has read them all.
 - **Many people on the online server** at the same time.

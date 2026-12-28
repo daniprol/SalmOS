@@ -6,7 +6,8 @@ the picture is sharp and scrolling is immediate.
 
 For a second computer of your own, there is an [easier way](devices.md) that you set up once.
 
-Both computers should have the same version of SalmOS. Version 0.3.0 can't open what a newer one shares.
+Both computers should have the same version of SalmOS. An older one can't open what a newer one shares, and only says
+that the connection is closed.
 
 ## Share one window
 
