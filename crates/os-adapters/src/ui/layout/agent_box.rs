@@ -10,7 +10,7 @@ use os_look::text::shorten;
 use os_look::widgets;
 
 use super::card::card_rows;
-use super::place::{Inside, Placer};
+use super::place::Inside;
 use super::scroll::ScrollArea;
 use super::size::{Size, line_height, natural_size, text_lines};
 use super::talk::{answer_rows, talk_rows};
@@ -370,9 +370,8 @@ fn place<'a>(
             placed.push(own(node, rect, clip, Parts::TextArea(area)));
             continue;
         }
-        let mut placer = Placer::new(theme, view);
-        placer.place(&node, rect, Inside { window: DESKTOP, clip, surface });
-        placed.extend(placer.placed.into_iter().map(|it| super::owned(it, DESKTOP)));
+        let inside = Inside { window: DESKTOP, clip, surface };
+        placed.extend(super::place_own(&node, rect, inside, theme, view));
     }
     placed
 }
