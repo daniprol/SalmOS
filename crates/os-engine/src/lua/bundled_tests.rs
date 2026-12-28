@@ -184,3 +184,29 @@ fn showcase_shows_every_widget_and_reacts() {
     click(&mut app, "reset");
     assert_eq!(app.state_json()["clicks"], 0);
 }
+
+#[test]
+fn write_changes_the_table_of_the_person() {
+    let mut app = open("write");
+    reply(&mut app, "open_file", json!({ "path": "trip.docx" }));
+    let about = |cells: Option<&str>| {
+        let style = json!({ "kind": "plain", "looks": [], "align": "start" });
+        json!({ "path": "trip.docx", "lines": 5, "version": 1, "saved": true, "style": style, "cells": cells })
+    };
+    reply(&mut app, "document", about(Some("B2:C3")));
+    let mut chosen = |index: usize| {
+        let commands = act(&mut app, "in_table", Interaction::Pick(index));
+        let [Command::EditDocument { table, .. }] = commands.as_slice() else {
+            panic!("{commands:?}")
+        };
+        serde_json::to_value(&table[0]).unwrap()
+    };
+    let wanted = [("insert", "2:3"), ("insert", "4:5"), ("insert", "B:C"), ("insert", "D:E")];
+    for (index, (change, at)) in wanted.into_iter().enumerate() {
+        assert_eq!(chosen(index), json!({ "change": change, "at": at }));
+    }
+    assert_eq!(chosen(4), json!({ "change": "remove", "at": "2:3" }));
+    assert_eq!(chosen(5), json!({ "change": "remove", "at": "B:C" }));
+    reply(&mut app, "document", about(None));
+    assert!(app.view().find("in_table").is_none() && app.view().find("table").is_some());
+}

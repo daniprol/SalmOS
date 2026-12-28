@@ -88,6 +88,17 @@ impl<'s> Reader<'s> {
                         "sdt" => {
                             child(element.inner, "sdtContent")?.map_or("", |content| content.inner)
                         }
+                        // What the tag says about itself goes away with it.
+                        "smartTag" | "customXml" | "fldSimple" => {
+                            let own = match name {
+                                "smartTag" => "smartTagPr",
+                                "customXml" => "customXmlPr",
+                                _ => "fldData",
+                            };
+                            child(element.inner, own)?.map_or(element.inner, |own| {
+                                &element.inner[offset(element.inner, own.raw) + own.raw.len()..]
+                            })
+                        }
                         _ => element.inner,
                     };
                     if content.is_empty() {

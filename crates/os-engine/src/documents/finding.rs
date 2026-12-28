@@ -1,7 +1,7 @@
 //! Finding words in an open document, and putting others in their place.
 
-use os_core::document::Words;
 use os_core::document::sheets::is_book;
+use os_core::document::{Style, Words};
 use os_core::{Command, Mark, MarkLook, OsError, Seen, Selection, TakeBack, tr_with};
 use serde_json::json;
 
@@ -58,7 +58,7 @@ impl Runtime {
             let path = plain(path);
             return self.with_style(request, &path);
         }
-        let Command::EditDocument { path, steps, replace, table, take_back, .. } =
+        let Command::EditDocument { path, steps, replace, table, take_back, style, .. } =
             &mut request.command
         else {
             return Ok(());
@@ -73,7 +73,14 @@ impl Runtime {
             return Ok(());
         }
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
-        if !table.is_empty() {
+        if !table.is_empty() && document.is_rich() {
+            let selected =
+                self.documents.selected_by(&request.window_id, &plain(path), &request.actor);
+            let (step, after) = document.change_on_page(selected, &std::mem::take(table))?;
+            *steps = step.into_iter().collect();
+            // Nothing has another style, but the person goes on in the new cell.
+            *style = Some(Style { at: Some(after), ..Style::default() });
+        } else if !table.is_empty() {
             *steps = document.steps_for("", &std::mem::take(table))?;
             self.check_rows(run.as_deref(), &plain(path), steps)?;
         }

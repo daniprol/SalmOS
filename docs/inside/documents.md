@@ -70,13 +70,17 @@ second kind of document. A widget shows the rows from one title to the next (`do
 
 - **A row** has the kind `Row`, with `CELL` between its cells and `PARAGRAPH` between the paragraphs in one. So typing, undo, copying and finding work in a table without knowing of
   it. `rows.rs` only takes care that the cells stay.
+- **A cell knows its column in the file.** `CellLook::Origin` has it in each row. A step that adds or removes columns (`os-core/src/document/columns.rs`) is a change of all rows of
+  the table, and with these numbers the file keeps everything about the columns that stay. Rows of a table with merged cells don't have them, so there it is refused.
+  Buttons and agents use the words of a spreadsheet for it (`page_tables.rs`): `A1` is the first cell of the table with the caret.
 - **What is no text is a letter.** A picture, a note or an equation is one letter that no text has (`objects.rs`). Somebody can move or delete it, and it is always clear which one
   it is. An agent sees `[picture 1]` instead (`plain.rs`), and its steps are read back the same way.
 - **Pictures come after the lines** (`os-engine/src/documents/pictures.rs`). `FileFormat.pictures` finds them in a run of its own, so one that is broken or slow keeps no file from
   opening, and until then its name shows. `Seen.pictures` has those of its lines, shared and not copied. On the page, a picture is a letter that is as wide as the picture, and it makes
   its row higher. The PDF asks again, for more pixels.
 - **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
-  is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused.
+  is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused, unless all rows of the table are
+  written at once: then it has other columns.
 - **Numbers are never in the text.** `lists.rs` counts them again for each picture, from `Line.list`.
 - **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
 - `os-adapters/src/office.rs` starts a second program, `salmos word`, to read, to write and to find pictures. The work is in [`os-docx`](outside.md#word-files).
@@ -116,6 +120,7 @@ An app says only `spelling = "es"` in its widget. The rest is in one place for a
 | `os-core/src/document/markdown.rs` | What the signs of Markdown mean on a page |
 | `os-core/src/document/style.rs`, `signs.rs` | Making words bold or a line a title. The answer is a step that writes the signs, so undo and everything else work as for a key |
 | `os-core/src/document/rich.rs`, `lists.rs`, `rows.rs` | The same without signs, the numbers of lists, and typing in the rows of a table |
+| `os-core/src/document/columns.rs`, `os-engine/src/documents/page_tables.rs` | Rows and columns in the tables of a page |
 | `os-core/src/document/plain.rs`, `objects.rs`, `pasting.rs` | A Word file as plain words and back, what is no text, and copies with looks |
 | `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
 | `os-engine/src/documents/pictures.rs`, `os-adapters/src/picture/in_text.rs` | The pictures of a Word file: when they are looked for, and their pixels |

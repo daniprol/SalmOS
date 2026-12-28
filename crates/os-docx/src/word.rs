@@ -1,6 +1,6 @@
 //! The parts of a Word file, and its text as lines.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use os_core::document::cells::{CELL, PARAGRAPH};
 use os_core::document::lists::InList;
@@ -12,6 +12,7 @@ use os_office::relations::relations;
 use os_office::xml::{self, Kind, Pieces, Tag, find_all};
 use os_office::{Unreadable, broken};
 
+use crate::columns::{is_plain, name_columns, table_of};
 use crate::flow::{BlockKind, Flow, Of};
 use crate::numbering::Numbering;
 use crate::paragraph::{Letter, Paragraph, Run};
@@ -94,15 +95,25 @@ impl<'a> Word<'a> {
         let mut objects = HashMap::new();
         let mut lines = Vec::new();
         let flow = Flow::read(&self.xml[self.body.clone()], Of::Document)?;
+        // The rows of each table: their lines, and whether each cell is one column.
+        let mut tables: BTreeMap<usize, Vec<(usize, bool)>> = BTreeMap::new();
         for block in &flow.blocks {
             let mut line = match block.kind {
                 BlockKind::Paragraph => self.line(block.raw, &mut reader, &mut objects)?,
-                BlockKind::Row => self.row(block.raw, &mut reader, &mut objects)?,
+                BlockKind::Row => {
+                    let cells = Flow::read(inner_of(block.raw)?, Of::Row)?;
+                    if let Some(table) = table_of(&flow.containers, block.inside) {
+                        let is_plain = is_plain(block.raw, &cells)?;
+                        tables.entry(table).or_default().push((lines.len(), is_plain));
+                    }
+                    self.row(&cells, &mut reader, &mut objects)?
+                }
                 _ => continue,
             };
             line.origin = Some(lines.len() as u64);
             lines.push(line);
         }
+        tables.values().for_each(|rows| name_columns(&mut lines, rows));
         self.objects = objects;
         Ok(lines)
     }
@@ -133,12 +144,11 @@ impl<'a> Word<'a> {
     /// A row of a table: its cells with a sign between them, and in each cell its paragraphs with another one.
     fn row(
         &self,
-        raw: &str,
+        cells: &Flow,
         reader: &mut Reader,
         objects: &mut HashMap<char, (Letter, Option<Run>)>,
     ) -> Result<Line, Unreadable> {
         let mut row = Line { kind: LineKind::Row, ..Line::default() };
-        let cells = Flow::read(inner_of(raw)?, Of::Row)?;
         let cells = cells.blocks.iter().filter(|block| block.kind == BlockKind::Cell);
         for (at, cell) in cells.enumerate() {
             let inner = inner_of(cell.raw)?;
