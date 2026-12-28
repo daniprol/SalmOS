@@ -63,8 +63,10 @@ impl App for Bin {
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.model.update(&msg))
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        self.model.update(&msg)
     }
 
     fn view(&self) -> UiNode {

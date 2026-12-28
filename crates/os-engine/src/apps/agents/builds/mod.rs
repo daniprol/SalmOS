@@ -2,7 +2,7 @@
 //! at them, tries them, asks for changes, and installs those that they like.
 //!
 //! The page only asks. The OS does the work, and tells what is there through `observe`. Whatever it
-//! asks for starts with a click of the person at this computer: see [`Builds::change`].
+//! asks for starts with a click of the person at this computer: see [`Builds::handle`].
 
 mod code;
 mod code_view;
@@ -117,7 +117,7 @@ impl Builds {
     /// What is on the screen is what gets installed. So only the person chooses
     /// something here, and only the OS says what the code is: anybody else could otherwise change
     /// the window just before the click.
-    pub fn change(&mut self, msg: &Message) -> Option<Command> {
+    pub fn handle(&mut self, msg: &Message) -> Option<Command> {
         let is_answer = msg.msg_type == "build_read";
         let is_right = if is_answer { msg.actor == Actor::System } else { msg.actor.is_owner() };
         if !is_right {

@@ -2,6 +2,28 @@
 //!
 //! They all have the same shape: a small model, an `update` that returns commands, a view
 //! made of [`widgets`], and [`LuaHooks`] so that an agent can change them while they run.
+//! Read `file_manager/` first: once you know Files, you know how the others are made.
+//!
+//! ```text
+//! pub struct FileManager { model: Model, hooks: LuaHooks }
+//!
+//! impl App for FileManager {
+//!     fn update(&mut self, msg: Message) -> Vec<Command> {
+//!         // Code that an agent added for this message goes first.
+//!         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+//!             return commands;
+//!         }
+//!         self.model.update(&msg)
+//!     }
+//!     fn view(&self) -> UiNode {
+//!         self.hooks.view(&self.state_json(), self.model.view())
+//!     }
+//! }
+//! ```
+//!
+//! An app without a `Model` of its own has a method `handle` instead of `self.model.update`. The
+//! commands for the desktop, such as [`widgets::open_app`] or [`widgets::change_setting`], come
+//! from [`widgets`] too.
 //!
 //! Their models only say what a person is looking at: a folder, a tab, a few lines of output.
 //! So they are not in the undo history. Undo after a delete brings the file back, instead of

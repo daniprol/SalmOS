@@ -126,9 +126,9 @@ impl App for Agents {
             }
         }
         match (msg.msg_type.as_str(), self.page) {
-            ("build_read", _) | (_, Page::Builds) => self.builds.change(&msg).into_iter().collect(),
-            (_, Page::Copies) => self.copies.change(&msg),
-            (_, Page::Runs) => self.change(&msg).into_iter().collect(),
+            ("build_read", _) | (_, Page::Builds) => self.builds.handle(&msg).into_iter().collect(),
+            (_, Page::Copies) => self.copies.handle(&msg),
+            (_, Page::Runs) => self.handle(&msg).into_iter().collect(),
         }
     }
 
@@ -163,7 +163,7 @@ impl App for Agents {
 
 impl Agents {
     /// A message to the page with the runs.
-    fn change(&mut self, msg: &Message) -> Option<Command> {
+    fn handle(&mut self, msg: &Message) -> Option<Command> {
         let id = self.shown().map(|run| run.id.clone());
         let to_run = |name: &str| id.map(|id| send(name, json!({ "arg": id, "id": id })));
         match msg.msg_type.as_str() {
@@ -205,7 +205,7 @@ impl Agents {
             "see_app" => {
                 let show = json!({ "build": run.build.as_ref()? });
                 self.page = Page::Builds;
-                return self.builds.change(&Message::new(Actor::Human, AGENTS_ID, "show", show));
+                return self.builds.handle(&Message::new(Actor::Human, AGENTS_ID, "show", show));
             }
             "make_app" if self.making(&id).is_some() => self.making = None,
             "make_app" if can_make => {

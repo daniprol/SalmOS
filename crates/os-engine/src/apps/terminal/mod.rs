@@ -49,8 +49,10 @@ impl App for Terminal {
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.session.update(&msg, &self.windows))
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        self.session.update(&msg, &self.windows)
     }
 
     fn view(&self) -> UiNode {
