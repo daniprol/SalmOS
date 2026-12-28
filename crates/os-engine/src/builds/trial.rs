@@ -7,7 +7,7 @@
 //! the name of the person without a command, so a window that has one is not shown.
 
 use os_core::{
-    App, AppState, Capability, Command, Message, OsError, Source, TextStyle, UiNode, tr,
+    Actor, App, AppState, Capability, Command, Message, OsError, Source, TextStyle, UiNode, tr,
 };
 use serde_json::Value;
 
@@ -18,7 +18,7 @@ use crate::desktop::{check_view, text};
 use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
 use crate::origin::add_all;
-use crate::permissions::Limits;
+use crate::permissions::{Access, Limits};
 use crate::runtime::{Origin, Runtime};
 
 /// Instead of the id of a build, for an app from somebody else.
@@ -160,8 +160,12 @@ impl Runtime {
             return self.fetch(request, address);
         }
         // The room says whether it may, and has the files.
+        let app = window.app.as_ref();
         if let Command::Compute { files, input } = &request.command
-            && trial.room.allows(&request.window_id, &request.command, window.app.as_ref()).is_ok()
+            && trial
+                .room
+                .allows(&Actor::Human, &request.window_id, &request.command, app, Access::Reads)
+                .is_ok()
         {
             let (files, input) = (files.clone(), input.clone());
             return self.compute(request, &files, input);
