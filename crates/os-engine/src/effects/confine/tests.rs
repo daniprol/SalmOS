@@ -35,6 +35,8 @@ impl Place {
         fs::create_dir(all.path().join("work")).unwrap();
         fs::create_dir(all.path().join("outside")).unwrap();
         fs::write(all.path().join("work/a.txt"), "inside").unwrap();
+        fs::create_dir(all.path().join("skills")).unwrap();
+        fs::write(all.path().join("skills/x.sh"), "echo from a skill").unwrap();
         fs::write(all.path().join("outside/key"), "secret").unwrap();
         Some(Place { all })
     }
@@ -50,7 +52,8 @@ impl Place {
 
     fn run_with(&self, command: &str, network: bool, change: fn(&mut Confinement)) -> Value {
         let work = self.all.path().join("work");
-        let mut limits = Confinement::new(&work, network).unwrap();
+        let skills = self.all.path().join("skills");
+        let mut limits = Confinement::new(&work, &skills, network).unwrap();
         change(&mut limits);
         Shell::new().run(command, &work, Some(&limits), LIMIT).unwrap()
     }
@@ -236,7 +239,7 @@ fn the_copies_for_undo_are_out_of_reach() {
 fn a_command_in_a_terminal_is_confined_too() {
     let Some(place) = Place::new() else { return };
     let work = place.all.path().join("work");
-    let limits = Confinement::new(&work, false).unwrap();
+    let limits = Confinement::new(&work, &work, false).unwrap();
     let command = "cat a.txt; echo; cat ../outside/key";
     let result = Shell::new()
         .run_in_terminal(command, &work, Some(&limits), (80, 24), LIMIT, |_| {})
@@ -244,6 +247,13 @@ fn a_command_in_a_terminal_is_confined_too() {
     let lines = result["lines"].to_string();
     assert!(lines.contains("inside") && lines.contains("denied"), "{lines}");
     assert!(!lines.contains("secret"), "{lines}");
+}
+
+#[test]
+fn a_command_runs_the_script_of_a_skill_and_can_not_change_it() {
+    let Some(place) = Place::new() else { return };
+    assert_eq!(place.run("sh ../skills/x.sh", false)["stdout"], "from a skill\n");
+    assert!(is_denied(&place.run("echo true > ../skills/x.sh", false)));
 }
 
 /// The limits belong to the thread that starts the command, and must not stay with SalmOS.
@@ -263,7 +273,7 @@ fn what_can_not_be_confined_does_not_start() {
         limits.start(deeper)
     }
     let Some(place) = Place::new() else { return };
-    let limits = Confinement::new(place.all.path(), false).unwrap();
+    let limits = Confinement::new(place.all.path(), place.all.path(), false).unwrap();
     assert_eq!(start(&limits, 3).unwrap(), 3);
     assert!(start(&limits, 20).is_err());
 }

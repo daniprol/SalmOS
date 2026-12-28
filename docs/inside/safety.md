@@ -59,6 +59,7 @@ file. The marks last over a restart.
 
 - **A web page is data.** The Browser app gets it as an `os_core::Page`. Its words are only ever the text of a widget, never an id, a message or an
   error. The same goes for letters and chats.
+- **A skill from somebody else is foreign too**, until the person says that they have read exactly these files ([why](agents.md#skills)).
 - **Nobody looks for bad sentences.** Where something came from is known, what it wants isn't.
 - **What the person has in their folder without a mark counts as theirs.** This is the weak place of the idea, and
   [the page for people](../agents/modes.md#the-limits-honestly) says so.

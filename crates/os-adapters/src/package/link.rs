@@ -3,21 +3,30 @@
 use os_core::{OsError, Package, PackageSource, tr, tr_with};
 use url::Url;
 
-use super::{MAX_BYTES, ask, content, site_of};
+use super::{MAX_BYTES, ask, content, site_of, unpack};
 use crate::http::is_this_computer;
+
+/// How every archive begins. Only skills are shared in one.
+const ARCHIVE: &[u8] = b"PK\x03\x04";
 
 pub fn read(link: &str) -> Result<(Package, PackageSource), OsError> {
     let address = file_address(link)?;
     let answer = ask(address.as_str())?;
     let site = site_of(&answer);
-    let text = String::from_utf8(content(answer, MAX_BYTES)?);
+    let bytes = content(answer, MAX_BYTES)?;
+    let source = PackageSource::Link { address: link.trim().into(), site };
+    if bytes.starts_with(ARCHIVE) {
+        let name = address.path().rsplit('/').next().unwrap_or_default();
+        return Ok((unpack(name, &bytes)?, source));
+    }
+    let text = String::from_utf8(bytes);
     let text = text.map_err(|_| OsError::Web(tr("that file is no text").into()))?;
     if text.trim_start().starts_with('<') {
         let problem = tr("there is a web page behind that link. Use the link of the file itself");
         return Err(OsError::Web(problem.into()));
     }
     let package = Package::of_file(address.path(), &text)?;
-    Ok((package, PackageSource::Link { address: link.trim().into(), site }))
+    Ok((package, source))
 }
 
 /// The address of the file itself. GitHub shows a page around each file, and that is the link that

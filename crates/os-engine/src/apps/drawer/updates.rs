@@ -13,7 +13,7 @@ use super::choosing::{Item, Shelf};
 use super::importing::{About, Candidate};
 use super::mine::{head, titled};
 use crate::apps::app_words::{Permission, permissions};
-use crate::apps::widgets::{button, dim, icon_list, row, scroll, spaced, split, text};
+use crate::apps::widgets::{button, dim, icon_list, row, scroll, send, spaced, split, text};
 use crate::question::visible;
 
 /// The new version of one app.
@@ -30,7 +30,7 @@ impl Drawer {
     /// What the page needs from the OS to show the selected app.
     pub fn read_update(&mut self) -> Vec<Command> {
         let app = match (self.shelf(), self.selected()) {
-            (Shelf::Updates, Some(Item::App(app))) => app.info.id.clone(),
+            (Shelf::Updates, Some(item @ (Item::App(_) | Item::Skill(_)))) => item.id(),
             _ => return Vec::new(),
         };
         self.read_update_of(app)
@@ -45,7 +45,7 @@ impl Drawer {
     pub fn found_updates(&mut self, msg: &Message) -> Vec<Command> {
         let apps = msg.payload["apps"].as_array().into_iter().flatten();
         let mut apps = apps.filter_map(|it| it.as_str().map(String::from));
-        let is_shown = |update: &Updating| self.updatable().any(|app| app.info.id == update.app);
+        let is_shown = |update: &Updating| self.updatable().any(|item| item.id() == update.app);
         let has_page = self.model.update.as_ref().is_some_and(is_shown);
         if msg.actor != Actor::System || self.shelf() != Shelf::Updates || has_page {
             return Vec::new();
@@ -76,41 +76,55 @@ impl Drawer {
         let Some(update) = self.model.update.take() else { return Vec::new() };
         let Some(found) = &update.found else { return Vec::new() };
         let mut payload = found.payload();
-        let decision = if is_taken { "os.update_app" } else { "os.skip_update" };
         payload["version"] = json!(found.package.version);
-        let decision = self.about_app(decision, payload);
-        let ids = self.shown().into_iter().map(|item| item.id().to_string());
+        payload["app"] = json!(update.app);
+        let decision = match is_taken {
+            false => "os.skip_update",
+            true if matches!(found.about, Ok(About::Skill(_))) => "os.add_skill",
+            true => "os.update_app",
+        };
+        let decision = Some(send(decision, payload));
+        let ids = self.shown().into_iter().map(|item| item.id());
         self.model.selected = ids.into_iter().find(|id| *id != update.app);
         let next = if self.model.selected.is_some() { self.read_update() } else { Vec::new() };
         decision.into_iter().chain(next).collect()
     }
 
-    pub fn updates(&self, selected: &SavedApp) -> UiNode {
+    pub fn updates(&self, selected: &Item) -> UiNode {
         let shown = self.shown();
-        let rows = shown.iter().filter_map(|item| match item {
-            Item::App(app) => {
-                Some((app.info.icon, format!("{}, {}", app.info.title, versions(app))))
-            }
-            Item::Window(_) => None,
-        });
-        let index = shown.iter().position(|item| item.id() == selected.info.id);
+        let rows =
+            shown.iter().map(|item| (item.icon(), format!("{}, {}", item.title(), versions(item))));
+        let index = shown.iter().position(|item| item.id() == selected.id());
         split(0.34, icon_list("pick", rows, index), self.update_page(selected))
     }
 
-    fn update_page(&self, app: &SavedApp) -> UiNode {
-        let from = app.installed.as_ref().map(|it| it.source.to_string()).unwrap_or_default();
-        let from = tr_with("from {source}", &[("source", &from)]);
-        let about = format!("{} · {from}", versions(app));
-        let mut parts = vec![head(app.info.icon, &app.info.title, vec![dim(about)])];
-        let update = self.model.update.as_ref().filter(|it| it.app == app.info.id);
+    fn update_page(&self, item: &Item) -> UiNode {
+        let source = match item {
+            Item::App(app) => app.installed.as_ref().map(|it| it.source.to_string()),
+            Item::Skill(skill) => skill.source.as_ref().map(ToString::to_string),
+            Item::Window(_) => None,
+        };
+        let from = tr_with("from {source}", &[("source", &source.unwrap_or_default())]);
+        let about = format!("{} · {from}", versions(item));
+        let mut parts = vec![head(item.icon(), item.title(), vec![dim(about)])];
+        let update = self.model.update.as_ref().filter(|it| it.app == item.id());
         match update.map(|it| (it, it.found.as_ref())) {
             None => parts.push(row(vec![button("look", tr("Look at what is new"), true)])),
             Some((_, None)) => parts.push(dim(tr("Reading the new version…"))),
             Some((update, Some(found))) => {
-                parts.extend(found.as_update(app, self));
+                let what = match item {
+                    Item::App(app) => {
+                        parts.extend(found.as_update(app, self));
+                        tr("What changed in the code")
+                    }
+                    _ => {
+                        parts.extend(found.as_new_skill(self));
+                        tr("What your agent reads now")
+                    }
+                };
                 if !update.lines.is_empty() {
                     let lines = UiNode::Diff { lines: update.lines.clone() };
-                    parts.push(titled(tr("What changed in the code"), vec![lines]));
+                    parts.push(titled(what, vec![lines]));
                 } else if found.is_compiled {
                     parts.push(dim(tr(
                         "It is a compiled program, so nobody can see what changed in it.",
@@ -127,7 +141,7 @@ impl Candidate {
     fn as_update(&self, app: &SavedApp, drawer: &Drawer) -> Vec<UiNode> {
         let may = match &self.about {
             Ok(About::App(_, may)) => may,
-            Ok(About::Theme(..) | About::Space { .. }) => {
+            Ok(About::Theme(..) | About::Space { .. } | About::Skill(_)) => {
                 return vec![dim(tr("This is no app any more"))];
             }
             Err(problem) => return vec![text(visible(problem), TextStyle::Error)],
@@ -174,9 +188,13 @@ impl Candidate {
 }
 
 /// Such as `1.4 → 1.5`. A stranger wrote both.
-fn versions(app: &SavedApp) -> String {
-    let now = app.installed.as_ref().map(|it| visible(&it.version)).unwrap_or_default();
-    format!("{now} → {}", visible(&app.update))
+fn versions(item: &Item) -> String {
+    let (now, new) = match item {
+        Item::App(app) => (app.installed.as_ref().map(|it| it.version.as_str()), &app.update),
+        Item::Skill(skill) => (Some(skill.version.as_str()), &skill.update),
+        Item::Window(_) => return String::new(),
+    };
+    format!("{} → {}", visible(now.unwrap_or_default()), visible(new))
 }
 
 /// Each new thing with its limit, and what it was until now.

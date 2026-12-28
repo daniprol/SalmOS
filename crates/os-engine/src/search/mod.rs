@@ -6,6 +6,7 @@
 
 pub mod files;
 mod people;
+mod skills;
 mod words;
 
 use std::cmp::Reverse;
@@ -43,8 +44,8 @@ pub struct Search {
     /// Counts the searches, so that one that nobody waits for ends early.
     latest: Arc<AtomicU64>,
     news: Option<Vec<Found>>,
-    /// Those whose `@name` the person begins to type.
-    people: Vec<Found>,
+    /// The people whose `@name` or the skills whose `/name` the person begins to type.
+    named: Vec<Found>,
 }
 
 impl Default for Search {
@@ -58,7 +59,7 @@ impl Default for Search {
             latest: Arc::default(),
             // Tells the screen that there is a search.
             news: Some(Vec::new()),
-            people: Vec::new(),
+            named: Vec::new(),
         }
     }
 }
@@ -66,10 +67,10 @@ impl Default for Search {
 impl Runtime {
     /// Looks for the words. Without words it only gets ready, so call it when the box opens.
     pub fn search(&mut self, words: &str) {
-        let people = self.found_people(words);
+        let named = self.found_skills(words).or_else(|| self.found_people(words));
         // A name is a part of a request, and no file has it.
-        self.search.words = Words::new(if people.is_some() { "" } else { words });
-        self.search.people = people.unwrap_or_default();
+        self.search.words = Words::new(if named.is_some() { "" } else { words });
+        self.search.named = named.unwrap_or_default();
         self.search.lines.clear();
         self.search.latest.fetch_add(1, Ordering::Relaxed);
         if self.search.is_old && !self.search.is_listing {
@@ -132,7 +133,7 @@ impl Runtime {
     /// the history.
     fn found(&mut self) -> Vec<Found> {
         if self.search.words.is_empty() {
-            return self.search.people.clone();
+            return self.search.named.clone();
         }
         let mut named = Vec::new();
         for mut kind in [self.found_windows(), self.found_apps(), self.found_files()] {

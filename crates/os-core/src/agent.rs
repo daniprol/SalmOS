@@ -57,6 +57,9 @@ pub struct AgentRequest {
     /// The tools of outside services that are on, one line for each: `github.get_me() Who you are`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<String>,
+    /// The skills that are on, one line for each: `weekly-report: Writes the report of the week`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<String>,
     /// Whose agents it can ask, one line for each contact or group: `@marta (Marta)`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub people: Vec<String>,
@@ -134,6 +137,17 @@ pub enum ToolCall {
         name: String,
         #[serde(default)]
         arguments: Value,
+    },
+    /// Reads the instructions of a skill, one of [`AgentRequest::skills`], or another file of it.
+    UseSkill {
+        /// Such as `weekly-report`.
+        name: String,
+        /// Such as `references/style.md`. Without it, the instructions.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file: Option<String>,
+        /// Which part of a long text, from 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part: Option<usize>,
     },
     /// Reads a web page in the background, by one of these three.
     ReadPage {

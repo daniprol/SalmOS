@@ -26,16 +26,31 @@ For people who write [an app that others can install](../apps/packages.md#make-o
 | `salmos app check` | Run the app and its tests, and compare what it may do with its `salmos.json`. Without a folder it is the current one. A folder with many apps works too, and so does an [address](../apps/packages.md#addresses) such as `ana/apps/trips@v1`. It ends with code 1 when something is wrong, so it works in a GitHub action too |
 | `salmos app pack` | Write the package to one file here, such as `coffee-list.salmos`. It takes a folder or an address too |
 
+## Skills
+
+For the [skills](../agents/skills.md) of your agent. A SalmOS that is open sees each change at once.
+
+| Command | |
+| :-- | :-- |
+| `salmos skill add ~/skills/weekly-report` | Show a skill, and add it after your yes. Press `r` to read all of it first. It takes a folder, a `.zip` or `.skill` file, a link, or an [address](../apps/packages.md#addresses) such as `ana/skills/weekly-report`. The same command updates it later |
+| `salmos skill add <FROM> --yes` | Add it without a question, also in the place of another one with the same name |
+| `salmos skill list` | Which skills there are, and where they are from |
+| `salmos skill remove weekly-report` | Remove one |
+| `salmos skill new weekly-report` | Make a folder with a new skill, for you to write |
+| `salmos skill check` | Look if a skill is right, also for other agents. Without a folder it is the current one |
+| `salmos skill pack` | Write it to one file here, such as `weekly-report.zip` |
+
 ## The desktop
 
 | Flag | Default | |
 | :-- | :-- | :-- |
 | `--theme <ID>` | the last one | The id of a [theme](../themes/gallery.md). With `--connect` it changes only your view |
 | `--scale <N>` | the last one | How large everything is, from 1 to 8, such as `1.5`. The same as the [scale in the settings](../get-started/display.md), where it stays. With `--connect` it changes only your view |
-| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next four flags, and the file with your keys, can't be inside it |
+| `--workspace <FOLDER>` | `./workspace` | The only folder that apps and agents can read and write. The files and folders of the next five flags, and the file with your keys, can't be inside it |
 | `--data <FILE>` | `./.salmos/salmos.db` | Open windows, history and the last events |
 | `--apps <FOLDER>` | `./apps` | Your apps, in Lua or [WebAssembly](../apps/webassembly.md) |
 | `--drawer <FOLDER>` | `./.salmos/apps` | The apps that you saved in the [app drawer](../apps/drawer.md) |
+| `--skills <FOLDER>` | `./.salmos/skills` | The [skills](../agents/skills.md) of your agent, one folder each |
 | `--builds <FOLDER>` | `./.salmos/builds` | The apps that the agent is making for you, until you install them |
 | `--themes <FOLDER>` | `./themes` | Your own themes, one JSON file each |
 | `--browser <PROGRAM>` | looks in the usual places | The Chromium or Chrome for the [Browser app](../get-started/browser.md) |
@@ -52,6 +67,7 @@ so its defaults are in your home:
 | Your [devices](../devices.md), and the secrets between them. Only your account can read it | `salmos.devices.json` |
 | Your Lua apps, beside the bundled ones. One with the same name wins | `apps` |
 | The app drawer | `drawer` |
+| The [skills](../agents/skills.md) of your agent | `skills` |
 | The apps that the agent is making | `builds` |
 | Your own themes | `themes` |
 

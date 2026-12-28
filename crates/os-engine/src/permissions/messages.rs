@@ -41,6 +41,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         }
         // Their model reads the code, and that costs something.
         "os.review_app" => actor.is_owner(),
+        // From then on, somebody else's words count like the person's.
+        "os.trust_skill" => actor.is_owner(),
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" | "os.copy_lines" => actor.is_owner(),
@@ -68,7 +70,7 @@ pub(super) fn shares_desktop(msg_type: &str) -> bool {
 }
 
 /// What is in the drawer is the person's choice, because it stays there and is easy to open. So is whether an
-/// installed app opens with the changes of an agent. The same goes for the themes, which change how a question looks.
+/// installed app opens with the changes of an agent. So are the skills, which every later request follows. The same goes for the themes, which change how a question looks.
 pub(super) fn changes_drawer(msg_type: &str) -> bool {
     matches!(
         msg_type,
@@ -86,6 +88,11 @@ pub(super) fn changes_drawer(msg_type: &str) -> bool {
             | "os.remove_app"
             | "os.import_theme"
             | "os.remove_theme"
+            | "os.add_skill"
+            | "os.remove_skill"
+            | "os.switch_skill"
+            | "os.write_skill"
+            | "os.export_skill"
     )
 }
 
@@ -104,10 +111,10 @@ pub(super) fn changes_desktop(msg_type: &str) -> bool {
     )
 }
 
-/// Whether an `os.setting` is about the tools of outside services.
+/// Whether an `os.setting` is about the tools of outside services, or the skills.
 pub(super) fn switches_tools(payload: &Value) -> bool {
     let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
-    key.is_some_and(|key| key.starts_with("tools"))
+    key.is_some_and(|key| key.starts_with("tools") || key.starts_with("skills"))
 }
 
 /// An agent changes a copy, but whether that gets into the person's files is up to them.

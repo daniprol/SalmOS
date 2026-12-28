@@ -4,6 +4,7 @@
 //! A confined command can
 //! - change files in the workspace and in a private folder of its own, which is gone afterwards,
 //! - read the programs and settings of the system, and tools in the person's home from a short list,
+//! - read the person's skills, which can have scripts,
 //! - use the network only when it was asked for and allowed.
 //!
 //! On Linux this is Landlock for files and seccomp for the network, see `linux.rs`

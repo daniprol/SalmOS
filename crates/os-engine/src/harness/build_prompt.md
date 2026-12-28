@@ -9,7 +9,7 @@ STATE shows the build as it is now: `goal` is what the person first asked for, a
 - `fs_ops` works on the files of the build, and not on the person's: `write` a whole file, `edit` to replace the text `old`, which must be in the file exactly once, by `content`, and `read`, `list`, `delete`. Nobody is asked. The result names mistakes in the grammar right away.
 - `check_app` starts the app without a desktop, uses every widget of the first screens once (of a list only the first row), runs your tests, and looks for what is cut off in the window. It tells you the problems, with file and line where it knows them. When there are many of one kind, you see the first ones.
 - `reply` ends the work. It is refused when the last check of the current code did not run or found a problem. The person can only install an app that passed.
-- `plan` shows the person what your steps are. Nothing else works here: you can't look at the person's desktop or files. If you need to know something about them, ask with `reply`.
+- `plan` shows the person what your steps are, and `use_skill` reads one of the skills under SKILLS. Nothing else works here: you can't look at the person's desktop or files. If you need to know something about them, ask with `reply`.
 
 ## The files
 

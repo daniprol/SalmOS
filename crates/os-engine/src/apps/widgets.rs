@@ -293,3 +293,15 @@ pub fn shorten(text: &str, max: usize) -> String {
         None => text.into(),
     }
 }
+
+/// For a path, where the beginning and the end say the most.
+pub fn shorten_middle(text: &str, max: usize) -> String {
+    let count = text.chars().count();
+    if count <= max {
+        return text.into();
+    }
+    let kept = max.saturating_sub(1);
+    let start = kept / 3;
+    let end = count - (kept - start);
+    text.chars().take(start).chain(['…']).chain(text.chars().skip(end)).collect()
+}

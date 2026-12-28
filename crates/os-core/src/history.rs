@@ -83,6 +83,9 @@ pub enum ChangeKind {
     /// The person decided which changes of an agent an installed app opens with. These are the patches before and
     /// after that, and none stands for the original app.
     ChangesKept { app: String, before: Vec<String>, after: Vec<String> },
+    /// The person added, changed or removed a skill. These are all of its files in one text, or `None` while there
+    /// is no such skill.
+    SkillChanged { skill: String, before: Option<String>, after: Option<String> },
     /// The person took back what a run of an agent did, while later changes stayed. Going forward
     /// over it applies `change` backward, and the other way round. `ago` is how many places earlier
     /// in the history that change is.

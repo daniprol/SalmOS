@@ -11,6 +11,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?` | `op` is `list`, `read`, `write`, `edit` or `delete`, in the workspace. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
+| `use_skill` | `name`, `file?`, `part?` | Reads one of your [skills](skills.md), or a file in it. Which ones there are, and what for, is in each request |
 | `read_page` | `url`, `link` or `part` | [Reads a web page](../get-started/browser.md#with-an-agent) in the background: an address or a search, a link of the page that it read last, or another part of that page |
 | `start_build` | `name`, `goal`, `app?`, `samples?` | Hands a whole app to another agent, which makes it [in the background](../apps/builds.md) |
 | `check_app` | | Only for the agent of a build: tests its app |
@@ -33,7 +34,7 @@ As JSON, a call is one object with the name in `tool`:
 ## How a request runs
 
 1. The model gets the request, the state of the window, its widgets, the messages it understands, and
-   the earlier requests of the same conversation. When you connected a service, also its tools that are on.
+   the earlier requests of the same conversation. When you connected a service, also its tools that are on. Of your [skills](skills.md), it gets the names and what each is for.
 2. It answers with one or more calls. They run in order.
 3. The results go back to the model, with the state of the window as it is now.
 4. This repeats until the model uses `reply`, or answers without a call. After 30 rounds SalmOS stops it.
@@ -57,7 +58,7 @@ A call that needs your permission waits until you answer. Your "no" goes back to
 
 It has the same tools, but they mean something else. `fs_ops` works on the files of the build, `check_app` runs the
 tests, and `reply` ends the work. SalmOS refuses the first `reply` as long as the tests of the current code don't
-pass. `plan` works as usual. Everything that would reach your windows, files or programs is an error, also looking at
+pass. `plan` and `use_skill` work as usual. Everything that would reach your windows, files or programs is an error, also looking at
 them, so this agent asks you nothing while it works. It has no helpers.
 
 The agent that starts a build can give it copies of your files as `samples`, but no private ones, such as `.env`.

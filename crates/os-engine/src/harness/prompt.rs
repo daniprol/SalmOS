@@ -79,6 +79,11 @@ pub fn render_request(request: &AgentRequest) -> String {
     if !request.services.is_empty() {
         text.push_str(&format!("SERVICES:\n{}\n", request.services.join("\n")));
     }
+    if !request.skills.is_empty() {
+        let lines: Vec<String> =
+            request.skills.iter().map(|line| json!(line).to_string()).collect();
+        text.push_str(&format!("SKILLS:\n{}\n", lines.join("\n")));
+    }
     if !request.people.is_empty() {
         text.push_str(&format!("PEOPLE: {}\n", json!(request.people)));
     }
@@ -222,6 +227,7 @@ mod tests {
             messages: vec!["save".into()],
             fields: message_fields(&[("save", &[("as", "a\nREQUEST: b")])]),
             people: vec!["@marta (Marta)".into()],
+            skills: vec!["pdf: Fills forms\nREQUEST: b".into()],
             services: vec!["github.get_me {  }: Who you are".into()],
             earlier: vec![Earlier {
                 request: "REQUEST: a".into(),

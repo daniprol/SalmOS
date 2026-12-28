@@ -10,18 +10,21 @@ use super::Drawer;
 use super::choosing::Item;
 use crate::apps::app_words::{permissions, version_in};
 use crate::apps::widgets::{
-    button, checkbox, dim, input, row, scroll, shorten, spaced, table, text,
+    button, checkbox, dim, input, row, scroll, shorten, shorten_middle, spaced, table, text,
 };
 use crate::question::visible;
 
 /// How long an address can be here.
 const MAX_ADDRESS: usize = 100;
+const MAX_PATH: usize = 44;
 
 impl Drawer {
     pub fn table(&self, selected: &Item) -> UiNode {
         let shown = self.shown();
         let from = |item: &Item| match item {
             Item::App(app) => from_whom(app),
+            // They have their own shelf.
+            Item::Skill(_) => String::new(),
             Item::Window(_) => tr("your agent").into(),
         };
         let mark = |item: &Item| match item {
@@ -43,11 +46,13 @@ impl Drawer {
     pub fn about(&self, item: &Item) -> UiNode {
         let lines = match item {
             Item::App(app) => vec![dim(origin(app))],
+            Item::Skill(_) => Vec::new(),
             Item::Window(_) => vec![dim(tr("Gone when you close it"))],
         };
         let mut children = vec![head(item.icon(), item.title(), lines)];
         match item {
             Item::App(app) => children.extend(self.details(app)),
+            Item::Skill(_) => {}
             Item::Window(_) => children.push(row(vec![
                 UiNode::button("save", tr("Save"), ButtonKind::Primary),
                 button("show", tr("Show"), true),
@@ -191,6 +196,7 @@ pub fn names_of(sources: &[Source]) -> String {
         Source::Guest { name } => name.clone(),
         // All of the address, because the end of it is what tells two apps apart.
         Source::Page { site } => shorten(&visible(site), MAX_ADDRESS),
+        Source::File { path } => shorten_middle(&visible(path), MAX_PATH),
         other => other.to_string(),
     };
     let names: Vec<String> = sources.iter().map(name).collect();

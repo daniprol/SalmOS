@@ -13,7 +13,7 @@ use super::files::MAX_LINE;
 use crate::question::visible;
 
 const FORM: &str = "write the reply in exactly this form, and nothing else:\nDOES: what the app does\nFITS: whether \
-    it needs what it wants to do\nODD 12-18: what is odd about these lines of app.lua. One such line for each odd \
+    it needs what it wants to do\nODD 12-18: what is odd about these lines of the file. One such line for each odd \
     place, or `ODD: nothing`";
 const NOTHING: &str = "nothing";
 const MAX_WORDS: usize = 1_200;
@@ -89,7 +89,7 @@ fn range(words: &str, count: usize) -> Result<(usize, usize), String> {
     let number = |text: &str| text.trim().parse::<usize>().map_err(|_| FORM.to_string());
     let (first, last) = (number(first)?, number(last)?);
     if first == 0 || last < first || last > count {
-        return Err(format!("app.lua has no lines {}, only 1 to {count}", words.trim()));
+        return Err(format!("the file has no lines {}, only 1 to {count}", words.trim()));
     }
     Ok((first, last))
 }

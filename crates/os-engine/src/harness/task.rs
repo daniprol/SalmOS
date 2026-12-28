@@ -121,6 +121,8 @@ impl Runtime {
 
     /// Lets the work on a run begin.
     pub(crate) fn add_task(&mut self, id: &str, prompt: AgentPrompt) {
+        self.look_at_skills();
+        let skill = self.skill_of(&prompt);
         self.harness.tasks.push(Task {
             id: id.into(),
             prompt,
@@ -128,7 +130,7 @@ impl Runtime {
             turns: 0,
             is_prepared: false,
             brain: None,
-            calls: VecDeque::new(),
+            calls: skill.into_iter().collect(),
             waiting_for: Wait::Nothing,
             followed: None,
             did: String::new(),

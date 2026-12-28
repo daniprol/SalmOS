@@ -165,6 +165,9 @@ impl Runtime {
                 }
                 Ok(())
             }
+            ChangeKind::SkillChanged { skill, before, after } => {
+                self.restore_skill(skill, if back { before } else { after }.as_deref())
+            }
             ChangeKind::ChangesKept { app, before, after } => {
                 self.put_kept(app, if back { before } else { after })
             }

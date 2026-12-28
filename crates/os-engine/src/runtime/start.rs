@@ -33,6 +33,7 @@ use crate::registry::Registry;
 use crate::reviews::Reviews;
 use crate::search::Search;
 use crate::services::Links;
+use crate::skills::{SkillShelf, Unpack};
 use crate::spelling::Spelling;
 use crate::wasm::Programs;
 
@@ -51,6 +52,12 @@ pub struct RuntimeConfig {
     pub drawer: PathBuf,
     /// The folder with the apps that agents are making. It must be outside of the workspace too.
     pub builds: PathBuf,
+    /// The folder with the person's skills, see [`crate::skills`]. It must be outside of the workspace too.
+    pub skills: PathBuf,
+    /// Folders where other programs keep skills, such as `~/.agents/skills`. The person can add those.
+    pub skill_places: Vec<PathBuf>,
+    /// Reads a skill that somebody sent as an archive.
+    pub unpack: Option<Unpack>,
     /// `(id, name)` of every theme.
     pub themes: Vec<(String, String)>,
     /// Keeps the themes that the person adds.
@@ -109,6 +116,9 @@ impl RuntimeConfig {
             from_source: |id, source| Ok(Box::new(load(id, source)?)),
             drawer: folder.join("drawer"),
             builds: folder.join("builds"),
+            skills: folder.join("skills"),
+            skill_places: Vec::new(),
+            unpack: None,
             themes: Vec::new(),
             theme_shelf: None,
             clock: Box::new(now_ms),
@@ -235,6 +245,9 @@ impl Runtime {
             memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
             builds: Projects::open(config.builds),
+            skill_shelf: SkillShelf::open(config.skills),
+            skill_places: config.skill_places,
+            unpack: config.unpack,
             fits: config.fits,
             running: Vec::new(),
             confines: confine::is_possible(),

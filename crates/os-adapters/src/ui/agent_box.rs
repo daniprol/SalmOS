@@ -12,7 +12,7 @@ use super::mode::{mode, mode_button, mode_rows, warning};
 use super::on_copy;
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, IdeasHere, ViewState};
-pub use answer::Answer;
+pub use answer::{Answer, MAKE_A_SKILL};
 use answer::{answer, growing_answer};
 use chips::{chip, chips, title_of};
 // The ids of the buttons, such as `ASK`, are in `ids.rs`.

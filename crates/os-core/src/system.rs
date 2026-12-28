@@ -21,6 +21,7 @@ use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
 use crate::share::{DeviceInfo, Invite, Space};
 use crate::shortcut::Shortcuts;
+use crate::skill::SavedSkill;
 use crate::ui::{IconName, UiNode};
 use crate::usage::UsageReport;
 
@@ -39,6 +40,9 @@ pub struct SystemInfo {
     pub apps: Vec<AppInfo>,
     /// The apps in the drawer.
     pub saved_apps: Vec<SavedApp>,
+    /// The skills of the agent, also those that are switched off.
+    #[serde(default)]
+    pub skills: Vec<SavedSkill>,
     /// Every app that SalmOS checked. `None` as long as the server didn't say it.
     #[serde(default)]
     pub checks: Option<Vec<Check>>,

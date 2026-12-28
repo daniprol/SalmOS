@@ -46,6 +46,9 @@ impl Importing {
                     "Try it first opens it with practice files. Nothing is kept until you get it",
                 );
             }
+            Some(About::Skill(_)) => {
+                return tr("You read a skill before you get it. It gives the agent no new rights");
+            }
             Some(About::Theme(..)) => {
                 return tr("You can remove it in Settings, on the page Appearance");
             }
@@ -53,8 +56,10 @@ impl Importing {
             None => {}
         }
         match self.files.as_ref().map(Vec::len) {
-            None if self.from_files => tr("Looking for apps and themes…"),
-            Some(0) => tr("There is no app or theme in your SalmOS folder. You can copy one there"),
+            None if self.from_files => tr("Looking for apps, skills and themes…"),
+            Some(0) => {
+                tr("There is no app, skill or theme in your SalmOS folder. You can copy one there")
+            }
             _ => tr("Nothing is kept before you get it"),
         }
     }
@@ -62,6 +67,9 @@ impl Importing {
 
 impl Candidate {
     fn view(&self, page: &Importing, drawer: &Drawer) -> UiNode {
+        if let Ok(About::Skill(head)) = &self.about {
+            return self.skill_view(head, page, drawer);
+        }
         // The app that this one takes the place of.
         let old = drawer.replaced();
         let is_here = old.is_some_and(|old| self.is_same_as(old));
@@ -112,6 +120,8 @@ impl Candidate {
                     "You get a workspace of your own, with a folder for its files. Its apps can only use that folder.",
                 )));
             }
+            // It has a page of its own.
+            Ok(About::Skill(_)) => {}
             Err(problem) => parts.push(text(visible(problem), TextStyle::Error)),
         }
         if !self.code.is_empty() || self.is_compiled {
@@ -140,7 +150,7 @@ impl Candidate {
             }
             Ok(About::Theme(..)) => vec![primary("get", tr("Add and use"))],
             Ok(About::Space { .. }) => vec![primary("get", tr("Open"))],
-            Err(_) => Vec::new(),
+            Ok(About::Skill(_)) | Err(_) => Vec::new(),
         }
     }
 
@@ -180,8 +190,8 @@ impl Candidate {
         let (icon, title) = match &self.about {
             Ok(About::App(title, _)) => (self.icon, title.as_str()),
             Ok(About::Theme(_, name)) => (IconName::Palette, name.as_str()),
-            Ok(About::Space { .. }) => (self.icon, self.package.name.as_str()),
-            Err(_) => (IconName::Warning, tr("This is no app and no theme")),
+            Ok(About::Space { .. } | About::Skill(_)) => (self.icon, self.package.name.as_str()),
+            Err(_) => (IconName::Warning, tr("This is no app, no skill and no theme")),
         };
         let title = shorten(&visible(title).replace('\n', " "), MAX_TITLE);
         let mut line = tr_with("from {source}", &[("source", &from)]);

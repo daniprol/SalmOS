@@ -350,7 +350,7 @@ fn is_same_delete(question: &Question, request: &Request) -> bool {
 
 /// The text with a mark for each character that nobody could see, so that nothing can hide in it. These
 /// are the ones that Unicode calls "default ignorable", and some more that look like nothing.
-pub(crate) fn visible(text: &str) -> String {
+pub fn visible(text: &str) -> String {
     let is_hidden = |it: char| {
         matches!(
             it,

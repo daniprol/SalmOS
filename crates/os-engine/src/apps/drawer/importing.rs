@@ -1,7 +1,8 @@
-//! An app or a theme from a file or a link: the person chooses it, sees what it may do or what it looks
+//! An app, a skill or a theme from a file or a link: the person chooses it, sees what it may do or what it looks
 //! like, and only then adds it.
 
 use os_core::package::ENDING;
+use os_core::skill::{SKILL_FILE, SkillHead};
 use os_core::{
     Actor, App, Command, IconName, May, Message, OsError, Package, PackageKind, PackageSource,
     PackedFile, Source, tr,
@@ -15,7 +16,7 @@ use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
-use crate::reviews::code_id;
+use crate::reviews::{code_id, skill_code};
 use crate::wasm::look;
 use crate::wasm::packages::program_in;
 
@@ -23,7 +24,15 @@ const LUA: &str = ".lua";
 /// Every theme has a line with this word, and other JSON files rarely do.
 const IN_THEMES: &str = "\"like\"";
 /// What to look for in the workspace, and the ending of the files with it.
-const LOOK_FOR: [(&str, &str); 3] = [(ENDING, ENDING), (LUA, LUA), (IN_THEMES, ".json")];
+const LOOK_FOR: [(&str, &str); 5] = [
+    (ENDING, ENDING),
+    (LUA, LUA),
+    (IN_THEMES, ".json"),
+    (SKILL_FILE, SKILL_FILE),
+    (SKILL_ENDING, SKILL_ENDING),
+];
+/// An archive with a skill, as other programs write it.
+pub const SKILL_ENDING: &str = ".skill";
 
 #[derive(Default, Serialize)]
 pub struct Importing {
@@ -68,11 +77,24 @@ pub struct Candidate {
 pub enum About {
     /// Its title, and what it may do.
     App(String, May),
+    /// What it says about itself.
+    Skill(SkillHead),
     /// The id for a preview, and the name.
     Theme(String, String),
     /// The titles of its windows, how many files it has, and what those of its apps may do that don't come
     /// with SalmOS.
     Space { windows: Vec<String>, files: usize, may: Option<May> },
+}
+
+impl Importing {
+    /// Whether the page is about a skill, or about a folder where one should be.
+    pub fn is_skill(&self) -> bool {
+        self.app.as_ref().is_some_and(|app| matches!(app.about, Ok(About::Skill(_))))
+    }
+}
+
+fn is_skill(path: &str) -> bool {
+    path.ends_with(SKILL_FILE) || path.ends_with(SKILL_ENDING)
 }
 
 /// What only the OS says.
@@ -101,6 +123,14 @@ impl Model {
         vec![forget, Command::ReadPackage { address: address.into() }]
     }
 
+    /// Opens the page of a skill in a folder or an archive of this computer.
+    pub fn look_at_folder(&mut self, path: &str) -> Vec<Command> {
+        let mut commands = self.look_at(path);
+        commands.pop();
+        commands.push(Command::ReadFolder { path: path.into() });
+        commands
+    }
+
     /// What is on the screen is what gets added. So only the person chooses, and only the OS
     /// says what is in it: another app could otherwise change it just before the click.
     pub fn import(&mut self, msg: &Message) -> Vec<Command> {
@@ -123,6 +153,9 @@ impl Model {
         }
         if msg.msg_type == "look_at_file" {
             let path = msg.text("path").unwrap_or_default().to_string();
+            if is_skill(&path) {
+                return self.look_at_folder(&path);
+            }
             let mut importing = Importing::default();
             importing.choose(Some(Chosen::File(path.clone())));
             (self.importing, self.sharing) = (Some(importing), None);
@@ -178,6 +211,10 @@ impl Importing {
                 let files = self.files.iter().flatten();
                 let path = msg.index("index").and_then(|index| files.into_iter().nth(index));
                 let path = path.cloned();
+                if let Some(path) = path.clone().filter(|path| is_skill(path)) {
+                    self.choose(Some(Chosen::Link(path.clone())));
+                    return vec![Command::ReadFolder { path }];
+                }
                 self.choose(path.clone().map(Chosen::File));
                 return path
                     .map(|path| Command::ReadFile { path, lines: None })
@@ -253,6 +290,8 @@ impl Importing {
             About::App(..) => send("os.import_app", app.payload()),
             About::Space { .. } => send("os.open_space", app.payload()),
             About::Theme(..) => send("os.import_theme", json!({ "source": app.code })),
+            // The drawer does that itself.
+            About::Skill(_) => return None,
         })
     }
 }
@@ -303,6 +342,11 @@ impl Candidate {
                 icon = IconName::Globe;
                 about_space(&package).map_err(|error| error.to_string())
             }
+            (PackageKind::Skill, None) => {
+                icon = IconName::Skill;
+                let head = SkillHead::read(&code).map(|(head, _)| About::Skill(head));
+                head.map_err(|error| error.to_string())
+            }
             (PackageKind::Settings, None) => Err(tr(
                 "these are settings from another computer. Open Settings, page About, to use them",
             )
@@ -310,6 +354,7 @@ impl Candidate {
         };
         let code_id = match &about {
             Ok(About::App(_, may)) => code_id(&code, may),
+            Ok(About::Skill(_)) => skill_code(&package).1,
             _ => String::new(),
         };
         Candidate { code, is_compiled, code_id, icon, package, source, about }

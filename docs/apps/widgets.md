@@ -250,7 +250,7 @@ right end of its space, for a number or a short note.
 `redo`, `target`, `stop`, `close`, `back`, `forward`, `reload`, `chart`, `pulse`,
 `calendar`, `apps`, `zoom_in`, `zoom_out`, `fit`, `import`, `export`, `tag`,
 `key`, `keyboard`, `mail`, `inbox`, `send`, `reply`, `reply_all`, `archive`, `attach`, `snooze`,
-`users`, `chat`, `hash`, `share`, `laptop`, `person`, `store`, `link`, `cast`, `table`, `feather`, `bold`, `italic`, `struck`, `bullets`, `numbers`, `quote`, `contents` and `salmos`. `label` is optional. A click sends the message without fields.
+`users`, `chat`, `hash`, `share`, `laptop`, `person`, `store`, `link`, `cast`, `table`, `feather`, `skill`, `bold`, `italic`, `struck`, `bullets`, `numbers`, `quote`, `contents` and `salmos`. `label` is optional. A click sends the message without fields.
 
 ### `Progress(value, max)`
 

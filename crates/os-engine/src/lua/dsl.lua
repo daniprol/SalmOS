@@ -223,7 +223,7 @@ local icons = {
   "link",
   "cast",
   "table",
-  "feather", "bold", "italic", "underlined", "struck", "align_start", "align_center",
+  "feather", "skill", "bold", "italic", "underlined", "struck", "align_start", "align_center",
   "align_end", "bullets", "numbers", "quote", "contents",
   "salmos",
 }
