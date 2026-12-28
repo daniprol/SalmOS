@@ -65,9 +65,9 @@ impl Ui<'_> {
     /// `r` is the whole widget, with its page.
     pub fn tabs(&mut self, r: Rect, boxes: &[Rect], labels: &[String], on: usize) {
         let (Some(first), Some(last)) = (boxes.first(), boxes.last()) else { return };
-        match self.t.tabs {
+        match self.theme.tabs {
             Tabs::Sheet => {
-                self.c.skin(sheet(r, first.h), &self.t.page);
+                self.canvas.skin(sheet(r, first.h), &self.theme.page);
                 // The chosen tab covers its neighbours.
                 let (chosen, others): (Vec<usize>, Vec<usize>) =
                     (0..boxes.len()).partition(|i| *i == on);
@@ -77,20 +77,20 @@ impl Ui<'_> {
             }
             Tabs::Segmented => {
                 let all = rect(first.x, first.y, last.right() - first.x, first.h);
-                self.c.skin(all.grow(strip_edge(self.t)), &self.t.tab_strip);
+                self.canvas.skin(all.grow(strip_edge(self.theme)), &self.theme.tab_strip);
                 for (i, (b, label)) in boxes.iter().zip(labels).enumerate() {
                     self.segment(*b, label, i, on, boxes.len());
                 }
             }
             Tabs::Underline => {
-                let line = self.c.hair(1.);
-                self.c.rect(rect(r.x, first.bottom() - line, r.w, line), self.t.line);
+                let line = self.canvas.hair(1.);
+                self.canvas.rect(rect(r.x, first.bottom() - line, r.w, line), self.theme.line);
                 for (i, (b, label)) in boxes.iter().zip(labels).enumerate() {
-                    let ink = self.t.tab.get(state(i == on)).ink;
-                    let label = self.t.caps(label);
-                    self.c.label(*b, &label, self.t.control, ink, 0.5);
+                    let ink = self.theme.tab.get(state(i == on)).ink;
+                    let label = self.theme.caps(label);
+                    self.canvas.label(*b, &label, self.theme.control, ink, 0.5);
                     if i == on {
-                        self.c.rect(rect(b.x, b.bottom() - 2., b.w, 2.), self.t.accent);
+                        self.canvas.rect(rect(b.x, b.bottom() - 2., b.w, 2.), self.theme.accent);
                     }
                 }
             }
@@ -98,7 +98,7 @@ impl Ui<'_> {
     }
 
     fn card(&mut self, b: Rect, label: &str, on: bool) {
-        let t = self.t;
+        let t = self.theme;
         let foot = if t.family == Family::Win95 { 1. } else { 0. };
         let b = if on {
             rect(b.x - 2., b.y, b.w + 4., b.h + 1.)
@@ -109,7 +109,7 @@ impl Ui<'_> {
         if t.family == Family::Win95 {
             self.bevelled_card(b, on);
         } else {
-            self.c.skin(b, &s);
+            self.canvas.skin(b, &s);
             if on {
                 // Open the line between the tab and its page, and colour the top.
                 let page = match &t.page.fill {
@@ -117,48 +117,49 @@ impl Ui<'_> {
                     Fill::Solid(color) => *color,
                     _ => WHITE,
                 };
-                self.c.rect(rect(b.x + 1., b.bottom() - 1.5, b.w - 2., 2.), page);
+                self.canvas.rect(rect(b.x + 1., b.bottom() - 1.5, b.w - 2., 2.), page);
                 let cap = match t.family {
                     Family::Xp => two(hex(0xe68b2c), hex(0xffc73c)),
                     _ => t.accent.into(),
                 };
                 let top = skin(cap, BLACK).corners(t.tab.normal.radius);
-                self.c.skin(rect(b.x, b.y, b.w, 3.), &top);
+                self.canvas.skin(rect(b.x, b.y, b.w, 3.), &top);
             }
         }
-        self.c.label(b, label, t.control, s.ink, 0.5);
+        self.canvas.label(b, label, t.control, s.ink, 0.5);
     }
 
     /// Light from the left, shade at the right, and corners that are one pixel short.
     fn bevelled_card(&mut self, b: Rect, on: bool) {
         let (face, shade) = (hex(0xc0c0c0), hex(0x808080));
-        self.c.rect(rect(b.x + 1., b.y + 1., b.w - 2., b.h - 1.), face);
-        self.c.rect(rect(b.x, b.y + 2., 1., b.h - 2.), WHITE);
-        self.c.rect(rect(b.x + 1., b.y + 1., 1., 1.), WHITE);
-        self.c.rect(rect(b.x + 2., b.y, b.w - 4., 1.), WHITE);
-        self.c.rect(rect(b.right() - 1., b.y + 2., 1., b.h - 2.), BLACK);
-        self.c.rect(rect(b.right() - 2., b.y + 1., 1., 1.), BLACK);
-        self.c.rect(rect(b.right() - 2., b.y + 2., 1., b.h - 2.), shade);
+        self.canvas.rect(rect(b.x + 1., b.y + 1., b.w - 2., b.h - 1.), face);
+        self.canvas.rect(rect(b.x, b.y + 2., 1., b.h - 2.), WHITE);
+        self.canvas.rect(rect(b.x + 1., b.y + 1., 1., 1.), WHITE);
+        self.canvas.rect(rect(b.x + 2., b.y, b.w - 4., 1.), WHITE);
+        self.canvas.rect(rect(b.right() - 1., b.y + 2., 1., b.h - 2.), BLACK);
+        self.canvas.rect(rect(b.right() - 2., b.y + 1., 1., 1.), BLACK);
+        self.canvas.rect(rect(b.right() - 2., b.y + 2., 1., b.h - 2.), shade);
         if on {
-            self.c.rect(rect(b.x + 1., b.bottom() - 1., b.w - 3., 2.), face);
+            self.canvas.rect(rect(b.x + 1., b.bottom() - 1., b.w - 3., 2.), face);
         }
     }
 
     fn segment(&mut self, b: Rect, label: &str, i: usize, on: usize, count: usize) {
-        let s = self.t.tab.get(state(i == on)).clone();
+        let s = self.theme.tab.get(state(i == on)).clone();
         let ink = s.ink;
         if self.is(Family::Mac) {
             let (left, right) =
                 (if i == 0 { 4. } else { 0. }, if i + 1 == count { 4. } else { 0. });
             if i == on {
-                self.c.skin(b, &s.corners([left, right, right, left]).line(1., hex(0x2f7fe6)));
+                self.canvas.skin(b, &s.corners([left, right, right, left]).line(1., hex(0x2f7fe6)));
             } else if i > 0 && i != on + 1 {
-                self.c.rect(rect(b.x, b.y + 1., self.c.hair(1.), b.h - 2.), hex(0xc9c9c9));
+                self.canvas
+                    .rect(rect(b.x, b.y + 1., self.canvas.hair(1.), b.h - 2.), hex(0xc9c9c9));
             }
         } else {
-            self.c.skin(b, &s);
+            self.canvas.skin(b, &s);
         }
-        self.c.label(b, label, self.t.control, ink, 0.5);
+        self.canvas.label(b, label, self.theme.control, ink, 0.5);
     }
 }
 

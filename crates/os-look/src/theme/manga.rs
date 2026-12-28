@@ -51,11 +51,11 @@ pub fn theme() -> Theme {
         icons: Icons::Manga,
         tabs: Tabs::Segmented,
         focus: Focus::Ring { gap: 2., width: 2., color: red },
-        window: skin(paper, ink).line(3., ink).shade(block(6., 6., ink.a(100))),
+        window: skin(paper, ink).line(3., ink).shade(block(6., 6., ink.alpha(100))),
         window_off: skin(paper, ink).line(2., ink),
         titles: vec![skin(ink, WHITE)],
         title_off: skin(tone(1.7), ink),
-        min: States::new(none().ink(WHITE)).hover(skin(WHITE.a(25), WHITE)),
+        min: States::new(none().ink(WHITE)).hover(skin(WHITE.alpha(25), WHITE)),
         close: States::new(none().ink(WHITE)).hover(skin(red, WHITE)),
         button: States::new(b(paper, 2.).round(3.))
             .hover(b(hex(0xf0f0f0), 2.).round(3.).shade(block(2., 2., ink)))

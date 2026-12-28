@@ -3,12 +3,13 @@
 use os_core::{
     ButtonKind, ChatSignIn, Command, Message, TextStyle, UiNode, to_translate, tr, tr_with,
 };
-use serde_json::json;
 
 use super::form::Form;
 use super::model::{Model, Page, Place, Spot};
 use super::nets::KNOWN;
-use crate::apps::widgets::{button, column, dim, input, row, scroll, section, send, spaced, text};
+use crate::apps::widgets::{
+    button, checkbox, column, dim, forget_secret, input, row, scroll, section, spaced, text,
+};
 
 const SIGN_INS: [ChatSignIn; 5] = [
     ChatSignIn::None,
@@ -52,7 +53,7 @@ impl Model {
                         input("host", &network.host, "irc.example.org"),
                         input("port", &form.port, tr("Port")),
                     ]),
-                    check("tls", tr("Encrypted"), network.tls),
+                    checkbox("tls", tr("Encrypted"), network.tls),
                 ],
             ));
             if !network.tls {
@@ -76,7 +77,7 @@ impl Model {
                         &form.channels,
                         tr("Channels to go to, such as #linux, #rust"),
                     ),
-                    check("starts", tr("Connect when SalmIRC opens"), form.starts),
+                    checkbox("starts", tr("Connect when SalmIRC opens"), form.starts),
                 ],
             ));
         }
@@ -101,7 +102,7 @@ impl Model {
         let network = &form.network;
         let known = KNOWN.get(form.choice);
         let mut parts = vec![match known {
-            Some(_) => check(
+            Some(_) => checkbox(
                 "account_here",
                 tr("I have an account here"),
                 network.sign_in != ChatSignIn::None,
@@ -135,25 +136,24 @@ impl Model {
             wanted.id = form.new_id(network, &self.places);
         }
         let is_kept = self.has_key(&wanted);
-        let example = match is_kept {
-            true => tr("Type another password to replace it, and press Enter"),
-            false => tr("Type your password and press Enter"),
+        let example = if is_kept {
+            tr("Type another password to replace it, and press Enter")
+        } else {
+            tr("Type your password and press Enter")
         };
         let mut field = input(&format!("os.secret:{}", wanted.key_name()), "", example);
         if let UiNode::Input { secret, .. } = &mut field {
             *secret = true;
         }
         parts.push(field);
-        let place = match self.keys_go_to.as_str() {
+        let place = match self.from_os.keys_go_to.as_str() {
             "" => tr("a safe place"),
             place => place,
         };
-        parts.push(dim(match is_kept {
-            true => tr_with("Your password is saved in {place}", &[("place", &place)]),
-            false => tr_with(
-                "It is kept in {place}. No app and no agent can read it.",
-                &[("place", &place)],
-            ),
+        parts.push(dim(if is_kept {
+            tr_with("Your password is saved in {place}", &[("place", &place)])
+        } else {
+            tr_with("It is kept in {place}. No app and no agent can read it.", &[("place", &place)])
         }));
         section(tr("Account"), parts)
     }
@@ -199,7 +199,9 @@ impl Model {
                 return Vec::new();
             }
         };
-        if network.sign_in != ChatSignIn::None && !self.secrets.contains(&network.key_name()) {
+        if network.sign_in != ChatSignIn::None
+            && !self.from_os.secrets.contains(&network.key_name())
+        {
             form.problem = Some(tr("Type your password in its field and press Enter first").into());
             return Vec::new();
         }
@@ -237,8 +239,8 @@ impl Model {
         };
         let mut commands = self.disconnect(at, "");
         let key = self.places[at].network.key_name();
-        if self.secrets.contains(&key) {
-            commands.push(send("os.secret", json!({ "name": key, "value": "" })));
+        if self.from_os.secrets.contains(&key) {
+            commands.push(forget_secret(&key));
         }
         self.places.remove(at);
         (self.at, self.page) = (Spot::default(), Page::Talk);
@@ -257,10 +259,6 @@ fn sign_in_in_words(sign_in: ChatSignIn) -> &'static str {
         ChatSignIn::WithNick => to_translate("With the password of the nick, as on Chat Hispano"),
         ChatSignIn::Server => to_translate("With a password for the server"),
     }
-}
-
-fn check(id: &str, label: &str, checked: bool) -> UiNode {
-    UiNode::Checkbox { id: id.into(), label: label.into(), checked, done_style: false }
 }
 
 /// Without a network there is nothing else to show.

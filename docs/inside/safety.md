@@ -9,7 +9,8 @@
 </div>
 
 `check` in `os-engine/src/permissions.rs` decides about every command. It is a pure function: it gets an `Attempt`, which has everything that counts, and
-answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read and tested in one place.
+answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read and tested in one place. Who may send an
+`os.` message with their own hands, and which of them only the person decides about, is in `permissions/messages.rs`.
 
 1. The tools of [services](outside.md#services), the [chat](outside.md#chat) and the [agents of other people](together.md#people-and-letters) have rules of
    their own, which are the same in every mode.
@@ -52,7 +53,7 @@ A question is shown by the OS (`question.rs`). It says in one sentence who wants
 
 ## Foreign words
 
-`origin.rs` remembers where content came from. A web page, a letter, the answer of a service, the output of `curl` and the words of a guest are
+`origin.rs` remembers where content came from, as an `os_core::Source` (`os-core/src/foreign.rs`). A web page, a letter, the answer of a service, the output of `curl` and the words of a guest are
 foreign. A mark goes along with the content: from a page to the agent that read it, to the file that it writes, to the next agent that reads this
 file. The marks last over a restart.
 

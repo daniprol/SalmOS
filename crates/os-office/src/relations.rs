@@ -121,10 +121,8 @@ pub fn relations(package: &mut Package, part: &str) -> Result<Vec<Relation>, Unr
 /// The part that `target` names in a relation of a part in `folder`.
 fn resolve(folder: &str, target: &str) -> String {
     let target = target.split('#').next().unwrap_or_default().replace('\\', "/");
-    let mut path: Vec<&str> = match target.starts_with('/') {
-        true => Vec::new(),
-        false => folder.split('/').collect(),
-    };
+    let mut path: Vec<&str> =
+        if target.starts_with('/') { Vec::new() } else { folder.split('/').collect() };
     for step in target.split('/') {
         match step {
             "" | "." => {}

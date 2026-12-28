@@ -47,7 +47,7 @@ impl Model {
 
     /// Something new is here because of the person, so it is selected as soon as the listing has it.
     pub fn arrives(&mut self, path: &str) {
-        let (folder, name) = path.rsplit_once('/').unwrap_or((super::ROOT, path));
+        let (folder, name) = super::folder_and_name(path);
         if folder == self.folder {
             self.cursor = None;
             self.arrived.push(name.into());
@@ -62,6 +62,7 @@ impl Model {
         if !arrived.is_empty() {
             return arrived;
         }
-        kept_or_next(self.entries.iter().map(|entry| &*entry.name), &self.selected, is_there)
+        let old: Vec<&str> = self.entries.iter().map(|entry| entry.name.as_str()).collect();
+        kept_or_next(&old, &self.selected, is_there)
     }
 }

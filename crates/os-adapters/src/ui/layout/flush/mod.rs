@@ -16,9 +16,11 @@ use super::text_area::TextArea;
 use super::{Parts, Strip, Surface};
 use crate::ui::font::text_width;
 use crate::ui::rect::{Rect, centered, px};
-use heights::*;
+use heights::{
+    above_first, above_text, column_gap, edge_of, page_look, page_natural_height, sides, strips,
+};
 
-pub use heights::{least_height, natural_heights, page_heights, page_top, text_margin};
+pub use heights::{page_heights, page_least_height, page_margin, page_natural_heights, page_top};
 
 mod heights;
 
@@ -38,7 +40,7 @@ fn give_rest_of_name(children: &[UiNode], sizes: &mut [Size], theme: &Theme) {
 /// The words of a toolbar have one line, and are cut where it ends.
 fn one_line(node: &UiNode, theme: &Theme) -> Option<(i32, Range<usize>)> {
     let UiNode::Text { content, style, .. } = node else { return None };
-    let h = line_height(theme, *style) + super::size::text_margin(*style).1 * 2;
+    let h = line_height(theme, *style) + super::size::error_padding(*style).1 * 2;
     Some((h, 0..content.find('\n').unwrap_or(content.len())))
 }
 
@@ -128,7 +130,7 @@ impl<'a> Placer<'a, '_> {
     fn place_on_page(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
         let theme = self.theme;
         let Rect { x, y, w, h } = rect;
-        let margin = text_margin(theme);
+        let margin = page_margin(theme);
         let at_side = inside.surface == Surface::Side;
         let on_page =
             Inside { surface: if at_side { Surface::Side } else { Surface::Page }, ..inside };
@@ -136,9 +138,10 @@ impl<'a> Placer<'a, '_> {
             UiNode::Column { gap, children } => {
                 self.add(node, rect, inside, Parts::None);
                 let gap = column_gap(*gap, theme);
-                let natural = children.iter().map(|it| natural_height(it, w, at_side, theme));
-                let heights =
-                    fitted(children, natural.collect(), h, gap, |it| least_height(it, w, theme));
+                let natural = children.iter().map(|it| page_natural_height(it, w, at_side, theme));
+                let heights = fitted(children, natural.collect(), h, gap, |it| {
+                    page_least_height(it, w, theme)
+                });
                 let mut top = y;
                 for (child, h) in children.iter().zip(heights) {
                     self.place_on_page(child, Rect::new(x, top, w, h), inside);

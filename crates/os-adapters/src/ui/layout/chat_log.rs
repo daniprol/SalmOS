@@ -10,7 +10,7 @@ use os_core::{TextStyle, UiNode};
 use os_look::Theme;
 
 use super::Parts;
-use super::flush::text_margin;
+use super::flush::page_margin;
 use super::place::{Inside, Placer};
 use super::scroll::ScrollArea;
 use super::size::{line_height, text_font};
@@ -150,7 +150,7 @@ impl<'a> Placer<'a, '_> {
 fn write(lines: &[ChatLine], rect: Rect, bar: Rect, theme: &Theme) -> ChatPart {
     let font = text_font(theme, TextStyle::Normal);
     let line_h = line_height(theme, TextStyle::Normal);
-    let margin = text_margin(theme);
+    let margin = page_margin(theme);
     let time_x = rect.x + margin;
     let time_w = lines.iter().map(|line| text_width(theme.small, &line.time)).max().unwrap_or(0);
     let names_x = time_x + time_w + if time_w > 0 { GAP } else { 0 };

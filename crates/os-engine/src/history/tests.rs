@@ -19,9 +19,10 @@ impl Recorder {
     /// Something happened at `at_ms` that made the app's number `model`.
     fn record(&mut self, message: &Message, at_ms: u64, from_timer: bool, model: i32) -> Step {
         let event = self.event(message, at_ms);
-        let step = match from_timer {
-            true => self.history.timer_step(&event, "Notes"),
-            false => Step::new(&event, "Notes", false),
+        let step = if from_timer {
+            self.history.timer_step(&event, "Notes")
+        } else {
+            Step::new(&event, "Notes", false)
         };
         self.record_result(&step, message, at_ms, model);
         step

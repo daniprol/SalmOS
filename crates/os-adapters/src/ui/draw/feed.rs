@@ -32,9 +32,9 @@ impl Painter<'_> {
     pub(super) fn feed(&mut self, placed: &Placed, part: &FeedPart) {
         let UiNode::Feed { rows, selected_index, .. } = &*placed.node else { return };
         let is_focused = self.is_focused(placed);
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         if !matches!(placed.surface, Surface::Page | Surface::Side) {
-            self.ui.c.skin(placed.rect.into(), &theme.list);
+            self.ui.canvas.skin(placed.rect.into(), &theme.list);
             if is_focused && !theme.is_classic() {
                 self.ui.focus(placed.rect.into(), theme.list.radius[0]);
             }
@@ -45,7 +45,7 @@ impl Painter<'_> {
             spot: self.view.hovered_spot.filter(|_| hovered == Some(index)),
         };
         let states: Vec<_> = part.lines.iter().map(|line| state_of(line.index)).collect();
-        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        self.ui.canvas.clip(part.view.into(), [0.0; 4]);
         for (at, (line, state)) in part.lines.iter().zip(&states).enumerate() {
             // The ground of a chosen row has an edge of its own.
             let is_calm = |at: usize| states.get(at).is_none_or(|next| !next.is_selected);
@@ -62,14 +62,14 @@ impl Painter<'_> {
                 self.ui.focus(line.rect.inset(-3).into(), 0.0);
             }
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
         if let Some(scroll) = &part.scroll {
             self.scrollbar(scroll);
         }
     }
 
     fn feed_row(&mut self, line: &FeedLine, icon_step: i32, row: &FeedRow, state: RowState) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let RowState { is_selected, spot } = state;
         let ink = self.ui.row(line.rect.into(), false, is_selected, spot.is_some());
         let quiet = self.ui.feed_quiet(ink, is_selected, spot.is_some());
@@ -80,7 +80,7 @@ impl Painter<'_> {
             self.ui.feed_dot(check, if is_selected { ink } else { theme.accent });
         }
         let font = theme.feed_font(row.strong);
-        self.ui.c.label_cut(line.title.into(), &one_line(&row.title), font, ink, 0.0);
+        self.ui.canvas.label_cut(line.title.into(), &one_line(&row.title), font, ink, 0.0);
         self.words(line.words, row, ink, quiet);
         for (icon, at) in row.icons.iter().zip(0..) {
             let x = line.icons.x + at * icon_step;
@@ -88,7 +88,13 @@ impl Painter<'_> {
             self.ui.feed_icon(sign(*icon), x as f32, y as f32, quiet);
         }
         let note_ink = if row.strong { ink } else { quiet };
-        self.ui.c.label_cut(line.note.into(), &one_line(&row.note), theme.small, note_ink, 1.0);
+        self.ui.canvas.label_cut(
+            line.note.into(),
+            &one_line(&row.note),
+            theme.small,
+            note_ink,
+            1.0,
+        );
         if let Some(hint) = line.hint {
             self.ui.feed_hint(hint.into(), &row.hint, spot == Some(FeedSpot::Hint));
         }
@@ -105,14 +111,14 @@ impl Painter<'_> {
         ink: os_look::skin::Rgba,
         quiet: os_look::skin::Rgba,
     ) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (line, start) = (one_line(&row.line), one_line(&row.start));
         let font = theme.feed_font(row.strong);
-        self.ui.c.label_cut(room.into(), &line, font, ink, 0.0);
+        self.ui.canvas.label_cut(room.into(), &line, font, ink, 0.0);
         let used = if line.is_empty() { 0 } else { text_width(font, &line) + BETWEEN };
         let rest = Rect::new(room.x + used, room.y, room.w - used, room.h);
         if rest.w >= LEAST_START {
-            self.ui.c.label_cut(rest.into(), &start, theme.feed_font(false), quiet, 0.0);
+            self.ui.canvas.label_cut(rest.into(), &start, theme.feed_font(false), quiet, 0.0);
         }
     }
 

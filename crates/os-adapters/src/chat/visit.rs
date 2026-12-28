@@ -98,10 +98,8 @@ impl Visit<'_> {
             is_asked: false,
             farewell: None,
         };
-        let mut ended = match self.exchange(&mut state, &mut receiver, &mut sender, orders).await {
-            Err(ended) => ended,
-            Ok(never) => match never {},
-        };
+        // `exchange` never returns `Ok`: it goes on until the connection ends.
+        let Err(mut ended) = self.exchange(&mut state, &mut receiver, &mut sender, orders).await;
         if matches!(ended, Ended::Broke(_)) && state.farewell.is_none() {
             ended = self.last_words(&mut state, &mut receiver, &mut sender).await.unwrap_or(ended);
         }
@@ -136,6 +134,8 @@ impl Visit<'_> {
         None
     }
 
+    /// Speaks with the server until the connection ends. Its type of success, `Infallible`, has no values, so the
+    /// result is always `Err`.
     async fn exchange(
         &self,
         state: &mut State<'_>,

@@ -1,0 +1,94 @@
+//! The answer in the agent box, and the buttons below it.
+
+use os_core::{ButtonKind, Desktop, Outcome, Run, UiNode, tr};
+
+use super::{MAKE_APP, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of};
+use crate::ui::at_work::place_of;
+use crate::ui::card::short;
+use crate::ui::on_copy;
+use crate::ui::view_state::ViewState;
+
+/// The steps of a request with more than this are worth a look.
+const MANY_STEPS: usize = 4;
+/// An answer with more lines than this is worth keeping.
+const LONG_ANSWER: usize = 3;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answer {
+    /// The place and the request, when it is not from the conversation that goes on below it.
+    pub about: Option<String>,
+    pub text: String,
+    /// The agent still writes it.
+    pub is_growing: bool,
+    pub failed: bool,
+    pub buttons: Vec<UiNode>,
+    /// Only for an answer with more than a few lines.
+    pub save: UiNode,
+}
+
+impl Answer {
+    pub fn buttons(&self, lines: usize) -> Vec<UiNode> {
+        let save =
+            (lines > LONG_ANSWER && !self.failed && !self.is_growing).then(|| self.save.clone());
+        self.buttons.iter().cloned().chain(save).collect()
+    }
+}
+
+/// What the agent wrote so far.
+pub fn growing_answer(run: &Run) -> Option<Answer> {
+    let is_growing = run.outcome == Outcome::Working && !run.reply.is_empty();
+    let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
+    let text = run.reply.trim_end().into();
+    is_growing.then(|| Answer {
+        about: None,
+        text,
+        is_growing,
+        failed: false,
+        buttons: Vec::new(),
+        save,
+    })
+}
+
+/// `None` while the agent still works on it.
+pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Option<Answer> {
+    let (text, failed) = match &run.outcome {
+        Outcome::Waiting | Outcome::Working => return None,
+        Outcome::Failed(problem) => (problem.clone(), true),
+        Outcome::Stopped if run.reply.is_empty() => (tr("Stopped.").into(), false),
+        Outcome::Stopped | Outcome::Done => (run.said(), false),
+    };
+    let mut buttons = Vec::new();
+    if build_of(run).is_some() {
+        buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
+    } else if failed {
+        buttons.push(UiNode::button(RETRY, tr("Try again"), ButtonKind::Normal));
+    }
+    if run.changed.is_some() && run.can_undo {
+        buttons.push(UiNode::button(SHOW_CHANGES, tr("Show changes"), ButtonKind::Normal));
+    }
+    if run.can_undo {
+        buttons.push(UiNode::button(UNDO, tr("Undo"), ButtonKind::Normal));
+    }
+    let on_copy = on_copy::line(run, desktop);
+    // Only the person at this computer decides about a copy.
+    if view.agent_box.can_search {
+        buttons.extend(on_copy::buttons(run, desktop));
+    }
+    let has_helpers = desktop.agent.runs.iter().any(|it| it.parent.as_ref() == Some(&run.id));
+    // The page with the copy has a button for them.
+    if on_copy.is_none() && (has_helpers || run.steps.len() > MANY_STEPS) {
+        buttons.push(UiNode::button(STEPS, tr("Steps"), ButtonKind::Normal));
+    }
+    if run.build.is_some() {
+        buttons.push(UiNode::button(SEE_BUILD, tr("See the app"), ButtonKind::Normal));
+    } else if run.can_be_app() && view.agent_box.can_search && on_copy.is_none() {
+        // Not on a guest's screen: the app gets copies of the person's files.
+        buttons.push(UiNode::button(MAKE_APP, tr("Make an app"), ButtonKind::Normal));
+    }
+    let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
+    let about = (run.conversation != about)
+        .then(|| format!("{}: “{}”", place_of(run, desktop), short(&run.request)));
+    let text = [Some(text.trim_end().to_string()), on_copy];
+    let text = text.into_iter().flatten().collect::<Vec<_>>().join("\n\n");
+    Some(Answer { about, text, is_growing: false, failed, buttons, save })
+}

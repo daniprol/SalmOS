@@ -23,7 +23,7 @@ pub fn tonal(c: &mut Canvas, icon: &Icon) {
         (_, Mark) => WHITE.mix(ground, 0.1),
     };
     if size >= 28. {
-        c.skin(r, &skin(ground, WHITE).round(size / 2.).shade(drop(1., 3., 0., BLACK.a(25))));
+        c.skin(r, &skin(ground, WHITE).round(size / 2.).shade(drop(1., 3., 0., BLACK.alpha(25))));
         let s = size * 0.60;
         let (x, y, k) = (x + (size - s) / 2., y + (size - s) / 2., s / 48.);
         for l in ls {
@@ -35,7 +35,7 @@ pub fn tonal(c: &mut Canvas, icon: &Icon) {
             ("terminal" | "todo" | "history" | "activity" | "schedule", Dark) => {
                 ground.mix(BLACK, 0.25)
             }
-            ("browser", Spot) => WHITE.a(75),
+            ("browser", Spot) => WHITE.alpha(75),
             (_, Main) => ground,
             (_, Deep) => ground.mix(BLACK, 0.18),
             (_, Paper | Dark) => WHITE,

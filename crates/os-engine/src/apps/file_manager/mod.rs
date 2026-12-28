@@ -17,12 +17,14 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{send, shorten};
+use super::widgets::{dismiss_error, send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
-use changing::{Naming, within};
-pub use entry::{Entry, day_text, size_text};
+use changing::Naming;
+pub use entry::{
+    Entry, ROOT, day_text, folder_and_name, listed_entries, parent, size_text, within,
+};
 use finding::Finding;
 
 mod changing;
@@ -32,7 +34,6 @@ mod finding;
 mod menu;
 mod view;
 
-const ROOT: &str = ".";
 /// What the person calls it.
 const HOME: &str = to_translate("Home");
 const MAX_PREVIEW: usize = 2000;
@@ -135,8 +136,10 @@ impl App for FileManager {
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.model.update(&msg))
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        self.model.update(&msg)
     }
 
     fn view(&self) -> UiNode {
@@ -208,7 +211,7 @@ impl Model {
             // Somebody deleted the folder that is open here, which is no mistake of the person.
             "effect_failed" if msg.text("cmd") == Some("list_dir") && self.wanted != ROOT => {
                 let mut commands = self.go(parent(&self.wanted).into());
-                commands.push(send("os.dismiss_error", json!({})));
+                commands.push(dismiss_error());
                 return commands;
             }
             _ => {}
@@ -242,8 +245,7 @@ impl Model {
 
     /// Reads the selected file again, because it may be what changed.
     fn show_listing(&mut self, msg: &Message) -> Vec<Command> {
-        let entries = msg.payload.get("entries").cloned().unwrap_or_default();
-        let entries: Vec<Entry> = serde_json::from_value(entries).unwrap_or_default();
+        let entries = listed_entries(msg);
         let folder = msg.text("path").unwrap_or(ROOT);
         if folder == ROOT {
             let folders = entries.iter().filter(|entry| entry.is_dir);
@@ -291,8 +293,4 @@ impl Model {
 
 fn list(path: &str) -> Command {
     Command::ListDir { path: path.into() }
-}
-
-fn parent(folder: &str) -> &str {
-    folder.rsplit_once('/').map_or(ROOT, |(parent, _)| parent)
 }

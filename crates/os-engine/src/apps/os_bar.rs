@@ -1,6 +1,7 @@
 //! The taskbar: the SalmOS menu, a button for each window, undo and redo. The Ask button and the
 //! clock at its end are not part of the app, so that no patch can remove or fake them.
 
+use os_core::ui::window_button_id;
 use os_core::{
     App, AppInfo, AppState, ButtonKind, Capability, Command, IconName, Message, OsError, Space,
     SystemInfo, UiNode, WindowInfo, tr, tr_with,
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::history::{Moment, moments};
 use super::settings::{ABOUT, SHORTCUTS};
-use super::widgets::{dim, row, send_to, shorten, window};
+use super::widgets::{dim, open_app_from_desktop, row, send_to, shorten, window};
 use super::{HISTORY_ID, PEOPLE_ID, SETTINGS_ID, patches_only};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::lua::LuaHooks;
@@ -73,7 +74,9 @@ impl App for OsBar {
                     Some(Some(space)) => {
                         vec![send_to(DESKTOP_ID, "os.go_space", json!({ "id": space.id }))]
                     }
-                    Some(None) => show(PEOPLE_ID, "space_start", json!({})),
+                    Some(None) => {
+                        vec![open_app_from_desktop(PEOPLE_ID, "space_start", json!({}), true)]
+                    }
                 }
             }
             "undo" => vec![send_to(front, "os.undo", json!({}))],
@@ -183,18 +186,12 @@ impl OsBar {
 
 /// Shows a page of a system app, in the window that is open already if there is one.
 fn tab(app_id: &str, index: usize) -> Vec<Command> {
-    show(app_id, "tab", json!({ "index": index }))
-}
-
-fn show(app_id: &str, msg_type: &str, payload: Value) -> Vec<Command> {
-    let message = json!({ "msg_type": msg_type, "payload": payload });
-    let payload = json!({ "app": app_id, "reuse": true, "message": message });
-    vec![send_to(DESKTOP_ID, "os.open", payload)]
+    vec![open_app_from_desktop(app_id, "tab", json!({ "index": index }), true)]
 }
 
 fn window_button(window: &WindowInfo) -> UiNode {
     let kind = if window.minimized { ButtonKind::Plain } else { ButtonKind::Normal };
-    let mut button = UiNode::button(&format!("window:{}", window.id), &window.title, kind);
+    let mut button = UiNode::button(&window_button_id(&window.id), &window.title, kind);
     if let UiNode::Button { icon, tip, active, .. } = &mut button {
         *icon = Some(window.icon);
         *tip = window.title.clone();

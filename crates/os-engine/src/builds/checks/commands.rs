@@ -1,12 +1,12 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, Capability, Command, Message, Mode, Notice, OsError};
+use os_core::{Actor, Capability, Command, Message, Notice, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
 use crate::effects::{OPENED, Outcome, command_name, files_changed};
-use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
+use crate::permissions::Access;
 use crate::runtime::MAX_TIMERS;
 use crate::services::{ANSWERED, catalog};
 
@@ -53,33 +53,19 @@ impl Running {
         command: &Command,
         depth: usize,
     ) -> Result<Outcome, OsError> {
-        let verdict = check(&Attempt {
-            actor: &cause.actor,
-            window_id: &self.id,
-            command,
-            capabilities: &self.capabilities,
-            code_was_patched: true,
-            overwrites: false,
-            // Only what is refused counts here.
-            mode: Mode::Ask,
-            has_foreign: false,
-            is_for_person: true,
-            reach: Reach::default(),
-            limits: Limits::of(self.app.app(), self.room.workspace(), command),
-            stays_on_copy: false,
-            is_expected: false,
-            access: self.access(command),
-        });
-        if let Verdict::Deny(reason) = verdict {
+        // The same rules as in the room of a trial, for whoever caused the command.
+        let access = self.access(command);
+        let allowed = self.room.allows(&cause.actor, &self.id, command, self.app.app(), access);
+        if let Err(error) = allowed {
             let may_ask = self.capabilities.contains(&Capability::AskAgent);
-            return Err(OsError::Denied(match command {
-                Command::AskAgent { .. } if may_ask => {
+            return Err(match command {
+                Command::AskAgent { .. } if may_ask => OsError::Denied(
                     "an app can ask the agent only right when the person does something, not after \
                      a result or a timer"
-                        .into()
-                }
-                _ => reason,
-            }));
+                        .into(),
+                ),
+                _ => error,
+            });
         }
         let to_itself = |msg_type: &str, payload: &Value| {
             let actor = Actor::Agent(self.id.clone());
@@ -114,9 +100,10 @@ impl Running {
             // Nothing else opens here. The test sees what the app wanted, and also when it isn't there.
             Command::OpenPath { path, line } => {
                 self.opened = Some((path.clone(), *line));
-                match self.room.workspace().exists(path) {
-                    true => Ok(Outcome::default()),
-                    false => Err(OsError::File(format!("{path} is not there"))),
+                if self.room.workspace().exists(path) {
+                    Ok(Outcome::default())
+                } else {
+                    Err(OsError::File(format!("{path} is not there")))
                 }
             }
             Command::RunShell { command, .. } => {

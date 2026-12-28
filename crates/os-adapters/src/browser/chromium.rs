@@ -2,7 +2,7 @@
 //! windows share no cookies and no logins.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::{OsError, tr, tr_with};
@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::launch::Process;
 use super::pipe::{CallError, Pipe};
 use super::tab::text;
+use crate::lock::lock;
 
 /// How long Chromium may take to start. The first time after Windows has started needs almost 10
 /// seconds.
@@ -44,12 +45,12 @@ impl Chromium {
 
     /// Calls a method that is not about one page.
     fn call(&self, method: &str, params: Value) -> Result<Value, CallError> {
-        self.pipe.lock().unwrap_or_else(PoisonError::into_inner).call(method, params, START)
+        lock(&self.pipe).call(method, params, START)
     }
 
     /// The same when nobody needs the result. When Chromium has ended, nobody needs anything.
     fn tell(&self, method: &str, params: Value) {
-        let _ = self.pipe.lock().unwrap_or_else(PoisonError::into_inner).tell(method, params);
+        let _ = lock(&self.pipe).tell(method, params);
     }
 }
 
@@ -78,7 +79,7 @@ impl Space {
         let page = text(&self.chromium.call("Target.createTarget", page)?["targetId"]);
         let attach = json!({ "targetId": page, "flatten": true });
         let attached = self.chromium.call("Target.attachToTarget", attach)?;
-        let pipe = self.chromium.pipe.lock().unwrap_or_else(PoisonError::into_inner);
+        let pipe = lock(&self.chromium.pipe);
         Ok((pipe.of_page(text(&attached["sessionId"])), page))
     }
 

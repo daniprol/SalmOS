@@ -19,17 +19,7 @@ impl Line {
     pub fn split_at(&self, letter: usize) -> (Line, Line) {
         let byte = self.text.char_indices().nth(letter).map_or(self.text.len(), |(at, _)| at);
         let (before, after) = self.text.split_at(byte);
-        let cut =
-            |mark: &Mark| Mark { from: mark.from.min(letter), to: mark.to.min(letter), ..*mark };
-        let rest = |mark: &Mark| Mark {
-            from: mark.from.saturating_sub(letter),
-            to: mark.to.saturating_sub(letter),
-            ..*mark
-        };
-        let marks = |part: &dyn Fn(&Mark) -> Mark| {
-            self.marks.iter().map(part).filter(|mark| mark.from < mark.to).collect()
-        };
-        let line = |text: &str, marks, origin| Line {
+        let part = |text: &str, marks, origin| Line {
             text: text.into(),
             kind: self.kind,
             marks,
@@ -39,7 +29,10 @@ impl Line {
             ..Line::default()
         };
         let (first, second) = if letter == 0 { (None, self.origin) } else { (self.origin, None) };
-        (line(before, marks(&cut), first), line(after, marks(&rest), second))
+        (
+            part(before, marks_between(&self.marks, 0, letter), first),
+            part(after, marks_between(&self.marks, letter, usize::MAX), second),
+        )
     }
 
     /// Puts another line behind this one. A mark that goes on there stays one mark.
@@ -64,6 +57,19 @@ impl Line {
         self.text.push_str(text);
         self.go_on_with_marks(end);
     }
+}
+
+/// The parts of marks that are between the letters `from` and `to`, counted from `from`. Marks that have no letter
+/// there are left out.
+fn marks_between(marks: &[Mark], from: usize, to: usize) -> Vec<Mark> {
+    let mut between = Vec::new();
+    for mark in marks {
+        let (start, end) = (mark.from.max(from).min(to), mark.to.max(from).min(to));
+        if start < end {
+            between.push(Mark { from: start - from, to: end - from, ..*mark });
+        }
+    }
+    between
 }
 
 /// The step that puts `text` in the place of what is selected, and where the caret is afterwards. `lines` are

@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::Model;
 use super::view::WELCOME;
-use crate::apps::widgets::{dim, row, send, shorten, text};
+use crate::apps::widgets::{change_setting, dim, row, shorten, text};
 
 /// The letters of the names of all tabs together, and of one.
 const ROOM_FOR_NAMES: usize = 80;
@@ -39,7 +39,7 @@ impl Model {
         if all.len() == self.bookmarks.len() {
             all.push(page.url.clone());
         }
-        vec![send("os.setting", json!({ "key": "bookmarks", "value": all }))]
+        vec![change_setting("bookmarks", json!(all))]
     }
 
     /// A form that was not sent keeps what is in it on the same page, and in its tab.

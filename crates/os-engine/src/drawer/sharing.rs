@@ -17,7 +17,7 @@ use crate::effects::Request;
 use crate::history::Author;
 use crate::lua::pin::{pin, unpin};
 use crate::origin::add_all;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 use crate::wasm::packages::{COMPILED_ENTRY, packed, program_in};
 
 /// Where exported apps go in the workspace.
@@ -195,7 +195,7 @@ impl Runtime {
         self.open(&Message { payload, ..message.clone() }, by)?;
         if let Some(window) = self.windows.front().map(|it| it.id.clone()) {
             let given = Message::new(Actor::System, window, "package_given", gift);
-            self.enqueue(given, Origin::Action(by.run.clone()));
+            self.enqueue(given, Cause::Action(by.run.clone()));
         }
         Ok(())
     }

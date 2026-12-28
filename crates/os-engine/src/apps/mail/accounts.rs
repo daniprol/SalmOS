@@ -2,12 +2,13 @@
 
 use os_core::mail::{AccountStatus, MailAccount, MailState, mail_key};
 use os_core::{ButtonKind, Command, MailAction, Message, TextStyle, UiNode, tr, tr_with};
-use serde_json::json;
 
 use super::model::{Model, Page, mail};
 use super::setup::Form;
 use super::view::state_in_words;
-use crate::apps::widgets::{button, column, dim, input, row, scroll, section, send, spaced, text};
+use crate::apps::widgets::{
+    button, column, dim, forget_secret, input, row, scroll, section, spaced, text,
+};
 
 /// For how many days the texts of the letters are here, see [`MailAccount::days`].
 const DAYS: [u32; 4] = [30, 90, 365, 0];
@@ -81,8 +82,8 @@ impl Model {
             "remove_yes" => {
                 let account = known.id.clone();
                 **page = Accounts::default();
-                let key = json!({ "name": mail_key(&account), "value": "" });
-                return vec![mail(MailAction::RemoveAccount { account }), send("os.secret", key)];
+                let forget = forget_secret(&mail_key(&account));
+                return vec![mail(MailAction::RemoveAccount { account }), forget];
             }
             _ => return Vec::new(),
         }

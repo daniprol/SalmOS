@@ -74,28 +74,31 @@ fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
     FileFormat {
         endings: kind.endings,
         read: Arc::new(move |bytes| {
-            let answer = ask(&program, kind, READ, bytes.to_vec()).ok_or_else(broken)??;
+            let answer = ask_or_broken(&program, kind, READ, bytes.to_vec())?;
             Ok(serde_json::from_slice(&answer)?)
         }),
         write: Arc::new(move |original, lines| {
             let input = joined(original, &serde_json::to_vec(lines)?);
-            let Some(answer) = ask(&writer, kind, WRITE, input.clone()) else {
-                let answer = kind.write_less.and_then(|_| ask(&writer, kind, WRITE_LESS, input));
-                return answer.ok_or_else(broken)?;
-            };
-            answer
+            if let Some(answer) = ask(&writer, kind, WRITE, input.clone()) {
+                return answer;
+            }
+            // The program crashed or took too long: try once more with the way that does less, if there is one.
+            if kind.write_less.is_none() {
+                return Err(broken());
+            }
+            ask_or_broken(&writer, kind, WRITE_LESS, input)
         }),
         pictures: kind.pictures.map(|_| -> PictureFinder {
             Arc::new(move |bytes, most| {
                 let input = [&most.to_le_bytes(), bytes].concat();
-                let answer = ask(&finder, kind, PICTURES, input).ok_or_else(broken)??;
+                let answer = ask_or_broken(&finder, kind, PICTURES, input)?;
                 Ok(serde_json::from_slice(&answer)?)
             })
         }),
         add_picture: kind.add_picture.map(|_| -> PictureAdder {
             Arc::new(move |file, picture| {
                 let input = joined(file, picture);
-                let answer = ask(&adder, kind, ADD_PICTURE, input).ok_or_else(broken)??;
+                let answer = ask_or_broken(&adder, kind, ADD_PICTURE, input)?;
                 let (file, letter) = taken_apart(&answer).ok_or_else(broken)?;
                 let letter = std::str::from_utf8(letter).ok().and_then(|it| it.chars().next());
                 Ok((file.to_vec(), letter.ok_or_else(broken)?))
@@ -114,6 +117,19 @@ fn ask(
     let mut command = Command::new(program);
     command.args([kind.name, what, language::spoken().code()]);
     understand(apart::ask(command, input, TIMEOUT, MOST_BYTES).ok()?)
+}
+
+/// Like [`ask`], but a crash or a timeout is an error too.
+fn ask_or_broken(
+    program: &Path,
+    kind: &Kind,
+    what: &str,
+    input: Vec<u8>,
+) -> Result<Vec<u8>, OsError> {
+    match ask(program, kind, what, input) {
+        Some(answer) => answer,
+        None => Err(broken()),
+    }
 }
 
 fn broken() -> OsError {
@@ -145,26 +161,36 @@ fn work(kind: &Kind, what: &str, spoken: &str) -> std::io::Result<()> {
     let done = match what {
         READ => (kind.read)(&input).and_then(|read| Ok(serde_json::to_vec(&read)?)),
         PICTURES => {
-            let (find, (most, file)) = kind
-                .pictures
-                .zip(input.split_first_chunk())
-                .ok_or_else(|| std::io::Error::other("there are no pictures"))?;
+            let Some(find) = kind.pictures else {
+                return Err(std::io::Error::other("there are no pictures"));
+            };
+            let Some((most, file)) = input.split_first_chunk() else {
+                return Err(std::io::Error::other("there are no pictures"));
+            };
             find(file, u32::from_le_bytes(*most)).and_then(|found| Ok(serde_json::to_vec(&found)?))
         }
         ADD_PICTURE => {
-            let (add, (file, picture)) = kind
-                .add_picture
-                .zip(taken_apart(&input))
-                .ok_or_else(|| std::io::Error::other("there is no picture"))?;
+            let Some(add) = kind.add_picture else {
+                return Err(std::io::Error::other("there is no picture"));
+            };
+            let Some((file, picture)) = taken_apart(&input) else {
+                return Err(std::io::Error::other("there is no picture"));
+            };
             add(file, picture).map(|(file, letter)| joined(&file, letter.to_string().as_bytes()))
         }
-        _ => {
-            let write = kind.write_less.filter(|_| what == WRITE_LESS).unwrap_or(kind.write);
-            let (original, lines) = taken_apart(&input)
-                .ok_or_else(|| std::io::Error::other("the lines are missing"))?;
+        WRITE | WRITE_LESS => {
+            // A kind without a way to write less writes the usual way.
+            let write = match kind.write_less {
+                Some(write_less) if what == WRITE_LESS => write_less,
+                _ => kind.write,
+            };
+            let Some((original, lines)) = taken_apart(&input) else {
+                return Err(std::io::Error::other("the lines are missing"));
+            };
             let lines: Vec<Line> = serde_json::from_slice(lines)?;
             write(original, &lines)
         }
+        _ => return Err(std::io::Error::other(format!("there is no work called {what}"))),
     };
     let mut stdout = std::io::stdout().lock();
     stdout.write_all(&answer(done))?;
@@ -191,10 +217,11 @@ fn understand(mut answer: Vec<u8>) -> Option<Result<Vec<u8>, OsError>> {
     let end = answer.len() - size_of::<u64>();
     let start = end.checked_sub(usize::try_from(length).ok()?)?;
     let bytes = answer[start..end].to_vec();
-    Some(match is_right {
-        true => Ok(bytes),
-        false => Err(OsError::File(String::from_utf8_lossy(&bytes).into_owned())),
-    })
+    if is_right {
+        Some(Ok(bytes))
+    } else {
+        Some(Err(OsError::File(String::from_utf8_lossy(&bytes).into_owned())))
+    }
 }
 
 #[cfg(test)]

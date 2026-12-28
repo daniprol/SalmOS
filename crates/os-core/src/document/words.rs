@@ -43,9 +43,8 @@ impl Words {
             return Vec::new();
         }
         // One letter stays one letter, so that the places are right.
-        let small = |letter: char| match self.is_exact {
-            true => letter,
-            false => letter.to_lowercase().next().unwrap_or(letter),
+        let small = |letter: char| {
+            if self.is_exact { letter } else { letter.to_lowercase().next().unwrap_or(letter) }
         };
         let letters: Vec<char> = text.chars().map(small).collect();
         let mut found = Vec::new();

@@ -108,6 +108,10 @@ wat = "1"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+# `if` reads plainer than a `match` on `true` and `false`.
+[workspace.lints.clippy]
+match_bool = "warn"
+
 [profile.dev.package."*"]
 opt-level = 1
 

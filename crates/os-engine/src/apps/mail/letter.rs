@@ -65,9 +65,8 @@ fn view_words(
     shown: Shown,
     links: &mut usize,
 ) -> UiNode {
-    let style = |it: &LetterWords| match is_heading || it.strong {
-        true => TextStyle::Strong,
-        false => TextStyle::Normal,
+    let style = |it: &LetterWords| {
+        if is_heading || it.strong { TextStyle::Strong } else { TextStyle::Normal }
     };
     let is_plain = words.iter().all(|it| it.link.is_none() && style(it) == style(&words[0]));
     if is_plain && start.is_none() {

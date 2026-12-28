@@ -59,28 +59,28 @@ impl Theme {
 
 impl Ui<'_> {
     pub fn switcher(&mut self, r: Rect) {
-        self.c.skin(r, &self.t.agent_box);
+        self.canvas.skin(r, &self.theme.agent_box);
     }
 
     /// A window in the switcher. The person lets go of the key on the `chosen` one.
     pub fn switcher_tile(&mut self, r: Rect, icon: &str, title: &str, chosen: bool) {
-        let t = self.t;
+        let t = self.theme;
         let look = if chosen { &t.chosen_tile() } else { &t.agent_box };
         if chosen {
-            self.c.skin(r, look);
+            self.canvas.skin(r, look);
         }
         let x = (r.x + (r.w - TILE_ICON) / 2.).round();
         self.small_picture(icon, x, r.y + 10., TILE_ICON, Some(look));
         let name = rect(r.x + 6., r.y + 64., r.w - 12., t.text_size(NAME_H));
-        self.c.label_cut(name, title, t.body, look.ink, 0.5);
+        self.canvas.label_cut(name, title, t.body, look.ink, 0.5);
     }
 
     /// A combination of keys. It starts at the left of `r` and is in the middle of its height.
     pub fn keys(&mut self, r: Rect, keys: &[&str]) {
-        let h = self.t.key_h();
+        let h = self.theme.key_h();
         let mut cap = rect(r.x, (r.y + (r.h - h) / 2.).round(), 0., h);
         for key in keys {
-            cap.w = self.t.cap_w(key);
+            cap.w = self.theme.cap_w(key);
             self.key(cap, key);
             cap.x = cap.right() + CAP_GAP;
         }

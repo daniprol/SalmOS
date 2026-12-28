@@ -4,7 +4,7 @@
 use os_core::{Desktop, Invite, Message, OsError, PeerMessage, People, Role, Scope, tr, tr_with};
 use serde_json::json;
 
-use super::{Origin, Runtime};
+use super::{Cause, Runtime};
 use crate::apps::SHARE_ID;
 use crate::desktop::{DESKTOP_ID, text};
 
@@ -136,7 +136,7 @@ impl Runtime {
         let payload = json!({ "app": SHARE_ID, "message": first });
         self.enqueue(
             Message::new(message.actor.clone(), DESKTOP_ID, "os.open", payload),
-            Origin::Action(None),
+            Cause::Action(None),
         );
         Ok(())
     }

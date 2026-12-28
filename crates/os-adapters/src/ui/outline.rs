@@ -294,9 +294,10 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             format!("terminal #{id} {}{state}{fix}", quote(format!("{prompt} {value}").trim_end()))
         }
         UiNode::Permission { id, action, because, detail, diff, .. } => {
-            let diff = match diff.is_empty() {
-                true => String::new(),
-                false => format!(" diff {}", lines_changed(diff)),
+            let diff = if diff.is_empty() {
+                String::new()
+            } else {
+                format!(" diff {}", lines_changed(diff))
             };
             let because = match because.as_str() {
                 "" => String::new(),

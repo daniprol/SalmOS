@@ -35,9 +35,10 @@ impl Work {
         };
         // Numbers count on to the side where there are more cells.
         let goes_right = at.columns.len() > from.columns.len() && at.rows.len() <= from.rows.len();
-        let (lines, length) = match goes_right {
-            true => (from.rows.len(), from.columns.len()),
-            false => (from.columns.len(), from.rows.len()),
+        let (lines, length) = if goes_right {
+            (from.rows.len(), from.columns.len())
+        } else {
+            (from.columns.len(), from.rows.len())
         };
         let has_comma = has_comma(self.separator);
         let series = |line: usize| {

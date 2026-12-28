@@ -3,7 +3,8 @@
 use os_core::{Build, ButtonKind, DiffLine, IconName, TextStyle, UiNode, tr, tr_with};
 
 use super::code::{Code, CodeText};
-use super::view::{count_lines, title};
+use super::details::count_lines;
+use super::view::title;
 use crate::apps::widgets::{dim, icon_list, scroll, split, text};
 use crate::question::visible;
 

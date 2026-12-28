@@ -9,21 +9,21 @@ use crate::theme::*;
 
 impl Ui<'_> {
     pub fn checkbox(&mut self, r: Rect, label: &str, on: bool, done: bool) {
-        let t = self.t;
+        let t = self.theme;
         let n = t.check;
         let b = rect(r.x, (r.y + (r.h - n) / 2.).round(), n, n);
         let s = t.check_box.get(if on { State::On } else { State::Normal }).clone();
-        self.c.skin(b, &s);
+        self.canvas.skin(b, &s);
         if on {
             self.tick(b, s.ink)
         }
         let q = rect(b.right() + t.check_gap(), r.y, r.right() - b.right() - t.check_gap(), r.h);
         let ink = if done && on { t.dim } else { t.text };
-        let w = self.c.measure(label, t.body).min(q.w);
-        self.c.label_cut(q, label, t.body, ink, 0.);
+        let w = self.canvas.measure(label, t.body).min(q.w);
+        self.canvas.label_cut(q, label, t.body, ink, 0.);
         if done && on {
             let y = (r.y + r.h / 2.).round() + if t.family == Family::Win95 { 0. } else { 0.5 };
-            self.c.rect(rect(q.x, y, w, if t.stroke > 2. { 1.5 } else { 1. }), ink)
+            self.canvas.rect(rect(q.x, y, w, if t.stroke > 2. { 1.5 } else { 1. }), ink)
         }
     }
 
@@ -33,29 +33,29 @@ impl Ui<'_> {
             for i in 0..7 {
                 let y = if i < 3 { i } else { 4 - i };
                 let (x, y) = ((3 + i) as f32 * k, (5 + y) as f32 * k);
-                self.c.rect(rect(b.x + x, b.y + y, k, 3. * k), ink)
+                self.canvas.rect(rect(b.x + x, b.y + y, k, 3. * k), ink)
             }
             return;
         }
         let p = path("M.24 .52L.43 .70L.77 .31");
-        let w = match self.t.family {
+        let w = match self.theme.family {
             Family::Xp => 2.4,
             Family::Pop | Family::Manga | Family::Contrast => 2.8,
             Family::Material => 2.1,
             _ => 1.8,
         };
-        self.c.stroke(&p, b.x, b.y, b.w, w, ink)
+        self.canvas.stroke(&p, b.x, b.y, b.w, w, ink)
     }
 
     pub fn radio(&mut self, r: Rect, label: &str, on: bool) {
-        let t = self.t;
+        let t = self.theme;
         let n = t.check;
         let b = rect(r.x, (r.y + (r.h - n) / 2.).round(), n, n);
         let s = t.radio.get(if on { State::On } else { State::Normal }).clone();
         if t.family == Family::Win95 {
             // four arcs, two pixels thick
             let (cx, cy, k) = (b.x + n / 2., b.y + n / 2., n / 2.);
-            self.c.sharp(true);
+            self.canvas.sharp(true);
             for (rad, a, z) in [(k, hex(0x808080), WHITE), (k - 1., BLACK, hex(0xdfdfdf))] {
                 self.dot(cx, cy, rad, &Fill::Diagonal(vec![(0., a), (0.5, a), (0.501, z), (1., z)]))
             }
@@ -63,9 +63,9 @@ impl Ui<'_> {
             if on {
                 self.dot(cx, cy, 2.2 * n / 13., &BLACK.into())
             }
-            self.c.sharp(false);
+            self.canvas.sharp(false);
         } else {
-            self.c.skin(b, &s);
+            self.canvas.skin(b, &s);
             if on {
                 self.dot(
                     b.x + n / 2.,
@@ -80,7 +80,7 @@ impl Ui<'_> {
                 )
             }
         }
-        self.c.label_cut(
+        self.canvas.label_cut(
             rect(b.right() + t.check_gap(), r.y, r.right() - b.right() - t.check_gap(), r.h),
             label,
             t.body,
@@ -90,7 +90,7 @@ impl Ui<'_> {
     }
 
     pub fn slider(&mut self, r: Rect, at: f32) {
-        let t = self.t;
+        let t = self.theme;
         let cy = (r.y + r.h / 2.).round();
         let thick = t.control_size(match t.family {
             Family::Pop | Family::Manga => 10.,
@@ -98,11 +98,11 @@ impl Ui<'_> {
             _ => 4.,
         });
         let track = rect(r.x, cy - thick / 2., r.w, thick);
-        self.c.skin(track, &t.track);
+        self.canvas.skin(track, &t.track);
         let thumb_w = t.slider_thumb();
         let x = r.x + thumb_w / 2. + (r.w - thumb_w) * at;
         if !matches!(t.fill.fill, Fill::None) {
-            self.c.skin(rect(track.x, track.y, x - track.x, thick), &t.fill)
+            self.canvas.skin(rect(track.x, track.y, x - track.x, thick), &t.fill)
         }
         let n = match t.family {
             Family::Win95 | Family::Xp => (11., 21.),
@@ -110,13 +110,13 @@ impl Ui<'_> {
             _ => (18., 18.),
         };
         let n = (t.control_size(n.0), t.control_size(n.1));
-        self.c
+        self.canvas
             .skin(rect((x - n.0 / 2.).round(), (cy - n.1 / 2.).round(), n.0, n.1), &t.thumb.normal);
     }
 
     pub fn progress(&mut self, r: Rect, at: f32) {
-        let t = self.t;
-        self.c.skin(r, &t.progress);
+        let t = self.theme;
+        self.canvas.skin(r, &t.progress);
         let pad = match t.family {
             Family::Win95 => 2.,
             Family::Xp => 3.,
@@ -132,11 +132,11 @@ impl Ui<'_> {
             for i in 0..n {
                 let x = q.x + i as f32 * (b + g);
                 if x + b <= q.right() + 1. {
-                    self.c.skin(rect(x, q.y, b.min(q.right() - x), q.h), &t.bar_fill)
+                    self.canvas.skin(rect(x, q.y, b.min(q.right() - x), q.h), &t.bar_fill)
                 }
             }
         } else if w > 0. {
-            self.c.skin(rect(q.x, q.y, w.max(q.h), q.h), &t.bar_fill)
+            self.canvas.skin(rect(q.x, q.y, w.max(q.h), q.h), &t.bar_fill)
         }
     }
 }

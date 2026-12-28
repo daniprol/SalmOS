@@ -6,8 +6,8 @@ pub fn theme() -> Theme {
     let (ink, dim, blue, face, line) =
         (hex(0x2e3032), hex(0x62666a), hex(0x398ee7), hex(0xe9e9e9), hex(0xb9b9b9));
     let deep = hex(0x1f6fc4);
-    let lift = drop(1., 1., 0., BLACK.a(7));
-    let shine = inner(1., 0., WHITE.a(80));
+    let lift = drop(1., 1., 0., BLACK.alpha(7));
+    let shine = inner(1., 0., WHITE.alpha(80));
     let grey = two(hex(0xf9f9f9), hex(0xe4e4e4));
     let btn = skin(grey.clone(), ink)
         .round(3.)
@@ -48,7 +48,7 @@ pub fn theme() -> Theme {
         side: hex(0xf3f3f3).into(),
         agent: hex(0x7d4bc0),
         desk_text: WHITE,
-        desk_shadow: BLACK.a(75),
+        desk_shadow: BLACK.alpha(75),
         wall: Wall::Waves,
         term: Terminal {
             back: hex(0x1f2326),
@@ -63,12 +63,12 @@ pub fn theme() -> Theme {
         icons: Icons::Soft,
         bar_style: Bar::Top,
         focus: Focus::Ring { gap: 0., width: 1., color: blue },
-        window: win.clone().shade(drop(6., 22., 0., BLACK.a(42))),
-        window_off: win.shade(drop(4., 14., 0., BLACK.a(28))),
+        window: win.clone().shade(drop(6., 22., 0., BLACK.alpha(42))),
+        window_off: win.shade(drop(4., 14., 0., BLACK.alpha(28))),
         titles: vec![skin(two(hex(0xdcdcdc), hex(0xc6c6c6)), ink).shade(inner(
             1.,
             0.,
-            WHITE.a(75),
+            WHITE.alpha(75),
         ))],
         title_off: skin(hex(0xe2e2e2), hex(0x74787c)),
         toolbar: skin(two(hex(0xededed), hex(0xe2e2e2)), ink),
@@ -84,7 +84,7 @@ pub fn theme() -> Theme {
                 skin(two(hex(0xcfcfcf), hex(0xdadada)), ink)
                     .round(3.)
                     .line(1., hex(0x949494))
-                    .shade(inner(1., 3., BLACK.a(20))),
+                    .shade(inner(1., 3., BLACK.alpha(20))),
             )
             .off(skin(hex(0xececec), hex(0x9b9b9b)).round(3.).line(1., hex(0xcccccc))),
         primary: States::new(
@@ -92,7 +92,7 @@ pub fn theme() -> Theme {
                 .round(3.)
                 .line(1., hex(0x1f5596))
                 .shade(lift)
-                .shade(inner(1., 0., WHITE.a(30))),
+                .shade(inner(1., 0., WHITE.alpha(30))),
         )
         .hover(skin(two(hex(0x2a6cb6), hex(0x1e589a)), WHITE).round(3.).line(1., hex(0x1f5596)))
         .down(skin(hex(0x1f5596), WHITE).round(3.).line(1., hex(0x174377))),
@@ -100,21 +100,21 @@ pub fn theme() -> Theme {
             .hover(btn.clone())
             .down(skin(hex(0xd0d0d0), ink).round(3.).line(1., hex(0xa2a2a2)))
             .off(none().ink(hex(0xb1b1b1))),
-        ghost: skin(WHITE, ink).round(3.).shade(drop(2., 6., 0., BLACK.a(22))),
+        ghost: skin(WHITE, ink).round(3.).shade(drop(2., 6., 0., BLACK.alpha(22))),
         fix: skin(two(hex(0xffe08a), hex(0xf7c04a)), hex(0x3f2e00))
             .round(3.)
             .line(1., hex(0xb98a1c)),
         field: States::new(skin(WHITE, ink).round(3.).line(1., line).shade(inner(
             1.,
             2.,
-            BLACK.a(8),
+            BLACK.alpha(8),
         )))
         .on(skin(WHITE, ink).round(3.).line(1., blue).shade(Shadow {
             x: 0.,
             y: 0.,
             blur: 0.,
             spread: 1.,
-            color: blue.a(35),
+            color: blue.alpha(35),
             inset: false,
         })),
         list: skin(WHITE, ink).line(1., line),
@@ -142,17 +142,17 @@ pub fn theme() -> Theme {
             4.,
             12.,
             0.,
-            BLACK.a(30),
+            BLACK.alpha(30),
         )),
         menu_on: skin(hex(0x2a74c9), WHITE),
         tip: skin(hex(0x2b2e31), WHITE).round(3.),
-        bar: skin(hex(0x25282b).a(96), on_bar),
+        bar: skin(hex(0x25282b).alpha(96), on_bar),
         start: States::new(none().ink(on_bar).round(3.))
-            .hover(skin(WHITE.a(14), WHITE).round(3.))
-            .on(skin(WHITE.a(22), WHITE).round(3.)),
+            .hover(skin(WHITE.alpha(14), WHITE).round(3.))
+            .on(skin(WHITE.alpha(22), WHITE).round(3.)),
         task: States::new(none().ink(hex(0xc4c8cc)).round(3.))
-            .hover(skin(WHITE.a(10), WHITE).round(3.))
-            .on(skin(WHITE.a(18), WHITE).round(3.)),
+            .hover(skin(WHITE.alpha(10), WHITE).round(3.))
+            .on(skin(WHITE.alpha(18), WHITE).round(3.)),
         ask: States::new(skin(hex(0x7d4bc0), WHITE).round(3.))
             .hover(skin(hex(0x6e3eaf), WHITE).round(3.))
             .on(skin(hex(0x5e329b), WHITE).round(3.)),
@@ -160,7 +160,7 @@ pub fn theme() -> Theme {
             8.,
             28.,
             0.,
-            BLACK.a(45),
+            BLACK.alpha(45),
         )),
         chip: skin(WHITE, ink).round(3.).line(1., line),
         key: skin(hex(0xdedede), hex(0x515559)).round(2.),

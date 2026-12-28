@@ -5,7 +5,7 @@ use os_core::document::{Block, column_name};
 use os_core::{Message, Selection, Spot, TableChange};
 use serde_json::json;
 
-use super::sheet::Cells;
+use super::cells::Cells;
 use super::{open_document, part_of};
 use crate::ui::events::mouse::Grab;
 use crate::ui::events::{Controller, Scene, os_message};

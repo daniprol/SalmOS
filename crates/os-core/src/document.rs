@@ -48,6 +48,7 @@ pub mod markdown;
 pub mod objects;
 mod pasting;
 mod plain;
+mod put_cells;
 pub mod results;
 mod rich;
 mod rows;

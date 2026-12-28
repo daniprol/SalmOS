@@ -28,18 +28,24 @@ impl Work {
         match axis {
             Axis::Rows => sheet = self.shift_rows(&sheet, &shift)?,
             Axis::Columns => {
-                let shift_looks = |looks: &mut Vec<CellMark>| match removes {
-                    true => remove_cells(looks, range.clone()),
-                    false => insert_cells(looks, range.start, range.len()),
+                let shift_looks = |looks: &mut Vec<CellMark>| {
+                    if removes {
+                        remove_cells(looks, range.clone())
+                    } else {
+                        insert_cells(looks, range.start, range.len())
+                    }
                 };
                 if let Some(title) = sheet.title {
                     self.change_line(title, |line| shift_looks(&mut line.cells))?;
                 }
                 self.rewrite(&sheet, |_, row, looks| {
                     shift_looks(looks);
-                    (!row.is_empty()).then(|| match removes {
-                        true => without_cells(row, separator, range.clone()),
-                        false => with_new_cells(row, separator, range.start, range.len()),
+                    (!row.is_empty()).then(|| {
+                        if removes {
+                            without_cells(row, separator, range.clone())
+                        } else {
+                            with_new_cells(row, separator, range.start, range.len())
+                        }
                     })
                 })?
             }

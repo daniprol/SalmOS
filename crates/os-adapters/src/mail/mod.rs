@@ -101,9 +101,13 @@ impl Drop for Handle {
 /// Whether the server puts letters that it sends into the folder for them on its own.
 fn saves_sent(account: &MailAccount) -> bool {
     let host = account.outgoing.host.to_lowercase();
-    ["gmail.com", "googlemail.com", "outlook.com", "office365.com"]
-        .iter()
-        .any(|known| host.ends_with(known))
+    for known in ["gmail.com", "googlemail.com", "outlook.com", "office365.com"] {
+        // `smtp.gmail.com` is one of them, but `mail.notgmail.com` is not.
+        if host == known || host.ends_with(&format!(".{known}")) {
+            return true;
+        }
+    }
+    false
 }
 
 impl Engine {

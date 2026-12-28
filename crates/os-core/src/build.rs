@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Capability;
-use crate::mode::Source;
+use crate::foreign::Source;
 use crate::package::May;
 use crate::ui::{IconName, UiNode};
 

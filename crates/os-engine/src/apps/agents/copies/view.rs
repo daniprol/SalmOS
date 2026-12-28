@@ -6,9 +6,11 @@ use os_core::{
 };
 
 use super::{Copies, state_of};
-use crate::apps::builds::ALL_STEPS;
+use crate::apps::agents::builds::ALL_STEPS;
 use crate::apps::history::ago;
-use crate::apps::widgets::{button, dim, note, row, scroll, shorten, spaced, split, table, text};
+use crate::apps::widgets::{
+    button, checkbox, dim, note, row, scroll, shorten, spaced, split, table, text,
+};
 use crate::question::visible;
 
 const MAX_TITLE: usize = 60;
@@ -163,9 +165,10 @@ impl Copies {
                     *disabled = chosen == 0;
                 }
                 buttons.push(keep);
-                buttons.push(match is_attempt {
-                    true => button("discard_all", tr("Discard all"), true),
-                    false => button("discard", tr("Discard"), true),
+                buttons.push(if is_attempt {
+                    button("discard_all", tr("Discard all"), true)
+                } else {
+                    button("discard", tr("Discard"), true)
                 });
             }
             BranchState::Discarded => {
@@ -181,12 +184,8 @@ impl Copies {
     }
 
     fn file(&self, file: &BranchFile) -> UiNode {
-        let checkbox = UiNode::Checkbox {
-            id: format!("choose:{}", file.path),
-            label: shorten(&visible(&file.path), MAX_PATH),
-            checked: self.is_kept(file),
-            done_style: false,
-        };
+        let label = shorten(&visible(&file.path), MAX_PATH);
+        let checkbox = checkbox(&format!("choose:{}", file.path), &label, self.is_kept(file));
         let mut cells = vec![checkbox, note(what_changed(file))];
         if !file.lines.is_empty() && file.change != BranchChange::Removed {
             cells.push(button(&format!("review:{}", file.path), tr("Open in Code"), true));

@@ -6,31 +6,29 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use os_core::{
-    Baggage, Desktop, Message, NetPacket, OsError, Package, Role, Scope, UiNode, Welcome,
-};
+use os_core::{Desktop, Message, NetPacket, OsError, UiNode};
 use serde_json::Value;
-use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
-use tokio_tungstenite::tungstenite::Utf8Bytes;
+use tokio::runtime::Runtime;
+use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::connection;
 use super::device_keys::Identity;
 use super::diff::diff;
+use super::hub::{Access, Fetch, Hub, Part, Published, Update};
 use super::light::light;
 use super::link::{Link, Protocol};
 use super::nearby;
 use super::pairing::{Asking, Offer};
 use super::wire::Listener;
-use super::{People, Wake, WakeUp};
+use super::{People, Wake};
+use crate::lock::lock;
 
 /// How many clients can be connected at the same time.
 const MAX_CLIENTS: usize = 16;
-/// How many updates a client can be behind before it gets a new snapshot instead.
-const UPDATE_QUEUE: usize = 64;
 /// How many messages can wait for `poll`. After that, clients have to wait.
 const MESSAGE_QUEUE: usize = 256;
 /// The same for devices that want something from the person.
@@ -50,94 +48,6 @@ pub struct DesktopServer {
     fetches: mpsc::Receiver<Fetch>,
     stop: Option<oneshot::Sender<()>>,
     thread: Option<JoinHandle<()>>,
-}
-
-/// What the main thread and all connections share.
-pub(super) struct Hub {
-    /// Whose computer this is.
-    host: Mutex<String>,
-    accesses: Mutex<Vec<Access>>,
-    published: Mutex<BTreeMap<Part, Published>>,
-    people: Mutex<People>,
-    /// The names of the person's own computers that are connected, once for each connection.
-    devices: Mutex<Vec<String>>,
-    offer: Mutex<Option<Offer>>,
-    /// The fingerprint of our certificate.
-    pub id: String,
-    pub askings: mpsc::Sender<Asking>,
-    pub fetches: mpsc::Sender<Fetch>,
-    pub updates: broadcast::Sender<Update>,
-    pub messages: mpsc::Sender<Message>,
-    pub wake: WakeUp,
-}
-
-/// Somebody who may come in.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Access {
-    /// The secret in their link.
-    pub token: String,
-    pub role: Role,
-    /// The part of the desktop that they get.
-    pub scope: Scope,
-    /// The name of that part, such as `Trip plan`. Empty for the whole desktop.
-    pub title: String,
-    /// The name that they have here. Without one, guests choose it themselves.
-    pub name: Option<String>,
-    /// The id of the device, while it is a second screen of this computer.
-    pub screen: Option<String>,
-}
-
-/// What several people see in the same way.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Part {
-    pub scope: Scope,
-    /// For the person's own computers, which can answer questions.
-    pub is_owner: bool,
-    /// Only what is on this second screen.
-    pub screen: Option<String>,
-}
-
-impl Access {
-    pub(super) fn part(&self) -> Part {
-        let is_owner = self.role == Role::Owner;
-        Part { scope: self.scope.clone(), is_owner, screen: self.screen.clone() }
-    }
-
-    /// Whether whoever came with `self` can stay. The part may have another title by now, and a device can
-    /// have become a second screen.
-    pub(super) fn is_still(&self, now: &Access) -> bool {
-        Access { title: self.title.clone(), screen: self.screen.clone(), ..now.clone() } == *self
-    }
-}
-
-/// Another computer of the person wants to take the settings and more from this one.
-pub struct Fetch {
-    pub what: Baggage,
-    /// Dropping it says no.
-    pub answer: oneshot::Sender<Package>,
-}
-
-/// The latest desktop.
-#[derive(Clone, Default)]
-pub(super) struct Published {
-    pub version: u64,
-    pub desktop: Arc<Desktop>,
-}
-
-/// Something to send to all subscribed clients, already written as JSON.
-#[derive(Clone)]
-pub(super) enum Update {
-    Patch {
-        part: Part,
-        version: u64,
-        text: Utf8Bytes,
-    },
-    Presence {
-        name: String,
-        window_id: Option<String>,
-    },
-    /// Some links don't count any more.
-    Access,
 }
 
 impl DesktopServer {
@@ -168,57 +78,28 @@ impl DesktopServer {
         };
         let address = listener.address().map_err(network_error)?;
         let certificate = listener.certificate().to_string();
-        // Another SalmOS on this computer may have the port. Then only the usual address works.
-        let questions = nearby.filter(|_| protocol == Protocol::Quic).and_then(|nearby| {
-            let _inside = runtime.enter();
-            let socket = std::net::UdpSocket::bind(nearby).ok()?;
-            socket.set_nonblocking(true).ok()?;
-            tokio::net::UdpSocket::from_std(socket).ok()
-        });
+        // Devices look only for a computer with a certificate, which needs QUIC.
+        let questions = match nearby {
+            Some(nearby) if protocol == Protocol::Quic => bind_nearby(&runtime, nearby),
+            _ => None,
+        };
         let nearby = questions.as_ref().and_then(|socket| socket.local_addr().ok());
 
         let (message_sender, messages) = mpsc::channel(MESSAGE_QUEUE);
         let (asking_sender, askings) = mpsc::channel(ASKING_QUEUE);
         let (fetch_sender, fetches) = mpsc::channel(ASKING_QUEUE);
-        let hub = Arc::new(Hub {
-            host: Mutex::default(),
-            accesses: Mutex::default(),
-            published: Mutex::default(),
-            people: Mutex::default(),
-            devices: Mutex::default(),
-            offer: Mutex::default(),
-            id: certificate.clone(),
-            askings: asking_sender,
-            fetches: fetch_sender,
-            updates: broadcast::Sender::new(UPDATE_QUEUE),
-            messages: message_sender,
-            wake: WakeUp::default(),
-        });
-
+        let hub = Hub::new(certificate.clone(), asking_sender, fetch_sender, message_sender);
+        let hub = Arc::new(hub);
         let (stop, stopped) = oneshot::channel();
-        let shared = hub.clone();
-        let serve = async move {
-            let hub = shared.clone();
-            let answer_questions = async move {
-                match questions {
-                    Some(socket) => {
-                        let is_waiting = || hub.is_offering();
-                        nearby::answer(socket, &hub.id, address.port(), is_waiting).await;
-                    }
-                    None => std::future::pending().await,
-                }
-            };
-            tokio::select! {
-                () = accept_clients(&listener, shared) => {}
-                () = answer_questions => {}
-                _ = stopped => {}
-            }
-            listener.stop().await;
-        };
-        let thread = std::thread::Builder::new()
-            .name("salmos-share".into())
-            .spawn(move || runtime.block_on(serve))
-            .map_err(network_error)?;
+        let thread = spawn_network_thread(
+            runtime,
+            listener,
+            questions,
+            address.port(),
+            hub.clone(),
+            stopped,
+        )
+        .map_err(network_error)?;
 
         Ok(DesktopServer {
             protocol,
@@ -271,7 +152,7 @@ impl DesktopServer {
 
     /// The names of the person's own computers that are connected now.
     pub fn devices(&self) -> BTreeSet<String> {
-        lock(&self.hub.devices).iter().cloned().collect()
+        self.hub.devices().iter().cloned().collect()
     }
 
     /// Says whose computer this is, for the people who come from now on.
@@ -282,10 +163,10 @@ impl DesktopServer {
     /// Decides who may come in. The token that a client sends says which of these it is. Whoever is here
     /// without being one of them has to go.
     pub fn let_in(&mut self, accesses: Vec<Access>) -> Result<(), OsError> {
-        let is_known = |(index, it): (usize, &Access)| {
+        let is_bad_token = |(index, it): (usize, &Access)| {
             it.token.is_empty() || accesses[..index].iter().any(|other| other.token == it.token)
         };
-        if accesses.iter().enumerate().any(is_known) {
+        if accesses.iter().enumerate().any(is_bad_token) {
             return Err(OsError::Invalid("everybody needs a token of their own".into()));
         }
         *lock(&self.hub.accesses) = accesses;
@@ -386,6 +267,45 @@ fn for_guests(mut desktop: Desktop) -> Desktop {
     desktop
 }
 
+/// The UDP socket where devices of the person ask for this computer. `None` when another SalmOS on this computer
+/// has the port: then they find it only at the usual address.
+fn bind_nearby(runtime: &Runtime, address: SocketAddr) -> Option<tokio::net::UdpSocket> {
+    let _inside = runtime.enter();
+    let socket = std::net::UdpSocket::bind(address).ok()?;
+    socket.set_nonblocking(true).ok()?;
+    tokio::net::UdpSocket::from_std(socket).ok()
+}
+
+/// The one thread that serves all clients, and answers the devices that look for this computer (`questions`),
+/// until `stopped`.
+fn spawn_network_thread(
+    runtime: Runtime,
+    listener: Listener,
+    questions: Option<tokio::net::UdpSocket>,
+    port: u16,
+    hub: Arc<Hub>,
+    stopped: oneshot::Receiver<()>,
+) -> std::io::Result<JoinHandle<()>> {
+    let serve = async move {
+        let answer_questions = async {
+            match questions {
+                Some(socket) => {
+                    let is_waiting = || hub.is_offering();
+                    nearby::answer(socket, &hub.id, port, is_waiting).await;
+                }
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            () = accept_clients(&listener, hub.clone()) => {}
+            () = answer_questions => {}
+            _ = stopped => {}
+        }
+        listener.stop().await;
+    };
+    std::thread::Builder::new().name("salmos-share".into()).spawn(move || runtime.block_on(serve))
+}
+
 async fn accept_clients(listener: &Listener, hub: Arc<Hub>) {
     let places = Arc::new(Semaphore::new(MAX_CLIENTS));
     loop {
@@ -404,68 +324,4 @@ async fn accept_clients(listener: &Listener, hub: Arc<Hub>) {
             Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
         }
     }
-}
-
-impl Hub {
-    /// Empty for a part that nobody published yet.
-    pub fn published(&self, part: &Part) -> Published {
-        lock(&self.published).get(part).cloned().unwrap_or_default()
-    }
-
-    pub fn welcome(&self, access: &Access) -> Welcome {
-        let host = lock(&self.host).clone();
-        let is_space = matches!(access.scope, Scope::Space { .. });
-        Welcome { host, title: access.title.clone(), role: access.role, is_space }
-    }
-
-    pub fn people(&self) -> MutexGuard<'_, People> {
-        lock(&self.people)
-    }
-
-    pub fn devices(&self) -> MutexGuard<'_, Vec<String>> {
-        lock(&self.devices)
-    }
-
-    pub fn is_offering(&self) -> bool {
-        lock(&self.offer).as_ref().is_some_and(Offer::is_open)
-    }
-
-    /// The words for somebody who wants to try them.
-    pub fn take_try(&self) -> Option<String> {
-        lock(&self.offer).as_mut().and_then(Offer::take_try)
-    }
-
-    /// The words count only once.
-    pub fn end_offer(&self) {
-        *lock(&self.offer) = None;
-    }
-
-    pub fn broadcast(&self, update: Update) {
-        // It fails when nobody is connected, and then there is nothing to do.
-        let _ = self.updates.send(update);
-    }
-
-    /// Whom a token belongs to. Always compares all of them.
-    pub fn access(&self, token: &str) -> Option<Access> {
-        let mut found = None;
-        for access in lock(&self.accesses).iter() {
-            if same_secret(token, &access.token) {
-                found = Some(access.clone());
-            }
-        }
-        found
-    }
-}
-
-fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
-    shared.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Compares every byte, so that the time it takes doesn't tell how many were right.
-pub(super) fn same_secret(given: &str, expected: &str) -> bool {
-    let different_bits = given
-        .bytes()
-        .zip(expected.bytes())
-        .fold(0, |bits, (a, b)| std::hint::black_box(bits | (a ^ b)));
-    given.len() == expected.len() && different_bits == 0
 }

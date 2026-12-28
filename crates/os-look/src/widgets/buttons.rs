@@ -17,7 +17,7 @@ impl Theme {
 
 impl Ui<'_> {
     pub fn button(&mut self, r: Rect, label: &str, icon: Option<&str>, kind: Kind, state: State) {
-        let t = self.t;
+        let t = self.theme;
         let label = &t.caps(label);
         let normal = t.button.get(state);
         let mut s = match (kind, &t.second) {
@@ -39,9 +39,9 @@ impl Ui<'_> {
             _ => 0.,
         };
         let r = if t.family == Family::Pop { r.shift(push, push) } else { r };
-        self.c.skin(r, &s);
+        self.canvas.skin(r, &s);
         if kind == Kind::Ghost {
-            self.c.dashed(r, s.radius[0].min(r.h / 2.), 1.5, [4., 3.], t.agent);
+            self.canvas.dashed(r, s.radius[0].min(r.h / 2.), 1.5, [4., 3.], t.agent);
         }
         let r = if t.family == Family::Win95 { r.shift(push, push) } else { r };
         if state == State::Off && t.family == Family::Win95 {
@@ -55,16 +55,16 @@ impl Ui<'_> {
         let ground = match state {
             State::Normal | State::Off => Skin::default(),
             // Some themes have a strong color below what is switched on, and a link is not readable there.
-            State::On => return self.t.tool.get(state).clone(),
+            State::On => return self.theme.tool.get(state).clone(),
             _ if self.is(Family::Win95) => Skin::default(),
-            _ => self.t.tool.get(state).clone(),
+            _ => self.theme.tool.get(state).clone(),
         };
-        ground.ink(self.t.link)
+        ground.ink(self.theme.link)
     }
 
     /// A key of the calculator: a button with a larger sign on it.
     pub fn key_cap(&mut self, r: Rect, sign: &str, kind: Kind, state: State) {
-        let mut t = self.t.clone();
+        let mut t = self.theme.clone();
         t.control.size = if t.family == Family::Win95 {
             t.text_size(11.)
         } else {
@@ -78,33 +78,34 @@ impl Ui<'_> {
         if t.family == Family::Win95 {
             t.control.face = Face::PixelBold
         }
-        Ui { c: &mut *self.c, t: &t, front: self.front }.button(r, sign, None, kind, state);
+        Ui { canvas: &mut *self.canvas, theme: &t, front: self.front }
+            .button(r, sign, None, kind, state);
     }
 
     pub(super) fn words(&mut self, r: Rect, label: &str, icon: Option<&str>, ink: Rgba) {
-        let f = self.t.control;
-        let w = self.c.measure(label, f);
-        let i = icon.map_or(0., |_| self.t.icon + if label.is_empty() { 0. } else { 6. });
+        let f = self.theme.control;
+        let w = self.canvas.measure(label, f);
+        let i = icon.map_or(0., |_| self.theme.icon + if label.is_empty() { 0. } else { 6. });
         let x = (r.x + (r.w - w - i) / 2.).round();
         if let Some(n) = icon {
             line_icon(
-                self.c,
-                self.t,
+                self.canvas,
+                self.theme,
                 n,
                 x,
-                (r.y + (r.h - self.t.icon) / 2.).round(),
-                self.t.icon,
+                (r.y + (r.h - self.theme.icon) / 2.).round(),
+                self.theme.icon,
                 ink,
             )
         }
         let x = x.max(r.x + 3.);
-        self.c.label_cut(rect(x + i, r.y, w.min(r.right() - x - i), r.h), label, f, ink, 0.);
+        self.canvas.label_cut(rect(x + i, r.y, w.min(r.right() - x - i), r.h), label, f, ink, 0.);
     }
 
     /// An icon in a toolbar.
     pub fn tool(&mut self, r: Rect, icon: &str, state: State) {
-        let s = self.t.tool.get(state).clone();
-        self.c.skin(r, &s);
+        let s = self.theme.tool.get(state).clone();
+        self.canvas.skin(r, &s);
         if state == State::Off && self.is(Family::Win95) {
             self.icon(icon, r.shift(1., 1.), WHITE)
         }

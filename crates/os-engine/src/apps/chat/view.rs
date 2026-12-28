@@ -35,10 +35,8 @@ impl Model {
             (Page::Talk, Some((place, room))) => self.view_talk(place, room),
             (Page::Talk, None) => dim(""),
         };
-        let content = match self.places.is_empty() {
-            true => content,
-            false => split(0.21, self.sidebar(), content),
-        };
+        let content =
+            if self.places.is_empty() { content } else { split(0.21, self.sidebar(), content) };
         page("SalmIRC", 960, 600, tools.into_iter().chain([content]).collect())
     }
 
@@ -97,10 +95,7 @@ impl Model {
         middle.extend(line_to_write(place, room));
         let middle = spaced(6, middle);
         let has_people = room.kind == RoomKind::Channel && room.is_in && !self.hides_people;
-        match has_people {
-            true => split(0.78, middle, self.view_people(room)),
-            false => middle,
-        }
+        if has_people { split(0.78, middle, self.view_people(room)) } else { middle }
     }
 
     fn toolbar(&self, place: &Place, room: &Room) -> UiNode {
@@ -121,7 +116,7 @@ impl Model {
                 active: !self.hides_people,
             });
         }
-        if room.kind != RoomKind::Server && self.has_brain {
+        if room.kind != RoomKind::Server && self.from_os.has_brain {
             if room.has_agent {
                 parts.push(button("catch_up", tr("What did I miss?"), !room.lines.is_empty()));
             }
@@ -131,9 +126,10 @@ impl Model {
                 kind: ButtonKind::Plain,
                 disabled: false,
                 icon: Some(IconName::Agent),
-                tip: match room.has_agent {
-                    true => tr("The agent can read here. Press to stop that").into(),
-                    false => tr("The agent can't read here").into(),
+                tip: if room.has_agent {
+                    tr("The agent can read here. Press to stop that").into()
+                } else {
+                    tr("The agent can't read here").into()
                 },
                 active: room.has_agent,
             });

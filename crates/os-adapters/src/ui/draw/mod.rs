@@ -110,7 +110,7 @@ impl Sheet {
         let (_, picture) = self.wall.insert(known.unwrap_or_else(|| {
             let mut canvas = Canvas::new(w, h, scale);
             canvas.begin();
-            Ui { c: &mut canvas, t: theme, front: true }.wallpaper();
+            Ui { canvas: &mut canvas, theme, front: true }.wallpaper();
             canvas.finish();
             (theme.wall, Arc::new(canvas.pix))
         }));
@@ -147,7 +147,7 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     sheet.canvas.begin();
     sheet.wallpaper(theme);
     let Sheet { canvas, previews, photos, .. } = sheet;
-    let ui = Ui { c: canvas, t: theme, front: true };
+    let ui = Ui { canvas, theme, front: true };
     let mut painter = Painter { ui, view, previews, photos, news: &desktop.news, caret: None };
     painter.layout(&layout);
     painter.composing(&layout);
@@ -192,7 +192,7 @@ impl Painter<'_> {
             self.dim(layout);
             let view = with_answer_focused(self.view, layout);
             let Painter { ui, previews, news, .. } = self;
-            let ui = Ui { c: &mut *ui.c, t: ui.t, front: true };
+            let ui = Ui { canvas: &mut *ui.canvas, theme: ui.theme, front: true };
             let mut painter = Painter { ui, view: &view, previews, photos: &[], news, caret: None };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
@@ -223,7 +223,7 @@ impl Painter<'_> {
     /// What is behind can't be used now.
     fn dim(&mut self, layout: &ScreenLayout) {
         let screen = Rect::new(0, 0, layout.width, layout.height);
-        self.ui.c.rect(screen.into(), BLACK.a(28));
+        self.ui.canvas.rect(screen.into(), BLACK.alpha(28));
     }
 
     fn boxes(&mut self, boxes: &[Placed]) {
@@ -236,17 +236,17 @@ impl Painter<'_> {
             }
             let is_cut = shown != around;
             if is_cut {
-                self.ui.c.clip(placed.clip.into(), [0.0; 4]);
+                self.ui.canvas.clip(placed.clip.into(), [0.0; 4]);
             }
             self.widget(placed);
             if let (Some(id), Some(pointed)) = (placed.id(), &self.view.pointed)
                 && pointed.is(placed.window, id)
             {
                 let ring = placed.rect.inset(-3).into();
-                self.ui.c.dashed(ring, 6.0, 2.0, [6.0, 4.0], self.ui.t.agent);
+                self.ui.canvas.dashed(ring, 6.0, 2.0, [6.0, 4.0], self.ui.theme.agent);
             }
             if is_cut {
-                self.ui.c.unclip();
+                self.ui.canvas.unclip();
             }
         }
     }
@@ -354,18 +354,22 @@ impl Painter<'_> {
 
     fn state(&self, placed: &Placed, disabled: bool, active: bool) -> State {
         let is_pressed = placed.id().is_some_and(|id| self.view.is_pressed(placed.window, id));
-        match () {
-            _ if disabled => State::Off,
-            _ if is_pressed => State::Down,
-            _ if active => State::On,
-            _ if self.is_hovered(placed) => State::Hover,
-            _ => State::Normal,
+        if disabled {
+            State::Off
+        } else if is_pressed {
+            State::Down
+        } else if active {
+            State::On
+        } else if self.is_hovered(placed) {
+            State::Hover
+        } else {
+            State::Normal
         }
     }
 
     /// The color of plain text on a surface.
     fn ink(&self, placed: &Placed) -> Rgba {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         match placed.surface {
             Surface::Desktop => theme.desk_text,
             Surface::MenuBar => theme.bar.ink,
@@ -378,10 +382,10 @@ impl Painter<'_> {
 
     fn dim_ink(&self, placed: &Placed) -> Rgba {
         match placed.surface {
-            Surface::Side => self.ui.t.side_ink(),
+            Surface::Side => self.ui.theme.side_ink(),
             Surface::MenuBar | Surface::Desktop => self.ink(placed),
-            Surface::Card => self.ink(placed).a(75),
-            _ => self.ui.t.dim,
+            Surface::Card => self.ink(placed).alpha(75),
+            _ => self.ui.theme.dim,
         }
     }
 }

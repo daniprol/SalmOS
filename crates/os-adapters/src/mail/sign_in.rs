@@ -3,13 +3,14 @@
 //! <https://learn.microsoft.com/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth>.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use os_core::mail::MailAccount;
 use os_core::{OsError, mail_key, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::trouble::Trouble;
+use crate::lock::lock;
 use crate::secrets::Keys;
 use crate::services::sign_in::{Code, SignInPage, ask_person};
 use crate::services::tokens::{Client, Refusal, access, ask_for_token};
@@ -48,7 +49,7 @@ impl Tokens {
     /// A token for the servers of an account.
     pub fn token(&self, account: &MailAccount, now_ms: u64) -> Result<String, Trouble> {
         // Whoever comes second waits here, and then uses the token that the first one got.
-        let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut known = lock(&self.known);
         let again = || Trouble::Refused(tr("Microsoft wants you to sign in again").into());
         let name = mail_key(&account.id);
         let kept = read_long(&self.keys, &name)?.ok_or_else(again)?;
@@ -79,7 +80,7 @@ impl Tokens {
 
     /// The server refused a token before its time.
     pub fn forget(&self, account: &str) {
-        self.known.lock().unwrap_or_else(PoisonError::into_inner).remove(account);
+        lock(&self.known).remove(account);
     }
 
     /// Opens the page of Microsoft and waits until the person has signed in there.

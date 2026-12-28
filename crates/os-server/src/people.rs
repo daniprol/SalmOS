@@ -76,9 +76,10 @@ pub async fn keep(
         json!(json!(signed).to_string()),
         json!(plain(&format!("{} {}", card.handle, card.name))),
     ];
-    match outside.sql(keep, values).await?.is_empty() {
-        true => Err(taken_by_another()),
-        false => Ok(nothing()),
+    if outside.sql(keep, values).await?.is_empty() {
+        Err(taken_by_another())
+    } else {
+        Ok(nothing())
     }
 }
 

@@ -9,7 +9,7 @@ use os_core::document::put;
 use os_core::{ChangeKind, Command, Line, OsError, PictureInText, Selection, Spot, Step, tr};
 use serde_json::json;
 
-use super::formats::Original;
+use super::original::Original;
 use super::plain;
 use crate::effects::{Outcome, Request};
 use crate::jobs::JobResult;

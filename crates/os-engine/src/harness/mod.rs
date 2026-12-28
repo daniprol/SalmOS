@@ -67,7 +67,7 @@ use connection::SharedBrain;
 pub(crate) use conversation::cut_line;
 use costs::Ledger;
 use task::{Task, Wait};
-pub(crate) use tools::Ran;
+pub(crate) use tools::{Ran, ToolAnswer};
 
 /// The agent appears in the history and in questions as `agent:salmos`.
 pub const AGENT_NAME: &str = "salmos";

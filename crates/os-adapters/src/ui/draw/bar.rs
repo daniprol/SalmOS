@@ -31,8 +31,8 @@ impl Painter<'_> {
 
     /// The window in front, on a bar without window buttons.
     pub(super) fn front_title(&mut self, placed: &Placed, title: &str) {
-        let theme = self.ui.t;
-        self.ui.c.label_cut(placed.rect.into(), title, theme.strong, theme.bar.ink, 0.0);
+        let theme = self.ui.theme;
+        self.ui.canvas.label_cut(placed.rect.into(), title, theme.strong, theme.bar.ink, 0.0);
     }
 
     pub(super) fn bar_button(&mut self, placed: &Placed) {
@@ -51,7 +51,7 @@ impl Painter<'_> {
                 waiting: self.waiting(&placed.node),
             };
             // The line of some themes is at the lower edge of the bar.
-            let bar = bar_boxes(self.ui.t, self.ui.c.w, self.ui.c.h).bar;
+            let bar = bar_boxes(self.ui.theme, self.ui.canvas.w, self.ui.canvas.h).bar;
             return self.ui.task(rect, bar, task, state);
         }
         match icon {
@@ -90,6 +90,7 @@ impl Painter<'_> {
                 self.ui.bar_icon(placed.rect.into(), "minimize-2", state);
             }
             MODE => self.mode_button(placed),
+            // The rows below the mode, such as `box.mode:auto` and `box.copy:3`.
             id if id == BOX_UNDO_YOLO || id.starts_with(MODE) || id.starts_with(COPY) => {
                 self.mode_row(placed)
             }
@@ -119,12 +120,12 @@ impl Painter<'_> {
         self.ui.dock_icon(placed.rect.into(), task, runs, state);
         if let (State::Hover, UiNode::Icon { label, .. }) = (state, node) {
             // Icons in the dock have no name below them.
-            let theme = self.ui.t;
+            let theme = self.ui.theme;
             // The name of a file can be long.
             let label = shorten(label, theme.small, MOST_TIP);
             let (w, h) = (theme.tip_w(&label), theme.tip_h());
             let x = placed.rect.x as f32 + (placed.rect.w as f32 - w) / 2.0;
-            let x = x.min(self.ui.c.w - w - 4.0).max(4.0);
+            let x = x.min(self.ui.canvas.w - w - 4.0).max(4.0);
             self.ui.tip(rect(x.round(), placed.rect.y as f32 - h - 8.0, w, h), &label);
         }
     }

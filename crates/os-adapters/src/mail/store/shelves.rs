@@ -7,7 +7,8 @@ use os_core::OsError;
 use os_core::mail::{FolderRole, MailPlace};
 use rusqlite::{Connection, params};
 
-use super::{from_word, integer, row, rows, run, unsigned};
+use super::threads::ThreadInfo;
+use super::{from_word, integer, rows, run, unsigned};
 
 pub const INBOX: i64 = -1;
 pub const STARRED: i64 = -2;
@@ -65,8 +66,15 @@ struct Seen {
     at_ms: u64,
     unread: bool,
     starred: bool,
+    /// Its `seen_in` as it was before, to write only what changed.
     before: i64,
-    folders: Vec<(i64, i64)>,
+    folders: Vec<InFolder>,
+}
+
+/// A folder that a letter is in, and its bit of `letters.seen_in`.
+struct InFolder {
+    folder: i64,
+    bit: i64,
 }
 
 pub fn refresh_all(db: &Connection, threads: &BTreeSet<i64>) -> Result<(), OsError> {
@@ -84,19 +92,7 @@ pub fn refresh(db: &Connection, thread: i64) -> Result<(), OsError> {
     })?;
     letters.extend(found);
     run(db, "DELETE FROM shelves WHERE thread = ?1", [thread])?;
-    let about = row(
-        db,
-        "SELECT t.account, t.snoozed_ms, t.back_ms FROM threads t WHERE t.id = ?1",
-        [thread],
-        |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, Option<i64>>(1)?,
-                row.get::<_, Option<i64>>(2)?,
-            ))
-        },
-    )?;
-    let Some((account, snoozed_ms, back_ms)) = about else { return Ok(()) };
+    let Some(info) = ThreadInfo::read(db, thread)? else { return Ok(()) };
     if letters.is_empty() {
         run(db, "DELETE FROM known_ids WHERE thread = ?1", [thread])?;
         run(db, "DELETE FROM joined WHERE thread = ?1", [thread])?;
@@ -115,7 +111,7 @@ pub fn refresh(db: &Connection, thread: i64) -> Result<(), OsError> {
     )?;
     for (letter, folder, bit) in places {
         if let Some(letter) = letters.get_mut(&letter) {
-            letter.folders.push((folder, bit));
+            letter.folders.push(InFolder { folder, bit });
         }
     }
     for (id, letter) in &letters {
@@ -124,19 +120,23 @@ pub fn refresh(db: &Connection, thread: i64) -> Result<(), OsError> {
             run(db, "UPDATE letters SET seen_in = ?2 WHERE id = ?1", params![id, bits])?;
         }
     }
-    for (place, (at_ms, unread)) in places_of(&letters, snoozed_ms, back_ms) {
+    for (place, (at_ms, unread)) in places_of(&letters, info.snoozed_ms, info.back_ms) {
         run(
             db,
             "INSERT INTO shelves (place, thread, account, at_ms, unread)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![place, thread, account, at_ms, unread],
+            params![place, thread, info.account, at_ms, unread],
         )?;
     }
     Ok(())
 }
 
 fn bits(letter: &Seen) -> i64 {
-    letter.folders.iter().fold(0, |all, (_, bit)| all | bit)
+    let mut all = 0;
+    for in_folder in &letter.folders {
+        all |= in_folder.bit;
+    }
+    all
 }
 
 /// The lists, each with the time of the latest letter and whether something there is unread.
@@ -157,7 +157,7 @@ fn places_of(
             known.0 = known.0.max(at_ms);
             known.1 |= letter.unread;
         };
-        for (folder, bit) in &letter.folders {
+        for InFolder { folder, bit } in &letter.folders {
             match (*bit, snoozed_ms) {
                 (bit::INBOX, Some(until)) => add(SNOOZED, until),
                 (bit::INBOX, None) => {

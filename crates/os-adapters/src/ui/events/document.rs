@@ -12,6 +12,7 @@
 //! - [`telling`]: which lines and which selection the OS has to know.
 //! - [`writing`]: styles and lists on a page.
 
+mod cells;
 mod changes;
 mod editing;
 mod filling;
@@ -26,8 +27,8 @@ mod writing;
 use os_core::{DocumentLook, MarkLook, Message, Seen, Selection, Spot, Step, UiNode};
 use serde_json::json;
 
+use self::cells::Cells;
 use self::editing::{Done, Editing};
-use self::sheet::Cells;
 use super::mouse::Grab;
 use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::hit::DocumentSide;
@@ -86,10 +87,8 @@ impl Controller {
             Key::Char('a') if mods.ctrl => Done::Moved(it.everything()),
             Key::Char('c' | 'x') if mods.ctrl => {
                 // Without a selection it is the whole line, like in other editors.
-                let what = match selection.is_empty() {
-                    true => it.whole_line(selection.to.line),
-                    false => selection,
-                };
+                let what =
+                    if selection.is_empty() { it.whole_line(selection.to.line) } else { selection };
                 let text = self.copy_lines(&it, what, open.path).or_else(|| it.text_of(what));
                 let mut messages = self.copy_in_document(&id, what, open, text);
                 if key == Key::Char('x') {
@@ -293,12 +292,11 @@ impl Controller {
         let selection = self.view.document(&id.window, &id.widget).selection;
         let (from, to) = selection.ends();
         let block = selection.block();
-        let is_inside = match part_of(scene, id).is_some_and(|part| part.sheet.is_some()) {
-            true => {
-                (block.top..=block.bottom).contains(&at.line)
-                    && (block.left..=block.right).contains(&at.letter)
-            }
-            false => !selection.is_empty() && from <= at && at <= to,
+        let is_inside = if part_of(scene, id).is_some_and(|part| part.sheet.is_some()) {
+            (block.top..=block.bottom).contains(&at.line)
+                && (block.left..=block.right).contains(&at.letter)
+        } else {
+            !selection.is_empty() && from <= at && at <= to
         };
         if self.view.focus.as_ref() != Some(id) || !is_inside {
             self.view.focus = Some(id.clone());

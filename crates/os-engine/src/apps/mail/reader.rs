@@ -25,9 +25,10 @@ impl Model {
                 parts.push(UiNode::Separator);
             }
             let is_shown = (at == last || letter.unread) != open.turned.contains(&letter.id);
-            parts.push(match is_shown {
-                true => self.view_letter(open, letter),
-                false => self.view_folded(letter),
+            parts.push(if is_shown {
+                self.view_letter(open, letter)
+            } else {
+                self.view_folded(letter)
             });
         }
         if open.letters.is_empty() {
@@ -105,9 +106,8 @@ impl Model {
 
     /// Such as `ana@example.org to me, Bea`.
     fn who_gets_it(&self, letter: &Letter) -> String {
-        let name = |person: &Person| match self.is_own(person) {
-            true => tr("me").to_string(),
-            false => name_of(person).to_string(),
+        let name = |person: &Person| {
+            if self.is_own(person) { tr("me").to_string() } else { name_of(person).to_string() }
         };
         let mut names: Vec<String> = letter.to.iter().chain(&letter.cc).map(name).collect();
         let rest = names.len().saturating_sub(6);

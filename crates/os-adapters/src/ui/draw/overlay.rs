@@ -39,7 +39,7 @@ impl Painter<'_> {
     pub(super) fn hazard_band(&mut self, question: &[Placed]) {
         let is_line = |placed: &&Placed| matches!(&*placed.node, UiNode::Separator);
         if let Some(top) = question.iter().find(is_line) {
-            self.ui.c.stripes(top.rect.into(), 9.0, hex(0xffc400), hex(0x1c1c1c));
+            self.ui.canvas.stripes(top.rect.into(), 9.0, hex(0xffc400), hex(0x1c1c1c));
         }
     }
 }

@@ -116,8 +116,10 @@ impl App for Drawer {
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
-        let replaced = self.hooks.update(&self.state_json(), &msg);
-        replaced.unwrap_or_else(|| self.change(&msg))
+        if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
+            return commands;
+        }
+        self.handle(&msg)
     }
 
     fn view(&self) -> UiNode {
@@ -157,7 +159,7 @@ impl App for Drawer {
 }
 
 impl Drawer {
-    fn change(&mut self, msg: &Message) -> Vec<Command> {
+    fn handle(&mut self, msg: &Message) -> Vec<Command> {
         let index = msg.index("index");
         let is_answer = is_answer(&msg.msg_type);
         if !is_answer {

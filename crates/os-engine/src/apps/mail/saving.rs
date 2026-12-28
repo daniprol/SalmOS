@@ -109,10 +109,10 @@ impl Model {
         }
         // The file goes only with the save of whoever chose it, see `attach`.
         (writing.on_way, writing.waits) = (None, None);
-        match has_left && !matches!(self.page, Page::Letters) {
-            true => self.leaving.push(writing),
-            // They see the words that are not on the disk.
-            false => self.page = Page::Write(Box::new(writing)),
+        if has_left && !matches!(self.page, Page::Letters) {
+            self.leaving.push(writing)
+        } else {
+            self.page = Page::Write(Box::new(writing))
         }
         true
     }

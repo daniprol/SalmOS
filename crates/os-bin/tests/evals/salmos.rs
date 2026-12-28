@@ -176,15 +176,9 @@ impl Salmos {
             let news = self.next()?;
             if let Some(output) = news["output"].as_str() {
                 self.output = output.into();
-                return match output.starts_with("error: ") {
-                    true => Err(output.into()),
-                    false => Ok(()),
-                };
+                return if output.starts_with("error: ") { Err(output.into()) } else { Ok(()) };
             }
-            match self.beside {
-                true => self.open = Some(news),
-                false => self.think(&news)?,
-            }
+            if self.beside { self.open = Some(news) } else { self.think(&news)? }
         }
     }
 

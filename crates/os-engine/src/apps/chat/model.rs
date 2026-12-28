@@ -11,6 +11,7 @@ use super::form::Form;
 use super::people::{Traits, tone};
 use super::room::{Line, Room, RoomKind};
 use super::typing::Typing;
+use crate::apps::private_app::FromOs;
 use crate::lua::local_times;
 
 /// How many moments have their words in memory.
@@ -29,12 +30,8 @@ pub struct Model {
     /// The nick that is selected among the people.
     pub picked: Option<String>,
     pub typing: Typing,
-    /// The window is the one that the person looks at.
-    pub is_front: bool,
-    /// The names of the passwords that are kept, and where.
-    pub secrets: Vec<String>,
-    pub keys_go_to: String,
-    pub has_brain: bool,
+    /// What the window knows of the OS, such as the passwords that are kept and where.
+    pub from_os: FromOs,
     /// The day and the time of day of a moment, by its minute.
     pub times: BTreeMap<u64, (String, String)>,
 }
@@ -184,7 +181,7 @@ impl Model {
 
     /// What is on the screen now counts as read.
     pub fn look(&mut self) {
-        if self.is_front
+        if self.from_os.is_front
             && matches!(self.page, Page::Talk)
             && let Some(room) = self.room_mut()
         {
@@ -218,7 +215,7 @@ impl Model {
     }
 
     pub fn add(&mut self, spot: Spot, line: Line) {
-        let is_seen = self.is_front && self.at == spot && matches!(self.page, Page::Talk);
+        let is_seen = self.from_os.is_front && self.at == spot && matches!(self.page, Page::Talk);
         self.places[spot.place].rooms[spot.room].add(line, is_seen);
     }
 
@@ -266,6 +263,6 @@ impl Model {
 
     /// Whether the password of a network is kept on this computer.
     pub fn has_key(&self, network: &Network) -> bool {
-        self.secrets.contains(&network.key_name())
+        self.from_os.secrets.contains(&network.key_name())
     }
 }

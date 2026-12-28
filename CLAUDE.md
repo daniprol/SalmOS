@@ -2,7 +2,7 @@
 
 SalmOS is a desktop in Rust and Lua where every window is live data, for people and AI agents.
 
-- Read `ARCHITECTURE.md`, then all of `crates/os-core/src/` (short), then the part that you will change and its page in
+- Read `ARCHITECTURE.md`, then `crates/os-core/src/lib.rs` and the contracts it lists, then the part that you will change and its page in
   `docs/inside/`, which has the rules of that part.
 - `os-engine` and `os-adapters` depend on `os-core`, never on each other. `os-bin` wires them, and `os-web` does it for the demo
   in a web page.

@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use os_core::diff::same_ends;
 use os_core::{DiffKind, DiffLine, tr_with};
 use os_look::Theme;
 
@@ -207,9 +208,7 @@ fn clean(text: &str) -> String {
 fn different(old: &str, new: &str) -> (Range<usize>, Range<usize>) {
     let (old, new): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
     let shorter = old.len().min(new.len());
-    let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
-    let ends = old.iter().rev().zip(new.iter().rev()).take(shorter - start);
-    let end = ends.take_while(|(a, b)| a == b).count();
+    let (start, end) = same_ends(&old, &new, |a, b| a == b);
     let indent = old.iter().take_while(|letter| **letter == ' ').count();
     if (start + end).saturating_sub(indent) * 3 < shorter {
         return (0..0, 0..0);

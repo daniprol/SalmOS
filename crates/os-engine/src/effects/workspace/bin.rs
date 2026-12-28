@@ -81,10 +81,7 @@ impl Workspace {
         for item in items {
             let (number, name) = parts(item).ok_or_else(|| missing(TRASH))?;
             let full = self.trash.join(item);
-            let removed = match is_present(&full) {
-                true => remove(&full),
-                false => Ok(()),
-            };
+            let removed = if is_present(&full) { remove(&full) } else { Ok(()) };
             if removed.is_ok() {
                 let _ = fs::remove_file(self.place_file(number));
             }

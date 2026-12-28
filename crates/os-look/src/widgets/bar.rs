@@ -160,29 +160,29 @@ impl Theme {
 
 impl Ui<'_> {
     pub fn bar(&mut self, r: Rect) {
-        let t = self.t;
-        self.c.skin(r, &t.bar);
+        let t = self.theme;
+        self.canvas.skin(r, &t.bar);
         match t.family {
             Family::Pop | Family::Manga | Family::Contrast => {
-                self.c.rect(rect(r.x, r.y - 1., r.w, 2.5), t.text);
+                self.canvas.rect(rect(r.x, r.y - 1., r.w, 2.5), t.text);
             }
-            Family::Shadcn => self.c.rect(rect(r.x, r.y, r.w, self.c.hair(1.)), t.line),
+            Family::Shadcn => self.canvas.rect(rect(r.x, r.y, r.w, self.canvas.hair(1.)), t.line),
             _ => {}
         }
     }
 
     pub fn start(&mut self, r: Rect, label: &str, state: State) {
-        let t = self.t;
+        let t = self.theme;
         let s = t.start.get(state).clone();
-        self.c.skin(r, &s);
+        self.canvas.skin(r, &s);
         let (font, logo) = (t.start_font(), t.start_logo());
         let push = if t.family == Family::Win95 && state == State::On { 1. } else { 0. };
         let x = r.x + t.start_space().0 + push;
         let y = (r.y + (r.h - logo) / 2.).round() + push;
         match t.family {
-            Family::Manga => logo_mark(self.c, x, y, logo, s.ink, t.text),
+            Family::Manga => logo_mark(self.canvas, x, y, logo, s.ink, t.text),
             Family::Upstream => self.small_picture("salmos", x, y, logo, None),
-            Family::Mac => return logo_mark(self.c, x, y, logo, t.text, hex(0xe8e8ee)),
+            Family::Mac => return logo_mark(self.canvas, x, y, logo, t.text, hex(0xe8e8ee)),
             _ => self.small_picture("salmos", x, y, logo, (state == State::On).then_some(&s)),
         }
         let gap = if t.family == Family::Win95 { 3. } else { 6. };
@@ -191,19 +191,19 @@ impl Ui<'_> {
             return;
         }
         if t.family == Family::Xp {
-            self.c.label(word.shift(1., 1.), label, font, BLACK.a(45), 0.);
+            self.canvas.label(word.shift(1., 1.), label, font, BLACK.alpha(45), 0.);
         }
-        self.c.label(word, label, font, s.ink, 0.);
+        self.canvas.label(word, label, font, s.ink, 0.);
     }
 
     /// `r` is the button, `bar` the whole bar.
     pub fn task(&mut self, r: Rect, bar: Rect, task: Task, state: State) {
-        let t = self.t;
+        let t = self.theme;
         let mut s = t.task.get(state).clone();
         if task.away {
             s.ink = s.ink.mix(behind(&t.bar.fill), 0.3);
         }
-        self.c.skin(r, &s);
+        self.canvas.skin(r, &s);
         let push = if t.family == Family::Win95 && task.front { 1. } else { 0. };
         let has_title = r.w >= 60.;
         let icon = t.small_icon();
@@ -227,61 +227,61 @@ impl Ui<'_> {
         if has_title {
             let font = if task.front && t.family == Family::Win95 { t.strong } else { t.body };
             let word = rect(r.x + icon + 14., r.y + push, title_w, r.h);
-            self.c.label_cut(word, task.title, font, s.ink, 0.);
+            self.canvas.label_cut(word, task.title, font, s.ink, 0.);
         }
         if t.family == Family::Breeze {
             let color = if task.front { t.accent } else { hex(0xb8bcbf) };
             let line = rect(r.x + 4., bar.bottom() - 3., r.w - 8., 2.5);
-            self.c.skin(line, &skin(color, BLACK).round(1.5));
+            self.canvas.skin(line, &skin(color, BLACK).round(1.5));
         }
         if t.family == Family::Xfce && task.front {
-            self.c.rect(rect(r.x, bar.bottom() - 2., r.w, 2.), t.accent);
+            self.canvas.rect(rect(r.x, bar.bottom() - 2., r.w, 2.), t.accent);
         }
     }
 
     /// The button that opens the agent box. `key` is empty when there is no room for it. `is_loud`
     /// for what the person should notice.
     pub fn ask(&mut self, r: Rect, label: &str, key: &str, is_loud: bool, state: State) {
-        let t = self.t;
+        let t = self.theme;
         let s = if is_loud { &t.fix } else { t.ask.get(state) }.clone();
-        self.c.skin(r, &s);
+        self.canvas.skin(r, &s);
         let icon = t.ask_icon();
         let y = (r.y + (r.h - icon) / 2.).round();
-        line_icon(self.c, t, "sparkles", r.x + 10., y, icon, s.ink);
+        line_icon(self.canvas, t, "sparkles", r.x + 10., y, icon, s.ink);
         let word = rect(r.x + 16. + icon, r.y, r.w, r.h);
-        let end = self.c.label(word, label, t.strong, s.ink, 0.);
+        let end = self.canvas.label(word, label, t.strong, s.ink, 0.);
         if !key.is_empty() {
             let ink = s.ink.mix(behind(&s.fill), 0.18);
-            self.c.label(rect(end + 8., r.y, r.w, r.h), key, t.small, ink, 0.);
+            self.canvas.label(rect(end + 8., r.y, r.w, r.h), key, t.small, ink, 0.);
         }
     }
 
     pub fn clock(&mut self, r: Rect, clock: &str) {
-        let t = self.t;
+        let t = self.theme;
         let font = t.clock_font();
         if t.is_classic() {
-            self.c.skin(r, &t.tray);
+            self.canvas.skin(r, &t.tray);
             let ink = if t.family == Family::Win95 { t.text } else { t.tray.ink };
-            self.c.label(r, clock, font, ink, 0.5);
+            self.canvas.label(r, clock, font, ink, 0.5);
         } else {
-            self.c.label(r, clock, font, t.bar.ink, 0.5);
+            self.canvas.label(r, clock, font, t.bar.ink, 0.5);
         }
     }
 
     /// An icon on the bar, such as undo.
     pub fn bar_icon(&mut self, r: Rect, icon: &str, state: State) {
-        let t = self.t;
+        let t = self.theme;
         let ink = if t.family == Family::Xp { WHITE } else { t.bar.ink };
         let ink = match state {
-            State::Off if t.family == Family::Xp => ink.a(45),
+            State::Off if t.family == Family::Xp => ink.alpha(45),
             State::Off => ink.mix(behind(&t.bar.fill), 0.65),
             _ => ink,
         };
         if matches!(state, State::Hover | State::Down) {
             let radius = t.task.normal.radius[0].min(r.h / 2.);
-            self.c.skin(
+            self.canvas.skin(
                 r,
-                &skin(ink.a(if state == State::Down { 22 } else { 12 }), ink).round(radius),
+                &skin(ink.alpha(if state == State::Down { 22 } else { 12 }), ink).round(radius),
             );
         }
         self.icon(icon, r, ink);

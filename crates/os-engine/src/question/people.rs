@@ -33,9 +33,10 @@ impl Question {
         };
         let allow = if is_ready { tr("Answer once") } else { tr("Write an answer") };
         let words = AnswerWords { allow: allow.into(), deny: tr("Don't answer").into() };
-        let lasting = match is_ready {
-            true => tr_with("Always answer {name}", &[("name", &name)]),
-            false => String::new(),
+        let lasting = if is_ready {
+            tr_with("Always answer {name}", &[("name", &name)])
+        } else {
+            String::new()
         };
         UiNode::Permission {
             id: self.id.to_string(),

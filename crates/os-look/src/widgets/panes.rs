@@ -41,27 +41,27 @@ impl Theme {
 
 impl Ui<'_> {
     pub fn toolbar(&mut self, r: Rect) {
-        let t = self.t;
-        self.c.skin(r, &t.toolbar);
+        let t = self.theme;
+        self.canvas.skin(r, &t.toolbar);
         if t.family == Family::Win95 {
             return self.rule(r.x, r.bottom() - 2., r.w);
         }
         let color = if t.family == Family::Mac { hex(0xb4b4b4) } else { t.line };
-        let line = self.c.hair(t.line_w());
-        self.c.rect(rect(r.x, r.bottom() - line, r.w, line), color);
+        let line = self.canvas.hair(t.line_w());
+        self.canvas.rect(rect(r.x, r.bottom() - line, r.w, line), color);
     }
 
     /// The ground of the list at the side, with the line that ends it. `rows` is how high the
     /// rows are together.
     pub fn side(&mut self, r: Rect) {
-        let t = self.t;
-        self.c.skin(r, &Skin { fill: t.side.clone(), ..Skin::default() });
+        let t = self.theme;
+        self.canvas.skin(r, &Skin { fill: t.side.clone(), ..Skin::default() });
         match t.family {
             Family::Win95 => {
-                self.c.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 4.), &t.list);
+                self.canvas.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 4.), &t.list);
             }
             Family::Xp => {}
-            _ => self.stand(r.right() - self.c.hair(t.line_w()), r.y, r.h),
+            _ => self.stand(r.right() - self.canvas.hair(t.line_w()), r.y, r.h),
         }
     }
 
@@ -69,23 +69,23 @@ impl Ui<'_> {
     pub fn side_card(&mut self, r: Rect, rows_h: f32) {
         if self.is(Family::Xp) && rows_h > 0. {
             let card = rect(r.x + 10., r.y + 10., r.w - 20., (rows_h + 12.).min(r.h - 20.));
-            self.c.skin(card, &skin(hex(0xd6dff7), BLACK).line(1., WHITE).round(3.));
+            self.canvas.skin(card, &skin(hex(0xd6dff7), BLACK).line(1., WHITE).round(3.));
         }
     }
 
     pub fn page(&mut self, r: Rect) {
-        let t = self.t;
-        self.c.skin(r, &Skin { fill: t.view.clone(), ..Skin::default() });
+        let t = self.theme;
+        self.canvas.skin(r, &Skin { fill: t.view.clone(), ..Skin::default() });
         if t.family == Family::Win95 {
-            self.c.rect(r, hex(0xc0c0c0));
-            self.c.skin(r.inset(2.), &t.list);
+            self.canvas.rect(r, hex(0xc0c0c0));
+            self.canvas.skin(r.inset(2.), &t.list);
         }
     }
 
     /// The ground of the line at the bottom. Returns the room for its text.
     pub fn status(&mut self, r: Rect) {
         if self.is(Family::Win95) {
-            self.c.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 2.), &self.t.tray);
+            self.canvas.skin(rect(r.x + 2., r.y + 2., r.w - 4., r.h - 2.), &self.theme.tray);
         } else {
             self.rule(r.x, r.y, r.w);
         }
@@ -93,15 +93,15 @@ impl Ui<'_> {
 
     /// The ground of a row. Returns the color for its text.
     pub fn row(&mut self, r: Rect, at_side: bool, on: bool, hover: bool) -> Rgba {
-        let t = self.t;
+        let t = self.theme;
         let ink = if at_side && t.family == Family::Xp { hex(0x215dc6) } else { t.text };
         if on {
             let s = if self.front { &t.select } else { &t.select_off };
-            self.c.skin(r, s);
+            self.canvas.skin(r, s);
             return s.ink;
         }
         if hover && t.hover.fill != Fill::None {
-            self.c.skin(r, &t.hover);
+            self.canvas.skin(r, &t.hover);
         }
         ink
     }
@@ -109,26 +109,26 @@ impl Ui<'_> {
     /// The row with the keyboard. In old Windows it is always marked, elsewhere among several that are
     /// selected.
     pub fn row_mark(&mut self, r: Rect, on: bool) {
-        let t = self.t;
+        let t = self.theme;
         let look = if self.front { &t.select } else { &t.select_off };
         let ink = if on { look.ink } else { t.text };
         if t.is_classic() {
-            return self.dotted(r, ink.a(80));
+            return self.dotted(r, ink.alpha(80));
         }
         // Some themes have a line around chosen rows already.
         let inside = 1. + t.select.border.0;
         let radius = (t.select.radius[0] - inside).max(0.);
-        self.c.ring(r.inset(inside), [radius; 4], 1., &Fill::Solid(ink.a(45)));
+        self.canvas.ring(r.inset(inside), [radius; 4], 1., &Fill::Solid(ink.alpha(45)));
     }
 
     /// Between two rows of a table.
     pub fn row_line(&mut self, r: Rect, index: usize) {
-        let t = self.t;
+        let t = self.theme;
         match t.family {
-            Family::Mac if index % 2 == 1 => self.c.rect(r, hex(0xf4f6fa)),
+            Family::Mac if index % 2 == 1 => self.canvas.rect(r, hex(0xf4f6fa)),
             Family::Shadcn | Family::Material => {
-                let line = self.c.hair(1.);
-                self.c.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
+                let line = self.canvas.hair(1.);
+                self.canvas.rect(rect(r.x, r.bottom() - line, r.w, line), t.line);
             }
             _ => {}
         }

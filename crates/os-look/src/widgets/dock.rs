@@ -40,25 +40,25 @@ pub fn dock_boxes(t: &Theme, w: f32, h: f32, count: usize) -> (Rect, Vec<Rect>) 
 
 impl Ui<'_> {
     pub fn dock(&mut self, r: Rect) {
-        self.c.skin(r, &self.t.tray);
+        self.canvas.skin(r, &self.theme.tray);
     }
 
     /// Behind the picture that the keyboard is on. It goes before the picture.
     pub fn dock_chosen(&mut self, r: Rect) {
         let ground = rect(r.x - 4., r.y + 2., r.w + 8., r.h - 4.);
-        self.c.skin(ground, &skin(BLACK.a(45), WHITE).round(12.));
+        self.canvas.skin(ground, &skin(BLACK.alpha(45), WHITE).round(12.));
     }
 
     /// A picture in the dock. A dot says that the app runs.
     pub fn dock_icon(&mut self, r: Rect, task: Task, runs: bool, state: State) {
-        let above = ((self.t.dock_icon() - r.w) / 2.).round();
+        let above = ((self.theme.dock_icon() - r.w) / 2.).round();
         let y = r.y + above + if state == State::Hover { 1. } else { 5. };
         if state == State::Down {
-            self.c.fade(0.7);
+            self.canvas.fade(0.7);
         }
-        picture(self.c, self.t, task.icon, r.x, y, r.w);
+        picture(self.canvas, self.theme, task.icon, r.x, y, r.w);
         if state == State::Down {
-            self.c.unfade();
+            self.canvas.unfade();
         }
         if task.news {
             self.news(rect(r.x, y, r.w, r.w));
@@ -68,7 +68,7 @@ impl Ui<'_> {
         }
         if runs {
             let dot = rect(r.x + r.w / 2. - 2., r.bottom() - 7., 4., 4.);
-            self.c.skin(dot, &skin(hex(0x1f2430), BLACK).round(2.));
+            self.canvas.skin(dot, &skin(hex(0x1f2430), BLACK).round(2.));
         }
     }
 }

@@ -32,9 +32,10 @@ impl Runtime {
         }
         self.show_call(id, &kept);
         // Nobody else changes the files of a copy.
-        let is_current = match self.edits_in_copy(id, &step.call) {
-            true => Ok(()),
-            false => self.check_seen(id, &step.call),
+        let is_current = if self.edits_in_copy(id, &step.call) {
+            Ok(())
+        } else {
+            self.check_seen(id, &step.call)
         };
         match is_current.and_then(|()| self.run_tool(id, &window_id, &step.call)) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),
@@ -89,11 +90,13 @@ impl Runtime {
         self.learn(&id, read);
         result.output = shorten_output(&result.output);
         let failed = !result.ok;
-        let is_open = self.harness.task(&id).is_some_and(|task| {
+        // The task may be gone, because somebody stopped it while the tool ran.
+        let task = self.harness.task(&id);
+        let is_open = task.is_some();
+        if let Some(task) = task {
             task.history.push((call.clone(), result.clone()));
             task.waiting_for = Wait::Nothing;
-            true
-        });
+        }
         // The agent has read it now, and no history does.
         if self.has_private_reason(&call, &result) {
             result.output = json!(tr(REASON_NOT_KEPT));

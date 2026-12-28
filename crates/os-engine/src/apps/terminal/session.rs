@@ -9,11 +9,12 @@ use os_core::{Actor, Command, Message, UiNode, WindowInfo, to_translate, tr};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::folder::{ROOT, prompt};
+use super::folder::prompt;
 use super::line::Line;
 use super::pipe::Stage;
+use crate::apps::file_manager::ROOT;
 use crate::apps::plain_text::plain_lines;
-use crate::apps::widgets::{page, send};
+use crate::apps::widgets::{dismiss_error, page, send};
 
 const WELCOME: &str = to_translate("Type a command. Up brings back earlier ones.");
 const MAX_LINES: usize = 500;
@@ -158,7 +159,7 @@ impl Session {
 
     pub(super) fn clear(&mut self) -> Vec<Command> {
         self.lines.clear();
-        vec![clear_error()]
+        vec![dismiss_error()]
     }
 
     pub fn view(&self) -> UiNode {
@@ -185,11 +186,6 @@ impl Session {
 /// The lines in a message of the OS.
 pub(super) fn lines_of(msg: &Message) -> Vec<TerminalLine> {
     Vec::deserialize(&msg.payload["lines"]).unwrap_or_default()
-}
-
-/// The error belongs to the last command, so it goes away with the next one.
-pub(super) fn clear_error() -> Command {
-    send("os.dismiss_error", json!({}))
 }
 
 #[cfg(test)]

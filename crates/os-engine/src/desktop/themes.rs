@@ -25,6 +25,17 @@ impl Runtime {
         }
     }
 
+    /// `os.theme`: uses one of the themes that SalmOS knows.
+    pub(super) fn use_theme(&mut self, theme: &str) -> Result<(), OsError> {
+        if !self.themes.iter().any(|(id, _)| id == theme) {
+            let known: Vec<_> = self.themes.iter().map(|(id, _)| id.as_str()).collect();
+            let known = known.join(", ");
+            return Err(OsError::Invalid(format!("no theme called `{theme}`, only {known}")));
+        }
+        self.theme = theme.into();
+        Ok(())
+    }
+
     /// `os.import_theme`: adds a theme and uses it at once, like a click on one in the settings.
     pub(super) fn import_theme(&mut self, message: &Message) -> Result<(), OsError> {
         let (id, name) = (self.shelf()?.keep)(text(message, "source")?)?;

@@ -79,9 +79,10 @@ impl Line {
 
     /// The same line of a list one level further in or out. `None` when there is no such level.
     pub fn at_level(&self, back: bool) -> Option<Line> {
-        let level = match back {
-            true => self.list.level.checked_sub(1)?,
-            false => Some(self.list.level + 1).filter(|it| usize::from(*it) < MOST_LEVELS)?,
+        let level = if back {
+            self.list.level.checked_sub(1)?
+        } else {
+            Some(self.list.level + 1).filter(|it| usize::from(*it) < MOST_LEVELS)?
         };
         // How the number of another level is written, only the file knows.
         let list = InList { id: self.list.id, level, ..InList::default() };

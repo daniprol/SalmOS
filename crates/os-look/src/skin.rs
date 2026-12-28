@@ -16,7 +16,7 @@ pub const fn hex(v: u32) -> Rgba {
 }
 impl Rgba {
     /// The same colour, let through by this many percent.
-    pub const fn a(self, percent: u32) -> Rgba {
+    pub const fn alpha(self, percent: u32) -> Rgba {
         Rgba(self.0, self.1, self.2, (percent * 255 / 100) as u8)
     }
     pub fn mix(self, o: Rgba, t: f32) -> Rgba {

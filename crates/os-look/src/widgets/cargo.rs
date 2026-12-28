@@ -18,22 +18,22 @@ pub fn cargo_size(t: &Theme, label: &str, count: usize) -> (f32, f32) {
 
 impl Ui<'_> {
     pub fn cargo(&mut self, r: Rect, label: &str, count: usize) {
-        let t = self.t;
-        self.c.skin(r, &t.menu);
+        let t = self.theme;
+        self.canvas.skin(r, &t.menu);
         let mut room = rect(r.x + CARGO_PAD, r.y, r.w - CARGO_PAD * 2., r.h);
         if count > 1 {
             self.badge(room.right(), r.y + r.h / 2., count);
             room.w -= badge_w(t, count) + 6.;
         }
         let label = shorten(label, t.body, MOST_LABEL);
-        self.c.label(room, &label, t.body, t.menu.ink, 0.);
+        self.canvas.label(room, &label, t.body, t.menu.ink, 0.);
     }
 
     /// The row onto which something would be dropped now.
     pub fn drop_row(&mut self, r: Rect) {
-        let t = self.t;
+        let t = self.theme;
         let radius = t.select.radius[0];
-        self.c.skin(r, &skin(t.accent.a(12), t.text).round(radius));
-        self.c.ring(r.inset(1.), [(radius - 1.).max(0.); 4], 2., &Fill::Solid(t.accent));
+        self.canvas.skin(r, &skin(t.accent.alpha(12), t.text).round(radius));
+        self.canvas.ring(r.inset(1.), [(radius - 1.).max(0.); 4], 2., &Fill::Solid(t.accent));
     }
 }

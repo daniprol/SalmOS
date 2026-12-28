@@ -41,9 +41,10 @@ impl Document {
                     caret.line = first;
                 }
                 Some(Named { rows: None, columns: Some((first, last)) }) => {
-                    let changed = match inserts {
-                        true => insert_columns(&rows, first, last - first + 1),
-                        false => remove_columns(&rows, first..last + 1),
+                    let changed = if inserts {
+                        insert_columns(&rows, first, last - first + 1)
+                    } else {
+                        remove_columns(&rows, first..last + 1)
                     };
                     rows = changed.map_err(in_words)?;
                     caret.letter = first;

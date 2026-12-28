@@ -46,9 +46,10 @@ fn check_line(
             let wanted = wanted.trim_start();
             let path = &with_star(path, changed(before, files, ""));
             let is_table = path.ends_with(".xlsx") || path.ends_with(".docx");
-            let text = match is_table {
-                true => salmos.read(path)?,
-                false => fs::read_to_string(files.join(path)).map_err(|error| error.to_string())?,
+            let text = if is_table {
+                salmos.read(path)?
+            } else {
+                fs::read_to_string(files.join(path)).map_err(|error| error.to_string())?
             };
             has(&text, wanted)
         }
@@ -63,9 +64,10 @@ fn check_line(
             let wanted = rest.split(" | ").filter(|path| !path.is_empty());
             let mut wanted: Vec<_> = wanted.map(|path| with_star(path, changed.clone())).collect();
             wanted.sort();
-            match changed == wanted {
-                true => Ok(()),
-                false => Err(format!("changed: {}", changed.join(" | "))),
+            if changed == wanted {
+                Ok(())
+            } else {
+                Err(format!("changed: {}", changed.join(" | ")))
             }
         }
         "runs" => runs(rest, before, files),
@@ -112,9 +114,8 @@ fn plain(text: &str) -> String {
 
 /// The files that are new, different or gone.
 fn changed(before: &Path, files: &Path, folder: &str) -> Vec<String> {
-    let names = |root: &Path| match root.join(folder).is_dir() {
-        true => list(&root.join(folder)),
-        false => Vec::new(),
+    let names = |root: &Path| {
+        if root.join(folder).is_dir() { list(&root.join(folder)) } else { Vec::new() }
     };
     let all = names(before).into_iter().chain(names(files));
     let mut all: Vec<_> = all
@@ -155,8 +156,5 @@ fn runs(command: &str, before: &Path, files: &Path) -> Result<(), String> {
         return Ok(());
     };
     let text = [output.stdout, output.stderr].concat();
-    match output.status.success() {
-        true => Ok(()),
-        false => Err(String::from_utf8_lossy(&text).into_owned()),
-    }
+    if output.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&text).into_owned()) }
 }

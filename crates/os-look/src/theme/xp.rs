@@ -75,7 +75,7 @@ pub fn theme() -> Theme {
         side: two(hex(0x7ba2e7), hex(0x6375d6)),
         agent: hex(0x7a2fb5),
         desk_text: WHITE,
-        desk_shadow: BLACK.a(85),
+        desk_shadow: BLACK.alpha(85),
         wall: Wall::Meadow,
         term: Terminal {
             back: BLACK,
@@ -88,8 +88,8 @@ pub fn theme() -> Theme {
         tabs: Tabs::Sheet,
         icons: Icons::Gloss,
         focus: Focus::Dotted,
-        window: win(hex(0x0a4ee6)).shade(drop(3., 10., 0., BLACK.a(35))),
-        window_off: win(hex(0x6b87d3)).shade(drop(2., 6., 0., BLACK.a(20))),
+        window: win(hex(0x0a4ee6)).shade(drop(3., 10., 0., BLACK.alpha(35))),
+        window_off: win(hex(0x6b87d3)).shade(drop(2., 6., 0., BLACK.alpha(20))),
         titles: vec![skin(title(true), WHITE)],
         title_off: skin(title(false), WHITE),
         toolbar: skin(two(hex(0xf6f5ee), hex(0xece9d8)), BLACK),
@@ -121,7 +121,7 @@ pub fn theme() -> Theme {
             .hover(skin(two(WHITE, hex(0xece9d8)), hex(0x1e3f7a)).round(3.).line(1., hex(0xc1bfae)))
             .down(skin(hex(0xe0ddcb), hex(0x1e3f7a)).round(3.).line(1., line))
             .off(none().ink(hex(0xb5b2a0))),
-        ghost: skin(hex(0xffffe1), BLACK).round(3.).shade(drop(2., 4., 0., BLACK.a(25))),
+        ghost: skin(hex(0xffffe1), BLACK).round(3.).shade(drop(2., 4., 0., BLACK.alpha(25))),
         fix: skin(two(hex(0xffe9a8), hex(0xf7c04a)), BLACK).round(3.).line(1., hex(0xb27a00)),
         field: States::new(skin(WHITE, BLACK).line(1., field_line)),
         list: skin(WHITE, BLACK).line(1., field_line),
@@ -145,7 +145,7 @@ pub fn theme() -> Theme {
         progress: skin(WHITE, BLACK).round(3.).line(1., hex(0x686868)).shade(inner(
             1.,
             2.,
-            BLACK.a(22),
+            BLACK.alpha(22),
         )),
         bar_fill: skin(
             down(&[
@@ -180,11 +180,11 @@ pub fn theme() -> Theme {
             y: 3.,
             blur: 4.,
             spread: 0.,
-            color: BLACK.a(35),
+            color: BLACK.alpha(35),
             inset: false,
         }),
         menu_on: skin(hex(0x316ac6), WHITE),
-        tip: skin(hex(0xffffe1), BLACK).line(1., BLACK).shade(drop(2., 3., 0., BLACK.a(25))),
+        tip: skin(hex(0xffffe1), BLACK).line(1., BLACK).shade(drop(2., 3., 0., BLACK.alpha(25))),
         bar: skin(
             down(&[
                 (0., hex(0x1f2f86)),
@@ -222,7 +222,7 @@ pub fn theme() -> Theme {
                 y: 0.,
                 blur: 5.,
                 spread: 0.,
-                color: BLACK.a(45),
+                color: BLACK.alpha(45),
                 inset: false,
             }),
         )
@@ -239,14 +239,14 @@ pub fn theme() -> Theme {
                 WHITE,
             )
             .round(3.)
-            .shade(drop(0., 1., 0., BLACK.a(25))),
+            .shade(drop(0., 1., 0., BLACK.alpha(25))),
         )
         .on(skin(
             down(&[(0., hex(0x1c48a8)), (0.12, hex(0x1e52b7)), (1., hex(0x2259c4))]),
             WHITE,
         )
         .round(3.)
-        .shade(inner(1., 3., BLACK.a(45)))),
+        .shade(inner(1., 3., BLACK.alpha(45)))),
         ask: States::new(
             skin(
                 down(&[
@@ -280,7 +280,7 @@ pub fn theme() -> Theme {
             5.,
             16.,
             0.,
-            BLACK.a(45),
+            BLACK.alpha(45),
         )),
         chip: skin(WHITE, BLACK).round(3.).line(1., hex(0xc1bfae)),
         key: skin(hex(0xf6f5ee), hex(0x5c5a50)).round(2.).line(1., hex(0xc1bfae)),

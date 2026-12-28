@@ -14,21 +14,20 @@
 //! try. The proofs also say which certificate each side sees, so nobody can pass the packets on in secret. From
 //! then on, both computers know each other's certificate and share a secret of their own.
 
+mod proof;
+
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
-use aws_lc_rs::hmac::{self, HMAC_SHA256};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use os_core::{Baggage, OsError, tr, tr_with};
 use serde::{Deserialize, Serialize};
-use spake2::{Ed25519Group, Identity as Side, Password, Spake2};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use super::link::{Link, Protocol};
 use super::nearby::{self, Question};
 use super::wire::{self, Ended, Receiver, Sender};
+use proof::{finish, is_signed, sign, start_showing, start_typing};
 
 /// How long the words count.
 pub const WORDS_LAST: Duration = Duration::from_secs(600);
@@ -165,9 +164,9 @@ pub(super) async fn host(
     ask: impl FnOnce(Asking),
 ) -> Result<(), &'static str> {
     let Some(Packet::Hi { spake }) = read(hi) else { return Err(NOT_WAITING) };
-    let (state, own) = Spake2::<Ed25519Group>::start_b(&password(words), &new_one(), &old_one());
+    let (state, own) = start_showing(words);
     let key = finish(state, &spake).ok_or(WRONG_WORDS)?;
-    let packet = Packet::Proof { spake: BASE64.encode(own), proof: sign(&key, "host", id) };
+    let packet = Packet::Proof { spake: own, proof: sign(&key, "host", id) };
     send(sender, &packet).await?;
 
     let Ok(Some(Packet::Me { proof, who })) = next(receiver).await else { return Err(WRONG_WORDS) };
@@ -247,8 +246,8 @@ async fn guest(words: &str, me: &Introduction, id: &str, at: SocketAddr) -> Resu
     };
     let connecting = timeout(PACKET_TIMEOUT, wire::connect(&link, MAX_PACKET)).await;
     let (mut sender, mut receiver) = connecting.map_err(|_| "no answer")??;
-    let (state, own) = Spake2::<Ed25519Group>::start_a(&password(words), &new_one(), &old_one());
-    send(&mut sender, &Packet::Hi { spake: BASE64.encode(own) }).await?;
+    let (state, own) = start_typing(words);
+    send(&mut sender, &Packet::Hi { spake: own }).await?;
     let Some(Packet::Proof { spake, proof }) = next(&mut receiver).await? else {
         return Err(NOT_WAITING.into());
     };
@@ -280,33 +279,6 @@ fn address(text: &str) -> Result<SocketAddr, OsError> {
         let text = text.chars().take(MAX_NAME).collect::<String>();
         OsError::Network(tr_with("There is no computer at {address}", &[("address", &text)]))
     })
-}
-
-fn password(words: &str) -> Password {
-    Password::new(words.as_bytes())
-}
-
-fn new_one() -> Side {
-    Side::new(b"salmos new device")
-}
-
-fn old_one() -> Side {
-    Side::new(b"salmos shows words")
-}
-
-fn finish(state: Spake2<Ed25519Group>, theirs: &str) -> Option<hmac::Key> {
-    let key = state.finish(&BASE64.decode(theirs).ok()?).ok()?;
-    Some(hmac::Key::new(HMAC_SHA256, &key))
-}
-
-/// Shows that this side has the key, and which certificate it sees.
-fn sign(key: &hmac::Key, side: &str, certificate: &str) -> String {
-    let tag = hmac::sign(key, format!("{side} {certificate}").as_bytes());
-    tag.as_ref().iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-fn is_signed(key: &hmac::Key, side: &str, certificate: &str, proof: &str) -> bool {
-    super::server::same_secret(proof, &sign(key, side, certificate))
 }
 
 fn is_id(id: &str) -> bool {

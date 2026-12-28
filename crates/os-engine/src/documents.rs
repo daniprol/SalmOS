@@ -10,13 +10,15 @@
 //! - [`editing`]: the commands and messages, and undo.
 //! - [`exporting`]: a document as a PDF.
 //! - [`finding`]: finding words and replacing them.
-//! - [`formats`]: files that are no text, such as those of other office programs.
+//! - [`formats`]: files that are no text, such as those of other office programs, and [`original`]: what a
+//!   document keeps of such a file.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`page_tables`]: rows and columns in the tables of a page.
 //! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
+//! - [`describing`]: what an agent learns about the documents of a window.
 //! - [`spelling`]: the words that are spelled wrong.
 //! - [`styling`]: styles from buttons, and what is in a document.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
@@ -29,6 +31,7 @@ mod calculating;
 mod calculating_tests;
 mod colors;
 mod comparing;
+mod describing;
 mod document;
 mod editing;
 mod exporting;
@@ -40,6 +43,7 @@ mod formats;
 mod inserting_tests;
 mod keeping;
 mod languages;
+mod original;
 mod page_tables;
 mod pictures;
 mod showing;
@@ -56,7 +60,7 @@ pub(crate) mod tracing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use os_core::{Line, OsError, Selection, tr};
+use os_core::{Actor, Line, OsError, Selection, tr};
 
 pub(crate) use calculating::is_table;
 use document::Document;
@@ -141,5 +145,22 @@ impl Documents {
     fn windows_of(&self, path: &str) -> Vec<String> {
         let opened = self.opened.iter().filter(|(_, it)| it == path);
         opened.map(|(window, _)| window.clone()).collect()
+    }
+
+    /// What somebody looks at in one widget of a window.
+    fn look_in_widget(&self, window_id: &str, widget: &str, who: &Actor) -> Option<&Look> {
+        let place = Place { window: window_id.into(), widget: widget.into(), who: who.to_string() };
+        self.looks.get(&place)
+    }
+
+    /// What somebody looks at in a window, in the first of its widgets that shows this path.
+    fn look_at_path(&self, window_id: &str, path: &str, who: &Actor) -> Option<&Look> {
+        let who = who.to_string();
+        for (place, look) in &self.looks {
+            if place.window == window_id && place.who == who && look.path == path {
+                return Some(look);
+            }
+        }
+        None
     }
 }

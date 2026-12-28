@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
-use crate::mode::Source;
+use crate::foreign::Source;
 
 /// What the person can know about a branch without looking into it. The files that changed come with
 /// [`crate::Command::ReadBranch`].

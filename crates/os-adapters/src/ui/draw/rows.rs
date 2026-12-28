@@ -57,9 +57,9 @@ impl Painter<'_> {
                 self.ui.side_card(placed.rect.into(), (count as i32 * row_h) as f32);
             }
             _ => {
-                self.ui.c.skin(placed.rect.into(), &self.ui.t.list);
-                if self.is_focused(placed) && !self.ui.t.is_classic() {
-                    self.ui.focus(placed.rect.into(), self.ui.t.list.radius[0]);
+                self.ui.canvas.skin(placed.rect.into(), &self.ui.theme.list);
+                if self.is_focused(placed) && !self.ui.theme.is_classic() {
+                    self.ui.focus(placed.rect.into(), self.ui.theme.list.radius[0]);
                 }
             }
         }
@@ -72,7 +72,7 @@ impl Painter<'_> {
             // The first one is above the pictures too. In Windows 95 each one is a button, and the
             // last one goes to the edge.
             let is_last = column + 1 == count;
-            let to_edge = is_last && self.ui.t.family == Family::Win95;
+            let to_edge = is_last && self.ui.theme.family == Family::Win95;
             let right = if to_edge { part.header.right() } else { x + w };
             let cell_w = right - left;
             left = right;
@@ -91,13 +91,13 @@ impl Painter<'_> {
         (pictures, depths): (&[IconName], &[u8]),
         text_of: impl Fn(usize, usize) -> &'t str,
     ) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let at_side = placed.surface == Surface::Side;
         let is_table = matches!(&*placed.node, UiNode::Table { .. });
         let several = selected_rows(&placed.node);
         let keyboard = keyboard_row(&placed.node);
         let target = self.drop_target(placed);
-        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        self.ui.canvas.clip(part.view.into(), [0.0; 4]);
         for (index, row) in &part.rows {
             let is_selected = several.map_or(keyboard == Some(*index), |rows| rows.contains(index));
             let is_hovered = self.is_hovered(placed) && self.view.hovered_item == Some(*index);
@@ -123,10 +123,16 @@ impl Painter<'_> {
                 let align = if is_last && part.last_is_right { 1.0 } else { 0.0 };
                 let is_detail = column > 0 && !pictures.is_empty() && !is_selected;
                 let ink = if is_detail { theme.dim } else { ink };
-                self.ui.c.label_cut(cell.into(), text_of(*index, column), theme.body, ink, align);
+                self.ui.canvas.label_cut(
+                    cell.into(),
+                    text_of(*index, column),
+                    theme.body,
+                    ink,
+                    align,
+                );
             }
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
         if let Some(scroll) = &part.scroll {
             self.scrollbar(scroll);
         }
@@ -144,18 +150,18 @@ impl Painter<'_> {
 
     /// Among several selected rows, the one from which the arrow keys go on.
     fn keyboard_mark(&mut self, row: Rect, selected: usize, is_selected: bool) {
-        if selected > 1 || selected == 1 && self.ui.t.is_classic() {
+        if selected > 1 || selected == 1 && self.ui.theme.is_classic() {
             self.ui.row_mark(row.into(), is_selected);
         }
     }
 
     fn row_picture(&mut self, x: i32, row: Rect, icon: IconName, ink: Rgba, is_selected: bool) {
-        let size = self.ui.t.small_icon();
+        let size = self.ui.theme.small_icon();
         let x = (x + CELL_MARGIN) as f32;
         let y = (row.y as f32 + (row.h as f32 - size) / 2.0).round();
         let name = picture(icon);
         if icons::is_picture(name) {
-            let on = (is_selected && self.ui.front).then_some(&self.ui.t.select);
+            let on = (is_selected && self.ui.front).then_some(&self.ui.theme.select);
             self.ui.small_picture(name, x, y, size, on);
         } else {
             self.ui.icon(name, rect(x, y, size, size), ink);
