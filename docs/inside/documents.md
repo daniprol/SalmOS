@@ -114,7 +114,8 @@ An app says only `spelling = "es"` in its widget. The rest is in one place for a
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
 | `os-engine/src/documents/formats.rs`, `os-core/src/document/files.rs` | Files that are no text |
 | `os-core/src/document/sheets.rs`, `looks.rs`, `large.rs` | The sheets of a workbook, how cells look, and cells made of several |
-| `os-engine/src/documents/showing.rs` | What a widget gets, and what apps and agents hear |
+| `os-engine/src/documents/showing.rs` | What a widget gets, and what apps hear |
+| `os-engine/src/documents/describing.rs` | What agents learn about the documents of a window, beside its widgets |
 | `os-engine/src/documents/table.rs` | What a table has to know about the whole file, such as how wide its columns are |
 | `os-core/src/document/table_change.rs`, `os-engine/src/documents/table/` | Rows and columns that come, go, move or go on, and the formulas that follow |
 | `os-core/src/document/results.rs`, `os-engine/src/documents/calculating.rs` | The results of formulas, and when they are made |
