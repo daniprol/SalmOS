@@ -7,7 +7,7 @@ use super::{Author, file_label};
 use crate::drawer::read;
 use crate::effects::{Request, is_slow_change};
 use crate::permissions::is_from_person;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 pub(crate) const HISTORY_CHANGED: &str = "history_changed";
 
@@ -75,7 +75,7 @@ impl Runtime {
         self.observe();
         for id in ids {
             let message = Message::new(Actor::System, id, HISTORY_CHANGED, json!({}));
-            self.enqueue(message, Origin::PartOf(None));
+            self.enqueue(message, Cause::PartOf(None));
         }
         self.settle_and_show_errors();
     }

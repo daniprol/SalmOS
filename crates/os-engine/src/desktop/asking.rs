@@ -8,7 +8,7 @@ use crate::branches::MAX_ATTEMPTS;
 use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::origin::asked_by;
 use crate::permissions::HINT_NAME;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 impl Runtime {
     /// `os.ask`: asks the agent something about the window, or the agent of a build in a trial window.
@@ -80,7 +80,7 @@ impl Runtime {
         if matches!(message.actor, Actor::Remote(_)) {
             self.copied = None;
         }
-        self.enqueue(accepted, Origin::Action(None));
+        self.enqueue(accepted, Cause::Action(None));
         Ok(())
     }
 

@@ -7,7 +7,7 @@
 use os_core::{Actor, AppState, Capability, Command, EventRecord, Message, OsError, tr_with};
 
 use super::bus::take_pixels;
-use super::{Origin, Runtime, settings};
+use super::{Cause, Runtime, settings};
 use crate::desktop::BAR_ID;
 use crate::effects::{Request, UNLOGGED};
 use crate::history::{Author, Step};
@@ -15,7 +15,7 @@ use crate::wall::crashed;
 
 impl Runtime {
     /// Makes one message happen. What follows from it waits in the queue.
-    pub(super) fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
+    pub(super) fn handle(&mut self, mut message: Message, origin: Cause) -> Result<(), OsError> {
         // These go straight to a program or a page, and never on the event bus.
         match message.msg_type.as_str() {
             "os.type" => return self.type_in_program(&message),
@@ -34,21 +34,21 @@ impl Runtime {
         let message = &event.message;
         if message.msg_type.starts_with("os.") {
             let run = match origin {
-                Origin::Action(run) => run,
-                Origin::PartOf(step) => step.and_then(|step| step.run),
-                Origin::Timer => None,
+                Cause::Action(run) => run,
+                Cause::PartOf(step) => step.and_then(|step| step.run),
+                Cause::Timer => None,
             };
             return self.handle_os_message(message, run);
         }
 
-        let is_action = matches!(origin, Origin::Action(_));
+        let is_action = matches!(origin, Cause::Action(_));
         // Whatever happens in a trial is not in the history, and can't end the undone future.
         let is_trial = self.is_trial(&message.window_id);
         if is_action && !is_trial {
             self.check_moment(&message.actor)?;
         }
         // Before the app has it: another agent can look at the window while a question is open.
-        let run = if let Origin::Action(run) = &origin { run.as_deref() } else { None };
+        let run = if let Cause::Action(run) = &origin { run.as_deref() } else { None };
         self.mark_written(message, run);
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
@@ -98,15 +98,15 @@ impl Runtime {
 
     /// The step of the history that this message belongs to. `None` for the result of a command that
     /// the OS itself started, which nobody wants to undo.
-    fn step_for(&self, origin: Origin, event: &EventRecord, title: &str) -> Option<Step> {
+    fn step_for(&self, origin: Cause, event: &EventRecord, title: &str) -> Option<Step> {
         match origin {
-            Origin::Action(run) => {
+            Cause::Action(run) => {
                 let by = Author { actor: event.message.actor.clone(), run };
                 let why = self.why(&by);
                 Some(Step { why, run: by.run, ..Step::new(event, title, false) })
             }
-            Origin::Timer => Some(self.history.timer_step(event, title)),
-            Origin::PartOf(step) => step,
+            Cause::Timer => Some(self.history.timer_step(event, title)),
+            Cause::PartOf(step) => step,
         }
     }
 

@@ -19,7 +19,7 @@ use crate::drawer::memory::recall;
 use crate::effects::{Outcome, Request, files_changed};
 use crate::origin::add_all;
 use crate::permissions::{Access, Limits};
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// Instead of the id of a build, for an app from somebody else.
 const NO_BUILD: &str = "-";
@@ -194,7 +194,7 @@ impl Runtime {
         let wants_it =
             self.windows.get(window_id).is_some_and(|window| window.wants_files_changed());
         if wants_it && !self.will_refresh(window_id) {
-            self.enqueue(files_changed(window_id), Origin::PartOf(None));
+            self.enqueue(files_changed(window_id), Cause::PartOf(None));
         }
     }
 }

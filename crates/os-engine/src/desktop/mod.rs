@@ -138,7 +138,7 @@ use crate::origin::carried;
 use crate::permissions::{changes_people, may_send};
 use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
@@ -422,7 +422,7 @@ impl Runtime {
         if let Some((msg_type, payload)) = first_message {
             self.mark_window(&window_id, &carried(&message.payload));
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.enqueue(first, Origin::Action(by.run.clone()));
+            self.enqueue(first, Cause::Action(by.run.clone()));
         }
         Ok(())
     }
@@ -444,7 +444,7 @@ impl Runtime {
         self.forget_opened(&id);
         self.forget_documents(&id);
         if wants_files_changed {
-            self.enqueue(files_changed(&id), Origin::PartOf(None));
+            self.enqueue(files_changed(&id), Cause::PartOf(None));
         }
         self.announce_opened_window(&id);
         id
@@ -453,7 +453,7 @@ impl Runtime {
     /// The files of a window that comes from elsewhere can be others than those that it saw last.
     fn tell_about_files(&mut self, id: &str) {
         if self.windows.get(id).is_some_and(Window::wants_files_changed) {
-            self.enqueue(files_changed(id), Origin::PartOf(None));
+            self.enqueue(files_changed(id), Cause::PartOf(None));
         }
     }
 }

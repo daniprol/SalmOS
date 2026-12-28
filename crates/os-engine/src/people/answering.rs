@@ -21,7 +21,7 @@ use crate::harness::ToolAnswer;
 use crate::harness::{AgentPrompt, Ran, agent};
 use crate::history::Step;
 use crate::permissions::paths::{is_hidden, is_private};
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// How many questions of one contact the agent looks at in a day. Each costs the person something.
 const MAX_IN_A_DAY: usize = 30;
@@ -188,7 +188,7 @@ impl Runtime {
         let payload = json!({ "person": self.asker_of(talk)?.card.key });
         let first = json!({ "msg_type": "person_show", "payload": payload });
         let open = json!({ "app": PEOPLE_ID, "message": first });
-        self.enqueue(Message::new(Actor::Human, DESKTOP_ID, "os.open", open), Origin::Action(None));
+        self.enqueue(Message::new(Actor::Human, DESKTOP_ID, "os.open", open), Cause::Action(None));
         Ok(Came::default())
     }
 

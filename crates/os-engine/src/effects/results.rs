@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{NEWS, Outcome, Request, command_name, copies, is_slow_change};
 use crate::harness::brief;
 use crate::jobs::JobResult;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 impl Runtime {
     /// Reports the result of a request to whoever waits for it, and records what it changed.
@@ -109,7 +109,7 @@ impl Runtime {
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             if !self.will_refresh(&id) {
-                self.enqueue(files_changed(&id), Origin::PartOf(None));
+                self.enqueue(files_changed(&id), Cause::PartOf(None));
             }
         }
     }
@@ -206,7 +206,7 @@ impl Runtime {
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             let news = Message::new(Actor::System, id, NEWS, payload.clone());
-            self.enqueue(news, Origin::PartOf(None));
+            self.enqueue(news, Cause::PartOf(None));
         }
     }
 
@@ -214,7 +214,7 @@ impl Runtime {
         if self.app(&request.window_id).is_some() {
             self.without_folder(&request.window_id, &mut payload);
             let message = Message::new(Actor::System, &request.window_id, msg_type, payload);
-            self.enqueue(message, Origin::PartOf(request.step.clone()));
+            self.enqueue(message, Cause::PartOf(request.step.clone()));
         }
     }
 }

@@ -72,8 +72,9 @@ pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms}
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
 
-/// Where a message comes from. The history needs this to know what belongs together.
-pub(crate) enum Origin {
+/// What caused a message. The history needs this to know what belongs together. (Not to be confused with
+/// [`crate::origin`], where foreign content came from.)
+pub(crate) enum Cause {
     /// Somebody did something new. An agent did it for this run.
     Action(Option<String>),
     /// A timer went off, or an app did something because of one.
@@ -231,7 +232,7 @@ impl Runtime {
     /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done. `run` is
     /// what it does this for.
     pub(crate) fn perform(&mut self, message: Message, run: Option<String>) -> Result<(), OsError> {
-        let result = self.handle(message, Origin::Action(run));
+        let result = self.handle(message, Cause::Action(run));
         let settled = self.settle();
         self.follow_visits();
         result.and(settled)
@@ -266,7 +267,7 @@ impl Runtime {
         if !due.is_empty() {
             for timer in due {
                 if let Some(message) = self.timer_message(timer.id, timer.message) {
-                    self.enqueue(message, Origin::Timer);
+                    self.enqueue(message, Cause::Timer);
                 }
             }
             self.settle_and_show_errors();

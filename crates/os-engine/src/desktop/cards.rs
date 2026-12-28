@@ -12,7 +12,7 @@ use super::text;
 use crate::apps::TALK_ID;
 use crate::history::Author;
 use crate::lua::app::error_text;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// What the ids of widgets in a card begin with: `card:<window>:<id>`.
 const PREFIX: &str = "card";
@@ -71,7 +71,7 @@ impl Runtime {
             }
             let shown = json!({ "window": card });
             let shown = Message::new(message.actor.clone(), talk, "show_card", shown);
-            self.enqueue(shown, Origin::Action(by.run.clone()));
+            self.enqueue(shown, Cause::Action(by.run.clone()));
         }
         self.go_to(here);
         if let Some(front) = front {

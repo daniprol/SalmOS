@@ -14,7 +14,7 @@ use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::people::answer_of;
 use crate::runtime::schedule::SCHEDULED;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// Tells an app what became of its question.
 const DONE: &str = "agent_done";
@@ -188,7 +188,7 @@ impl Runtime {
         if self.app(&message.window_id).is_some() {
             let sources = self.harness.foreign_of(id);
             self.mark_window(&message.window_id, &sources);
-            self.enqueue(message, Origin::PartOf(None));
+            self.enqueue(message, Cause::PartOf(None));
         }
     }
 }

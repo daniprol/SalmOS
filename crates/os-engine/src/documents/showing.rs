@@ -13,7 +13,7 @@ use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::table::{Table, mark_cells};
 use super::{DOCUMENT, Document, Look, plain};
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// A document that is not longer than this is in the widget as a whole, so that most of them never have to
 /// ask for more.
@@ -140,7 +140,7 @@ impl Runtime {
             let mut payload = self.about_document(window_id, path);
             self.without_folder(window_id, &mut payload);
             let message = Message::new(Actor::System, window_id, DOCUMENT, payload);
-            self.enqueue(message, Origin::PartOf(None));
+            self.enqueue(message, Cause::PartOf(None));
         }
     }
 

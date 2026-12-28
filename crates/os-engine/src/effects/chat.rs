@@ -14,7 +14,7 @@ use serde_json::json;
 use super::{Outcome, Request};
 use crate::apps::CHAT_ID;
 use crate::jobs::JobResult;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// The answer to [`ChatAction::Say`], with the lines as others read them.
 pub(crate) const CHAT_SAID: &str = "chat_said";
@@ -180,7 +180,7 @@ impl Runtime {
     pub(crate) fn announce_opened_window(&mut self, id: &str) {
         if self.windows.get(id).is_some_and(|window| window.wants(OPENED)) {
             let opened = Message::new(Actor::System, id, OPENED, json!({}));
-            self.enqueue(opened, Origin::PartOf(None));
+            self.enqueue(opened, Cause::PartOf(None));
         }
     }
 }
