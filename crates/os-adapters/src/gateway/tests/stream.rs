@@ -19,7 +19,7 @@ fn calling(tool: &str, input: &str) -> Progress {
 }
 
 /// The answer, and what the person saw. The reader gives three bytes at a time.
-fn read(provider: Provider, text: &str) -> (Result<Value, Broken>, Vec<Progress>) {
+pub(super) fn read(provider: Provider, text: &str) -> (Result<Value, Broken>, Vec<Progress>) {
     let mut told = Vec::new();
     let mut tell = |progress| told.push(progress);
     let reader = BufReader::with_capacity(3, text.as_bytes());

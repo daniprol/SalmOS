@@ -12,6 +12,7 @@ like every other, and its words are data that a stranger may have written.
 
 - It knows three formats: Anthropic, OpenAI's Responses, and OpenAI's chat format, which Gemini and most servers at home speak too. Each is a file with pure functions,
   tested without a network. Azure speaks Responses, and `Provider::of_address` knows it by its address.
+- **Servers don't always keep to their format**, so real answers of many of them are test data: `gateway/tests/recorded/README.md` says where they come from.
 - The large and the small model each have an effort (`gateway/config.rs`). Without one, a server at home doesn't even hear the word, because it may refuse it.
 - It streams answers, tries again when a server is busy, and counts tokens and money (`gateway/prices.rs`).
 - The engine sees a `Brain` with two questions: `classify_event` for the small model and `reason` for the large one.

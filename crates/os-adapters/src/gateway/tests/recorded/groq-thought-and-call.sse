@@ -1,0 +1,14 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_3cdd24b83b","x_groq":{"id":"req_01m3z3nr1dees8e21jj3xjv07z","seed":1967988878}}
+
+data: {"choices":[{"delta":{"channel":"analysis","reasoning":"Verify"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_3cdd24b83b"}
+
+data: {"choices":[{"delta":{"channel":"analysis","reasoning":"."},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_3cdd24b83b"}
+
+data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{\"code\":\"beta-code-2286\"}","name":"verify_code"},"id":"fc_74e11b2a-b57b-4897-bb9a-ae82c2ef1d2c","index":0,"type":"function"}]},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_3cdd24b83b"}
+
+data: {"choices":[{"delta":{},"finish_reason":"tool_calls","index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_3cdd24b83b","usage":{"completion_time":0.027594265,"completion_tokens":26,"completion_tokens_details":{"reasoning_tokens":3},"prompt_time":0.026522783,"prompt_tokens":491,"queue_time":0.003134991,"total_time":0.054117048,"total_tokens":517},"x_groq":{"id":"req_01m3z3nr1dees8e21jj3xjv07z","usage":{"completion_time":0.027594265,"completion_tokens":26,"completion_tokens_details":{"reasoning_tokens":3},"prompt_time":0.026522783,"prompt_tokens":491,"queue_time":0.003134991,"total_time":0.054117048,"total_tokens":517}}}
+
+data: {"choices":[],"created":0,"id":"chatcmpl-7cdfa0b9-5a33-4135-ab29-873a87cf32a3","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","service_tier":"on_demand","system_fingerprint":"fp_3cdd24b83b","usage":{"completion_time":0.027594265,"completion_tokens":26,"completion_tokens_details":{"reasoning_tokens":3},"prompt_time":0.026522783,"prompt_tokens":491,"queue_time":0.003134991,"total_time":0.054117048,"total_tokens":517}}
+
+data: [DONE]
+

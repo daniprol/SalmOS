@@ -9,6 +9,7 @@ use super::*;
 
 mod effort;
 mod provider_json;
+mod recorded;
 mod round_trip;
 pub(crate) mod server;
 mod stream;

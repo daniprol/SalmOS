@@ -78,10 +78,13 @@ pub(super) fn no_answer(url: &str, error: &ureq::Error) -> Failure {
     }
 }
 
-/// All providers put the explanation in `error.message`.
+/// Most servers put the explanation in `error.message`. Gemini puts that into a list, and some own
+/// servers have only a text in `error`, `message` or `detail`.
 pub(super) fn error_message(body: &str) -> String {
     let json: Value = serde_json::from_str(body).unwrap_or_default();
-    json["error"]["message"].as_str().unwrap_or(body).to_string()
+    let json = json.get(0).unwrap_or(&json);
+    let places = [&json["error"]["message"], &json["error"], &json["message"], &json["detail"]];
+    places.into_iter().find_map(Value::as_str).unwrap_or(body).to_string()
 }
 
 #[cfg(test)]
