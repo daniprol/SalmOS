@@ -46,8 +46,9 @@ const WIDEST: usize = 40;
 const WIDE_WITH_ROOM: usize = 16;
 /// The most cells that an app gets at once.
 const MOST_VALUES: usize = 20_000;
-/// A file with more is no table that a person can use, and maybe an attack.
-const MOST_COLUMNS: usize = 2000;
+/// The most columns whose widths are measured. A file with more is no table that a person can use, and maybe
+/// an attack.
+const MEASURED_COLUMNS: usize = 2000;
 
 impl Document {
     /// All rows of a sheet. An empty name is the first one, and a CSV file has only that.
@@ -79,7 +80,7 @@ impl Document {
                     cells.resize(cells.len().max(shown.column + 1), String::new());
                     cells[shown.column].clone_from(&shown.text);
                 }
-                widths.resize(widths.len().max(cells.len().min(MOST_COLUMNS)), 0);
+                widths.resize(widths.len().max(cells.len().min(MEASURED_COLUMNS)), 0);
                 for (column, (width, cell)) in widths.iter_mut().zip(&cells).enumerate() {
                     let longest = cell.lines().map(|line| line.chars().count()).max().unwrap_or(0);
                     let has_room = cells.get(column + 1).is_none_or(String::is_empty)

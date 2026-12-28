@@ -10,7 +10,7 @@ use os_core::{Actor, Line, LineKind, Mark, OsError, Step, tr};
 
 use super::calculating::Calculated;
 use super::colors::Colors;
-use super::formats::Original;
+use super::original::Original;
 use crate::effects::Stamp;
 
 /// How many steps somebody can be behind. After that, their step still counts when the old lines are there.

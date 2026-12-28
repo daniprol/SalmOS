@@ -34,7 +34,7 @@ the signs. The other look of the same file still shows every sign. In a [Word fi
 ## Files that are no text
 
 A `FileFormat` in `RuntimeConfig` makes lines of the bytes of a file, and new bytes of the lines. The
-engine does the rest in `formats.rs`:
+engine does the rest in `formats.rs`, and keeps what it read in `original.rs`:
 
 - Both run in the background, because they can take a second. The window opens at once and says "Opening…", and typing goes on while a
   file is saved. Whatever looks at files, such as an agent or a shell command, still gets what was typed: it waits for the save.
@@ -112,7 +112,7 @@ An app says only `spelling = "es"` in its widget. The rest is in one place for a
 | `os-engine/src/documents/document.rs` | One document, and steps by people who saw an older version |
 | `os-engine/src/documents/editing.rs` | The messages and commands that change it |
 | `os-engine/src/documents/keeping.rs` | Reading, saving, and what happens when another program changes the file |
-| `os-engine/src/documents/formats.rs`, `os-core/src/document/files.rs` | Files that are no text |
+| `os-engine/src/documents/formats.rs`, `original.rs`, `os-core/src/document/files.rs` | Files that are no text, and what a document keeps of one |
 | `os-core/src/document/sheets.rs`, `looks.rs`, `large.rs` | The sheets of a workbook, how cells look, and cells made of several |
 | `os-engine/src/documents/showing.rs` | What a widget gets, and what apps hear |
 | `os-engine/src/documents/describing.rs` | What agents learn about the documents of a window, beside its widgets |

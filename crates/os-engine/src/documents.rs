@@ -10,7 +10,8 @@
 //! - [`editing`]: the commands and messages, and undo.
 //! - [`exporting`]: a document as a PDF.
 //! - [`finding`]: finding words and replacing them.
-//! - [`formats`]: files that are no text, such as those of other office programs.
+//! - [`formats`]: files that are no text, such as those of other office programs, and [`original`]: what a
+//!   document keeps of such a file.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
 //! - [`page_tables`]: rows and columns in the tables of a page.
@@ -42,6 +43,7 @@ mod formats;
 mod inserting_tests;
 mod keeping;
 mod languages;
+mod original;
 mod page_tables;
 mod pictures;
 mod showing;
