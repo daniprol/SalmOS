@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::agora::TAGS;
-use crate::apps::widgets::send;
+use crate::apps::widgets::{dismiss_error, send};
 use crate::drawer::package_folder;
 
 /// Where the code of an app in Lua is, beside the manifest.
@@ -142,7 +142,7 @@ impl Publish {
                 self.is_gone = self.doing == Doing::Comparing;
                 (self.doing, self.problem) = (Doing::Nothing, msg.text("error").map(String::from));
                 // The page says it itself.
-                return vec![send("os.dismiss_error", json!({}))];
+                return vec![dismiss_error()];
             }
             _ => {}
         }

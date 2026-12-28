@@ -3,12 +3,13 @@
 use os_core::{
     ButtonKind, ChatSignIn, Command, Message, TextStyle, UiNode, to_translate, tr, tr_with,
 };
-use serde_json::json;
 
 use super::form::Form;
 use super::model::{Model, Page, Place, Spot};
 use super::nets::KNOWN;
-use crate::apps::widgets::{button, column, dim, input, row, scroll, section, send, spaced, text};
+use crate::apps::widgets::{
+    button, column, dim, forget_secret, input, row, scroll, section, spaced, text,
+};
 
 const SIGN_INS: [ChatSignIn; 5] = [
     ChatSignIn::None,
@@ -238,7 +239,7 @@ impl Model {
         let mut commands = self.disconnect(at, "");
         let key = self.places[at].network.key_name();
         if self.secrets.contains(&key) {
-            commands.push(send("os.secret", json!({ "name": key, "value": "" })));
+            commands.push(forget_secret(&key));
         }
         self.places.remove(at);
         (self.at, self.page) = (Spot::default(), Page::Talk);

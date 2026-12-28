@@ -7,7 +7,9 @@ use os_core::{
 use serde_json::json;
 
 use crate::apps::app_words::for_people;
-use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
+use crate::apps::widgets::{
+    button, change_setting, dim, forget_secret, input, row, section, spaced, text,
+};
 
 /// Handles a message from this page. `open` is the service that it shows.
 pub fn update(open: &mut usize, system: &SystemInfo, msg: &Message) -> Vec<Command> {
@@ -15,7 +17,7 @@ pub fn update(open: &mut usize, system: &SystemInfo, msg: &Message) -> Vec<Comma
         "service" => *open = msg.index("index").unwrap_or(0),
         "disconnect" => {
             if let Some(name) = msg.text("arg") {
-                return vec![send("os.secret", json!({ "name": name, "value": "" }))];
+                return vec![forget_secret(name)];
             }
         }
         "tool" => {
@@ -24,7 +26,7 @@ pub fn update(open: &mut usize, system: &SystemInfo, msg: &Message) -> Vec<Comma
             if let (Some(tool), Some(on)) = (known, msg.payload["checked"].as_bool()) {
                 let mut chosen = system.settings.tools.clone();
                 chosen.insert(tool.id.clone(), on);
-                return vec![send("os.setting", json!({ "key": "tools", "value": chosen }))];
+                return vec![change_setting("tools", json!(chosen))];
             }
         }
         _ => {}

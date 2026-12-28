@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::history::{Moment, moments};
 use super::settings::{ABOUT, SHORTCUTS};
-use super::widgets::{dim, row, send_to, shorten, window};
+use super::widgets::{dim, open_app_from_desktop, row, send_to, shorten, window};
 use super::{HISTORY_ID, PEOPLE_ID, SETTINGS_ID, patches_only};
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::lua::LuaHooks;
@@ -73,7 +73,9 @@ impl App for OsBar {
                     Some(Some(space)) => {
                         vec![send_to(DESKTOP_ID, "os.go_space", json!({ "id": space.id }))]
                     }
-                    Some(None) => show(PEOPLE_ID, "space_start", json!({})),
+                    Some(None) => {
+                        vec![open_app_from_desktop(PEOPLE_ID, "space_start", json!({}), true)]
+                    }
                 }
             }
             "undo" => vec![send_to(front, "os.undo", json!({}))],
@@ -183,13 +185,7 @@ impl OsBar {
 
 /// Shows a page of a system app, in the window that is open already if there is one.
 fn tab(app_id: &str, index: usize) -> Vec<Command> {
-    show(app_id, "tab", json!({ "index": index }))
-}
-
-fn show(app_id: &str, msg_type: &str, payload: Value) -> Vec<Command> {
-    let message = json!({ "msg_type": msg_type, "payload": payload });
-    let payload = json!({ "app": app_id, "reuse": true, "message": message });
-    vec![send_to(DESKTOP_ID, "os.open", payload)]
+    vec![open_app_from_desktop(app_id, "tab", json!({ "index": index }), true)]
 }
 
 fn window_button(window: &WindowInfo) -> UiNode {

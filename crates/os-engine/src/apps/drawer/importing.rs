@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Model;
-use crate::apps::widgets::{browse, send};
+use crate::apps::widgets::{browse, dismiss_error, send};
 use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
@@ -93,7 +93,7 @@ impl Model {
         importing.choose(Some(Chosen::Link(address.into())));
         (self.importing, self.sharing) = (Some(importing), None);
         // The last link may have been a wrong one.
-        let forget = send("os.dismiss_error", json!({}));
+        let forget = dismiss_error();
         vec![forget, Command::ReadPackage { address: address.into() }]
     }
 

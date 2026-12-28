@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::file_manager::Entry;
-use super::widgets::{bitmap, dim, icon_list, page, scroll, send, text};
+use super::widgets::{bitmap, dim, dismiss_error, icon_list, page, scroll, text};
 use super::{VIEWER_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -173,7 +173,7 @@ impl Model {
             }
             "list" => {
                 (self.file, self.picture) = (None, None);
-                return vec![send("os.dismiss_error", json!({}))];
+                return vec![dismiss_error()];
             }
             "previous" => return self.open_neighbor(-1),
             "next" => return self.open_neighbor(1),
@@ -256,7 +256,7 @@ impl Model {
         let OpenedPicture { picture, page, pages, width, height } = opened;
         self.picture = Some(picture);
         (self.page, self.pages, self.width, self.height) = (page, pages, width, height);
-        vec![send("os.dismiss_error", json!({}))]
+        vec![dismiss_error()]
     }
 
     /// Reads the open file again when it changed.

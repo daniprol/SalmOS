@@ -3,11 +3,10 @@
 
 use os_core::mail::{MailAccount, MailSecurity, MailSignIn, mail_key};
 use os_core::{Command, MailAction, Message, tr};
-use serde_json::json;
 
 use super::model::{Model, Page, mail};
 use crate::apps::widgets::browse;
-use crate::apps::widgets::send;
+use crate::apps::widgets::forget_secret;
 
 pub const SECURITIES: [MailSecurity; 3] =
     [MailSecurity::Tls, MailSecurity::StartTls, MailSecurity::None];
@@ -170,7 +169,7 @@ impl Model {
         let key = mail_key(&form.account.id);
         let is_left = !form.is_old && self.account(&form.account.id).is_none();
         match is_left && self.secrets.contains(&key) {
-            true => vec![send("os.secret", json!({ "name": key, "value": "" }))],
+            true => vec![forget_secret(&key)],
             false => Vec::new(),
         }
     }

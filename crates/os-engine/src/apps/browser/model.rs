@@ -10,7 +10,7 @@ use serde_json::json;
 use super::address::from_text;
 use super::tabs::{Drafts, count};
 use crate::apps::TERMINAL_ID;
-use crate::apps::widgets::send;
+use crate::apps::widgets::{dismiss_error, open_app};
 use crate::question::refusal;
 
 #[derive(Default, Serialize)]
@@ -221,8 +221,7 @@ impl Model {
         if install.is_empty() {
             return Vec::new();
         }
-        let line = json!({ "msg_type": "line", "payload": { "value": install } });
-        vec![send("os.open", json!({ "app": TERMINAL_ID, "reuse": true, "message": line }))]
+        vec![open_app(TERMINAL_ID, "line", json!({ "value": install }), true)]
     }
 
     pub fn visit(&self) -> String {
@@ -232,8 +231,4 @@ impl Model {
 
 fn look() -> Command {
     Command::Browse { action: PageAction::Look { wait: false }, ask_first: false }
-}
-
-fn dismiss_error() -> Command {
-    send("os.dismiss_error", json!({}))
 }

@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use super::builds::{self, Builds};
 use super::copies::{self, Copies};
-use super::widgets::send;
+use super::widgets::{open_app, send};
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -185,9 +185,7 @@ impl Agents {
             "pause" if self.is_paused() => to_run("os.resume_agent"),
             "pause" => to_run("os.pause_agent"),
             "changes" => self.shown().and_then(|run| run.changed).map(|(from, to)| {
-                let show = json!({ "msg_type": "show", "payload": { "from": from, "to": to } });
-                let open = json!({ "app": HISTORY_ID, "message": show, "reuse": true });
-                send("os.open", open)
+                open_app(HISTORY_ID, "show", json!({ "from": from, "to": to }), true)
             }),
             _ => None,
         }

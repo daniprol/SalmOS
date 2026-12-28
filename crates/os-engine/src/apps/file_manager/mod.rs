@@ -17,7 +17,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{send, shorten};
+use super::widgets::{dismiss_error, send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
@@ -208,7 +208,7 @@ impl Model {
             // Somebody deleted the folder that is open here, which is no mistake of the person.
             "effect_failed" if msg.text("cmd") == Some("list_dir") && self.wanted != ROOT => {
                 let mut commands = self.go(parent(&self.wanted).into());
-                commands.push(send("os.dismiss_error", json!({})));
+                commands.push(dismiss_error());
                 return commands;
             }
             _ => {}

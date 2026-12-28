@@ -7,6 +7,7 @@ use os_core::{
 use serde_json::{Value, json};
 
 use super::BROWSER_ID;
+use crate::desktop::DESKTOP_ID;
 
 pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
     let (id, title) = (String::new(), title.into());
@@ -179,10 +180,45 @@ pub fn send_to(window_id: &str, msg_type: &str, payload: Value) -> Command {
     Command::Send { window_id: Some(window_id.into()), msg_type: msg_type.into(), payload }
 }
 
+/// Opens an app and gives it a first message, as if a person clicked there. With `reuse`, a window of the
+/// app that is open already gets the message, instead of a new window.
+pub fn open_app(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Command {
+    send("os.open", opening(app, msg_type, payload, reuse))
+}
+
+/// The same as [`open_app`], but the desktop asks for it and not this window, as for the taskbar.
+pub fn open_app_from_desktop(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Command {
+    send_to(DESKTOP_ID, "os.open", opening(app, msg_type, payload, reuse))
+}
+
+/// The payload of `os.open`. The OS reads a missing `reuse` as false, so it is only there when it is true.
+fn opening(app: &str, msg_type: &str, payload: Value, reuse: bool) -> Value {
+    let message = json!({ "msg_type": msg_type, "payload": payload });
+    let mut opening = json!({ "app": app, "message": message });
+    if reuse {
+        opening["reuse"] = json!(true);
+    }
+    opening
+}
+
 /// Opens a web page in the Browser, where its address stands at the top.
 pub fn browse(url: &str) -> Command {
-    let go = json!({ "msg_type": "go", "payload": { "value": url } });
-    send("os.open", json!({ "app": BROWSER_ID, "message": go }))
+    open_app(BROWSER_ID, "go", json!({ "value": url }), false)
+}
+
+/// Changes a setting of the OS, such as `language`.
+pub fn change_setting(key: &str, value: Value) -> Command {
+    send("os.setting", json!({ "key": key, "value": value }))
+}
+
+/// Forgets a password or a key that the OS keeps under this name.
+pub fn forget_secret(name: &str) -> Command {
+    send("os.secret", json!({ "name": name, "value": "" }))
+}
+
+/// Takes away the error that the window shows.
+pub fn dismiss_error() -> Command {
+    send("os.dismiss_error", json!({}))
 }
 
 /// How to reach the agent, such as `Press Ctrl+K`.
