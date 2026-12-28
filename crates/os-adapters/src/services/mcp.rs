@@ -12,8 +12,7 @@ use base64::prelude::BASE64_STANDARD;
 use os_core::{OsError, Service, ServiceTool, tr, tr_with};
 use serde_json::{Value, json};
 
-use super::presentable;
-use crate::http::{client, is_unheard, no_answer};
+use crate::http::{client, is_unheard, no_answer, without_secrets};
 
 const VERSION: &str = "2026-07-28";
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -58,7 +57,7 @@ pub fn call(
 ) -> Result<Value, Problem> {
     match post(service, tool, arguments, key) {
         Ok(answer) => Ok(without(answer, key)),
-        Err(Problem::Other(text)) => Err(Problem::Other(presentable(&text, &[key]))),
+        Err(Problem::Other(text)) => Err(Problem::Other(without_secrets(&text, &[key]))),
         Err(problem) => Err(problem),
     }
 }

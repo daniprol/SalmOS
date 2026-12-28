@@ -10,19 +10,18 @@
 //! - `stream`: reads an answer while it arrives, and tells what is new.
 //! - `prices`: what the tokens cost.
 
-use std::fmt;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
     AgentRequest, BouncerDecision, Brain, CallStatus, EventRecord, OsError, Progress, Tier,
     ToolCall, ToolResult, Usage,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 mod anthropic;
 mod bouncer;
 mod chat;
+mod config;
 mod conversation;
 mod failure;
 mod prices;
@@ -31,8 +30,8 @@ mod responses;
 mod stream;
 mod transport;
 
+pub use config::{GatewayConfig, ReadKey};
 use conversation::Conversation;
-use failure::Failure;
 pub use prices::PRICES_CHECKED;
 pub use provider::Provider;
 use provider::{Answer, Tokens};
@@ -46,81 +45,6 @@ const MAX_CORRECTIONS: usize = 2;
 
 /// A hint that comes later than this is of no use to anybody.
 const BOUNCER_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Gets the key for the provider, or `None` when it needs none. It is called before each question, on
-/// a background thread, because a keyring may ask the person to unlock it.
-pub type ReadKey = Arc<dyn Fn() -> Result<Option<String>, OsError> + Send + Sync>;
-
-/// Which model to ask, and what to tell it. Start from [`GatewayConfig::new`], and set at least the
-/// prompts and the tools.
-#[derive(Clone)]
-pub struct GatewayConfig {
-    pub provider: Provider,
-    /// `https://api.anthropic.com`, or for example `http://localhost:11434/v1` for Ollama.
-    pub base_url: String,
-    pub key: ReadKey,
-    pub architect_model: String,
-    pub bouncer_model: String,
-    /// What the architect always knows. Must not change during a task.
-    pub system_prompt: String,
-    /// What the bouncer always knows.
-    pub bouncer_prompt: String,
-    /// A list of `{ name, description, input_schema }`, one for each kind of [`ToolCall`].
-    pub tools: Value,
-    /// The longest answer of the architect, including its thinking.
-    pub max_tokens: u32,
-    /// The longest wait for one answer.
-    pub timeout: Duration,
-    /// Turns a request, without its history, into the first message of the conversation.
-    pub render: fn(&AgentRequest) -> String,
-}
-
-impl GatewayConfig {
-    /// The provider at its usual address with its default models. An own server has none, so there
-    /// both models are empty.
-    pub fn new(provider: Provider, key: ReadKey) -> Self {
-        let (architect, bouncer) = provider.default_models().unwrap_or_default();
-        GatewayConfig {
-            provider,
-            base_url: provider.base_url().into(),
-            key,
-            architect_model: architect.into(),
-            bouncer_model: bouncer.into(),
-            system_prompt: String::new(),
-            bouncer_prompt: String::new(),
-            tools: json!([]),
-            max_tokens: 16_000,
-            timeout: Duration::from_secs(10 * 60),
-            render: render_as_json,
-        }
-    }
-}
-
-/// Has no key to show.
-impl fmt::Debug for GatewayConfig {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("GatewayConfig")
-            .field("provider", &self.provider)
-            .field("base_url", &self.base_url)
-            .field("architect_model", &self.architect_model)
-            .field("bouncer_model", &self.bouncer_model)
-            .finish_non_exhaustive()
-    }
-}
-
-fn render_as_json(request: &AgentRequest) -> String {
-    json!({
-        "window_id": request.window_id,
-        "prompt": request.prompt,
-        "now": request.now,
-        "target": request.target,
-        "state": request.state,
-        "ui_tree": request.ui_tree,
-        "messages": request.messages,
-        "fields": request.fields,
-    })
-    .to_string()
-}
 
 /// The connection to one provider.
 pub struct Gateway {
@@ -161,17 +85,18 @@ impl Gateway {
         let since_start = |at: Instant| at.duration_since(start).as_millis() as u64;
         let latency_ms = since_start(Instant::now());
         let provider = self.config.provider;
-        let answer = match &response {
-            Ok(response) => provider.read_answer(response),
-            Err(failure) => Err(OsError::Brain(failure.text.clone())),
-        };
-        let tokens = match &response {
-            Ok(response) => provider.read_tokens(response, model),
-            Err(_) => vec![Tokens { model: model.into(), ..Tokens::default() }],
-        };
-        let cost = match &response {
-            Ok(_) => tokens.iter().map(|tokens| self.cost(tokens)).sum(),
-            Err(Failure { maybe_billed, .. }) => (!maybe_billed).then_some(0.0),
+        let (answer, tokens, cost): (_, _, Option<f64>) = match &response {
+            Ok(response) => {
+                let tokens = provider.read_tokens(response, model);
+                let cost = tokens.iter().map(|tokens| self.cost(tokens)).sum();
+                (provider.read_answer(response), tokens, cost)
+            }
+            Err(failure) => {
+                let tokens = vec![Tokens { model: model.into(), ..Tokens::default() }];
+                // Nothing to pay only when the server surely did no work.
+                let cost = if failure.maybe_billed { None } else { Some(0.0) };
+                (Err(OsError::Brain(failure.text.clone())), tokens, cost)
+            }
         };
         let sum = |count: fn(&Tokens) -> u64| tokens.iter().map(count).sum();
         self.usage.push(Usage {
@@ -246,9 +171,10 @@ impl Brain for Gateway {
         tell: &mut dyn FnMut(Progress),
     ) -> Result<Vec<ToolCall>, OsError> {
         let provider = self.config.provider;
-        let model = match request.small_model {
-            true => self.config.bouncer_model.clone(),
-            false => self.config.architect_model.clone(),
+        let model = if request.small_model {
+            self.config.bouncer_model.clone()
+        } else {
+            self.config.architect_model.clone()
         };
         let resumed = self.conversation.take().and_then(|it| it.resume(provider, &model, request));
         let mut messages = match resumed {
