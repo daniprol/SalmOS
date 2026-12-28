@@ -70,6 +70,8 @@ impl Drawer {
                 commands.extend(count.filter(|_| is_kept));
                 Some(commands)
             }
+            "check" => Some(self.check(msg)),
+            "app_checked" if msg.actor == Actor::System => Some(self.was_checked(msg)),
             "kind" | "order" | "again" | "apps_found" => {
                 Some(self.model.agora.change(msg, &self.system.settings.online.server))
             }

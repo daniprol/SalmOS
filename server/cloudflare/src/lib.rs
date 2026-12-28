@@ -5,14 +5,16 @@ use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Response, StatusCode};
-use os_server::{Ask, GITHUB_APP, Outside, server};
+use os_server::{Ask, CHECKER, GITHUB_APP, Outside, server};
 use serde_json::Value;
 use tower_service::Service;
+use worker::crypto::{DigestStream, DigestStreamAlgorithm};
 use worker::send::{IntoSendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
+use worker::wasm_bindgen_futures::JsFuture;
 use worker::{
     Context, D1Database, Date, Delay, Env, Fetch, Headers, HttpRequest, Method, Request,
-    RequestInit, Result, console_error, event,
+    RequestInit, ResponseBody, Result, console_error, event,
 };
 
 /// GitHub sometimes refuses a request with 429, because it counts all programs on Cloudflare that share an address.
@@ -44,6 +46,7 @@ fn outside(database: D1Database) -> Outside {
         }),
         web: Arc::new(|ask| Box::pin(async move { get(&ask).await.map_err(logged) }.into_send())),
         github_app: GITHUB_APP.into(),
+        checker: CHECKER,
         clock: Arc::new(|| Date::now().as_millis()),
     }
 }
@@ -96,9 +99,20 @@ async fn send(ask: &Ask) -> Result<worker::Response> {
 
 async fn text(ask: &Ask, mut answer: worker::Response) -> Result<Option<String>> {
     match answer.status_code() {
+        200 if ask.only_hash => hash(answer).await.map(Some),
         200 => answer.text().await.map(Some),
         // GitHub answers 401 to git when a repository isn't there or isn't public.
         401 | 404 => Ok(None),
         status => Err(format!("{}: {status}", ask.address).into()),
     }
+}
+
+/// The SHA-256 of a page in hex. The pages go straight to Cloudflare's own hash and never through this program.
+async fn hash(answer: worker::Response) -> Result<String> {
+    let ResponseBody::Stream(page) = answer.body() else { return Ok(String::new()) };
+    let digest = DigestStream::new(DigestStreamAlgorithm::Sha256);
+    // Half a page has a hash too, so all of it has to be there first.
+    JsFuture::from(page.pipe_to(digest.raw())).await?;
+    let bytes = digest.digest().await?.to_vec();
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }

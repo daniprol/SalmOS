@@ -144,6 +144,10 @@ pub enum PackageSource {
         /// The address names a tag or a commit, so there are no updates.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         is_fixed: bool,
+        /// Of exactly the files that the person saw, see [`crate::checks::fingerprint`]. Empty for what SalmOS
+        /// 0.5.0 and before got.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        fingerprint: String,
     },
     Link {
         address: String,

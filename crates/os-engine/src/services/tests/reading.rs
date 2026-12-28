@@ -32,7 +32,12 @@ fn package(version: &str, services: &[&str]) -> Value {
         "files": { "app.lua": format!("-- reads: {READ}, {ISSUE}\n{}", app(services)) },
     });
     let repo = "ana/pulls".into();
-    let source = PackageSource::Repo { repo, commit: version.into(), is_fixed: false };
+    let source = PackageSource::Repo {
+        repo,
+        commit: version.into(),
+        is_fixed: false,
+        fingerprint: String::new(),
+    };
     json!({ "app": "pulls", "package": Package::read(&package.to_string()).unwrap(), "source": source })
 }
 

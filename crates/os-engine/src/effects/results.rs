@@ -1,7 +1,7 @@
 //! What happens after a command: the window or the agent that waits hears of it, and the history gets
 //! what changed. Also takes in what the background jobs bring back.
 
-use os_core::{Actor, ChangeKind, Command, Message, OsError, ToolResult};
+use os_core::{Actor, ChangeKind, Command, MarketAction, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use super::{NEWS, Outcome, Request, command_name, copies, is_slow_change};
@@ -32,6 +32,9 @@ impl Runtime {
                 }
                 if outcome.files_changed && !is_on_copy {
                     self.announce_changed_files();
+                }
+                if let Command::Market { action: MarketAction::Check { .. } } = request.command {
+                    self.read_checks();
                 }
             }
             Err(error) => {
@@ -149,6 +152,7 @@ impl Runtime {
             }
             JobResult::News { app, payload } => self.spread_news(app, payload),
             JobResult::People(news) => self.take_people_news(news),
+            JobResult::Checks { server, list } => self.keep_checks(server, list),
             JobResult::Versions(found) => {
                 if let Err(error) = self.keep_versions(found) {
                     self.show_error("", error.to_string());

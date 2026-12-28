@@ -9,10 +9,12 @@ use std::fmt::Display;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use os_core::checks::fingerprint;
 use os_core::language::fill;
 use os_core::package::{Address, CHANGES, Moment, newest};
 use os_core::{OsError, Package, PackageSource, PackedFile, tr};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use super::{MAX_BYTES, ask, beginning, content};
 
@@ -59,6 +61,8 @@ pub fn read(address: &Address, places: &Places) -> Result<(Package, PackageSourc
     })?;
     let manifest = String::from_utf8(manifest);
     let manifest = manifest.map_err(|_| OsError::Web(tr("that file is no text").into()))?;
+    let manifest_hash = hash(manifest.trim_start_matches('\u{feff}').as_bytes());
+    let mut entry_hash = None;
     let mut package = if address.is_file() {
         Package::of_file(&path, &manifest)?
     } else {
@@ -72,6 +76,7 @@ pub fn read(address: &Address, places: &Places) -> Result<(Package, PackageSourc
                 &[("repo", &address.repo), ("file", &path)],
             )
         })?;
+        entry_hash = Some(hash(&bytes));
         package.files.insert(package.entry.clone(), packed(bytes));
     }
     // Files in one folder would all have the same news.
@@ -85,7 +90,14 @@ pub fn read(address: &Address, places: &Places) -> Result<(Package, PackageSourc
     if address.may_be_commit() && commit.starts_with(&address.version.to_lowercase()) {
         exact.version = commit.clone();
     }
-    Ok((package, PackageSource::Repo { repo: exact.to_string(), commit, is_fixed }))
+    let (repo, fingerprint) =
+        (exact.to_string(), fingerprint(&manifest_hash, entry_hash.as_deref()));
+    Ok((package, PackageSource::Repo { repo, commit, is_fixed, fingerprint }))
+}
+
+/// The SHA-256 in hex.
+pub fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The commit that somebody gets now who asks for this version.

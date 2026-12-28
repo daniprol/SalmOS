@@ -7,6 +7,7 @@ use super::cut_line;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::people::{agent_of, answer_of};
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 const MAX_COMMAND: usize = 40;
@@ -233,6 +234,9 @@ impl Runtime {
         }
         if let Some(talk) = answer_of(window_id) {
             return self.asker_of(talk).map(agent_of).unwrap_or_default();
+        }
+        if let Some(review) = review_of(window_id) {
+            return self.title_of_review(review);
         }
         self.app(window_id).map(|app| app.title().to_string()).unwrap_or_default()
     }

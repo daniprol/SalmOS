@@ -81,6 +81,7 @@ impl Runtime {
             return;
         }
         self.updates.looked_ms = (self.clock)();
+        self.look_for_checks();
         let look = move || {
             let version =
                 |(id, address): (String, String)| Some((id, read(&address).ok()?.0.version));
@@ -110,6 +111,7 @@ impl Runtime {
             return self.finish(request, Err(error));
         };
         let (address, app) = (address.to_string(), app.to_string());
+        self.look_for_checks();
         let old = self.drawer.code(&app).map(unpin).unwrap_or_default().to_string();
         self.run_in_background(request, move || {
             let (package, source) = reader(&address)?;

@@ -76,6 +76,7 @@
 //! | `os.update_app` | `app`, `package`, `source` | Puts the version that the person has looked at in the place of a saved app |
 //! | `os.skip_update` | `app`, `version` | Doesn't offer this version any more |
 //! | `os.try_app` | `package`, `source` | Opens an app that the drawer doesn't have, with practice files |
+//! | `os.review_app` | `app`, or `package` and `source` | The person's agent reads the code of an app and says what it found, see [`os_core::Review`]. Only the person, see [`Actor::is_owner`] |
 //! | `os.export_app` | `app`, `with_data`, `as_folder` | Writes a saved app to `apps/` in the workspace |
 //! | `os.remove_app` | `app` | Takes an app out of the drawer |
 //! | `os.import_theme` | `source` | Adds a theme that the person has looked at, and uses it. Only [`Actor::Human`] |
@@ -275,6 +276,7 @@ impl Runtime {
             "os.remove_changes" => self.remove_changes(id, by)?,
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,
+            "os.review_app" => self.review_app(message)?,
             "os.tag_app" => self.tag_app(message)?,
             "os.look_for_updates" => self.look_for_updates(),
             "os.update_app" => self.update_app(message)?,

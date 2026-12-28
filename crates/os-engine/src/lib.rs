@@ -18,6 +18,7 @@
 //! - [`harness`]: the AI agent and its tools.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
 //! - [`drawer`]: the saved apps.
+//! - `reviews`: what the agent finds in the code of somebody else's app.
 //! - `builds`: the apps that an agent makes in the background, with their tests.
 //! - [`search`]: what the Ctrl+K box finds.
 //! - [`apps`]: the built-in Rust apps.
@@ -40,6 +41,7 @@ mod people;
 pub mod permissions;
 mod question;
 pub mod registry;
+mod reviews;
 pub mod runtime;
 pub mod search;
 pub mod services;

@@ -8,6 +8,7 @@ use super::cut;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::people::answer_of;
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 /// How much of something is shown.
@@ -66,6 +67,10 @@ impl Runtime {
         }
         if let Some(talk) = answer_of(window_id) {
             let state = self.look_at_question(talk)?;
+            return Ok(Look { state, widgets: json!([]), ..Look::default() });
+        }
+        if let Some(review) = review_of(window_id) {
+            let state = self.look_at_review(review)?;
             return Ok(Look { state, widgets: json!([]), ..Look::default() });
         }
         if window_id == DESKTOP_ID {

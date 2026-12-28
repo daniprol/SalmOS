@@ -16,8 +16,8 @@ use os_core::online::{
 };
 use os_core::package::Address;
 use os_core::{
-    Card, GitHubState, GitHubStep, Listing, Online, OnlineSettings, OsError, Outgoing, Person,
-    Search, tr, tr_with,
+    Card, Check, CheckWish, GitHubState, GitHubStep, Listing, Online, OnlineSettings, OsError,
+    Outgoing, Person, Search, tr, tr_with,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -86,12 +86,15 @@ struct Way {
 fn online(way: Arc<Way>) -> Online {
     let arrived = Mutex::new(Vec::new());
     let [find_apps, publish, got] = [way.clone(), way.clone(), way.clone()];
+    let [checks, check] = [way.clone(), way.clone()];
     let [find_people, keep_card, send] = [way.clone(), way.clone(), way.clone()];
     let (github, delete_card) = (way.clone(), way.clone());
     Online {
         find_apps: Arc::new(move |search| find_apps.find_apps(&search)),
         publish: Arc::new(move |repo| publish.publish(repo)),
         got: Arc::new(move |repo| got.got(repo)),
+        checks: Arc::new(move |()| checks.checks()),
+        check: Arc::new(move |wish| check.check(wish)),
         find_people: Arc::new(move |words| find_people.find_people(&words)),
         github: Arc::new(move |step| github.github(step)),
         keep_card: Arc::new(move |card| keep_card.keep_card(card)),
@@ -133,6 +136,16 @@ impl Way {
         let app = Address::read(&repo).map_or_else(|| repo.to_lowercase(), |it| it.id());
         let who = self.identity()?.name_for(&app);
         self.post(self.address(&["api", "apps", "got"]), &Got { repo, who }, PATIENCE)
+    }
+
+    fn checks(&self) -> Result<Vec<Check>, OsError> {
+        // A server from before there were marks has none.
+        Ok(self.get(self.address(&["api", "checks"]))?.unwrap_or_default())
+    }
+
+    fn check(&self, wish: CheckWish) -> Result<(), OsError> {
+        let wish = CheckWish { at_ms: (self.clock)(), ..wish };
+        self.post(self.address(&["api", "checks"]), &self.identity()?.sign(&wish)?, PATIENCE)
     }
 
     /// The server could lie, so only a card with the right signature counts. Who has which account on GitHub is

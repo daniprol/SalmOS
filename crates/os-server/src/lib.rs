@@ -2,6 +2,7 @@
 //! runs an app, never sees a desktop and has no passwords. What it answers is in [`os_core::online`].
 //!
 //! - [`apps`]: Agora, the marketplace. The code of an app stays in its repository.
+//! - [`checks`]: which apps have the mark "Checked by SalmOS".
 //! - [`people`]: who has which handle.
 //! - [`github`]: whose account on GitHub is whose.
 //! - [`letters`]: sealed letters on their way.
@@ -13,6 +14,7 @@
 //! Everything from outside comes in through [`Outside`], so this is the same program in both places.
 
 mod apps;
+mod checks;
 mod github;
 mod letters;
 #[cfg(not(target_family = "wasm"))]
@@ -34,6 +36,7 @@ use axum::extract::rejection::BytesRejection;
 use axum::http::{StatusCode, Uri};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
+pub use checks::CHECKER;
 pub use github::GITHUB_APP;
 use os_core::online::{MAX_BODY, Problem};
 use serde::de::DeserializeOwned;
@@ -41,9 +44,10 @@ use serde_json::{Value, json};
 
 /// The tables, as the files that made them, in their order. Each runs once on every database.
 ///
-/// A change is a new file at the end, such as `0002_colors.sql`. For a moment the last version of the server works
+/// A change is a new file at the end, such as `0003_colors.sql`. For a moment the last version of the server works
 /// with the new tables, so add things, and take something away only when no server uses it any more.
-pub const TABLES: &[&str] = &[include_str!("tables/0001_start.sql")];
+pub const TABLES: &[&str] =
+    &[include_str!("tables/0001_start.sql"), include_str!("tables/0002_checks.sql")];
 
 pub type Sql = dyn Fn(&'static str, Vec<Value>) -> Later<Vec<Value>> + Send + Sync;
 /// What comes when the storage or another computer has answered.
@@ -59,6 +63,8 @@ pub struct Outside {
     pub web: Arc<dyn Fn(Ask) -> Later<Option<String>> + Send + Sync>,
     /// Usually [`GITHUB_APP`].
     pub github_app: String,
+    /// The number of the account on GitHub that can mark apps as checked. Usually [`CHECKER`].
+    pub checker: u64,
     /// Milliseconds since 1970.
     pub clock: Arc<dyn Fn() -> u64 + Send + Sync>,
 }
@@ -71,6 +77,9 @@ pub struct Ask {
     pub form: Option<String>,
     /// Who asks, for the API of GitHub.
     pub token: Option<String>,
+    /// Only the SHA-256 of the page is wanted, in hex, instead of its text. Cloudflare gives this program little
+    /// time, and a compiled app is large, so whoever gets the page also does this.
+    pub only_hash: bool,
 }
 
 impl Ask {
@@ -78,7 +87,7 @@ impl Ask {
     pub const NAME: &'static str = "salmos-server";
 
     pub fn new(address: String) -> Self {
-        Ask { address, form: None, token: None }
+        Ask { address, form: None, token: None, only_hash: false }
     }
 }
 
@@ -86,6 +95,7 @@ pub fn server(outside: Outside) -> Router {
     Router::new()
         .route("/api/apps", get(apps::find).post(apps::publish))
         .route("/api/apps/got", post(apps::got))
+        .route("/api/checks", get(checks::list).post(checks::change))
         .route("/api/people", get(people::find).post(people::leave))
         .route("/api/people/{handle}", put(people::keep))
         .route("/api/github", post(github::step))

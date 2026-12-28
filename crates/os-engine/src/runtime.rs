@@ -46,7 +46,7 @@ use crate::builds::Projects;
 use crate::desktop::{BAR_ID, KeptChanges, Windows, was_patched};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
-use crate::drawer::{Memory, Shelf};
+use crate::drawer::{Checks, Memory, Shelf};
 use crate::effects::{Chats, Computing, Hands, Program, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
@@ -56,6 +56,7 @@ use crate::people::Post;
 use crate::permissions::is_personal;
 use crate::question::{Grant, Question};
 use crate::registry::Registry;
+use crate::reviews::Reviews;
 use crate::search::Search;
 use crate::services::Links;
 use crate::spelling::Spelling;
@@ -97,6 +98,8 @@ pub struct Runtime {
     pub(crate) package_reader: Option<PackageReader>,
     pub(crate) fetcher: Option<Fetcher>,
     pub(crate) updates: Updates,
+    pub(crate) checks: Checks,
+    pub(crate) reviews: Reviews,
     pub(crate) pictures: Option<PictureReader>,
     pub(crate) calculator: Option<Calculator>,
     pub(crate) printer: Option<Printer>,

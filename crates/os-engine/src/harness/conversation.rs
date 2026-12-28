@@ -13,6 +13,7 @@ use crate::apps::AGENTS_ID;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::people::answer_of;
+use crate::reviews::review_of;
 use crate::runtime::schedule::SCHEDULED;
 use crate::runtime::{Cause, Runtime};
 
@@ -176,6 +177,10 @@ impl Runtime {
         let of_answer = self.harness.run(id).and_then(|run| answer_of(&run.conversation));
         if let Some(talk) = of_answer.map(String::from) {
             self.answer_ended(&talk, &outcome);
+        }
+        let of_review = self.harness.run(id).and_then(|run| review_of(&run.conversation));
+        if let Some(review) = of_review.map(String::from) {
+            return self.review_ended(&review, &outcome);
         }
         let Some(run) = self.harness.run(id).filter(|run| run.shown_in_window) else { return };
         let Run { window_id, request, reply, outcome, .. } = run;

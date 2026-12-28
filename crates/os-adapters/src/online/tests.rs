@@ -7,7 +7,27 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
+use os_core::checks::{Mark, mark_of};
+use os_core::{Check, CheckWish, PackageSource};
+
 use super::*;
+use crate::package::github::{Places, hash, read};
+use crate::package::website::{page, website};
+
+const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+/// Beginning with the letter that some editors on Windows put there.
+const TRIPS: &str =
+    "\u{feff}{ \"id\": \"trips\", \"name\": \"Trips\", \"version\": \"1\", \"about\": \"Plans\" }";
+
+/// The files of `ana/trips`, by their addresses without the name of the server.
+fn trips() -> [(String, String); 3] {
+    let refs = format!("001e# service=git-upload-pack\n00000153{COMMIT} HEAD\0multi_ack\n");
+    [
+        ("/ana/trips.git/info/refs?service=git-upload-pack".into(), refs),
+        (format!("/ana/trips/{COMMIT}/salmos.json"), TRIPS.into()),
+        (format!("/ana/trips/{COMMIT}/app.lua"), "app = {}".into()),
+    ]
+}
 
 /// The code is typed as soon as somebody has it.
 fn github(address: &str) -> Option<String> {
@@ -18,7 +38,14 @@ fn github(address: &str) -> Option<String> {
         }),
         "https://github.com/login/oauth/access_token" => json!({ "access_token": "t" }),
         "https://api.github.com/user" => json!({ "id": 7, "login": "Ana" }),
-        _ => return None,
+        _ => {
+            let is_file = |(path, _): &(String, String)| {
+                ["https://github.com", "https://raw.githubusercontent.com"]
+                    .iter()
+                    .any(|site| address.strip_prefix(site) == Some(path))
+            };
+            return trips().into_iter().find(is_file).map(|(_, text)| text);
+        }
     };
     Some(page.to_string())
 }
@@ -31,9 +58,11 @@ fn server(clock: &Arc<AtomicU64>) -> String {
         let outside = os_server::Outside {
             web: Arc::new(|ask| {
                 let page = github(&ask.address);
+                let page = page.map(|it| if ask.only_hash { hash(it.as_bytes()) } else { it });
                 Box::pin(async move { Ok(page) })
             }),
             github_app: "app-1".into(),
+            checker: 7,
             clock: Arc::new(move || now.load(Ordering::Relaxed)),
             ..os_server::local::outside(None).unwrap()
         };
@@ -130,17 +159,45 @@ fn the_marketplace_answers() {
         ..Search::default()
     };
     assert_eq!((ana.find_apps)(search), Ok(Vec::new()));
-    let publish = || (ana.publish)("ana/trips".into()).unwrap_err().to_string();
+    let publish = || (ana.publish)("ana/other".into()).unwrap_err().to_string();
     assert!(publish().contains("sign in with GitHub first"));
     let waits = (ana.github)(GitHubStep::Begin).unwrap();
     assert!(matches!(waits, GitHubState::Waits { code, .. } if code == "WDJB-MJHT"));
     assert_eq!(*pages.lock().unwrap(), ["https://github.com/login/device"]);
-    let known = GitHubState::Known { login: "Ana".into() };
+    let known = GitHubState::Known { login: "Ana".into(), can_check: true };
     assert_eq!((ana.github)(GitHubStep::Look), Ok(known));
     assert_eq!((ana.find_people)("ana".into()).unwrap()[0].github.as_deref(), Some("Ana"));
     let problem = publish();
-    assert!(problem.contains("no public repository ana/trips"), "{problem}");
+    assert!(problem.contains("no public repository ana/other"), "{problem}");
     assert_eq!((ana.got)("ana/trips".into()), Ok(()));
+}
+
+/// The server and this computer read the files in different ways, and have to come to the same fingerprint.
+#[test]
+fn what_the_server_marks_is_what_this_computer_reads() {
+    let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
+    let server = server(&clock);
+    let (ana, _) = person(&server, "ana", &clock);
+    let pages = trips().map(|(path, text)| (path, page("200 OK", text.as_bytes())));
+    let here = website(pages.into());
+    let places = Places { git: here.clone(), files: here.clone(), api: here };
+    let (_, source) = read(&Address::read("ana/trips").unwrap(), &places).unwrap();
+    let PackageSource::Repo { repo, fingerprint, .. } = &source else { panic!() };
+
+    let (repo, fingerprint) = (repo.clone(), fingerprint.clone());
+    let wish = CheckWish { repo, fingerprint, version: "1".into(), is_checked: true, at_ms: 0 };
+    let refused = (ana.check)(wish.clone()).unwrap_err().to_string();
+    assert!(refused.contains("only the maker of SalmOS"), "{refused}");
+    (ana.github)(GitHubStep::Begin).unwrap();
+    (ana.github)(GitHubStep::Look).unwrap();
+    (ana.check)(wish.clone()).unwrap();
+    let checks: Vec<Check> = (ana.checks)(()).unwrap();
+    assert_eq!(mark_of(&checks, &source), Some(Mark::Checked(&checks[0])));
+    let listing = (ana.publish)("ana/trips".into()).unwrap();
+    assert_eq!(
+        (listing.fingerprint, listing.checked_ms),
+        (wish.fingerprint, Some(checks[0].at_ms))
+    );
 }
 
 /// For a server that is running already, such as the preview on Cloudflare. It takes its two cards away again.
@@ -167,6 +224,7 @@ fn a_running_server_does_its_work() {
 
     (ana.find_apps)(Search::default()).unwrap();
     (ana.got)("nobody/nothing".into()).unwrap();
+    (ana.checks)(()).unwrap();
     let problem = (ana.publish)("nobody/nothing".into()).unwrap_err().to_string();
     assert!(problem.contains("sign in with GitHub first"), "{problem}");
     // The server has to reach GitHub for this one.

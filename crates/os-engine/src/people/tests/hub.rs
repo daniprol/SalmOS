@@ -68,7 +68,7 @@ impl Hub {
         }
         match (step, server.accounts.get(key)) {
             (GitHubStep::Forget, _) => GitHubState::Nobody,
-            (_, Some(login)) => GitHubState::Known { login: login.clone() },
+            (_, Some(login)) => GitHubState::Known { login: login.clone(), can_check: false },
             (_, None) => GitHubState::Waits {
                 code: "WDJB-MJHT".into(),
                 address: "https://github.com/login/device".into(),
@@ -115,6 +115,8 @@ impl Hub {
             find_apps: Arc::new(|_| Ok(Vec::new())),
             publish: Arc::new(|_| Err(OsError::Invalid("no apps here".into()))),
             got: Arc::new(|_| Ok(())),
+            checks: Arc::new(|()| Ok(Vec::new())),
+            check: Arc::new(|_| Ok(())),
             find_people: Arc::new(move |words| Ok(finds.find(&words))),
             github: Arc::new(move |step| Ok(signs_in.github(&account, step))),
             keep_card: Arc::new(move |card| {

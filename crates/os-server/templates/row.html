@@ -1,5 +1,5 @@
 <li><a href="{{ card.link }}">
   <span class="stone" style="--tint: {{ card.color }}; --ink: {{ card.ink }}" aria-hidden="true"><svg><use href="/static/icons.svg#{{ card.icon }}"/></svg></span>
-  <span class="words"><b>{{ card.name }}</b><span>{{ card.about }}</span></span>
+  <span class="words"><b>{{ card.name }}{% if card.is_checked %}<em class="checked" title="Checked by SalmOS"><svg aria-hidden="true"><use href="/static/icons.svg#check"/></svg>Checked</em>{% endif %}</b><span>{{ card.about }}</span></span>
   <small>{{ card.used }}</small>
 </a></li>

@@ -22,6 +22,7 @@
 | `os-engine/src/lua/` | Lua apps and patches. `dsl.lua` defines the widgets and commands |
 | `os-engine/src/wasm/` | Apps that are WebAssembly programs |
 | `os-engine/src/drawer/`, `builds/` | Apps that somebody kept, and apps that an agent is making |
+| `os-engine/src/reviews/` | What the person's agent finds in the code of an app |
 
 ## One round of the loop
 
@@ -122,6 +123,9 @@ and `examples/earth` an example. Nobody can patch such an app.
   list. `os.limit_app` can take a website away but never add one, and a package for others leaves them out.
 - **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only the person takes one: the version that they saw,
   from the place that the app came from. What they took away from the app stays away.
+- **A mark is for files, not for an app.** `os-core/src/checks.rs` makes a fingerprint of the manifest and the entry file. The adapter that reads the repository
+  (`os-adapters/src/package/github.rs`) works it out from the bytes that it got, never from what a server or the author says. `drawer/checks.rs` keeps
+  the list of marks. No rule in `permissions.rs` knows about them.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, Agora, workspaces
   and settings. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
 - **Only one place reads addresses.** `os-core/src/package/address.rs` knows folders, branches, tags and commits, for the drawer, the

@@ -36,6 +36,8 @@ pub struct Circle {
     pub talks: Vec<Talk>,
     /// The person's own account on GitHub, as the server knows it.
     pub github: Option<String>,
+    /// The server says that this account may mark apps as checked, see [`crate::checks`].
+    pub can_check: bool,
     /// Those of others, by the key of the card: of contacts, and of people who want to be one.
     pub accounts: BTreeMap<String, String>,
     #[serde(skip)]

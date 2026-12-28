@@ -6,21 +6,26 @@
 //! - `mine`: the apps on a shelf, and everything about the selected one.
 //! - `importing` and `page`: an app or theme from somebody else, before the person gets it.
 //! - `updates`: new versions of the apps.
+//! - `checked` and `reviewed`: the mark of SalmOS on a version, and what the person's agent found in its code.
 //! - `sharing`: the ways in which an app leaves this computer.
 //! - `market`, `agora` and `publish`: Agora, the marketplace.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
 mod agora;
+mod checked;
 mod choosing;
 mod importing;
 mod market;
 mod mine;
 mod page;
 mod publish;
+mod reviewed;
 mod sharing;
 mod updates;
 mod view;
+
+use std::collections::BTreeMap;
 
 use os_core::package::Address;
 use os_core::{
@@ -43,6 +48,8 @@ use updates::Updating;
 pub struct Drawer {
     model: Model,
     system: SystemInfo,
+    /// The local time of each moment that a page shows.
+    times: BTreeMap<u64, String>,
     hooks: LuaHooks,
 }
 
@@ -111,6 +118,7 @@ impl App for Drawer {
             "code",
             "source",
             "publish",
+            "review",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -155,6 +163,7 @@ impl App for Drawer {
             self.model.words.clear();
         }
         self.system = system.clone();
+        self.learn_times();
     }
 }
 
@@ -241,6 +250,11 @@ impl Drawer {
                 let is_allowed = msg.payload["checked"] == true;
                 let index = msg.text("arg").and_then(|it| it.parse().ok());
                 return index.map(|index| self.allow(index, is_allowed)).unwrap_or_default();
+            }
+            "review" => return self.review(msg),
+            "stop_review" => {
+                let run = msg.text("arg").unwrap_or_default();
+                return vec![send("os.cancel", json!({ "id": run }))];
             }
             "ask_again" => return self.ask_again(msg.text("arg").unwrap_or_default()),
             "remove" => return self.about_app("os.remove_app", json!({})),

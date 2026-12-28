@@ -5,17 +5,23 @@
 
 use axum::http::StatusCode;
 use os_core::Package;
+use os_core::checks::fingerprint;
 use os_core::online::GITHUB;
 use os_core::package::{Address, Moment};
+use sha2::{Digest, Sha256};
 
 use crate::{Ask, Outside, Refusal};
 
-/// The commit that the address leads to now, and what the package in it says. `None` when there is no such
-/// repository or no package in it.
-pub async fn latest(
-    outside: &Outside,
-    address: &Address,
-) -> Result<Option<(Moment, Package)>, Refusal> {
+/// What is at an address now.
+pub struct Latest {
+    pub moment: Moment,
+    pub package: Package,
+    /// Of the files at that moment, see [`fingerprint`].
+    pub fingerprint: String,
+}
+
+/// `None` when there is no such repository or no package in it.
+pub async fn latest(outside: &Outside, address: &Address) -> Result<Option<Latest>, Refusal> {
     let repo = &address.repo;
     let Some(refs) = web(outside, Ask::new(format!("{GITHUB}{}", address.refs()))).await? else {
         return Ok(None);
@@ -32,15 +38,26 @@ pub async fn latest(
         Package::read(&manifest)
     };
     let package = package.map_err(|error| Refusal::wrong(format!("{path} in {repo}: {error}")))?;
+    let mut entry_hash = None;
     if !package.entry.is_empty() && !package.files.contains_key(&package.entry) {
         let entry = address.beside(&package.entry);
-        if web(outside, Ask::new(format!("{folder}/{entry}"))).await?.is_none() {
+        let ask = Ask { only_hash: true, ..Ask::new(format!("{folder}/{entry}")) };
+        entry_hash = web(outside, ask).await?;
+        if entry_hash.is_none() {
             let problem = format!("{path} names `{entry}`, but this file is not in {repo}");
             return Err(Refusal::wrong(problem));
         }
     }
+    let manifest_hash = hash(manifest.trim_start_matches('\u{feff}').as_bytes());
+    let fingerprint = fingerprint(&manifest_hash, entry_hash.as_deref());
     // A list needs no news.
-    Ok(Some((moment, Package { news: String::new(), ..package.manifest() })))
+    let package = Package { news: String::new(), ..package.manifest() };
+    Ok(Some(Latest { moment, package, fingerprint }))
+}
+
+/// The SHA-256 in hex.
+pub fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Only the owner of a repository gets here, so a commit needs no proof that it is theirs. SalmOS looks at that

@@ -19,10 +19,16 @@ impl Drawer {
             Item::App(app) => from_whom(app),
             Item::Window(_) => tr("your agent").into(),
         };
+        let mark = |item: &Item| match item {
+            Item::App(SavedApp { installed: Some(app), .. }) if self.is_checked(app) => {
+                tr("by SalmOS").into()
+            }
+            _ => String::new(),
+        };
         table(
             "pick",
-            &[tr("Name"), tr("From")],
-            shown.iter().map(|item| vec![item.title().into(), from(item)]).collect(),
+            &[tr("Name"), tr("From"), tr("Checked")],
+            shown.iter().map(|item| vec![item.title().into(), from(item), mark(item)]).collect(),
             shown.iter().map(Item::icon).collect(),
             shown.iter().position(|item| item.id() == selected.id()),
         )
@@ -55,7 +61,14 @@ impl Drawer {
         {
             nodes.push(text(visible(about), TextStyle::Normal));
         }
+        // The mark is not for what somebody changed in it later.
+        let source = app.installed.as_ref().filter(|it| !it.is_changed).map(|it| &it.source);
+        nodes.extend(source.and_then(|source| self.about_mark(source)));
         nodes.push(titled(tr("What it may do"), self.allowed(app)));
+        // Whatever the person's own agent made needs no review of the same agent.
+        if app.installed.is_some() {
+            nodes.extend(self.about_review(&app.into()));
+        }
         if !app.holds.is_empty() {
             nodes.push(titled(tr("What is in it"), vec![dim(app.holds.clone())]));
         }

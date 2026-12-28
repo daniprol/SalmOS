@@ -317,6 +317,7 @@ fn usual(attempt: &Attempt) -> Verdict {
                 shares if shares_desktop(shares) => {
                     Verdict::Deny("only the person can share this desktop".into())
                 }
+                "os.review_app" => Verdict::Deny("only the person can start a review".into()),
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())

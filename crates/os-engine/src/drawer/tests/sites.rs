@@ -36,7 +36,12 @@ fn package(version: &str, code: &str, may: &[&str]) -> Package {
 }
 
 fn source() -> PackageSource {
-    PackageSource::Repo { repo: "ana/reader".into(), commit: "01".into(), is_fixed: false }
+    PackageSource::Repo {
+        repo: "ana/reader".into(),
+        commit: "01".into(),
+        is_fixed: false,
+        fingerprint: String::new(),
+    }
 }
 
 impl Reader {

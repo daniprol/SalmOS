@@ -52,7 +52,7 @@ pub(crate) use files::file_read;
 use limits::FETCHED;
 pub(crate) use limits::site_in;
 pub(crate) use mail::MAIL_ANSWERED;
-use market::{APP_PUBLISHED, APPS_FOUND};
+use market::{APP_CHECKED, APP_PUBLISHED, APPS_FOUND};
 pub use programs::Latest;
 pub(crate) use programs::Program;
 use programs::SHELL_OUTPUT;
@@ -71,7 +71,7 @@ pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it
 /// can be long, come often, or be private like the page of a mailbox.
-pub(crate) const UNLOGGED: [&str; 20] = [
+pub(crate) const UNLOGGED: [&str; 21] = [
     DOCUMENT,
     DOCUMENT_OUTLINE,
     COMPUTED,
@@ -92,6 +92,7 @@ pub(crate) const UNLOGGED: [&str; 20] = [
     CHAT_SAID,
     APPS_FOUND,
     APP_PUBLISHED,
+    APP_CHECKED,
 ];
 /// See [`JobResult::News`].
 const NEWS: &str = "news";

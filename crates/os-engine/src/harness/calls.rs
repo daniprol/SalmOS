@@ -11,6 +11,7 @@ use super::tools::Ran;
 use crate::apps::BROWSER_ID;
 use crate::builds::build_of;
 use crate::question::refusal;
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 /// The result of the calls after one that failed.
@@ -70,13 +71,15 @@ impl Runtime {
             self.keep_page(&id, &mut result);
         }
         let run = self.harness.run(&id);
-        // Its files are not the person's, whatever their names are.
-        let is_of_build = run.is_some_and(|run| build_of(&run.window_id).is_some());
-        if !is_of_build && !self.edits_in_copy(&id, &call) {
+        // The files of a build or a review are not the person's, whatever their names are.
+        let has_own_files = run.is_some_and(|run| {
+            build_of(&run.window_id).is_some() || review_of(&run.window_id).is_some()
+        });
+        if !has_own_files && !self.edits_in_copy(&id, &call) {
             self.note_seen(&step, &result);
         }
         let read = match call {
-            _ if is_of_build => Vec::new(),
+            _ if has_own_files => Vec::new(),
             // By now it has everything that its helpers have read.
             ToolCall::StartAgents { .. } | ToolCall::WorkOnCopy { .. } => {
                 self.harness.foreign_of(&id)

@@ -39,11 +39,19 @@ fn a_repository_is_a_package_with_its_newest_commit() {
     let (package, source) = read_with(&files).unwrap();
     assert_eq!(package.code(), Some("app = {}"));
     assert_eq!((package.version.as_str(), package.news.as_str()), ("1.2", "- Sorts by date"));
-    let expected =
-        PackageSource::Repo { repo: "ana/trips".into(), commit: COMMIT.into(), is_fixed: false };
+    let fingerprint = fingerprint(&hash(TRIPS.as_bytes()), Some(&hash(b"app = {}")));
+    let expected = PackageSource::Repo {
+        repo: "ana/trips".into(),
+        commit: COMMIT.into(),
+        is_fixed: false,
+        fingerprint,
+    };
     assert_eq!(source, expected);
-    // What is new is not needed.
-    assert_eq!(read_with(&files[..2]).unwrap().0.news, "");
+    // What is new is not needed, and says nothing about which files these are.
+    let (package, same) = read_with(&files[..2]).unwrap();
+    assert_eq!((package.news.as_str(), same), ("", expected));
+    let other = [files[0], ("app.lua", &b"app = { }"[..])];
+    assert_ne!(read_with(&other).unwrap().1, source);
 }
 
 #[test]
@@ -139,12 +147,14 @@ fn a_branch_goes_on_and_a_tag_or_a_commit_stays() {
         (&OLD[..8], OLD, true),
     ] {
         let (package, source) = read_from(&format!("ana/apps/trips@{version}"), &here).unwrap();
+        let PackageSource::Repo { fingerprint, .. } = source.clone() else { panic!() };
         assert_eq!(package.version, commit[38..], "{version}");
         // The beginning of a commit could be another one some day.
         let version = if OLD.starts_with(version) { OLD } else { version };
         let repo = format!("ana/apps/trips@{version}");
         assert_eq!(source.address().is_none(), is_fixed);
-        assert_eq!(source, PackageSource::Repo { repo, commit: commit.into(), is_fixed });
+        let commit = commit.into();
+        assert_eq!(source, PackageSource::Repo { repo, commit, is_fixed, fingerprint });
     }
 }
 

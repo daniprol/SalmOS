@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
-use os_core::{BouncerDecision, Heard, Language, OsError, ToolCall, Transport, Usage};
+use os_core::{BouncerDecision, Check, Heard, Language, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -67,6 +67,8 @@ pub enum JobResult {
     People(PeopleNews),
     /// The newest versions of saved apps, by their ids.
     Versions(Vec<(String, String)>),
+    /// The apps that SalmOS checked. `None` when the server can't be reached.
+    Checks { server: String, list: Option<Vec<Check>> },
     /// The lines of a file that is no text.
     DocumentRead(Box<ReadFile>),
     /// What will be in such a file after it is saved.

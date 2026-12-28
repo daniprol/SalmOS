@@ -12,6 +12,7 @@ use axum::response::Json;
 use os_core::online::{GITHUB, GitHubState, GitHubStep, GitHubWish, Signed};
 use serde_json::{Value, json};
 
+use crate::checks::can_check;
 use crate::signed::content;
 use crate::{Answer, Ask, Outside, Refusal, column, is_fresh, read};
 
@@ -85,8 +86,10 @@ async fn look(outside: &Outside, key: &str) -> Result<GitHubState, Refusal> {
         Some((row["device"].as_str()?, state))
     });
     let Some((device, state)) = open else {
-        let login = account_of(outside, key).await?;
-        return Ok(login.map_or(GitHubState::Nobody, |login| GitHubState::Known { login }));
+        return match account_of(outside, key).await? {
+            Some(login) => known(outside, key, login).await,
+            None => Ok(GitHubState::Nobody),
+        };
     };
     let form = format!(
         "client_id={}&device_code={}&grant_type={}",
@@ -99,7 +102,7 @@ async fn look(outside: &Outside, key: &str) -> Result<GitHubState, Refusal> {
     if let Some(token) = answer["access_token"].as_str() {
         let login = keep_account(outside, key, token).await?;
         end_sign_in(outside, key).await?;
-        return Ok(GitHubState::Known { login });
+        return known(outside, key, login).await;
     }
     match answer["error"].as_str().unwrap_or_default() {
         "authorization_pending" => Ok(state),
@@ -117,6 +120,10 @@ async fn look(outside: &Outside, key: &str) -> Result<GitHubState, Refusal> {
             Err(Refusal::new(StatusCode::FAILED_DEPENDENCY, problem))
         }
     }
+}
+
+async fn known(outside: &Outside, key: &str, login: String) -> Result<GitHubState, Refusal> {
+    Ok(GitHubState::Known { login, can_check: can_check(outside, key).await? })
 }
 
 /// Asks GitHub who this is, and remembers it.

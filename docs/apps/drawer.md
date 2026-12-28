@@ -43,8 +43,9 @@ SalmOS looks once a day if the apps that you got from a repository or a link hav
 open **Updates** at the left. Nothing updates itself. For each app you see:
 
 - **It wants more than before**, when it does: each new thing, where, and how it was until now.
+- If this version is [checked by SalmOS](#checked-by-salmos).
 - What the author says about the new version.
-- What changed in the code, line by line.
+- What changed in the code, line by line. [Your agent](#a-review-by-your-agent) can read that for you.
 
 **Update** puts the new version in the place of the old one. Its data and your tags stay, windows that are
 open go on with the new code, and what you took away from the app stays away. ++ctrl+z++ brings the old version back.
@@ -105,6 +106,41 @@ The app stays somebody else's work:
 
 A [theme](../themes/make-your-own.md#share-a-theme) is one file too, and comes in the same way.
 
+### Checked by SalmOS
+
+The maker of SalmOS looks at some apps, and marks them as **Checked by SalmOS**. You see the mark on the page of an app, also when
+you paste a link, in Agora, on the website, and in the list of your apps.
+
+- **It is for exactly this code.** SalmOS compares the files that it got with those that were checked. When one letter is
+  different, there is no mark. The next version has none either until somebody looks at it, and its page says which version was checked.
+- **Most apps don't have it, and nothing is wrong with them.** Nobody has to ask for a check, and publishing doesn't wait for one.
+- **It gives an app no rights.** Somebody can miss something. What keeps you safe is the list of what an app may do.
+
+SalmOS gets the list of all marks and looks in it by itself, so the server doesn't learn which apps you look at. An app from a file or
+from a link outside of GitHub can't have a mark.
+
+### A review by your agent
+
+**Review with my agent** lets your own agent read the code before or after you get an app. It starts only when you press it, and
+uses the model that you chose in Settings. You see:
+
+- what the app does,
+- whether it needs what it wants to do,
+- each odd place, with the lines of the code.
+
+![What the agent found in the code of an app: it sends a diary to a website](../images/app-review.png)
+
+The agent can only read this one app. It has no other tool, sees nothing of yours, and the app doesn't run meanwhile. When you
+reviewed a version before, the agent begins with what changed since, and can still read everything. The review stays on your
+computer.
+
+!!! warning "Advice, and no proof"
+    A model can miss something, and code can try to fool it. SalmOS makes sure that the agent has read every line that is new, shows the
+    lines themselves, and says when a line was too long to read. It never says that an app is fine, and never gives it a right.
+
+There is no review of a [compiled app](webassembly.md). Nobody can read its program, and nothing proves that it was made from the
+code that its author shows.
+
 ## Agora
 
 <!-- The notes of version 0.4.0 link here. -->
@@ -116,7 +152,7 @@ comes from the [online server](../reference/server.md) of SalmOS.
 ![Agora: one large card, the kinds of apps, and a card for each app](../images/agora.png)
 
 Choose a kind, or write some words into the field at the top and press ++enter++. A click on a name opens the same page as
-above: what the app may do, **Try it first** and **Get it**. The number says how many people use an app. The server counts
+above: what the app may do, **Try it first** and **Get it**. Some are [checked by SalmOS](#checked-by-salmos). The number says how many people use an app. The server counts
 you once for each app, and can't tell who you are or what else you use.
 
 ### Publish your app

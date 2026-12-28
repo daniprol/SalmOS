@@ -88,6 +88,8 @@ the actor there, from the connection.
   goes through the escaping of the templates, never around it. Cloudflare gives out the pictures itself.
 - **The code of an app stays in its repository.** The server reads `salmos.json` there itself, and keeps what it says. A row in `apps` is one
   place in a repository, `Address::id`, so many apps can share one.
+- **It says which files were checked, and not which apps are good.** `os-server/src/checks.rs` keeps the marks of one account on GitHub, `CHECKER`. Everybody gets the whole list,
+  so nobody has to tell the server which app they look at. A listing has the fingerprint of the files that the server read, and publishing never waits for a check.
 - **An old SalmOS sees only what it can read.** `Search::folders` says that the program knows addresses with a folder or a version.
   Without it, the server leaves those apps out.
 - **Only the key that made a card can delete it.** The wish has a field that nothing else has which people sign. Cards are public, so

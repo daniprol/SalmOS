@@ -1,10 +1,9 @@
 //! The page of an app or a theme from somebody else. It is the question before the person gets it, so it
 //! says all of what it may do, and where.
 
-use os_core::{
-    ButtonKind, IconName, PackageSource, SavedApp, ServiceInfo, TextStyle, UiNode, tr, tr_with,
-};
+use os_core::{ButtonKind, IconName, PackageSource, TextStyle, UiNode, tr, tr_with};
 
+use super::Drawer;
 use super::importing::{About, Candidate, Chosen, Importing};
 use super::mine::{head, names_of, titled};
 use crate::apps::app_words::{permissions, version_in};
@@ -18,10 +17,9 @@ const MAX_TITLE: usize = 60;
 const MAX_VERSION: usize = 20;
 
 impl Importing {
-    /// `old` is the app that this one takes the place of.
-    pub fn view(&self, services: &[ServiceInfo], old: Option<&SavedApp>) -> UiNode {
+    pub fn view(&self, drawer: &Drawer) -> UiNode {
         if let Some(app) = &self.app {
-            return app.view(self, services, old);
+            return app.view(self, drawer);
         }
         match &self.chosen {
             Some(Chosen::Link(address)) => {
@@ -54,17 +52,22 @@ impl Importing {
 }
 
 impl Candidate {
-    fn view(&self, page: &Importing, services: &[ServiceInfo], old: Option<&SavedApp>) -> UiNode {
+    fn view(&self, page: &Importing, drawer: &Drawer) -> UiNode {
+        let services = &drawer.system.services;
         let mut parts = vec![self.head(&names_of(&page.foreign))];
         if !self.package.about.is_empty() {
             parts.push(text(visible(&self.package.about), TextStyle::Normal));
         }
+        parts.extend(drawer.about_mark(&self.source));
+        parts.extend(drawer.check_button(self).map(|button| row(vec![button])));
         match &self.about {
             Ok(About::App(_, may)) => {
                 let lines = permissions(may, services);
                 let icons = lines.iter().map(|line| line.icon).collect();
                 let rows = lines.into_iter().map(|line| vec![line.what, line.limit]).collect();
-                parts.extend(old.and_then(|it| it.installed.as_ref()).map(|old| {
+                // The app that this one takes the place of.
+                let old = drawer.replaced().and_then(|it| it.installed.as_ref());
+                parts.extend(old.map(|old| {
                     let number = shorten(&visible(&old.version), MAX_VERSION);
                     dim(tr_with(
                         "It takes the place of version {number}, which you have. Your data stay.",
@@ -83,6 +86,7 @@ impl Candidate {
                 if self.package.data.is_some() {
                     parts.push(dim(tr("It comes with data that somebody put into it.")));
                 }
+                parts.extend(drawer.about_review(&self.into()));
             }
             Ok(About::Theme(id, _)) => parts.extend([
                 row(vec![UiNode::button("get", tr("Add and use"), ButtonKind::Primary)]),

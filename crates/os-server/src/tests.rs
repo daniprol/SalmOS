@@ -1,6 +1,7 @@
 //! The whole server, asked like from outside. GitHub is a list of pages here, and the clock stands still.
 
 mod apps;
+mod checks;
 mod github;
 mod letters;
 mod people;
@@ -24,6 +25,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+use crate::repository::hash;
 use crate::{Outside, local, server};
 use github::GitHub;
 
@@ -46,9 +48,11 @@ impl World {
             web: Arc::new(move |ask| {
                 let page = signs_in.answer(&ask);
                 let page = page.or_else(|| web.lock().unwrap().get(&ask.address).cloned());
+                let page = page.map(|it| if ask.only_hash { hash(it.as_bytes()) } else { it });
                 Box::pin(async move { Ok(page) })
             }),
             github_app: "app-1".into(),
+            checker: 99,
             clock: Arc::new(move || now.load(Ordering::Relaxed)),
             ..local::outside(None).unwrap()
         };

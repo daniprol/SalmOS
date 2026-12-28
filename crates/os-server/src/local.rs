@@ -13,7 +13,8 @@ use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 use tokio::task::spawn_blocking;
 
-use crate::{Ask, GITHUB_APP, Outside, TABLES, server};
+use crate::repository::hash;
+use crate::{Ask, CHECKER, GITHUB_APP, Outside, TABLES, server};
 
 /// Far more than a manifest or the code of an app has.
 const MAX_PAGE: u64 = os_core::package::MAX_BYTES;
@@ -61,6 +62,7 @@ pub fn outside(database: Option<&Path>) -> Result<Outside, String> {
             })
         }),
         github_app: GITHUB_APP.into(),
+        checker: CHECKER,
         clock: Arc::new(|| {
             SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
         }),
@@ -136,5 +138,8 @@ fn get(ask: &Ask) -> Result<Option<String>, String> {
     let mut text = Vec::new();
     let body = answer.body_mut().as_reader().take(MAX_PAGE).read_to_end(&mut text);
     body.map_err(|error| format!("{address}: {error}"))?;
+    if ask.only_hash {
+        return Ok(Some(hash(&text)));
+    }
     Ok(Some(String::from_utf8_lossy(&text).into_owned()))
 }

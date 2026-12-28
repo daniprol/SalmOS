@@ -31,7 +31,7 @@ pub(crate) fn limited(package: &Package, may: May) -> May {
 }
 
 /// A part of a message that only the drawer sends.
-pub(super) fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
+pub(crate) fn part<T: DeserializeOwned>(message: &Message, name: &str) -> Result<T, OsError> {
     Ok(serde_json::from_value(message.payload[name].clone())?)
 }
 
@@ -125,7 +125,7 @@ impl Runtime {
     }
 
     /// The code of the app in a package. A program is kept before that, because its code only names it.
-    pub(super) fn code_in(&self, package: &Package) -> Result<String, OsError> {
+    pub(crate) fn code_in(&self, package: &Package) -> Result<String, OsError> {
         let none = || OsError::Invalid(tr("there is no app in it").into());
         if package.kind != PackageKind::App {
             return Err(none());

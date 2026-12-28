@@ -71,6 +71,9 @@ The app gets only what is in its own `app` table **and** in `may`. So a mistake 
 To publish an update, change `version` and push. Everybody who has the app sees it under
 [Updates](drawer.md#updates).
 
+An app can be [checked by SalmOS](drawer.md#checked-by-salmos). The mark is for the exact `salmos.json` and the file of `entry`, so
+every change of them needs a new check. `CHANGES.md` doesn't count.
+
 The repository must be public.
 
 ## Addresses
