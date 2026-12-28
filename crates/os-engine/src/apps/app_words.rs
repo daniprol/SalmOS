@@ -45,6 +45,10 @@ pub struct Permission {
     pub what: String,
     /// Where it may do that, and when the person is asked.
     pub limit: String,
+    /// Both in a few words, for a list with one row for each. `None` when they are short already.
+    pub brief: Option<(String, String)>,
+    /// SalmOS doesn't ask each time, because the person agrees to that once.
+    pub is_free: bool,
     /// The words of [`May`] that stand for it.
     pub words: Vec<String>,
 }
@@ -54,7 +58,8 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
     let mut lines: Vec<Permission> = Vec::new();
     let mut add = |icon, what: &str, limit: &str, words: &[Capability]| {
         let words = words.iter().map(|it| it.name()).collect();
-        lines.push(Permission { icon, what: what.into(), limit: limit.into(), words });
+        let (what, limit) = (what.into(), limit.into());
+        lines.push(Permission { icon, what, limit, brief: None, is_free: false, words });
     };
     let has = |capability| may.capabilities.contains(&capability);
     let place = place_of(may);
@@ -110,15 +115,36 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
             add(icon, what, limit, &[capability]);
         }
     }
+    for line in &mut lines {
+        let is = |capability: Capability| line.words.contains(&capability.name());
+        if is(Capability::AskAgent) {
+            line.brief = Some((tr("Ask your agent").into(), tr("not in your name").into()));
+        } else if is(read) || is(write) {
+            line.is_free = is(write) && !may.folders.is_empty();
+            let place = if may.folders.is_empty() { tr("your SalmOS folder") } else { &place };
+            line.brief = Some((line.what.clone(), place.into()));
+        }
+    }
     lines.extend(may.sites.iter().map(|site| {
         let one = May { sites: vec![site.clone()], ..May::default() };
-        let (what, limit) = if one.takes_sites() {
-            (tr("Get data from websites that you add"), tr("asks you about each new one").into())
+        let is_open = one.takes_sites();
+        let (what, limit, brief) = if is_open {
+            let brief = (tr("Get data from websites"), tr("only those you add").into());
+            let what = tr("Get data from websites that you add");
+            (what, tr("asks you about each new one").into(), brief)
         } else {
             let only = tr_with("only from {site}", &[("site", &site)]);
-            (tr("Get data from a website"), format!("{only}, {free}"))
+            let what = tr("Get data from a website");
+            (what, format!("{only}, {free}"), (tr("Get data from websites"), site.to_string()))
         };
-        Permission { icon: IconName::Globe, what: what.into(), limit, words: one.words() }
+        Permission {
+            icon: IconName::Globe,
+            what: what.into(),
+            limit,
+            brief: Some((brief.0.into(), brief.1)),
+            is_free: !is_open,
+            words: one.words(),
+        }
     }));
     lines.extend(may.services.iter().map(|tool| of_tool(tool, services)));
     if lines.is_empty() {
@@ -126,6 +152,8 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
             icon: IconName::Check,
             what: tr("Nothing outside of its window").into(),
             limit: tr("no file, no other window and no website").into(),
+            brief: None,
+            is_free: false,
             words: Vec::new(),
         });
     }
@@ -137,6 +165,8 @@ fn of_tool(tool: &str, services: &[ServiceInfo]) -> Permission {
         icon: IconName::Link,
         what,
         limit,
+        brief: None,
+        is_free: false,
         words: vec![tool.into()],
     };
     let found = services.iter().find_map(|it| Some((it, it.service.tool(tool)?)));

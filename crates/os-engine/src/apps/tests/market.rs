@@ -155,6 +155,32 @@ fn an_app_is_found_looked_at_and_kept() {
 }
 
 #[test]
+fn an_app_that_the_person_has_opens_instead_of_being_got_again() {
+    let repository = Arc::new(Mutex::new(trips(TRIPS)));
+    let (mut desk, _) = market(repository.clone());
+    desk.open("drawer");
+    let look = |desk: &mut Desk| {
+        desk.act("drawer", "find", Interaction::Submit("ana/trips".into()));
+        settle(desk);
+        desk.text("drawer")
+    };
+    look(&mut desk);
+    desk.click("drawer", "get");
+    settle(&mut desk);
+    let page = look(&mut desk);
+    assert!(page.contains("Version 1.0, which you have"), "{page}");
+    assert!(page.contains("Get it again") && !page.contains("takes the place of"), "{page}");
+    desk.click("drawer", "open");
+    assert!(desk.os.desktop().windows.iter().any(|it| format!("{it:?}").contains("Trips")));
+
+    // Other code with the same number is not the same.
+    *repository.lock().unwrap() = trips(&TRIPS.replace("Lisbon", "Porto"));
+    let page = look(&mut desk);
+    assert!(page.contains("It takes the place of version 1.0"), "{page}");
+    assert!(!page.contains("which you have ·") && !page.contains("Get it again"), "{page}");
+}
+
+#[test]
 fn an_app_from_a_folder_at_a_tag_says_that_it_stays_there() {
     let (mut desk, asked) = market(Arc::new(Mutex::new(trips(TRIPS))));
     desk.open("drawer");
@@ -163,7 +189,7 @@ fn an_app_from_a_folder_at_a_tag_says_that_it_stays_there() {
     desk.click("drawer", "look_at:ana/apps/trips@v1");
     settle(&mut desk);
     let page = desk.text("drawer");
-    assert!(page.contains("from github.com/ana/apps/trips ·"), "{page}");
+    assert!(page.contains("Version 1.0 · from github.com/ana/apps/trips\""), "{page}");
     assert!(page.contains("It stays at v1 and gets no updates"), "{page}");
     assert!(!page.contains("takes the place of"), "{page}");
     desk.click("drawer", "get");
