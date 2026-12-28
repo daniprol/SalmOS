@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use os_core::{ButtonKind, ChartKind, Date, PictureFit, Series, TextStyle, Tone, UiNode, tr};
+use os_core::{ButtonKind, ChartKind, Date, PictureFit, Series, TextStyle, Tone, UiNode};
 use os_look::Theme;
 use os_look::theme::ToneLook;
 use os_look::widgets::{Chart, ChartRow, tab_boxes, tab_cross};
@@ -356,10 +356,6 @@ fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> 
         _ if label.is_empty() && has_icon => {
             let side = px(theme.tool_size());
             Size { w: side, h: side }
-        }
-        ButtonKind::Ghost => {
-            let key_w = px(theme.key_w(tr("key|Tab")));
-            Size { w: label_w + px(theme.small_icon()) + 42 + key_w, h: control_h }
         }
         ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
         _ => Size { w: px(theme.button_w(label, has_icon)), h: control_h },

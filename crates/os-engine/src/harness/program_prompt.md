@@ -9,10 +9,10 @@ For `"tier": "architect"`, `request` has the window (`window_id`, `state`, `ui_t
 {"id": 2, "tools": []}
 ```
 
-For `"tier": "bouncer"`, answer with the decision and the `id`:
+For `"tier": "ideas"`, the question has `about` and `state`. Answer with the ideas and the `id`, or with an `error` in words for the person:
 
 ```json
-{"id": 3, "decision": "IGNORE"}
+{"id": 3, "ideas": [{"label": "Count the words", "msg_type": "os.ask", "prompt": "Show the number of words below the text"}]}
 ```
 
 A line break inside a JSON string, such as Lua code, is `\n`.

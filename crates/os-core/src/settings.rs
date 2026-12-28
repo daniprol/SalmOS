@@ -17,7 +17,7 @@ use crate::usage::{Period, UsageReport};
 /// `os.setting { key, value }` changes one, and only the person at this computer can send it. The
 /// key of a field in a group is written with a dot, such as `budget.daily_usd`. Agents can read
 /// the settings, so nothing secret belongs here.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// The language of SalmOS. `None` for the one of the computer.
@@ -26,12 +26,10 @@ pub struct Settings {
     pub scale: Option<u16>,
     /// The sizes of texts, icons and more, in percent.
     pub sizes: Sizes,
-    /// Whether the agent may look at what the person does, and offer something.
-    pub suggestions: bool,
     /// Whether the agent may see what the person copies, in any program. Passwords are copied too, so
     /// this is off until the person wants it.
     pub clipboard: bool,
-    /// Whether the small model may read each new letter and suggest the next step. Letters are private and
+    /// Whether the small model may read each new letter and suggest the next step without being asked. Letters are private and
     /// each one costs something, so this is off until the person wants it.
     pub mail_hints: bool,
     pub agent: AgentSettings,
@@ -101,7 +99,8 @@ pub struct AgentSettings {
     pub large_model: String,
     /// How much that model thinks. Empty for the usual effort.
     pub large_effort: String,
-    /// The model that offers suggestions. Empty for the usual one.
+    /// The model that reads new letters, and does what nobody waits for when the budget gets low. Empty for
+    /// the usual one.
     pub small_model: String,
     /// Like `large_effort`.
     pub small_effort: String,
@@ -216,27 +215,6 @@ pub enum Connection {
     Works,
     /// Why not.
     Failed(String),
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            language: None,
-            scale: None,
-            sizes: Sizes::default(),
-            suggestions: true,
-            clipboard: false,
-            mail_hints: false,
-            agent: AgentSettings::default(),
-            budget: Budget::default(),
-            shortcuts: ChangedKeys::new(),
-            tools: BTreeMap::new(),
-            skills: BTreeMap::new(),
-            icons: Icons::default(),
-            bookmarks: Vec::new(),
-            online: OnlineSettings::default(),
-        }
-    }
 }
 
 /// Where keys for other services are kept, outside of everything that an app or an agent can see.

@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
-use os_core::{Actor, Message, Mode};
+use os_core::Mode;
 use serde_json::json;
 
 use super::*;
 
 mod effort;
 mod provider_json;
+mod recorded;
 mod round_trip;
 pub(crate) mod server;
 mod stream;
@@ -19,7 +20,7 @@ fn config(provider: Provider) -> GatewayConfig {
         architect_model: "large".into(),
         bouncer_model: "small".into(),
         system_prompt: "You are SalmOS.".into(),
-        bouncer_prompt: "Decide.".into(),
+        ideas_prompt: "Suggest.".into(),
         tools: json!([{
             "name": "inspect_ui",
             "description": "Look at a window",
@@ -53,11 +54,6 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         earlier: Vec::new(),
         history,
     }
-}
-
-fn event() -> EventRecord {
-    let message = Message::new(Actor::Human, "notes", "type", json!({ "text": "TODO" }));
-    EventRecord { seq: 1, at_ms: 5, message }
 }
 
 fn inspect(window_id: &str) -> ToolCall {

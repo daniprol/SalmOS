@@ -311,9 +311,6 @@ fn layer_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l 
     if layout.dock.first().is_some_and(|dock| dock.rect.contains(x, y)) {
         return Some(&layout.dock);
     }
-    if layout.suggestion.first().is_some_and(|it| it.rect.contains(x, y)) {
-        return Some(&layout.suggestion);
-    }
     let window = layout.windows.iter().rev().find(|window| {
         window_of(window).is_some_and(|(frame, part)| {
             let is_modal = matches!(&*frame.node, UiNode::Window { modal: true, .. });

@@ -86,6 +86,13 @@ pub enum About {
     Space { windows: Vec<String>, files: usize, may: Option<May> },
 }
 
+impl Importing {
+    /// Whether the page is about a skill, or about a folder where one should be.
+    pub fn is_skill(&self) -> bool {
+        self.app.as_ref().is_some_and(|app| matches!(app.about, Ok(About::Skill(_))))
+    }
+}
+
 fn is_skill(path: &str) -> bool {
     path.ends_with(SKILL_FILE) || path.ends_with(SKILL_ENDING)
 }
@@ -336,7 +343,7 @@ impl Candidate {
                 about_space(&package).map_err(|error| error.to_string())
             }
             (PackageKind::Skill, None) => {
-                icon = IconName::Feather;
+                icon = IconName::Skill;
                 let head = SkillHead::read(&code).map(|(head, _)| About::Skill(head));
                 head.map_err(|error| error.to_string())
             }

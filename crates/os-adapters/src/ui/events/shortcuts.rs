@@ -38,6 +38,7 @@ impl Controller {
                 self.toggle_box(scene.desktop);
                 None
             }
+            "suggest" => self.suggest(scene),
             "stop_agent" => return self.stop_agent(mods, scene),
             "menu" => {
                 self.open_menu_bar(scene);

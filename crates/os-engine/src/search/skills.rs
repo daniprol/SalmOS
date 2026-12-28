@@ -27,7 +27,7 @@ impl Runtime {
         // Those of the person first, and those that begin with the word.
         found.sort_by_key(|skill| (!skill.id.starts_with(&start), skill.is_built_in));
         let found = found.into_iter().take(MAX_FOUND).map(|skill| Found {
-            icon: IconName::Feather,
+            icon: IconName::Skill,
             title: format!("/{}", skill.id),
             detail: first_sentence(&visible(&skill.head.about)),
             by_name: true,

@@ -68,8 +68,6 @@ pub struct RuntimeConfig {
     pub brain: Option<Box<dyn Brain>>,
     /// Lets the person choose the AI in the settings. It takes the place of `brain`.
     pub agents: Option<Agents>,
-    /// Whether the brain may look at what the person does, to offer suggestions.
-    pub ambient: bool,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
     /// Reads an app that somebody shares as a link.
@@ -126,7 +124,6 @@ impl RuntimeConfig {
             clock: Box::new(now_ms),
             brain: None,
             agents: None,
-            ambient: false,
             browser: None,
             package_reader: None,
             fetcher: None,
@@ -242,7 +239,7 @@ impl Runtime {
             questions: VecDeque::new(),
             refused: BTreeSet::new(),
             grants: Vec::new(),
-            harness: Harness::new(config.brain, config.ambient),
+            harness: Harness::new(config.brain),
             search: Search::default(),
             kept_changes: BTreeMap::new(),
             memory: Memory::open(&config.drawer),

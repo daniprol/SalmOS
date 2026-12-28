@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use ureq::http::Uri;
 
 use super::conversation::Call;
-use super::{GatewayConfig, anthropic, chat, responses};
+use super::{GatewayConfig, Question, anthropic, chat, responses};
 
 /// How the names of servers at Azure end.
 const AZURE: [&str; 2] = [".openai.azure.com", ".services.ai.azure.com"];
@@ -224,11 +224,11 @@ impl Provider {
         (self == Provider::Anthropic).then_some(Duration::from_secs(2 * 60))
     }
 
-    pub(super) fn bouncer_body(self, config: &GatewayConfig, question: &str) -> Value {
+    pub(super) fn ideas_body(self, config: &GatewayConfig, question: &Question) -> Value {
         match self {
-            Provider::Anthropic => anthropic::bouncer_body(config, question),
-            Provider::OpenAi => responses::bouncer_body(config, question),
-            _ => chat::bouncer_body(config, question),
+            Provider::Anthropic => anthropic::ideas_body(config, question),
+            Provider::OpenAi => responses::ideas_body(config, question),
+            _ => chat::ideas_body(config, question),
         }
     }
 

@@ -4,14 +4,14 @@
 //! Only the OS makes this box. It is not in the desktop's tree, because every person has their own.
 
 use os_core::ui::Stage;
-use os_core::{ButtonKind, Desktop, IconName, Run, UiNode, tr, tr_with};
+use os_core::{ButtonKind, Desktop, IconName, Ideas, IdeasState, Run, UiNode, tr, tr_with};
 
 use super::at_work::{work_line, working};
 use super::card::{Card, covering, question, short};
 use super::mode::{mode, mode_button, mode_rows, warning};
 use super::on_copy;
 use super::talk::{Said, talk};
-use super::view_state::{DESKTOP, ViewState};
+use super::view_state::{DESKTOP, IdeasHere, ViewState};
 pub use answer::{Answer, MAKE_A_SKILL};
 use answer::{answer, growing_answer};
 use chips::{chip, chips, title_of};
@@ -29,8 +29,10 @@ pub struct BoxContent {
     pub talk: Vec<Said>,
     /// There is a conversation, so the box can grow.
     pub can_grow: bool,
-    /// What the search found, and below it the row that asks the agent. Instead of an answer.
+    /// What the search found, and below it the row that asks the agent, or the ideas. Instead of an answer.
     pub rows: Vec<UiNode>,
+    /// Instead of ideas: that the model still looks for some, or why there are none. `true` for a failure.
+    pub no_ideas: Option<(String, bool)>,
     /// What Enter does, when there are rows to choose from: `Open` or `Ask`.
     pub enter: &'static str,
     /// Such as `Working on Notes, 1 waiting`, and how it goes.
@@ -47,7 +49,6 @@ pub struct BoxContent {
     /// The mode of the conversation, at the end of the chips.
     pub mode: Option<UiNode>,
     pub hint: String,
-    pub suggestion: Option<UiNode>,
 }
 
 /// The window that a request would be about now. `None` for the whole desktop.
@@ -56,10 +57,25 @@ pub fn asked_about<'d>(desktop: &'d Desktop, view: &ViewState) -> Option<&'d UiN
     desktop.windows.iter().find(|window| window.id() == Some(front))
 }
 
+/// The id of that window, or `desktop`.
+pub fn about_window<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
+    asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP)
+}
+
+/// The ideas that the person asked for on this screen, as long as the box is about the same window.
+pub fn ideas_here<'a>(
+    desktop: &'a Desktop,
+    view: &'a ViewState,
+) -> Option<(&'a Ideas, &'a IdeasHere)> {
+    let here = view.agent_box.ideas.as_ref()?;
+    let ideas = desktop.agent.ideas.as_ref()?;
+    (ideas.window_id == about_window(desktop, view)).then_some((ideas, here))
+}
+
 /// The id of the conversation that the next request belongs to. In the window in which the person
 /// tries an app, it is that of the agent who makes the app.
 pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
-    let window = asked_about(desktop, view).and_then(UiNode::id).unwrap_or(DESKTOP);
+    let window = about_window(desktop, view);
     let mut runs = desktop.agent.runs.iter();
     let build = runs.find(|run| trial_of(run, desktop) == Some(window));
     build.map_or(window, |run| &run.conversation)
@@ -161,11 +177,48 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         }
     }
     content.hint = hint(desktop, view, title.as_deref(), about);
-    content.suggestion = window.and_then(suggestion_of).map(|label| {
-        // Tab accepts it here too.
-        UiNode::button(SUGGESTION, label, ButtonKind::Ghost)
-    });
+    if let Some((ideas, here)) = ideas_here(desktop, view) {
+        show_ideas(&mut content, ideas, here);
+    }
     content
+}
+
+/// The ideas in the place of an answer or of what the search found.
+fn show_ideas(content: &mut BoxContent, ideas: &Ideas, here: &IdeasHere) {
+    (content.answer, content.enter) = (None, "");
+    content.rows.clear();
+    content.hint = if ideas.for_selection {
+        tr("For the selected text. Or ask something else").into()
+    } else {
+        tr("Or ask something else").into()
+    };
+    let found = match &ideas.state {
+        IdeasState::Found(found) if !found.is_empty() => found,
+        IdeasState::Found(_) => {
+            content.no_ideas = Some((tr("Nothing to suggest here").into(), false));
+            return;
+        }
+        IdeasState::Looking => {
+            content.no_ideas = Some((tr("Looking for ideas…").into(), false));
+            return;
+        }
+        IdeasState::Failed(why) => {
+            content.no_ideas = Some((why.clone(), true));
+            return;
+        }
+    };
+    let rows = found.iter().enumerate().map(|(index, idea)| {
+        let mut row = UiNode::button(&numbered(IDEA, index), &idea.label, ButtonKind::Normal);
+        if let UiNode::Button { icon, active, tip, .. } = &mut row {
+            (*icon, *active) = (Some(IconName::Agent), index == here.picked);
+            // The row has only the beginning of it.
+            *tip = idea.request.clone();
+        }
+        row
+    });
+    content.rows = rows.collect();
+    let asks_agent = found.get(here.picked).is_some_and(|idea| !idea.request.is_empty());
+    content.enter = if asks_agent { tr("Ask") } else { tr("Do it") };
 }
 
 /// Without an agent, the person can still look for apps, windows and files. A guest's screen cannot
@@ -246,12 +299,4 @@ fn found_rows(view: &ViewState, ask: Option<String>) -> Vec<UiNode> {
         None => (tr("No agent is connected"), ButtonKind::Plain),
     };
     found.chain([row(ASK_ROW.into(), ask, kind, IconName::Agent, asks)]).collect()
-}
-
-/// The label of the OS's suggestion on a window.
-pub fn suggestion_of(window: &UiNode) -> Option<&str> {
-    match window.children().last()? {
-        UiNode::Button { id, label, .. } if id == ACCEPT_SUGGESTION => Some(label),
-        _ => None,
-    }
 }

@@ -4,7 +4,6 @@ use os_core::{PackageSource, Source};
 
 use super::together::{busy_desk, reply, write};
 use super::*;
-use crate::desktop::Hint;
 use crate::effects::test_shell::Gate;
 use crate::harness::agent;
 use crate::runtime::test_app::shared;
@@ -207,9 +206,8 @@ fn an_accepted_suggestion_with_words_gives_a_mark() {
     desk.open("one");
     let payload = json!({ "value": "what the model made of the clipboard" });
     let said = payload.to_string();
-    let hint = Hint { label: "Tidy up".into(), msg_type: "type".into(), payload };
-    desk.os.set_hint("one", Some(hint));
-    desk.person("one", "os.accept_ghost", json!({}));
+    desk.os.offer_idea("one", "type", payload);
+    desk.person("one", "os.accept_idea", json!({ "index": 0 }));
     assert!(desk.model("one")["text"].as_str().unwrap().starts_with("what"));
     assert_eq!(desk.os.foreign_in("one"), [Source::suggestion(&said)]);
 }

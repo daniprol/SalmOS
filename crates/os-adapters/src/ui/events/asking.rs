@@ -1,16 +1,16 @@
 //! The agent box: opening and closing it, its buttons, and sending a request. The box belongs to
 //! this screen. The desktop only knows the requests and their answers.
 
-use os_core::{Desktop, Message, Run, UiNode, tr};
+use os_core::{Desktop, Message, Run, tr};
 use serde_json::json;
 
 use super::news::{DONE_MS, is_worth_reading};
-use super::{Controller, Scene, find, message_to_window, os_message};
+use super::{Controller, Scene, find, os_message};
 use crate::ui::agent_box::{
-    ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, KEEP, LEAVE_FULL_SCREEN,
+    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, IDEA, IDEAS, KEEP, LEAVE_FULL_SCREEN,
     MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES,
-    STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of,
-    conversation_id, number_of, shown,
+    STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of, conversation_id,
+    number_of, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -56,7 +56,7 @@ impl Controller {
         let had_keyboard = self.is_in_box();
         let it = &mut self.view.agent_box;
         (it.open, it.about_desktop, it.is_pointing, it.answer) = (false, false, false, None);
-        (it.is_grown, it.choosing, it.making) = (false, None, None);
+        (it.is_grown, it.choosing, it.making, it.ideas) = (false, None, None, None);
         self.view.pointed = None;
         self.talk.until_ms = None;
         self.forget_found();
@@ -86,6 +86,10 @@ impl Controller {
             self.view.pointed = None;
             return None;
         }
+        if self.view.agent_box.ideas.is_some() {
+            self.close_box();
+            return None;
+        }
         if self.view.agent_box.making.take().is_some() {
             return None;
         }
@@ -109,6 +113,7 @@ impl Controller {
         if self.view.agent_box.making.take().is_some() {
             return;
         }
+        self.view.agent_box.ideas = None;
         if self.view.pointed.take().is_none() {
             self.view.agent_box.about_desktop = true;
         }
@@ -136,6 +141,7 @@ impl Controller {
             },
         };
         self.talk.recalled = next;
+        self.view.agent_box.ideas = None;
         self.view.agent_box.draft = request;
         self.view.caret = super::typing::caret_at_end();
         true
@@ -175,13 +181,13 @@ impl Controller {
         if !desktop.agent.connected {
             return self.open_setup();
         }
-        let window = asked_about(desktop, &self.view).and_then(UiNode::id).unwrap_or(DESKTOP);
+        let window = about_window(desktop, &self.view);
         let mut payload = self.request(&request, conversation_id(desktop, &self.view));
         if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
         }
         self.view.agent_box.draft.clear();
-        self.view.agent_box.choosing = None;
+        (self.view.agent_box.choosing, self.view.agent_box.ideas) = (None, None);
         // A second request after an answer is a conversation.
         if self.view.agent_box.answer.take().is_some() {
             self.view.agent_box.is_grown = true;
@@ -266,20 +272,21 @@ impl Controller {
             WINDOW => {
                 let about_desktop = !self.view.agent_box.about_desktop;
                 self.view.agent_box.about_desktop = about_desktop;
-                self.view.pointed = None;
+                (self.view.pointed, self.view.agent_box.ideas) = (None, None);
             }
             WIDGET => self.view.pointed = None,
             POINT => {
                 self.view.agent_box.is_pointing = !self.view.agent_box.is_pointing;
-                self.view.pointed = None;
+                (self.view.pointed, self.view.agent_box.ideas) = (None, None);
             }
+            IDEAS => return self.suggest(scene),
             GROW => {
                 self.view.agent_box.is_grown = !self.view.agent_box.is_grown;
-                (self.view.agent_box.answer, self.talk.until_ms) = (None, None);
+                (self.view.agent_box.answer, self.view.agent_box.ideas) = (None, None);
+                self.talk.until_ms = None;
                 self.view.scroll.remove(&WidgetKey::new(DESKTOP, ANSWER));
                 self.forget_found();
             }
-            SUGGESTION => return accept_suggestion(desktop),
             BOX_DENY | BOX_ALLOW | BOX_ALWAYS | BOX_TRUST => {
                 return self.answer_card(button, scene);
             }
@@ -289,6 +296,9 @@ impl Controller {
             other if other.starts_with(MODE) => return self.press_mode(other, scene),
             BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),
             other => {
+                if let Some(index) = number_of(IDEA, other) {
+                    return self.accept_idea(index, desktop);
+                }
                 return self.open_found(number_of(FOUND, other)?);
             }
         }
@@ -314,12 +324,6 @@ impl Controller {
 /// The icons belong to the whole desktop.
 fn is_in(key: &WidgetKey, window: &str) -> bool {
     key.window == window || key.window.is_empty() && window == DESKTOP
-}
-
-/// Accepts the OS's suggestion for the front window.
-fn accept_suggestion(desktop: &Desktop) -> Option<Message> {
-    let window = find::front_window(desktop)?.id()?;
-    Some(message_to_window(window, ACCEPT_SUGGESTION))
 }
 
 fn show_steps(run: &Run) -> Message {

@@ -12,13 +12,16 @@ like every other, and its words are data that a stranger may have written.
 
 - It knows three formats: Anthropic, OpenAI's Responses, and OpenAI's chat format, which Gemini and most servers at home speak too. Each is a file with pure functions,
   tested without a network. Azure speaks Responses, and `Provider::of_address` knows it by its address.
+- **Servers don't always keep to their format**, so real answers of many of them are test data: `gateway/tests/recorded/README.md` says where they come from.
 - The large and the small model each have an effort (`gateway/config.rs`). Without one, a server at home doesn't even hear the word, because it may refuse it.
 - It streams answers, tries again when a server is busy, and counts tokens and money (`gateway/prices.rs`).
-- The engine sees a `Brain` with two questions: `classify_event` for the small model and `reason` for the large one.
-- **What a small model may answer is in three places that must agree:** `harness/bouncer_prompt.md`, the schema in `gateway/bouncer.rs`, and
-  `BouncerDecision::read` in `os-core`, which reads it for every brain. The schema has only required texts, because OpenAI and Azure allow no other fields in
+- The engine sees a `Brain` with two questions: `reason` for the next step of a request, and `suggest` for ideas.
+- **The person waits for ideas, so the large model thinks little for them** (`gateway/ideas.rs`). It knows more than the small one, and one question on request costs
+  less than many that nobody asked for. A step for a new letter comes from the small model.
+- **What ideas look like is in three places that must agree:** `harness/ideas_prompt.md`, the schema in `gateway/ideas.rs`, and
+  `Idea::read_all` in `os-core`, which reads them for every brain. The schema has only required texts, because OpenAI and Azure allow no other fields in
   a strict one. So the `payload` of a message is an object written as a text.
-- **A small model that fails disturbs nobody.** `Runtime::note_suggestion` keeps the reason for Settings and shows one note for each connected brain. No other model is asked.
+- **A model that fails with a letter disturbs nobody.** `Runtime::note_letter_model` keeps the reason for Settings and shows one note for each connected brain. For a window, the agent box says why there are no ideas. No other model is asked.
 - The person chooses it in Settings, and `os-engine/src/harness/connection.rs` puts it in the place of the old one without a restart.
 
 ## Keys

@@ -120,6 +120,21 @@ impl Controller {
         Some(self.finish(&id, open, done, scene))
     }
 
+    /// What the person selected in the document with the keyboard, or in several cells of a table. `None` also
+    /// when it is so long that only the OS has all of it.
+    pub(super) fn selected_in_document(&self, scene: Scene) -> Option<String> {
+        let id = self.view.focus.clone()?;
+        let open = open_document(scene, &id)?;
+        let selection = self.view.document(&id.window, &id.widget).selection;
+        if selection.is_empty() {
+            return None;
+        }
+        if open.look == DocumentLook::Table {
+            return Some(Cells::new(open.seen, selection).copy()?.0);
+        }
+        self.editing(&id, open).text_of(selection)
+    }
+
     /// Puts a suggestion in the place of the word where the person is.
     pub(super) fn spell_word(
         &mut self,

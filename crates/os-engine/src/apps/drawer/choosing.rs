@@ -58,7 +58,7 @@ impl Item<'_> {
     pub fn icon(&self) -> IconName {
         match self {
             Item::App(app) => app.info.icon,
-            Item::Skill(_) => IconName::Feather,
+            Item::Skill(_) => IconName::Skill,
             Item::Window(window) => window.icon,
         }
     }

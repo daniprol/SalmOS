@@ -145,7 +145,7 @@ otherwise install an app that you trust. SalmOS refuses to start then, and says 
 ## Shell commands
 
 A command that you did not write yourself is confined to the workspace. That is every command of an agent, in each
-of its [modes](../agents/modes.md), and also those of a guest, a scheduled task, an accepted suggestion, and an app whose
+of its [modes](../agents/modes.md), and also those of a guest, a scheduled task, an idea of the agent that you chose, and an app whose
 code is from an agent or from somebody else. Your yes doesn't change that. What you type into Terminal is free, and
 so is the button of an original app: they can do what you can do.
 

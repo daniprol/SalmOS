@@ -89,7 +89,7 @@ impl Runtime {
         }
         let label = patch_label(app.title());
         self.windows.grow(window_id);
-        self.set_hint(window_id, None);
+        self.forget_ideas(window_id);
         let patch = json!({ "lua": lua });
         let event = self.log(Message::new(by.actor.clone(), window_id, "os.patch", patch))?;
         self.record(event.seq, &by, window_id, label, ChangeKind::App { before, after })?;

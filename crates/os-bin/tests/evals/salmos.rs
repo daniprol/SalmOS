@@ -75,7 +75,7 @@ impl Salmos {
         fs::create_dir_all(folder).map_err(|error| error.to_string())?;
         let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
         let mut command = Command::new(env!("CARGO_BIN_EXE_salmos"));
-        command.args(["--headless", "--brain", "stdio", "--allow-permit", "--no-suggestions"]);
+        command.args(["--headless", "--brain", "stdio", "--allow-permit"]);
         command.arg("--apps").arg(apps).current_dir(folder);
         command.arg("--workspace").arg(files);
         for (flag, name) in [

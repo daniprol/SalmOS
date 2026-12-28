@@ -1,13 +1,11 @@
 //! Which widget has the keyboard, and what the keys do to it.
 
 use os_core::ui::{RECORD_KEYS, USE_SKILL};
-use os_core::{ButtonKind, Interaction, Message, UiNode};
-use serde_json::json;
+use os_core::{Interaction, Message, UiNode};
 
 use super::scrolling::area_of;
 use super::selecting::list_of_several;
-use super::{Controller, Key, Scene, find, message, os_message};
-use crate::ui::agent_box::ACCEPT_SUGGESTION;
+use super::{Controller, Key, Scene, find, message};
 use crate::ui::layout::{CARD_DETAIL, Parts, Placed};
 use crate::ui::view_state::{DESKTOP, FIX, WidgetKey};
 
@@ -17,17 +15,8 @@ impl Controller {
         self.view.focus.as_ref().is_some_and(|focus| focus.window == DESKTOP)
     }
 
-    /// Accepts the suggestion of the front window, or moves to the next widget. In the agent box it
-    /// goes around from the input to the answers and buttons.
-    pub(super) fn tab(&mut self, back: bool, scene: Scene) -> Option<Message> {
-        if let Some(front) = find::front_window(scene.desktop)
-            && let Some(ghost) = last_ghost(front)
-            && !back
-            && (!self.is_in_box() || self.view.is_asking())
-        {
-            let key = WidgetKey::new(front.id()?, ghost);
-            return Some(message(scene.desktop, &key, Interaction::Click));
-        }
+    /// Moves to the next widget. In the agent box it goes around from the input to the answers and buttons.
+    pub(super) fn tab(&mut self, back: bool, scene: Scene) {
         let front = scene.desktop.focused.as_deref();
         let boxes = scene
             .layout
@@ -51,16 +40,11 @@ impl Controller {
             self.focus_on(key.clone());
             self.scroll_into_view(key, scene);
         }
-        None
     }
 
     pub(super) fn escape(&mut self, scene: Scene) -> Option<Message> {
         if self.view.agent_box.open {
             return self.escape_box(scene.desktop);
-        }
-        let front = find::front_window(scene.desktop)?;
-        if last_ghost(front) == Some(ACCEPT_SUGGESTION) {
-            return Some(os_message(front.id()?, "os.dismiss_ghost", json!({})));
         }
         let left = self.leave_dialog(scene);
         if left.is_none() {
@@ -220,14 +204,6 @@ impl Controller {
         if let Some(id) = icons.get(next).and_then(UiNode::id) {
             self.view.focus = Some(WidgetKey::new("", id));
         }
-    }
-}
-
-/// The last suggestion in a window. The agent's own one comes after those of the app.
-fn last_ghost(window: &UiNode) -> Option<&str> {
-    match window {
-        UiNode::Button { id, kind: ButtonKind::Ghost, disabled: false, .. } => Some(id),
-        _ => window.children().into_iter().rev().find_map(last_ghost),
     }
 }
 

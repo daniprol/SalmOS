@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::conversation::Call;
 use super::provider::{Answer, Tokens, count, result_text};
-use super::{GatewayConfig, bouncer};
+use super::{GatewayConfig, Question, ideas};
 
 const API_VERSION: &str = "2026-10-21";
 
@@ -61,22 +61,21 @@ pub(super) fn stream_inputs(body: &mut Value) {
     }
 }
 
-/// Thinking stays on, because the model can skip it for easy events by itself.
-pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
-    let (effort, room) = config.bouncer_effort();
+/// Thinking stays on, because the model can skip it for easy questions by itself.
+pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
     json!({
-        "model": config.bouncer_model,
-        "max_tokens": room,
+        "model": question.model,
+        "max_tokens": question.room,
         "output_config": {
-            "effort": effort,
-            "format": { "type": "json_schema", "schema": bouncer::schema() }
+            "effort": question.effort,
+            "format": { "type": "json_schema", "schema": ideas::schema() }
         },
         "system": [{
             "type": "text",
-            "text": config.bouncer_prompt,
+            "text": config.ideas_prompt,
             "cache_control": { "type": "ephemeral" }
         }],
-        "messages": [{ "role": "user", "content": question }]
+        "messages": [{ "role": "user", "content": question.text }]
     })
 }
 

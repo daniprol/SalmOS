@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{MAX_NAME, SKILL_FILE, skill_id};
+use super::{MAX_NAME, skill_id};
 use crate::error::OsError;
+use crate::language::{tr, tr_with};
 
 /// The longest description, as in the open format. A longer one is cut.
 const MAX_ABOUT: usize = 1024;
@@ -34,13 +35,15 @@ pub struct SkillHead {
 impl SkillHead {
     /// Reads the text of a `SKILL.md`. Also returns the instructions, which are the rest of it.
     pub fn read(text: &str) -> Result<(SkillHead, &str), OsError> {
-        let wrong = |what: &str| Err(OsError::Invalid(format!("{SKILL_FILE} {what}")));
         let text = text.trim_start_matches('\u{feff}').trim_start();
         let Some((head, body)) = split(text) else {
-            return wrong(
-                "has to begin with its `name` and `description` between two lines with ---",
-            );
+            return Err(OsError::Invalid(
+                tr("line 1: SKILL.md begins with a line ---, its name and description, and a line ---")
+                    .into(),
+            ));
         };
+        // The first line with --- counts too.
+        let last = head.lines().count() + 1;
         let mut fields = fields(head);
         let mut take =
             |names: &[&str]| names.iter().find_map(|name| fields.remove(*name)).unwrap_or_default();
@@ -54,7 +57,10 @@ impl SkillHead {
             tools: one_line(&take(&["allowed-tools"])),
         };
         if head.about.is_empty() {
-            return wrong("has no `description`, so no agent would know when to use it");
+            return Err(OsError::Invalid(tr_with(
+                "lines 1 to {last}: a description is missing, so no agent would know when to use the skill",
+                &[("last", &last)],
+            )));
         }
         Ok((head, body))
     }

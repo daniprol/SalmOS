@@ -60,7 +60,7 @@ pub(super) fn draw_icon_button(grid: &mut Grid, rect: Rect, icon: IconName, disa
     grid.text(rect.x, middle(rect), &name);
 }
 
-/// `[Save]`, `(Save)` when it can't be pressed, and `<Save Tab>` for a suggestion.
+/// `[Save]`, `(Save)` when it can't be pressed, and `<Save>` when it is dotted.
 pub(super) fn draw_button(
     grid: &mut Grid,
     rect: Rect,
@@ -70,7 +70,7 @@ pub(super) fn draw_button(
 ) {
     let label = match (kind, disabled) {
         (ButtonKind::Fix, _) => label.to_string(),
-        (ButtonKind::Ghost, _) => format!("<{label} Tab>"),
+        (ButtonKind::Ghost, _) => format!("<{label}>"),
         (_, true) => format!("({label})"),
         (_, false) => format!("[{label}]"),
     };

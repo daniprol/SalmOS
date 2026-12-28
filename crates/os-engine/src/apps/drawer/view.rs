@@ -50,11 +50,15 @@ impl Drawer {
 
     fn side(&self) -> UiNode {
         let shelves = self.shelves();
-        let chosen = shelves.iter().position(|shelf| *shelf == self.shelf());
-        let chosen = chosen.filter(|_| self.model.importing.is_none());
+        // Another app or theme is on none of the shelves yet. A skill came from the shelf with the ways to one.
+        let shelf = match &self.model.importing {
+            None => Some(self.shelf()),
+            Some(importing) => importing.is_skill().then_some(Shelf::Skills),
+        };
+        let chosen = shelves.iter().position(|it| Some(it) == shelf.as_ref());
         let row = |shelf: &Shelf| match shelf {
             Shelf::All => (IconName::Apps, tr("Your apps").into()),
-            Shelf::Skills => (IconName::Feather, tr("Skills").into()),
+            Shelf::Skills => (IconName::Skill, tr("Skills").into()),
             Shelf::Updates => (IconName::Reload, tr("Updates").into()),
             Shelf::Agora => (IconName::Store, tr("Agora").into()),
             Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),

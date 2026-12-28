@@ -28,6 +28,7 @@ mod publish;
 mod reviewed;
 mod sharing;
 mod skill_page;
+mod skill_text;
 mod skills;
 mod updates;
 mod view;

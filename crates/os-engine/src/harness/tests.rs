@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use os_core::agent::FsOp;
 use os_core::{
-    AgentRequest, BouncerDecision, Brain, Command, EventRecord, EventStore, InMemoryEventStore,
-    JournalStep, OsError, Outcome, Progress, Run, StepState, ToolCall, ToolResult, UiNode,
+    AgentRequest, Brain, Command, EventStore, Idea, IdeasAbout, InMemoryEventStore, JournalStep,
+    OsError, Outcome, Progress, Run, StepState, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ mod confined;
 mod copies;
 mod foreign;
 mod helpers;
+mod ideas;
 mod keeping;
 mod lasting;
 mod live;
@@ -32,7 +33,6 @@ mod seen;
 mod seen_rows;
 mod services;
 mod skills;
-mod suggestions;
 mod together;
 mod undo;
 
@@ -88,10 +88,6 @@ impl TestDesk {
 
     fn ask(&mut self, window_id: &str, prompt: &str) {
         self.person(window_id, "os.ask", json!({ "prompt": prompt }));
-    }
-
-    fn hint(&self, window_id: &str) -> Option<String> {
-        self.os.windows.get(window_id).unwrap().hint.as_ref().map(|hint| hint.label.clone())
     }
 
     /// The first request for the window that is not finished.
@@ -393,11 +389,7 @@ fn an_empty_answer_is_not_a_success() {
 fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
     struct Fragile(MockBrain);
     impl Brain for Fragile {
-        fn classify_event(
-            &mut self,
-            _: &EventRecord,
-            _: &Value,
-        ) -> Result<BouncerDecision, OsError> {
+        fn suggest(&mut self, _: IdeasAbout, _: &Value) -> Result<Vec<Idea>, OsError> {
             panic!("no intuition");
         }
         fn reason(
@@ -410,7 +402,7 @@ fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
         }
     }
     let mut desk = desk_with(Fragile(MockBrain::new(vec![vec![patch("pad", WORD_COUNT)]])));
-    desk.person("pad", "clear", json!({}));
+    desk.person("pad", "os.suggest", json!({}));
     desk.wait();
     desk.ask("pad", "boom");
     desk.wait();

@@ -10,12 +10,13 @@ use super::Drawer;
 use super::choosing::Item;
 use crate::apps::app_words::{permissions, version_in};
 use crate::apps::widgets::{
-    button, checkbox, dim, input, row, scroll, shorten, spaced, table, text,
+    button, checkbox, dim, input, row, scroll, shorten, shorten_middle, spaced, table, text,
 };
 use crate::question::visible;
 
 /// How long an address can be here.
 const MAX_ADDRESS: usize = 100;
+const MAX_PATH: usize = 44;
 
 impl Drawer {
     pub fn table(&self, selected: &Item) -> UiNode {
@@ -195,6 +196,7 @@ pub fn names_of(sources: &[Source]) -> String {
         Source::Guest { name } => name.clone(),
         // All of the address, because the end of it is what tells two apps apart.
         Source::Page { site } => shorten(&visible(site), MAX_ADDRESS),
+        Source::File { path } => shorten_middle(&visible(path), MAX_PATH),
         other => other.to_string(),
     };
     let names: Vec<String> = sources.iter().map(name).collect();

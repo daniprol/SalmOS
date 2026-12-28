@@ -7,10 +7,8 @@ use super::*;
 const PRIVATE: &str = "the plan for the surprise party";
 
 /// A desk that allows the clipboard, and what the brain sees.
-fn watching_desk(decisions: Vec<BouncerDecision>) -> (TestDesk, Arc<Mutex<Seen>>) {
-    let brain = MockBrain::new(vec![]).with_decisions(decisions);
-    let seen = brain.seen();
-    let mut desk = desk_with(brain);
+fn watching_desk() -> (TestDesk, Arc<Mutex<Seen>>) {
+    let (mut desk, seen) = desk(vec![]);
     let on = json!({ "key": "clipboard", "value": true });
     desk.person("desktop", "os.setting", on);
     (desk, seen)
@@ -27,23 +25,18 @@ fn nothing_is_seen_until_the_person_wants_it() {
     desk.os.copied(PRIVATE).unwrap();
     desk.ask("pad", "hello");
     desk.wait();
-    assert!(seen.lock().unwrap().events.is_empty());
     assert_eq!(requests(&seen)[0].copied, None);
     assert!(!log_of(&desk).contains("os.copied"));
 }
 
 #[test]
-fn the_agent_offers_to_work_with_a_copied_text() {
-    let offer = BouncerDecision::ShowGhostHint {
-        label: "Translate it".into(),
-        msg_type: "os.ask".into(),
-        payload: json!({ "prompt": "Translate the text that I copied" }),
-    };
-    let (mut desk, seen) = watching_desk(vec![offer]);
+fn the_agent_gets_a_copied_text_with_a_request_and_the_log_does_not() {
+    let (mut desk, seen) = watching_desk();
     desk.os.copied(PRIVATE).unwrap();
     desk.wait();
-    assert_eq!(seen.lock().unwrap().events[0].1["copied"], PRIVATE);
-    desk.person("pad", "os.accept_ghost", json!({}));
+    assert!(seen.lock().unwrap().wishes.is_empty(), "copying asks nobody anything");
+    desk.os.offer_idea("pad", "os.ask", json!({ "prompt": "Translate what I copied" }));
+    desk.person("pad", "os.accept_idea", json!({ "index": 0 }));
     desk.wait();
     assert_eq!(requests(&seen)[0].copied.as_deref(), Some(PRIVATE));
 
@@ -54,7 +47,7 @@ fn the_agent_offers_to_work_with_a_copied_text() {
 
 #[test]
 fn a_copied_text_is_forgotten() {
-    let (mut desk, seen) = watching_desk(vec![]);
+    let (mut desk, seen) = watching_desk();
     desk.os.copied(PRIVATE).unwrap();
     desk.ask("pad", "one");
     desk.wait();
@@ -77,17 +70,10 @@ fn a_copied_text_is_forgotten() {
 
 #[test]
 fn guests_do_not_get_what_was_copied() {
-    let offer = BouncerDecision::WakeLlm { prompt: "Say what I copied".into() };
-    let (mut desk, seen) = watching_desk(vec![offer]);
-    let guest = || Actor::Remote("ana".into());
+    let (mut desk, seen) = watching_desk();
     desk.os.copied(PRIVATE).unwrap();
+    let guest = Actor::Remote("ana".into());
+    desk.send(guest, "pad", "os.ask", json!({ "prompt": "what was copied?" })).unwrap();
     desk.wait();
-    desk.send(guest(), "pad", "os.ask", json!({ "prompt": "what was copied?" })).unwrap();
-    desk.wait();
-    desk.os.copied(PRIVATE).unwrap();
-    desk.wait();
-    let _ = desk.send(guest(), "pad", "os.accept_ghost", json!({}));
-    desk.wait();
-    assert!(!requests(&seen).is_empty());
-    assert!(requests(&seen).iter().all(|it| it.copied.is_none()));
+    assert_eq!(requests(&seen)[0].copied, None);
 }

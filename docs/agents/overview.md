@@ -143,12 +143,21 @@ names it, so that "make this bigger" has a "this". The ++x++ next to it drops it
 
 ## Suggestions
 
-After you do something in an app, a small model may offer a next step. It appears as a dotted button:
+Press ++ctrl+space++ when you want an idea for what to do next. The agent box opens with up to three, for the window in front:
 
-![A dotted button with the text "Count the words" and the key Tab](../images/suggestion.png)
+![The agent box with three ideas for a list of costs. Each has a short name, and below it what the agent would be asked](../images/ideas.png){ width="640" }
 
-++tab++ accepts it and ++escape++ removes it. After 20 seconds it goes away by itself. Nothing happens until you accept. To turn suggestions off,
-use **Settings**, **Privacy**, or start with `--no-suggestions`.
+- ++up++ and ++down++ choose one, and ++enter++ does it. A click works too. The small text says what the agent will be asked.
+- ++escape++ closes the box, and nothing happens. Or type a request of your own instead.
+- Select a text first, and the ideas are about that text. This also works for what a terminal or a letter shows.
+- Press the keys again for other ideas.
+
+The button with the stars in the box does the same. No model looks at your windows until you press it or ask something, and nothing
+changes until you choose an idea. What an idea does counts as the work of the agent, so it asks you where the
+agent would, and ++ctrl+z++ takes it back.
+
+You can [choose other keys](../get-started/keys.md#change-the-shortcuts). On a Mac they are ++cmd+shift+space++, and ++ctrl+shift+space++
+works on every other computer too, when an input method already uses ++ctrl+space++.
 
 ## Fix an error
 
@@ -163,11 +172,12 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | Tier | Who | When | What it can do |
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
-| 2. Intuition | A small, fast model | After you did something and paused | Only offer a dotted button |
-| 3. Architect | A large model | When you ask, or accept a suggestion | Use the [tools](tools.md) |
+| 2. Ideas | The large model, with little thinking | When you [ask for suggestions](#suggestions) | Only offer up to three ideas |
+| 3. Architect | The large model | When you ask, or choose an idea | Use the [tools](tools.md) |
 
-The small model can also say "this is work for the large one". You still get a button first. An agent
-never starts to work in your windows without your request.
+An agent never starts to work in your windows without your request. A small, cheap model has the small tasks: a step for
+[each new letter](../get-started/mail.md#with-the-agent), if you turn that on, and
+[background work near a limit](../get-started/models.md#what-it-costs).
 
 For something that it should do later, or every day, see [Scheduled](../get-started/apps.md#scheduled).
 

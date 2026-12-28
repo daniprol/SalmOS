@@ -56,7 +56,7 @@ pub fn file_icon(name: &str, is_dir: bool) -> IconName {
         return IconName::Apps;
     }
     if name.ends_with(SKILL_ENDING) || name == SKILL_FILE {
-        return IconName::Feather;
+        return IconName::Skill;
     }
     let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
     if app_for_document(name) == "sheets" {

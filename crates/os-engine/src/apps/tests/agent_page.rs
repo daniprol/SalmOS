@@ -3,8 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use os_core::{
-    AgentRequest, AgentSettings, BouncerDecision, EventRecord, OsError, Progress, Provider,
-    Secrets, ToolCall,
+    AgentRequest, AgentSettings, Idea, IdeasAbout, OsError, Progress, Provider, Secrets, ToolCall,
 };
 
 use super::*;
@@ -16,8 +15,8 @@ const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 struct Named(String);
 
 impl Brain for Named {
-    fn classify_event(&mut self, _: &EventRecord, _: &Value) -> Result<BouncerDecision, OsError> {
-        Ok(BouncerDecision::Ignore)
+    fn suggest(&mut self, _: IdeasAbout, _: &Value) -> Result<Vec<Idea>, OsError> {
+        Ok(Vec::new())
     }
     fn reason(
         &mut self,

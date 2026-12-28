@@ -110,7 +110,7 @@ drag files pick 4 to files pick 0
 
 The widgets of the agent box are in the window `desktop`:
 `box.ask` (the button in the taskbar), `box.input`, `box.window`, `box.point`, `box.grow`, `box.close`, `box.undo`,
-`box.save`, `box.retry` and `box.stop`.
+`box.save`, `box.retry`, `box.stop`, `box.ideas` (asks for [suggestions](../agents/overview.md#suggestions)) and `box.idea:0` for the first one.
 
 ```bash
 salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --run 'key enter' \
@@ -133,7 +133,7 @@ salmos --headless --brain demo --run 'key ctrl+k' --run 'write make a timer' --r
 | Command | |
 | :-- | :-- |
 | `undo`, `redo` | One step in the history of the whole desktop |
-| `wait [seconds]` | Wait until all work is done, or that long for timers and suggestions |
+| `wait [seconds]` | Wait until all work is done, or that long for timers |
 
 ## Scripts
 

@@ -52,6 +52,7 @@ impl Runtime {
             conversations,
             runs,
             branches: self.branches.all(),
+            ideas: self.ideas_now(),
         }
     }
 

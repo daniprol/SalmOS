@@ -47,7 +47,7 @@ person, agent, remote viewer, timer
         │         undo history                                               │
         └──────────────────── result, as another Message ◄───────────────────┘
 
-    app.view() ──► OS adds suggestions and errors ──► Desktop ──► screen, text, network
+    app.view() ──► OS adds signs and errors       ──► Desktop ──► screen, text, network
 ```
 
 1. Everything that happens is a `Message` on the event bus, including moving a window (`os.move`).

@@ -4,7 +4,7 @@
 //! 1. [`ui`]: what a window can contain (the widget tree).
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is, and [`system`]: what system apps see of the OS.
-//! 4. [`agent`]: what an AI agent sees and the tools it has, and [`decision`]: what a small model suggests.
+//! 4. [`agent`]: what an AI agent sees and the tools it has, and [`idea`]: what a model suggests.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
@@ -51,7 +51,6 @@ pub mod calendar;
 pub mod chat;
 pub mod checks;
 pub mod circle;
-pub mod decision;
 pub mod diff;
 pub mod display;
 pub mod document;
@@ -60,6 +59,7 @@ pub mod event;
 pub mod foreign;
 pub mod found;
 pub mod history;
+pub mod idea;
 pub mod language;
 pub mod mail;
 pub mod memory_store;
@@ -99,7 +99,6 @@ pub use chat::{
 };
 pub use checks::{Check, CheckWish};
 pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
-pub use decision::BouncerDecision;
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
 pub use document::{
@@ -115,6 +114,7 @@ pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
     ViewOf,
 };
+pub use idea::{Idea, Ideas, IdeasAbout, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use memory_store::InMemoryEventStore;

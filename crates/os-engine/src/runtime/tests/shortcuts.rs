@@ -89,7 +89,7 @@ fn nobody_is_asked_about_a_shortcut_that_cannot_be() {
         ("shortcuts.open:nothing", json!("alt+n")),
         ("shortcuts.ask:delete all", json!("alt+n")),
         ("shortcuts", json!({})),
-        ("suggestions", json!(false)),
+        ("clipboard", json!(true)),
     ] {
         let (desk, question) = proposed(key, value);
         assert_eq!(question, None, "{key}");

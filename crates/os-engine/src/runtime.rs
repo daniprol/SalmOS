@@ -65,7 +65,6 @@ use crate::spelling::Spelling;
 use crate::visits::Visit;
 use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
-pub(crate) use clipboard::COPIED;
 pub use devices::DeviceWish;
 use devices::Devices;
 use queue::Queued;
@@ -290,7 +289,6 @@ impl Runtime {
         self.announce_history();
         self.take_reading();
         self.show_time();
-        self.end_old_hints();
         self.end_seen_notices();
         if let Err(error) = self.look_at_date() {
             self.show_error("", error.to_string());

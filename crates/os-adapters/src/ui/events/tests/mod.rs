@@ -27,6 +27,7 @@ mod shortcuts;
 mod sliding;
 mod staying;
 mod stray;
+mod suggesting;
 mod talking;
 mod terminal;
 mod tips;

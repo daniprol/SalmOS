@@ -136,7 +136,7 @@ pub enum ButtonKind {
     #[default]
     Normal,
     Primary,
-    /// A suggestion from the agent, drawn dotted. `Tab` accepts it.
+    /// Something that nobody has to do, such as a step that an app suggests. Drawn dotted.
     Ghost,
     /// Appears next to an error and asks the agent to repair it.
     Fix,
@@ -229,6 +229,8 @@ pub enum IconName {
     Cast,
     Table,
     Feather,
+    /// Something that the agent knows how to do.
+    Skill,
     Bold,
     Italic,
     Underlined,

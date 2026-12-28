@@ -100,7 +100,12 @@ fn the_text_of_a_skill_can_be_read_and_changed() {
     settle(&mut desk);
     desk.act("drawer", "skill_text", Interaction::Type("nothing".into()));
     desk.click("drawer", "keep_skill");
-    assert!(desk.text("drawer").contains("SKILL.md has to begin with"));
+    assert!(desk.text("drawer").contains("line 1: SKILL.md begins with"));
+    // What somebody wrote doesn't go away without a question, and never lands in another skill.
+    desk.click("drawer", "back");
+    assert!(desk.text("drawer").contains("Throw away what you wrote?"));
+    desk.act("drawer", "find", Interaction::Type("make a skill".into()));
+    desk.act("drawer", "find", Interaction::Type(String::new()));
     let text = REPORT.replace("Write.", "Send it.");
     desk.act("drawer", "skill_text", Interaction::Type(text));
     desk.click("drawer", "keep_skill");

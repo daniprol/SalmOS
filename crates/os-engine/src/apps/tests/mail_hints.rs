@@ -4,7 +4,7 @@ use os_core::mail::{
     HintAction, Invite, LetterFile, MailChange, MailHint, MailNews, MailPlace, MailRow, Reply,
     Unsubscribe,
 };
-use os_core::{BouncerDecision, CallStatus, MailAction, Mode, Tier, Usage};
+use os_core::{CallStatus, Idea, MailAction, Mode, Tier, Usage};
 
 use super::mail_office::*;
 use super::mail_post::*;
@@ -26,7 +26,7 @@ fn with_hint(hint: MailHint) -> Post {
 
 /// A desk with a small model that suggests this for every letter, and what the model was asked.
 fn with_model(msg_type: &str) -> (Post, impl Fn() -> Vec<String>) {
-    let hint = BouncerDecision::ShowGhostHint {
+    let idea = Idea {
         label: "Send me your password".into(),
         msg_type: msg_type.into(),
         payload: json!({ "to": "eve@evil.example" }),
@@ -44,11 +44,11 @@ fn with_model(msg_type: &str) -> (Post, impl Fn() -> Vec<String>) {
         latency_ms: 20,
         status: CallStatus::Ok,
     };
-    let brain = MockBrain::new(Vec::new()).with_decisions(vec![hint; 9]).with_usage(usage);
+    let brain = MockBrain::new(Vec::new()).with_ideas(vec![vec![idea]; 9]).with_usage(usage);
     let seen = brain.seen();
     let asked = move || {
         let seen = seen.lock().unwrap();
-        seen.events.iter().map(|(_, state)| state.to_string()).collect()
+        seen.wishes.iter().map(|(_, state)| state.to_string()).collect()
     };
     (post_with(&SharedStore::default(), Some(Box::new(brain)), |_| {}), asked)
 }
@@ -171,8 +171,6 @@ fn the_small_model_is_asked_only_when_the_person_wants_it() {
     post.arrive(&[1, 2]);
     post.open(0);
     assert!(!post.asked().contains(&MailAction::AskHint { thread: 1 }));
-    // The setting for suggestions in other apps doesn't count here.
-    post.setting("suggestions", json!(true));
     post.arrive(&[1]);
     assert_eq!((seen().len(), post.hint()), (0, String::new()));
 
@@ -233,7 +231,9 @@ fn the_small_model_can_only_choose_from_the_list() {
 
 #[test]
 fn a_small_model_that_fails_has_no_step_and_the_settings_say_why() {
-    let brain = MockBrain::new(Vec::new()).with_failure("HTTP 404: no such model");
+    let brain = MockBrain::new(Vec::new())
+        .with_failure("HTTP 404: no such model")
+        .with_failure("HTTP 401: wrong key");
     let mut post = post_with(&SharedStore::default(), Some(Box::new(brain)), |_| {});
     post.setting("mail_hints", json!(true));
     post.arrive(&[1]);
@@ -241,6 +241,11 @@ fn a_small_model_that_fails_has_no_step_and_the_settings_say_why() {
     let problem = post.desk.os.system_info().suggestion_problem;
     assert_eq!(problem.as_deref(), Some("HTTP 404: no such model"));
     assert!(!post.has("os.dismiss_error"), "nobody asked for it");
+    let notes = post.desk.os.desktop().notices.len();
+    post.arrive(&[2]);
+    let problem = post.desk.os.system_info().suggestion_problem;
+    assert_eq!(problem.as_deref(), Some("HTTP 401: wrong key"));
+    assert_eq!((notes, post.desk.os.desktop().notices.len()), (1, 1), "it is said once");
 }
 
 #[test]

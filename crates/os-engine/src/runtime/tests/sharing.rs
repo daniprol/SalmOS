@@ -98,8 +98,8 @@ fn a_computer_of_the_person_answers_questions_but_changes_no_settings() {
     desk.send(laptop(), "desktop", "os.permit", json!({ "arg": id })).unwrap();
     assert_eq!((desk.read("a.txt"), desk.question()), (None, None));
 
-    let dark = json!({ "key": "suggestions", "value": false });
-    assert!(desk.send(laptop(), "desktop", "os.setting", dark).is_err());
+    let setting = json!({ "key": "clipboard", "value": true });
+    assert!(desk.send(laptop(), "desktop", "os.setting", setting).is_err());
     assert!(desk.send(laptop(), "desktop", "os.mode", json!({ "mode": "yolo" })).is_err());
     desk.os.request(laptop(), "one", write("b.txt", "new"), &ALL).unwrap();
     desk.send(laptop(), "desktop", "os.undo", json!({})).unwrap();

@@ -31,7 +31,7 @@ pub struct Usage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tier {
-    /// The small model that offers suggestions.
+    /// Suggestions: the ideas that the person asked for, and the next steps for new letters.
     Bouncer,
     /// The large model that works on requests.
     Architect,

@@ -10,7 +10,7 @@ use os_core::{
 use super::Drawer;
 use super::choosing::Shelf;
 use super::mine::titled;
-use super::skills::{Page, back};
+use super::skills::{Change, Page, back};
 use crate::apps::widgets::{
     button, column, count, dim, icon_list, input, row, scroll, spaced, text,
 };
@@ -25,12 +25,17 @@ const MAX_NAMES: usize = 4;
 impl Drawer {
     /// What the shelf needs from the OS. It only looks at the names, and only while the shelf is open.
     pub fn open_skills(&mut self) -> Vec<Command> {
-        self.model.skills.page = Page::Mine;
+        // A text that is not saved stays there.
+        if !matches!(&self.model.skills.page, Page::Editing { change, .. } if *change != Change::None)
+        {
+            self.model.skills.page = Page::Mine;
+        }
         vec![Command::FindSkills]
     }
 
     pub(super) fn add_skills(&mut self, msg: &Message) -> Option<Vec<Command>> {
         let is_person = msg.actor.is_owner();
+        let is_here = self.model.importing.is_none() && self.shelf() == Shelf::Skills;
         let skills = &mut self.model.skills;
         match msg.msg_type.as_str() {
             "add_skill" => {
@@ -58,10 +63,13 @@ impl Drawer {
                 let foreign = others.take(1).map(|it| Source::File { path: it.path.clone() });
                 skills.foreign = foreign.collect();
             }
-            "back" if self.model.importing.is_none() && self.shelf() == Shelf::Skills => {
-                let is_last = self.model.skills.page != Page::Folders;
-                self.model.skills.page = if is_last { Page::Mine } else { Page::Adding };
-            }
+            "back" if is_here => match &mut skills.page {
+                Page::Editing { change, .. } if *change != Change::None => {
+                    *change = Change::Leaving;
+                }
+                Page::Folders => skills.page = Page::Adding,
+                page => *page = Page::Mine,
+            },
             _ => return None,
         }
         Some(Vec::new())
@@ -81,7 +89,8 @@ impl Drawer {
         let about = tr(
             "A skill tells your agent how you want something done, so that you explain it only once",
         );
-        let names = spaced(2, vec![text(tr("Skills"), TextStyle::Heading), dim(about)]);
+        let title = if has_back { tr("Add a skill") } else { tr("Skills") };
+        let names = spaced(2, vec![text(title, TextStyle::Heading), dim(about)]);
         let head = if has_back { row(vec![back(), names]) } else { names };
         let write =
             UiNode::button(&format!("{USE_SKILL}{MAKE}"), tr("Write one"), ButtonKind::Primary);
@@ -100,7 +109,7 @@ impl Drawer {
         let cols = ways.len() as u16;
         let mut parts =
             vec![head, UiNode::Grid { cols, gap: Some(16), children: ways, least: Some(220) }];
-        parts.extend(self.nearby_rows());
+        parts.extend(self.nearby_rows(false));
         if !has_back {
             let list = self.skill_list(None);
             parts.push(titled(tr("Skills that you have"), vec![list]));
@@ -110,8 +119,9 @@ impl Drawer {
         scroll("adding", parts)
     }
 
-    /// The skills that are on this computer and not here: first what the agent wrote for the person.
-    pub fn nearby_rows(&self) -> Vec<UiNode> {
+    /// The skills that are on this computer and not here: first what the agent wrote for the person,
+    /// and nothing else if `only_own`.
+    pub fn nearby_rows(&self, only_own: bool) -> Vec<UiNode> {
         let (others, own): (Vec<_>, Vec<_>) = self.nearby().partition(|it| is_outside(&it.path));
         let row_of = |found: &[&NearbySkill], title: String| {
             let folder = found.first()?.path.rsplit_once(['/', '\\'])?.0;
@@ -137,7 +147,8 @@ impl Drawer {
             tr("1 skill of another agent is on this computer"),
             tr("{count} skills of another agent are on this computer"),
         );
-        [row_of(&own, own_title), row_of(&others, title)].into_iter().flatten().collect()
+        let others = if only_own { None } else { row_of(&others, title) };
+        row_of(&own, own_title).into_iter().chain(others).collect()
     }
 
     /// The person says where the folder is, or chooses one that SalmOS found.
@@ -154,7 +165,7 @@ impl Drawer {
         let mut parts = vec![row(vec![back(), spaced(2, names)]), spaced(4, vec![path, hint])];
         let nearby: Vec<&NearbySkill> = self.nearby().collect();
         if !nearby.is_empty() {
-            let rows = nearby.iter().map(|it| (IconName::Feather, title_of(it)));
+            let rows = nearby.iter().map(|it| (IconName::Skill, title_of(it)));
             let mut list = icon_list("nearby", rows, None);
             if let UiNode::List { notes, .. } = &mut list {
                 *notes = nearby.iter().map(|it| visible(&it.path)).collect();

@@ -20,14 +20,15 @@ Now press ++ctrl+z++ a few times. Your words go away, and the file with them. Th
 whole desktop, so undo works on whatever happened last, in any app. ++ctrl+shift+z++ brings it all
 back.
 
-## 2. Accept a suggestion
+## 2. Ask for an idea
 
-Type at least five words into a note and wait a moment. A dotted button appears:
+Type a few words into a note and press ++ctrl+space++. The agent box opens with ideas for what to do next. The demo
+has two: *Count the words* and *Make a timer*.
 
-![Notes with the dotted button "Count the words"](../images/suggestion.png)
-
-Press ++tab++ to accept it, or ++escape++ to send it away. If you accept, the agent adds a word count
+Press ++enter++ for the first one, or ++escape++ to close the box. If you take it, the agent adds a word count
 to Notes. It changed the code of the app while you were using it. ++ctrl+z++ removes it.
+
+If nothing happens, your input method may use these keys. ++ctrl+shift+space++ does the same, and on a Mac it is ++cmd+shift+space++.
 
 ## 3. Ask for something
 

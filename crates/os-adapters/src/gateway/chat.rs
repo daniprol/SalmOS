@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
 use super::provider::{Answer, Tokens, count, marked_text};
-use super::{GatewayConfig, bouncer};
+use super::{GatewayConfig, Question, ideas};
 
 /// Google's word for calls that Gemini did not make in this conversation.
 const NO_SIGNATURE: &str = "skip_thought_signature_validator";
@@ -58,21 +58,20 @@ fn with_effort(mut body: Value, effort: Option<&str>) -> Value {
     body
 }
 
-pub(super) fn bouncer_body(config: &GatewayConfig, question: &str) -> Value {
-    let (effort, room) = config.bouncer_effort();
+pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
     let body = json!({
-        "model": config.bouncer_model,
-        "max_tokens": room,
+        "model": question.model,
+        "max_tokens": question.room,
         "response_format": {
             "type": "json_schema",
-            "json_schema": { "name": "decision", "strict": true, "schema": bouncer::schema() }
+            "json_schema": { "name": "ideas", "strict": true, "schema": ideas::schema() }
         },
         "messages": [
-            { "role": "system", "content": config.bouncer_prompt },
-            { "role": "user", "content": question }
+            { "role": "system", "content": config.ideas_prompt },
+            { "role": "user", "content": question.text }
         ]
     });
-    with_effort(body, effort)
+    with_effort(body, question.effort)
 }
 
 pub(super) fn read_answer(response: &Value) -> Result<Answer, OsError> {

@@ -7,7 +7,7 @@ use std::time::Duration;
 use os_core::{AgentRequest, OsError, Tier};
 use serde_json::{Value, json};
 
-use super::{Provider, bouncer};
+use super::Provider;
 
 /// Gets the key for the provider, or `None` when it needs none. It is called before each question, on
 /// a background thread, because a keyring may ask the person to unlock it.
@@ -21,16 +21,18 @@ pub struct GatewayConfig {
     /// `https://api.anthropic.com`, or for example `http://localhost:11434/v1` for Ollama.
     pub base_url: String,
     pub key: ReadKey,
+    /// The large model, for requests and for ideas.
     pub architect_model: String,
     /// How much it thinks, one of [`Provider::efforts`]. Empty for [`Provider::usual_effort`].
     pub architect_effort: String,
+    /// The small model, for letters and to save money.
     pub bouncer_model: String,
     /// Like `architect_effort`.
     pub bouncer_effort: String,
     /// What the architect always knows. Must not change during a task.
     pub system_prompt: String,
-    /// What the bouncer always knows.
-    pub bouncer_prompt: String,
+    /// What a model knows when it has ideas.
+    pub ideas_prompt: String,
     /// A list of `{ name, description, input_schema }`, one for each kind of [`ToolCall`].
     pub tools: Value,
     /// The longest answer of the architect, including its thinking.
@@ -55,7 +57,7 @@ impl GatewayConfig {
             bouncer_model: bouncer.into(),
             bouncer_effort: String::new(),
             system_prompt: String::new(),
-            bouncer_prompt: String::new(),
+            ideas_prompt: String::new(),
             tools: json!([]),
             max_tokens: 16_000,
             timeout: Duration::from_secs(10 * 60),
@@ -70,21 +72,8 @@ impl GatewayConfig {
         } else {
             (&self.architect_model, &self.architect_effort)
         };
-        (model, self.effort(effort, Tier::Architect))
-    }
-
-    /// How much the small model thinks about an event, and how long its answer may be. The thinking
-    /// counts too, so whoever wants more of it needs more room.
-    pub(super) fn bouncer_effort(&self) -> (Option<&str>, u32) {
-        let room = match self.bouncer_effort.as_str() {
-            "" | "none" | "minimal" | "low" => bouncer::MAX_TOKENS,
-            _ => self.max_tokens,
-        };
-        (self.effort(&self.bouncer_effort, Tier::Bouncer), room)
-    }
-
-    fn effort<'a>(&self, chosen: &'a str, tier: Tier) -> Option<&'a str> {
-        Some(chosen).filter(|it| !it.is_empty()).or(self.provider.usual_effort(tier))
+        let usual = self.provider.usual_effort(Tier::Architect);
+        (model, Some(effort.as_str()).filter(|it| !it.is_empty()).or(usual))
     }
 
     /// The longest answer to a request. The two highest efforts can think for longer than the usual one.

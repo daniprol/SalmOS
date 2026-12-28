@@ -1,8 +1,7 @@
 //! What the person copies, also in other programs, while they allow the agent to see it.
 //!
 //! The text is only in memory. The event `os.copied` says how long it is, and nothing else, so it is
-//! never in the event log. It goes to the model with a question about a suggestion and with what the
-//! person asks. Guests and scheduled tasks don't get it.
+//! never in the event log. It goes to the model with what the person asks, also when they ask for ideas. Guests and scheduled tasks don't get it.
 
 use os_core::{Actor, Message, OsError};
 use serde_json::json;
@@ -13,7 +12,6 @@ use super::Runtime;
 const MAX_CHARS: usize = 8000;
 /// After this time nobody means it any more when they ask for something.
 const KEPT_MS: u64 = 10 * 60 * 1000;
-pub(crate) const COPIED: &str = "os.copied";
 
 impl Runtime {
     /// Whether to look at the clipboard of this computer at all.
@@ -21,7 +19,7 @@ impl Runtime {
         self.settings.clipboard
     }
 
-    /// The person copied something. The agent may offer to do something with it in the front window.
+    /// The person copied something.
     pub fn copied(&mut self, text: &str) -> Result<(), OsError> {
         self.copied = None;
         if !self.watches_clipboard() || text.trim().is_empty() || looks_secret(text) {
@@ -31,10 +29,7 @@ impl Runtime {
         self.copied = Some(((self.clock)(), text.chars().take(MAX_CHARS).collect()));
         let window_id = self.windows.front().map(|window| window.id.clone()).unwrap_or_default();
         let payload = json!({ "characters": characters });
-        let event = self.log(Message::new(Actor::System, &window_id, COPIED, payload))?;
-        if !self.is_trial(&event.message.window_id) {
-            self.notice(&event);
-        }
+        self.log(Message::new(Actor::System, &window_id, "os.copied", payload))?;
         Ok(())
     }
 

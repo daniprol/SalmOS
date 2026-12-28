@@ -1,8 +1,8 @@
-//! The shelf Skills: what the agent knows how to do, the selected skill with everything about it, and the text of one
-//! while the person changes it. How a new one gets here is in `adding_skills`, and its page before that in
-//! `skill_page`. See [`crate::skills`].
+//! The shelf Skills: what the agent knows how to do, the selected skill with everything about it, and the messages of
+//! the shelf. How a new one gets here is in `adding_skills`, its page before that in `skill_page`, and the text of one
+//! in `skill_text`. See [`crate::skills`].
 
-use os_core::skill::{SKILL_FILE, SkillHead};
+use os_core::skill::SKILL_FILE;
 use os_core::ui::USE_SKILL;
 use os_core::{
     Actor, ButtonKind, Command, IconName, MenuItem, Message, NearbySkill, PackageSource,
@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::Drawer;
 use super::mine::{head, names_of, titled};
 use super::page::MAX_VERSION;
+use super::skill_text::{editor, file_view};
 use crate::apps::widgets::{
     button, checkbox, column, count, dim, icon_list, row, scroll, send, shorten, spaced, split,
     text,
@@ -21,7 +22,6 @@ use crate::apps::widgets::{
 use crate::question::visible;
 
 const MAX_FROM: usize = 16;
-const EDITOR_ROWS: u16 = 17;
 
 /// What the person does on this shelf.
 #[derive(Default, Serialize)]
@@ -49,7 +49,18 @@ pub enum Page {
     /// One file, to read. Its text is `None` until the OS has read it.
     File { path: String, text: Option<String> },
     /// The instructions, to change.
-    Editing { text: Option<String>, problem: String },
+    Editing { text: Option<String>, problem: String, change: Change },
+}
+
+/// What the person did to the text of a skill.
+#[derive(Default, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    #[default]
+    None,
+    Unsaved,
+    /// They want to leave, and SalmOS asks if the text can go.
+    Leaving,
 }
 
 impl Drawer {
@@ -66,6 +77,11 @@ impl Drawer {
     }
 
     pub fn chosen_skill(&self) -> Option<&SavedSkill> {
+        // What the person writes belongs to one skill, whatever they look for in the meantime.
+        if matches!(self.model.skills.page, Page::File { .. } | Page::Editing { .. }) {
+            let chosen = self.model.skills.chosen.as_ref();
+            return self.system.skills.iter().find(|skill| Some(&skill.id) == chosen);
+        }
         let shown = self.skills();
         let is_chosen = |skill: &&&SavedSkill| Some(&skill.id) == self.model.skills.chosen.as_ref();
         shown.iter().find(is_chosen).or(shown.first()).copied()
@@ -103,13 +119,18 @@ impl Drawer {
                 self.read_file_of_skill(file.clone(), Page::File { path: file, text: None })
             }
             "edit_skill" if is_person => {
-                let page = Page::Editing { text: None, problem: String::new() };
+                let (problem, change) = (String::new(), Change::None);
+                let page = Page::Editing { text: None, problem, change };
                 self.read_file_of_skill(SKILL_FILE.into(), page)
             }
             "skill_text" => {
-                if let Page::Editing { text, .. } = &mut self.model.skills.page {
-                    *text = Some(arg());
+                if let Page::Editing { text, change, .. } = &mut self.model.skills.page {
+                    (*text, *change) = (Some(arg()), Change::Unsaved);
                 }
+                Vec::new()
+            }
+            "throw_away" => {
+                self.model.skills.page = Page::Mine;
                 Vec::new()
             }
             "keep_skill" if is_person => self.keep_text(),
@@ -122,43 +143,10 @@ impl Drawer {
     }
 
     /// A message to the OS about the selected skill.
-    fn about_skill(&self, msg_type: &str, mut payload: Value) -> Vec<Command> {
+    pub(super) fn about_skill(&self, msg_type: &str, mut payload: Value) -> Vec<Command> {
         let Some(skill) = self.chosen_skill() else { return Vec::new() };
         payload["skill"] = json!(skill.id);
         vec![send(msg_type, payload)]
-    }
-
-    fn read_file_of_skill(&mut self, file: String, page: Page) -> Vec<Command> {
-        let Some(skill) = self.chosen_skill().map(|skill| skill.id.clone()) else {
-            return Vec::new();
-        };
-        (self.model.skills.chosen, self.model.skills.page) = (Some(skill.clone()), page);
-        vec![Command::ReadSkill { skill, file }]
-    }
-
-    fn take_text(&mut self, msg: &Message) {
-        let Skills { chosen, page, .. } = &mut self.model.skills;
-        let new = msg.text("text").map(String::from);
-        let is_it = chosen.as_deref() == msg.text("skill");
-        match page {
-            Page::File { path, text } if is_it && Some(&**path) == msg.text("file") => *text = new,
-            Page::Editing { text, .. } if is_it && text.is_none() => *text = new,
-            _ => {}
-        }
-    }
-
-    /// Only a text that still says what the skill is for can take the place of the old one.
-    fn keep_text(&mut self) -> Vec<Command> {
-        let Page::Editing { text: Some(text), problem } = &mut self.model.skills.page else {
-            return Vec::new();
-        };
-        if let Err(error) = SkillHead::read(text) {
-            *problem = error.to_string();
-            return Vec::new();
-        }
-        let text = std::mem::take(text);
-        self.model.skills.page = Page::Mine;
-        self.about_skill("os.write_skill", json!({ "text": text }))
     }
 
     pub fn skills_view(&self) -> UiNode {
@@ -171,12 +159,12 @@ impl Drawer {
                 scroll("mine", vec![self.skills_head(), dim(tr("No skill has this name"))])
             }
             (Page::File { path, text }, Some(skill)) => file_view(skill, path, text.as_deref()),
-            (Page::Editing { text, problem }, Some(skill)) => {
-                editor(skill, text.as_deref(), problem)
+            (Page::Editing { text, problem, change }, Some(skill)) => {
+                editor(skill, text.as_deref(), problem, *change)
             }
             (Page::Mine, Some(skill)) => {
                 let mut mine = vec![self.skills_head(), self.skill_list(Some(skill))];
-                mine.extend(self.nearby_rows());
+                mine.extend(self.nearby_rows(true));
                 split(0.44, scroll("mine", mine), about(skill))
             }
         }
@@ -194,7 +182,7 @@ impl Drawer {
         let skills = self.skills();
         let index =
             selected.and_then(|chosen| skills.iter().position(|skill| skill.id == chosen.id));
-        let rows = skills.iter().map(|skill| (IconName::Feather, skill.title.clone()));
+        let rows = skills.iter().map(|skill| (IconName::Skill, skill.title.clone()));
         let mut list = icon_list("pick_skill", rows, index);
         if let UiNode::List { notes, .. } = &mut list {
             *notes = skills.iter().map(|skill| in_short(skill)).collect();
@@ -270,7 +258,7 @@ fn origin(skill: &SavedSkill) -> String {
 
 /// The selected skill and what can be done with it.
 fn about(skill: &SavedSkill) -> UiNode {
-    let mut parts = vec![head(IconName::Feather, &skill.title, vec![dim(origin(skill))])];
+    let mut parts = vec![head(IconName::Skill, &skill.title, vec![dim(origin(skill))])];
     let mut buttons = Vec::new();
     if skill.problem.is_none() {
         let id = format!("{USE_SKILL}{}", skill.id);
@@ -338,39 +326,4 @@ fn size(file: &SkillFile) -> String {
 
 pub fn back() -> UiNode {
     UiNode::icon_button("back", IconName::Back, tr("Back"), true)
-}
-
-fn file_view(skill: &SavedSkill, path: &str, words: Option<&str>) -> UiNode {
-    let names = vec![text(visible(path), TextStyle::Heading), dim(skill.title.clone())];
-    let words = words.map_or_else(
-        || dim(tr("Reading…")),
-        |words| {
-            let is_text = path.ends_with(".md");
-            text(visible(words), if is_text { TextStyle::Normal } else { TextStyle::Mono })
-        },
-    );
-    scroll("file", vec![row(vec![back(), spaced(2, names)]), words])
-}
-
-fn editor(skill: &SavedSkill, words: Option<&str>, problem: &str) -> UiNode {
-    let title = tr_with("Edit {title}", &[("title", &skill.title)]);
-    let hint =
-        tr("The description at the top is all that your agent sees before it uses the skill");
-    let names = vec![text(title, TextStyle::Heading), dim(hint)];
-    let keep = UiNode::button("keep_skill", tr("Save"), ButtonKind::Primary);
-    let mut parts = vec![row(vec![back(), spaced(2, names), keep])];
-    if !problem.is_empty() {
-        parts.push(text(visible(problem), TextStyle::Error));
-    }
-    parts.push(match words {
-        None => dim(tr("Reading…")),
-        Some(words) => {
-            let mut editor = UiNode::input("skill_text", words, "");
-            if let UiNode::Input { rows, .. } = &mut editor {
-                *rows = EDITOR_ROWS;
-            }
-            editor
-        }
-    });
-    scroll("editor", parts)
 }

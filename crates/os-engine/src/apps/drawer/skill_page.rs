@@ -15,7 +15,7 @@ use super::mine::{names_of, titled};
 use super::page::MAX_VERSION;
 use super::skills::{Page, back};
 use crate::apps::widgets::{
-    button, count, dim, noted_list, row, scroll, send, shorten, spaced, text,
+    button, count, dim, noted_list, row, scroll, send, shorten, shorten_middle, spaced, text,
 };
 use crate::question::visible;
 
@@ -41,7 +41,7 @@ impl Candidate {
         let kind =
             if findings.is_some() || is_here { ButtonKind::Normal } else { ButtonKind::Primary };
         let picture =
-            UiNode::Icon { id: "picture".into(), name: IconName::Feather, label: String::new() };
+            UiNode::Icon { id: "picture".into(), name: IconName::Skill, label: String::new() };
         let names = vec![
             text(self.package.name.clone(), TextStyle::Heading),
             text(visible(&head.about), TextStyle::Normal),
@@ -115,21 +115,23 @@ impl Candidate {
 
     fn what_is_in_it(&self, head: &SkillHead) -> UiNode {
         let files = self.package.skill_files();
-        let scripts = files.iter().filter(|file| file.is_script).count();
-        let others = files.len() - scripts - 1;
+        let scripts: Vec<_> = files.iter().filter(|file| file.is_script).collect();
+        let others = files.len() - scripts.len() - 1;
         let number = |count: usize| if count == 0 { tr("none").into() } else { count.to_string() };
         let lines = count(self.instructions().lines().count(), tr("1 line"), tr("{count} lines"));
+        let script = match scripts[..] {
+            [one] => shorten_middle(&visible(&one.path), MAX_NOTE),
+            _ => number(scripts.len()),
+        };
         let rows = [
             (IconName::Notes, tr("Instructions").into(), lines),
             (IconName::File, tr("Other files").into(), number(others)),
-            (IconName::Terminal, tr("Scripts").into(), number(scripts)),
+            (IconName::Terminal, tr("Scripts").into(), script),
         ];
         let mut parts = vec![noted_list(rows)];
-        parts.push(dim(if scripts > 0 {
-            tr("It gives the agent no new rights. Your agent asks you before it runs a script of it.")
-        } else {
-            tr("It gives the agent words, and no new rights.")
-        }));
+        if !scripts.is_empty() {
+            parts.push(dim(tr("Your agent asks you before it runs a script")));
+        }
         if head.needs.chars().count() > MAX_NOTE {
             let needs = visible(&head.needs);
             parts.push(dim(tr_with("It needs: {what}", &[("what", &needs)])));
