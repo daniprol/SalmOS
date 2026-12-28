@@ -38,7 +38,7 @@ the actor there, from the connection.
 
 - **Whoever is invited sees only their part.** An `Invite` is for the desktop, a workspace or a window. `Scope::part_of` (`os-core/src/share.rs`) cuts a
   `Desktop` down to it, and names every field, so a new one needs a decision there.
-- The engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and `net/server.rs` checks each message against
+- The engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and `net/hub.rs` and `net/connection.rs` check each message against
   them. An invitation ends with its window, and all of them end with SalmOS.
 - With **Use it with me** the person also agrees that the app saves what guests change (`question/grants.rs`). All else of a guest asks as before.
 - **A window from another computer runs over there.** `visits/` shows the tree that arrives and sends back what the person does. No widget of it can send an `os.`

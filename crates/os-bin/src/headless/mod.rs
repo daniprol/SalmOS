@@ -253,9 +253,10 @@ impl Headless {
 
     /// Prints one result. For a program that reads JSON lines, it is one line.
     fn print(&self, text: &str) -> Result<(), OsError> {
-        let text = match self.json_lines {
-            true => serde_json::json!({ "output": text }).to_string(),
-            false => text.into(),
+        let text = if self.json_lines {
+            serde_json::json!({ "output": text }).to_string()
+        } else {
+            text.into()
         };
         writeln!(std::io::stdout(), "{text}").map_err(output_error)
     }

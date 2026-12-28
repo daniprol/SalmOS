@@ -9,17 +9,19 @@
 //!
 //! The tools of outside services, the chat networks and the agents of other people have their own rules, in
 //! `permissions/services.rs`, `permissions/chat.rs` and `permissions/people.rs`.
+//! Who may send an `os.` message, and which of them only the person decides about, is in
+//! `permissions/messages.rs`.
 
 mod chat;
 pub mod commands;
 mod mail;
+mod messages;
 pub mod paths;
 mod people;
 mod services;
 mod shell_line;
 
 use os_core::{Actor, Capability, Command, MarketAction, Mode, PageAction};
-use serde_json::Value;
 
 use crate::harness::agent;
 use crate::runtime::devices::changes_devices;
@@ -27,6 +29,11 @@ use crate::runtime::schedule::changes_schedule;
 use crate::runtime::screens::moves_windows;
 use crate::runtime::shortcuts::KeyChange;
 
+use messages::{
+    changes_builds, changes_desktop, changes_drawer, decides_about_copies, shares_desktop,
+    switches_tools,
+};
+pub use messages::{changes_people, is_from_person, is_personal, may_send};
 pub use services::Access;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
@@ -307,8 +314,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 devices if changes_devices(devices) || moves_windows(devices) => {
                     Verdict::Deny("only the person decides about their devices".into())
                 }
-                "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.send_link"
-                | "os.join" => Verdict::Deny("only the person can share this desktop".into()),
+                shares if shares_desktop(shares) => {
+                    Verdict::Deny("only the person can share this desktop".into())
+                }
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
@@ -338,143 +346,6 @@ fn usual(attempt: &Attempt) -> Verdict {
         }
         _ => Verdict::Allow,
     }
-}
-
-/// Whether a person did it: here, as a guest, or by accepting a suggestion of the agent.
-pub fn is_from_person(actor: &Actor) -> bool {
-    match actor {
-        Actor::Human | Actor::Device(_) | Actor::Remote(_) => true,
-        Actor::Agent(name) => name == HINT_NAME,
-        Actor::System => false,
-    }
-}
-
-/// Who may send an `os.` message. Only the person, here or at another computer of their own, answers permission
-/// questions, makes scheduled tasks, types into a running program and uses the picture of a page. Only at this
-/// computer they share it, add devices, enter keys, and change settings and modes. Agents and apps can't move through the history: undoing a person's work and then
-/// changing something would make it impossible to redo. They can't give the agent work either.
-pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
-    match msg_type {
-        "os.permit" | "os.deny" | "os.type" | "os.touch" | "os.dismiss_notice" => actor.is_owner(),
-        // Others would take it for the person's own words.
-        _ if changes_people(msg_type) => actor.is_owner(),
-        "os.share" | "os.unshare" | "os.offer" | "os.copy_link" | "os.send_link" | "os.join"
-        | "os.setting" | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => {
-            *actor == Actor::Human
-        }
-        _ if changes_devices(msg_type) => *actor == Actor::Human,
-        _ if moves_windows(msg_type) => actor.is_owner(),
-        // Everybody else sends it as a command, and then the person is asked.
-        _ if changes_schedule(msg_type) => actor.is_owner(),
-        _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_desktop(msg_type) => {
-            actor.is_owner()
-        }
-        _ if decides_about_copies(msg_type) => actor.is_owner(),
-        // What the person pastes is what they copied, and nobody else says what that is.
-        "os.copy_files" | "os.copy_lines" => actor.is_owner(),
-        // Nobody else says which words are right.
-        "os.learn_word" => actor.is_owner(),
-        "os.edit" | "os.look" | "os.open_path" | "os.accept_ghost" | "os.undo" | "os.undo_run"
-        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
-            matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
-        }
-        "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
-            is_from_person(actor)
-        }
-        _ => true,
-    }
-}
-
-/// What is in the drawer is the person's choice, because it stays there and is easy to open. The same
-/// goes for the themes, which change how a question looks.
-fn changes_drawer(msg_type: &str) -> bool {
-    matches!(
-        msg_type,
-        "os.save_app"
-            | "os.tag_app"
-            | "os.limit_app"
-            | "os.update_app"
-            | "os.skip_update"
-            | "os.look_for_updates"
-            | "os.export_app"
-            | "os.import_app"
-            | "os.try_app"
-            | "os.remove_app"
-            | "os.import_theme"
-            | "os.remove_theme"
-    )
-}
-
-/// What is on the desktop, and in which order, is up to the person, and so are their workspaces.
-fn changes_desktop(msg_type: &str) -> bool {
-    matches!(
-        msg_type,
-        "os.pin"
-            | "os.unpin"
-            | "os.reset_icons"
-            | "os.new_space"
-            | "os.save_space"
-            | "os.open_space"
-            | "os.go_space"
-            | "os.remove_space"
-    )
-}
-
-/// Whether an `os.setting` is about the tools of outside services.
-fn switches_tools(payload: &Value) -> bool {
-    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
-    key.is_some_and(|key| key.starts_with("tools"))
-}
-
-/// An agent changes a copy, but whether that gets into the person's files is up to them.
-fn decides_about_copies(msg_type: &str) -> bool {
-    matches!(msg_type, "os.keep_branch" | "os.discard_branch" | "os.reopen_branch")
-}
-
-/// An agent makes an app, but whether to try, change, install or remove it is up to the person.
-fn changes_builds(msg_type: &str) -> bool {
-    matches!(msg_type, "os.try_build" | "os.change_build" | "os.install_build" | "os.remove_build")
-}
-
-/// Whom the person knows, what others may ask their agent, and what they say to each other.
-pub fn changes_people(msg_type: &str) -> bool {
-    matches!(
-        msg_type,
-        "os.introduce"
-            | "os.find_person"
-            | "os.github"
-            | "os.add_person"
-            | "os.refuse_person"
-            | "os.change_person"
-            | "os.remove_person"
-            | "os.read_person"
-            | "os.say"
-            | "os.send_app"
-            | "os.look_at_gift"
-            | "os.ask_person"
-            | "os.answer_person"
-            | "os.refuse_answer"
-            | "os.group"
-            | "os.change_group"
-            | "os.remove_group"
-    )
-}
-
-/// The messages that stand for a person's own decision. No app may send them or offer a widget
-/// that does.
-pub fn is_personal(msg_type: &str) -> bool {
-    matches!(
-        msg_type,
-        "os.permit"
-            | "os.deny"
-            | "os.type"
-            | "os.touch"
-            | "os.edit"
-            | "os.look"
-            | "os.copy_lines"
-            | "os.learn_word"
-            | "os.accept_ghost"
-    )
 }
 
 fn needed_capability(attempt: &Attempt) -> Option<Capability> {
@@ -516,6 +387,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::Schedule { msg_type, .. } => {
             msg_type.starts_with("os.").then_some(Capability::Desktop)
         }
+        // Only the Mail app puts text on the clipboard, such as a code in a letter, so the one
+        // capability that it has anyway covers it. Lua has no word for `Copy`.
         Command::Mail { .. } | Command::Copy { .. } => Some(Capability::Mail),
         // It has the data of all windows.
         Command::ReadChanges { .. }

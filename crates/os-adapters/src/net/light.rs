@@ -13,10 +13,7 @@ pub fn light(mut desktop: Desktop) -> Desktop {
         window.each(&mut |node| {
             let UiNode::Document { seen: Some(seen), .. } = node else { return };
             let here: usize = seen.pictures.iter().map(|it| it.picture.pixels.len()).sum();
-            match pixels + here > MOST_PIXELS {
-                true => seen.pictures.clear(),
-                false => pixels += here,
-            }
+            if pixels + here > MOST_PIXELS { seen.pictures.clear() } else { pixels += here }
         });
     }
     desktop

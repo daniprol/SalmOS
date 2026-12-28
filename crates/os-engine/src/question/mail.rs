@@ -43,11 +43,10 @@ pub(super) fn mail_question(action: &MailAction, is_private: bool) -> (String, S
             (what.into(), names.join("\n"))
         }
         MailAction::AttachFile { path, .. } => {
-            let detail = match is_private {
-                true => {
-                    tr("Its name looks private. Whoever gets the letter could read what is in it.")
-                }
-                false => "",
+            let detail = if is_private {
+                tr("Its name looks private. Whoever gets the letter could read what is in it.")
+            } else {
+                ""
             };
             (tr_with("put {path} into a draft", &[("path", path)]), detail.into())
         }

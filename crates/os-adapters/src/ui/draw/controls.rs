@@ -24,7 +24,7 @@ impl Painter<'_> {
         if *kind == ButtonKind::Quiet && !self.view.is_near(placed.window, id) {
             return;
         }
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let rect = placed.rect.into();
         let state = self.state(placed, *disabled, *active);
         let icon = icon.map(sign);
@@ -60,7 +60,7 @@ impl Painter<'_> {
 
     /// What the agent would do next. The key `Tab` accepts it.
     fn suggestion(&mut self, placed: &Placed, label: &str, state: State) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let all = placed.rect;
         self.ui.button(all.into(), "", None, Kind::Ghost, state);
         let (key_w, key_h) = (theme.key_w(tr("key|Tab")), theme.key_h());
@@ -74,7 +74,7 @@ impl Painter<'_> {
             all.w as f32 - left - key_w - 16.0,
             all.h as f32,
         );
-        self.ui.c.label_cut(word, label, theme.control, theme.agent, 0.0);
+        self.ui.canvas.label_cut(word, label, theme.control, theme.agent, 0.0);
         let y = all.y as f32 + ((all.h as f32 - key_h) / 2.0).round();
         self.ui.key(rect(all.right() as f32 - key_w - 8.0, y, key_w, key_h), tr("key|Tab"));
     }
@@ -83,7 +83,7 @@ impl Painter<'_> {
         let done = matches!(&*placed.node, UiNode::Checkbox { done_style: true, .. });
         self.ui.checkbox(placed.rect.into(), label, checked, done);
         if self.is_focused(placed) {
-            self.mark_focus(self.check_of(placed.rect), self.ui.t.check_box.normal.radius[0]);
+            self.mark_focus(self.check_of(placed.rect), self.ui.theme.check_box.normal.radius[0]);
         }
     }
 
@@ -97,20 +97,20 @@ impl Painter<'_> {
         for (index, (option, label)) in boxes.iter().zip(options).enumerate() {
             self.ui.radio((*option).into(), label, index == selected);
             if index == selected && self.is_focused(placed) {
-                self.mark_focus(self.check_of(*option), self.ui.t.check / 2.0);
+                self.mark_focus(self.check_of(*option), self.ui.theme.check / 2.0);
             }
         }
     }
 
     /// The box of a checkbox or an option, without its label.
     fn check_of(&self, all: Rect) -> os_look::Rect {
-        let size = self.ui.t.check;
+        let size = self.ui.theme.check;
         rect(all.x as f32, (all.y as f32 + (all.h as f32 - size) / 2.0).round(), size, size)
     }
 
     /// Dots go inside of a box, so a small one needs them around it.
     fn mark_focus(&mut self, check: os_look::Rect, radius: f32) {
-        let is_dotted = matches!(self.ui.t.family, Family::Win95 | Family::Xp);
+        let is_dotted = matches!(self.ui.theme.family, Family::Win95 | Family::Xp);
         self.ui.focus(if is_dotted { check.grow(6.0) } else { check }, radius);
     }
 
@@ -125,22 +125,22 @@ impl Painter<'_> {
     pub(super) fn select(&mut self, placed: &Placed, chosen: &str) {
         self.ui.select(placed.rect.into(), chosen, self.is_open(placed));
         if self.is_focused(placed) && !self.is_open(placed) {
-            self.ui.focus(placed.rect.into(), self.ui.t.button.normal.radius[0]);
+            self.ui.focus(placed.rect.into(), self.ui.theme.button.normal.radius[0]);
         }
     }
 
     /// A menu of an app, in the row below its title.
     pub(super) fn menu(&mut self, placed: &Placed, label: &str) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let ground = placed.rect.inset(1).into();
         let mut ink = self.ink(placed);
         if self.is_open(placed) {
-            self.ui.c.skin(ground, &theme.menu_on);
+            self.ui.canvas.skin(ground, &theme.menu_on);
             ink = theme.menu_on.ink;
         } else if self.is_hovered(placed) {
-            self.ui.c.skin(ground, &theme.hover);
+            self.ui.canvas.skin(ground, &theme.hover);
         }
-        self.ui.c.label(placed.rect.into(), label, theme.body, ink, 0.5);
+        self.ui.canvas.label(placed.rect.into(), label, theme.body, ink, 0.5);
     }
 
     pub(super) fn icon(&mut self, placed: &Placed, name: IconName, label: &str) {
@@ -152,30 +152,30 @@ impl Painter<'_> {
         }
         let size = placed.rect.w.min(placed.rect.h) as f32;
         let (x, y) = (placed.rect.x as f32, placed.rect.y as f32);
-        os_look::icons::picture(self.ui.c, self.ui.t, picture, x, y, size);
+        os_look::icons::picture(self.ui.canvas, self.ui.theme, picture, x, y, size);
     }
 
     /// A theme, as a small desktop with its name below.
     pub(super) fn preview(&mut self, placed: &Placed, id: &str, label: &str, selected: bool) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let (picture, name) = preview_parts(placed.rect);
         let radius = theme.window.radius[2].min(8.0);
         let radii = [radius; 4];
         if let Some((.., pixels)) = self.previews.get(&(id.to_string(), picture.w)) {
-            self.ui.c.clip(picture.into(), radii);
-            self.ui.c.stamp(picture.into(), pixels, false);
-            self.ui.c.unclip();
+            self.ui.canvas.clip(picture.into(), radii);
+            self.ui.canvas.stamp(picture.into(), pixels, false);
+            self.ui.canvas.unclip();
         }
         let around = |by: i32| os_look::Rect::from(picture.inset(-by));
         let outer = if radius > 0.0 { [radius + 3.0; 4] } else { [0.0; 4] };
         if selected {
-            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent));
+            self.ui.canvas.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent));
         } else if self.is_hovered(placed) || self.is_focused(placed) {
-            self.ui.c.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent.a(45)));
+            self.ui.canvas.ring(around(3), outer, 2.0, &Fill::Solid(theme.accent.alpha(45)));
         }
-        self.ui.c.ring(around(0), radii, 1.0, &Fill::Solid(BLACK.a(25)));
+        self.ui.canvas.ring(around(0), radii, 1.0, &Fill::Solid(BLACK.alpha(25)));
         let font = if selected { theme.strong } else { theme.body };
-        self.ui.c.label_cut(name.into(), label, font, theme.text, 0.5);
+        self.ui.canvas.label_cut(name.into(), label, font, theme.text, 0.5);
     }
 }
 

@@ -2,7 +2,7 @@
 
 use os_core::{SystemInfo, UiNode, tr};
 
-use crate::apps::widgets::{dim, spaced};
+use crate::apps::widgets::{checkbox, dim, spaced};
 
 pub fn view(system: &SystemInfo) -> Vec<UiNode> {
     let suggestions = switch(
@@ -33,6 +33,6 @@ pub fn view(system: &SystemInfo) -> Vec<UiNode> {
 
 /// A setting that is on or off, and what it means.
 fn switch(setting: &str, label: &str, checked: bool, meaning: &str) -> UiNode {
-    let (id, label) = (format!("os.setting:{setting}"), label.into());
-    spaced(6, vec![UiNode::Checkbox { id, label, checked, done_style: false }, dim(meaning)])
+    let id = format!("os.setting:{setting}");
+    spaced(6, vec![checkbox(&id, label, checked), dim(meaning)])
 }

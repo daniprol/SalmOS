@@ -1,6 +1,7 @@
 //! The rows of tables. A row is one line: its cells with [`CELL`] between them, and in a cell its paragraphs with
 //! [`PARAGRAPH`]. Cells that nobody changed are copied as they are.
 
+use os_core::diff::{old_index, same_ends};
 use os_core::document::cells::{CELL, PARAGRAPH};
 use os_core::{Line, Mark};
 use os_office::xml::{Kind, Pieces, Tag};
@@ -176,18 +177,11 @@ fn change_cell(maker: &mut Maker, raw: &str, old: &Line, new: &Line) -> Result<S
         }
     }
     let mut new_lines = split(new, PARAGRAPH);
-    let is_same = |(old, new): &(&Line, &Line)| has_same_letters(old, new);
-    let before = old_lines.iter().zip(&new_lines).take_while(is_same).count();
-    let rest = old_lines[before..].iter().rev().zip(new_lines[before..].iter().rev());
-    let after = rest.take_while(is_same).count();
+    let (_, after) = same_ends(&old_lines, &new_lines, has_same_letters);
     let (old_end, new_end) = (old_lines.len() - after, new_lines.len() - after);
     let mut above = Line::default();
     for (index, line) in new_lines.iter_mut().enumerate() {
-        let from = match index {
-            index if index >= new_end => Some(old_end + index - new_end),
-            index if index < old_end => Some(index),
-            _ => None,
-        };
+        let from = old_index(index, old_end, new_end);
         // Each has the kind, the list and the side that it had, or those of the one above.
         let like = from.map_or(&above, |from| &old_lines[from]);
         (line.kind, line.list, line.align) = (like.kind, like.list.clone(), like.align);

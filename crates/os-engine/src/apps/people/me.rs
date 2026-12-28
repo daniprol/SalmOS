@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use super::{github, person::card};
-use crate::apps::widgets::{button, dim, input, row, section, send, spaced, text};
+use crate::apps::widgets::{button, change_setting, dim, input, row, section, send, spaced, text};
 
 #[derive(Default, Serialize)]
 pub struct Model {
@@ -26,13 +26,12 @@ impl Model {
             "me_server" if !is_sent => self.server = Some(value),
             "me_server" | "me_use_server" => {
                 let server = self.server.take().unwrap_or(value);
-                let setting = json!({ "key": "online.server", "value": server.trim() });
-                return vec![send("os.setting", setting)];
+                return vec![change_setting("online.server", json!(server.trim()))];
             }
             "me_other_server" => self.server = Some(system.settings.online.server.clone()),
             "me_no_server" => {
                 self.server = None;
-                return vec![send("os.setting", json!({ "key": "online.server", "value": "" }))];
+                return vec![change_setting("online.server", json!(""))];
             }
             "me_change" => (self.draft, self.is_sent) = (Some(draft()), false),
             "me_cancel" => self.draft = None,

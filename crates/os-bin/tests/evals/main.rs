@@ -63,9 +63,10 @@ impl Run {
         let report = salmos.end()?;
         let before = self.task.join("files");
         let problems = checks::check(checks, &report, &before, &folder.path);
-        match problems.is_empty() {
-            true => Ok(report),
-            false => Err(format!("{}\n  {report}", problems.join("\n  "))),
+        if problems.is_empty() {
+            Ok(report)
+        } else {
+            Err(format!("{}\n  {report}", problems.join("\n  ")))
         }
     }
 }
@@ -100,9 +101,10 @@ fn copy(from: &Path, to: &Path) {
     // A task can be without files.
     for entry in from.read_dir().into_iter().flatten().map(Result::unwrap) {
         let target = to.join(entry.file_name());
-        match entry.path().is_dir() {
-            true => copy(&entry.path(), &target),
-            false => drop(fs::copy(entry.path(), target).unwrap()),
+        if entry.path().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
         }
     }
 }

@@ -1,4 +1,9 @@
+//! Tests of the gateway, with servers in this program in place of the providers.
+
+use std::sync::Arc;
+
 use os_core::{Actor, Message, Mode};
+use serde_json::json;
 
 use super::*;
 

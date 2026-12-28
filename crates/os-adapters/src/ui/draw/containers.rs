@@ -31,13 +31,13 @@ impl Painter<'_> {
         if self.is_focused(placed)
             && let Some(tab) = boxes.get(on)
         {
-            self.ui.focus(*tab, self.ui.t.tab.normal.radius[0]);
+            self.ui.focus(*tab, self.ui.theme.tab.normal.radius[0]);
         }
     }
 
     pub(super) fn scroll(&mut self, placed: &Placed, area: &ScrollArea) {
         if placed.surface == Surface::Face {
-            self.ui.c.skin(placed.rect.into(), &self.ui.t.list);
+            self.ui.canvas.skin(placed.rect.into(), &self.ui.theme.list);
         }
         if area.max > 0 {
             self.scrollbar(area);
@@ -46,19 +46,19 @@ impl Painter<'_> {
 
     /// The line at the bottom of a window.
     pub(super) fn status(&mut self, placed: &Placed, content: &str) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         self.ui.status(placed.rect.into());
         let Rect { x, y, w, h } = placed.rect;
         let (margin, font) = status_letters(theme);
         let ink = if theme.is_classic() { theme.text } else { theme.dim };
         let room = rect((x + margin) as f32, y as f32, (w - margin * 2) as f32, h as f32);
-        self.ui.c.label_cut(room, content, font, ink, 0.0);
+        self.ui.canvas.label_cut(room, content, font, ink, 0.0);
     }
 
     /// Missing pixels stay empty and extra ones are ignored.
     pub(super) fn bitmap(&mut self, frame: Rect, width: u32, pixels: &[u32]) {
-        let line = Skin { shadows: Vec::new(), radius: [0.0; 4], ..self.ui.t.list.clone() };
-        self.ui.c.skin(frame.into(), &line);
+        let line = Skin { shadows: Vec::new(), radius: [0.0; 4], ..self.ui.theme.list.clone() };
+        self.ui.canvas.skin(frame.into(), &line);
         let inside = frame.inset(1);
         let (w, h) = (width.min(inside.w as u32), inside.h as u32);
         if w == 0 || h == 0 {
@@ -73,6 +73,6 @@ impl Painter<'_> {
                 bytes.copy_from_slice(&[red, green, blue, 255]);
             }
         }
-        self.ui.c.picture(inside.into(), w as u16, h as u16, &rgba, false);
+        self.ui.canvas.picture(inside.into(), w as u16, h as u16, &rgba, false);
     }
 }

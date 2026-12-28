@@ -31,13 +31,13 @@ pub fn badge_w(t: &Theme, count: usize) -> f32 {
 impl Ui<'_> {
     /// Its right end is at `right`, and its middle at `y`.
     pub fn badge(&mut self, right: f32, y: f32, count: usize) {
-        let t = self.t;
+        let t = self.theme;
         let (text, w) = words(t, count);
         let h = t.badge_h();
         let r = rect((right - w).round(), (y - h / 2.).round(), w, h);
         let ink = if contrast(t.accent, WHITE) >= 3. { WHITE } else { BLACK };
         let round = if t.is_classic() { 0. } else { h / 2. };
-        self.c.skin(r, &skin(t.accent, ink).round(round));
-        self.c.label(r, &text, t.badge_font(), ink, 0.5);
+        self.canvas.skin(r, &skin(t.accent, ink).round(round));
+        self.canvas.label(r, &text, t.badge_font(), ink, 0.5);
     }
 }

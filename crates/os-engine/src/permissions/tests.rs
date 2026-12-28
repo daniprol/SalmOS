@@ -1,6 +1,6 @@
 use os_core::page::PageLink;
 use os_core::{PageAction, ShellMode};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 

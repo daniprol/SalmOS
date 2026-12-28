@@ -10,7 +10,7 @@ use os_core::{Actor, Branch, BranchChange, BranchFile, BranchState, Command, Mes
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::send;
+use crate::apps::widgets::{open_app, send};
 
 /// `branch_read` has the files, and with `files_changed` they may be different now. All others come from
 /// the page.
@@ -84,7 +84,7 @@ impl Copies {
     }
 
     /// `show` and `copies` open the page.
-    pub fn change(&mut self, msg: &Message) -> Vec<Command> {
+    pub fn handle(&mut self, msg: &Message) -> Vec<Command> {
         let is_from_os = matches!(msg.msg_type.as_str(), "branch_read" | "files_changed");
         let is_right = if is_from_os { msg.actor == Actor::System } else { msg.actor.is_owner() };
         if !is_right {
@@ -183,9 +183,10 @@ impl Copies {
 
     /// Everything is kept, but only the person decides about a file that they changed too.
     fn is_kept(&self, file: &BranchFile) -> bool {
-        match file.is_conflict {
-            true => self.model.replaced.contains(&file.path),
-            false => !self.model.left.contains(&file.path),
+        if file.is_conflict {
+            self.model.replaced.contains(&file.path)
+        } else {
+            !self.model.left.contains(&file.path)
         }
     }
 
@@ -245,8 +246,7 @@ fn review(copy: &str, file: &BranchFile) -> Command {
     if file.change != BranchChange::Added {
         payload["against"] = json!(file.was.as_ref().unwrap_or(&file.path));
     }
-    let message = json!({ "msg_type": "open_file", "payload": payload });
-    send("os.open", json!({ "app": "code", "reuse": true, "message": message }))
+    open_app("code", "open_file", payload, true)
 }
 
 fn is_same_task(a: &Branch, b: &Branch) -> bool {

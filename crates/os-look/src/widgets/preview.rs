@@ -24,7 +24,7 @@ pub fn preview(
     let mut c = Canvas::new(w * smaller, h * smaller, scale / smaller);
     c.begin();
     let (w, h) = (c.w, c.h);
-    let mut ui = Ui { c: &mut c, t, front: true };
+    let mut ui = Ui { canvas: &mut c, theme: t, front: true };
     ui.wallpaper();
     let frame =
         if is_small { rect(12., 7., w - 24., h - 14.) } else { rect(26., 16., w - 64., h - 28.) };
@@ -33,7 +33,7 @@ pub fn preview(
     ui.page(parts.content);
     let inside = parts.content.inset(if is_small { 4. } else { 11. });
     if !is_small {
-        ui.c.label(rect(inside.x, inside.y, inside.w, 24.), "Aa", t.heading, t.text, 0.);
+        ui.canvas.label(rect(inside.x, inside.y, inside.w, 24.), "Aa", t.heading, t.text, 0.);
     }
     let y = inside.bottom() - t.control_h;
     let button_w = t.button_w("OK", false).min(if is_small { 46. } else { 80. });

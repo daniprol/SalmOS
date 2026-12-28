@@ -13,6 +13,7 @@ mod agent_api;
 mod bus;
 mod clipboard;
 pub(crate) mod devices;
+mod handle;
 mod moving;
 mod private;
 mod queue;
@@ -34,10 +35,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    Actor, App, AppState, Browser, Calculator, Circle, CopiedFiles, Display, EventRecord,
-    EventStore, Fetcher, FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message,
-    Notice, Online, OsError, PackageReader, People, PictureReader, Printer, Reading, Secrets,
-    Settings, Space, ThemeShelf, ToolResult, tr_with,
+    App, Browser, Calculator, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher,
+    FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online,
+    OsError, PackageReader, People, PictureReader, Printer, Reading, Secrets, Settings, Space,
+    ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -46,9 +47,9 @@ use crate::desktop::{BAR_ID, Windows, was_patched};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
 use crate::drawer::{Memory, Shelf};
-use crate::effects::{Chats, Computing, Hands, Program, Request, UNLOGGED, Workspace};
+use crate::effects::{Chats, Computing, Hands, Program, Workspace};
 use crate::harness::Harness;
-use crate::history::{Author, History, Step};
+use crate::history::{History, Step};
 use crate::jobs::{JobResult, Jobs};
 use crate::origin::Marks;
 use crate::people::Post;
@@ -59,10 +60,8 @@ use crate::search::Search;
 use crate::services::Links;
 use crate::spelling::Spelling;
 use crate::visits::Visit;
-use crate::wall::crashed;
 use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
-use bus::take_pixels;
 pub(crate) use clipboard::COPIED;
 pub use devices::DeviceWish;
 use devices::Devices;
@@ -73,8 +72,9 @@ pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms}
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
 
-/// Where a message comes from. The history needs this to know what belongs together.
-pub(crate) enum Origin {
+/// What caused a message. The history needs this to know what belongs together. (Not to be confused with
+/// [`crate::origin`], where foreign content came from.)
+pub(crate) enum Cause {
     /// Somebody did something new. An agent did it for this run.
     Action(Option<String>),
     /// A timer went off, or an app did something because of one.
@@ -129,10 +129,10 @@ pub struct Runtime {
     /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
-    /// The open invitations to this desktop.
     /// The workspaces, see [`crate::desktop`], and the id of the one on the screen.
     pub(crate) spaces: Vec<Space>,
     pub(crate) in_space: Option<String>,
+    /// The open invitations to this desktop.
     pub(crate) invites: Vec<Invite>,
     /// The person's other computers.
     pub(crate) devices: Devices,
@@ -232,7 +232,7 @@ impl Runtime {
     /// [`Runtime::dispatch`] for the agent itself, which goes on when the message is done. `run` is
     /// what it does this for.
     pub(crate) fn perform(&mut self, message: Message, run: Option<String>) -> Result<(), OsError> {
-        let result = self.handle(message, Origin::Action(run));
+        let result = self.handle(message, Cause::Action(run));
         let settled = self.settle();
         self.follow_visits();
         result.and(settled)
@@ -267,7 +267,7 @@ impl Runtime {
         if !due.is_empty() {
             for timer in due {
                 if let Some(message) = self.timer_message(timer.id, timer.message) {
-                    self.enqueue(message, Origin::Timer);
+                    self.enqueue(message, Cause::Timer);
                 }
             }
             self.settle_and_show_errors();
@@ -359,132 +359,6 @@ impl Runtime {
     /// The memory of the OS, where the harness also keeps its journal.
     pub fn store(&mut self) -> &mut dyn EventStore {
         self.store.as_mut()
-    }
-
-    /// Makes one message happen. What follows from it waits in the queue.
-    fn handle(&mut self, mut message: Message, origin: Origin) -> Result<(), OsError> {
-        match message.msg_type.as_str() {
-            "os.type" => return self.type_in_program(&message),
-            "os.touch" => return self.touch_page(&message),
-            settings::SECRET => return self.keep_secret(message),
-            _ => {}
-        }
-        self.follow_main(&message.window_id);
-        self.merge_typing(&mut message);
-        if !message.msg_type.starts_with("os.") {
-            message.window_id = self.who_hears(&message.window_id);
-        }
-        let picture = take_pixels(&mut message);
-        let is_logged = message.msg_type != "os.look"
-            && (message.actor != Actor::System || !UNLOGGED.contains(&&*message.msg_type));
-        let is_private = self.is_private_window(&message.window_id);
-        let event = match is_logged {
-            true => self.log_without_words(message)?,
-            false => self.unlogged(message),
-        };
-        let message = &event.message;
-        if message.msg_type.starts_with("os.") {
-            let run = match origin {
-                Origin::Action(run) => run,
-                Origin::PartOf(step) => step.and_then(|step| step.run),
-                Origin::Timer => None,
-            };
-            return self.handle_os_message(message, run);
-        }
-        let is_action = matches!(origin, Origin::Action(_));
-        // Whatever happens in a trial is not in the history, and can't end the undone future.
-        let is_trial = self.is_trial(&message.window_id);
-        if is_action && !is_trial {
-            self.check_moment(&message.actor)?;
-        }
-        // Before the app has it: another agent can look at the window while a question is open.
-        let run = if let Origin::Action(run) = &origin { run.as_deref() } else { None };
-        self.mark_written(message, run);
-        let code_was_patched = self.runs_agent_code(&message.window_id);
-        let title = self.app(&message.window_id).map_or("", |app| app.title());
-        let step = match origin {
-            Origin::Action(run) => {
-                let by = Author { actor: message.actor.clone(), run };
-                let why = self.why(&by);
-                Some(Step { why, run: by.run, ..Step::new(&event, title, false) })
-            }
-            Origin::Timer => Some(self.history.timer_step(&event, title)),
-            Origin::PartOf(step) => step,
-        };
-        // The model is in the main window, also when a second view with code of its own hears the message.
-        let keeper = self.main_of(&message.window_id).unwrap_or(message.window_id.clone());
-        let before = self.app_mut(&keeper)?.snapshot();
-        let app = self.app_mut(&message.window_id)?;
-        let capabilities = app.capabilities();
-        let mut received = message.clone();
-        if let Some(pixels) = picture {
-            received.payload["picture"]["pixels"] = pixels;
-        }
-        let commands = app.update(received);
-        if let Some(reason) = app.crash() {
-            return self.forget_crash(&message.window_id, &keeper, &before, &reason);
-        }
-        self.give_to_main(&message.window_id)?;
-        let after = self.app_mut(&keeper)?.snapshot();
-        let changed = before != after;
-
-        if let Some(step) = &step
-            && changed
-            && self.app(&keeper).is_some_and(|app| app.undoes_model())
-            && message.window_id != BAR_ID
-            && !is_trial
-        {
-            self.history.record_app(self.store.as_mut(), &event, &keeper, step, before, after)?;
-        }
-        if changed {
-            self.windows.grow(&keeper);
-        }
-        if is_action {
-            if !matches!(message.actor, Actor::Agent(_))
-                && let Some(window) = self.windows.get_mut(&message.window_id)
-            {
-                window.closes_for = None;
-            }
-            if changed {
-                self.set_hint(&message.window_id, None);
-            }
-            if !is_trial && !is_private {
-                self.notice(&event);
-            }
-        }
-        for command in commands {
-            let request = Request {
-                actor: message.actor.clone(),
-                window_id: message.window_id.clone(),
-                command,
-                code_was_patched,
-                step: step.clone(),
-                ticket: None,
-            };
-            self.submit(request, &capabilities);
-        }
-        self.close_when_saved(&message.window_id)
-    }
-
-    /// The code of the app crashed at a message. Then that message never happened: the app goes on as it was
-    /// before.
-    fn forget_crash(
-        &mut self,
-        window_id: &str,
-        keeper: &str,
-        before: &AppState,
-        reason: &str,
-    ) -> Result<(), OsError> {
-        self.app_mut(window_id)?.restore(before)?;
-        if window_id != keeper {
-            self.app_mut(keeper)?.restore(before)?;
-        }
-        let error = tr_with(
-            "The app made a mistake, so that step didn't happen: {reason}",
-            &[("reason", &reason)],
-        );
-        self.set_error(window_id, Some(error));
-        Err(OsError::Invalid(crashed(reason)))
     }
 
     /// Whether something that followed from this event still runs or waits for a person.

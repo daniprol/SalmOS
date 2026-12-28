@@ -5,20 +5,19 @@ use super::*;
 pub fn theme() -> Theme {
     let (ink, dim, blue, purple) = (hex(0x212121), hex(0x616161), hex(0x1976d2), hex(0x9c27b0));
     let e2 = [
-        drop(3., 1., -2., BLACK.a(20)),
-        drop(2., 2., 0., BLACK.a(14)),
-        drop(1., 5., 0., BLACK.a(12)),
+        drop(3., 1., -2., BLACK.alpha(20)),
+        drop(2., 2., 0., BLACK.alpha(14)),
+        drop(1., 5., 0., BLACK.alpha(12)),
     ];
     let up = |mut s: Skin| {
         s.shadows.extend(e2);
         s
     };
-    let e12 =
-        |s: Skin| {
-            s.shade(drop(7., 8., -4., BLACK.a(20)))
-                .shade(drop(12., 17., 2., BLACK.a(14)))
-                .shade(drop(5., 22., 4., BLACK.a(12)))
-        };
+    let e12 = |s: Skin| {
+        s.shade(drop(7., 8., -4., BLACK.alpha(20)))
+            .shade(drop(12., 17., 2., BLACK.alpha(14)))
+            .shade(drop(5., 22., 4., BLACK.alpha(12)))
+    };
     let paper = skin(WHITE, ink).round(4.);
     Theme {
         id: "material".into(),
@@ -66,13 +65,15 @@ pub fn theme() -> Theme {
         },
         tabs: Tabs::Underline,
         icons: Icons::Tonal,
-        focus: Focus::Ring { gap: 0., width: 3., color: blue.a(35) },
+        focus: Focus::Ring { gap: 0., width: 3., color: blue.alpha(35) },
         window: e12(paper.clone()),
         window_off: up(paper.clone()),
         titles: vec![skin(blue, WHITE)],
         title_off: skin(hex(0x5c8dbf), WHITE).ink(WHITE),
-        min: States::new(none().ink(WHITE).round(14.)).hover(skin(WHITE.a(16), WHITE).round(14.)),
-        close: States::new(none().ink(WHITE).round(14.)).hover(skin(WHITE.a(16), WHITE).round(14.)),
+        min: States::new(none().ink(WHITE).round(14.))
+            .hover(skin(WHITE.alpha(16), WHITE).round(14.)),
+        close: States::new(none().ink(WHITE).round(14.))
+            .hover(skin(WHITE.alpha(16), WHITE).round(14.)),
         button: States::new(skin(WHITE, blue).round(4.).line(1., hex(0x8cbae8)))
             .hover(skin(hex(0xf4f8fd), hex(0x1565c0)).round(4.).line(1., blue))
             .down(skin(hex(0xd6e6f7), hex(0x0f55a0)).round(4.).line(1., blue))
@@ -82,8 +83,8 @@ pub fn theme() -> Theme {
             .down(skin(hex(0x0d4c94), WHITE).round(4.))
             .off(skin(hex(0xe0e0e0), hex(0x8a8a8a)).round(4.)),
         tool: States::new(none().ink(hex(0x5f5f5f)).round(18.))
-            .hover(skin(BLACK.a(5), ink).round(18.))
-            .down(skin(BLACK.a(12), ink).round(18.))
+            .hover(skin(BLACK.alpha(5), ink).round(18.))
+            .down(skin(BLACK.alpha(12), ink).round(18.))
             .off(none().ink(hex(0xbdbdbd))),
         ghost: up(skin(WHITE, purple).round(18.)),
         fix: skin(hex(0xffb300), hex(0x3e2700)).round(4.),
@@ -116,10 +117,10 @@ pub fn theme() -> Theme {
         tip: skin(hex(0x616161), WHITE).round(4.),
         bar: e12(skin(WHITE, ink)),
         start: States::new(none().ink(ink).round(18.))
-            .hover(skin(BLACK.a(5), ink).round(18.))
+            .hover(skin(BLACK.alpha(5), ink).round(18.))
             .on(skin(hex(0xe3eefa), hex(0x0f5aa8)).round(18.)),
         task: States::new(none().ink(dim).round(18.))
-            .hover(skin(BLACK.a(5), ink).round(18.))
+            .hover(skin(BLACK.alpha(5), ink).round(18.))
             .on(skin(hex(0xe3eefa), hex(0x0f5aa8)).round(18.)),
         ask: States::new(up(skin(purple, WHITE).round(18.)))
             .hover(up(skin(hex(0x7b1fa2), WHITE).round(18.)))

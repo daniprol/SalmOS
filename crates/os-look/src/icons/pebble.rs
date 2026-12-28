@@ -46,10 +46,10 @@ pub fn pebble(c: &mut Canvas, t: &Theme, name: &str, sign: &str, x: f32, y: f32,
     let number = name.bytes().fold(7u32, |sum, byte| sum * 31 % 997 + u32::from(byte));
     let (k, middle) = (size / 48., size / 2.);
     let edge = stone(number, 21.);
-    c.path(&edge, x + middle + 0.5 * k, y + middle + 2.5 * k, k, &hex(0x1d4b47).a(16).into());
+    c.path(&edge, x + middle + 0.5 * k, y + middle + 2.5 * k, k, &hex(0x1d4b47).alpha(16).into());
     c.path(&edge, x + middle, y + middle, k, &hex(ground).into());
     let light = stone(number, 17.6);
-    c.path(&light, x + middle - k, y + middle - 2.4 * k, k, &WHITE.a(16).into());
+    c.path(&light, x + middle - k, y + middle - 2.4 * k, k, &WHITE.alpha(16).into());
     let lines = (size * 0.48).round();
     let at = ((size - lines) / 2.).round();
     c.stroke(&path(line(sign)), x + at, y + at, lines / 24., 1.9 * k, hex(ink));

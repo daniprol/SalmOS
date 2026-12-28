@@ -2,14 +2,14 @@
 //! an hour. Such a token is only in memory.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use os_core::{OAuth, OsError, Service, SignIn, fill, tr, tr_with};
 use serde_json::Value;
 
-use super::presentable;
-use crate::http::{client, no_answer};
+use crate::http::{client, no_answer, without_secrets};
+use crate::lock::lock;
 use crate::secrets::Keys;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -41,7 +41,7 @@ impl Tokens {
     }
 
     fn lock(&self) -> MutexGuard<'_, BTreeMap<String, Access>> {
-        self.known.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.known)
     }
 
     pub fn key(&self, service: &Service) -> Result<String, OsError> {
@@ -159,7 +159,7 @@ pub fn ask_for_token(
     }
     let why = answer["error_description"].as_str().or_else(|| answer["error"].as_str());
     let secrets: Vec<&str> = fields.iter().map(|(_, value)| *value).chain([&*own.secret]).collect();
-    Err(Refusal::Other(presentable(why.unwrap_or(tr("it gives no reason")), &secrets)))
+    Err(Refusal::Other(without_secrets(why.unwrap_or(tr("it gives no reason")), &secrets)))
 }
 
 #[cfg(test)]

@@ -3,8 +3,8 @@
 
 use os_core::{Selection, Spot};
 
+use super::cells::Cells;
 use super::part_of;
-use super::sheet::Cells;
 use crate::ui::events::{Controller, Scene};
 use crate::ui::view_state::{Caret, Pointed, WidgetKey};
 

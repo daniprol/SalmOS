@@ -92,12 +92,11 @@ pub fn set_width(
     }
     new.sort_by_key(|(first, _)| *first);
     let inner: String = new.into_iter().map(|(_, tag)| tag.around("")).collect();
-    let xml = match find_all(&xml, "cols")?.is_empty() {
-        true => {
-            let list = Tag::new(&like.sibling("cols")).around(&inner);
-            xml::insert_after(&xml, &BEFORE, &list)?
-        }
-        false => xml::replace(&xml, "cols", |old| Ok(Some(old.tag.clone().around(&inner))))?,
+    let xml = if find_all(&xml, "cols")?.is_empty() {
+        let list = Tag::new(&like.sibling("cols")).around(&inner);
+        xml::insert_after(&xml, &BEFORE, &list)?
+    } else {
+        xml::replace(&xml, "cols", |old| Ok(Some(old.tag.clone().around(&inner))))?
     };
     Ok(book.package.write(&sheet.part, xml)?)
 }

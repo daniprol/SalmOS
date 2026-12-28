@@ -3,6 +3,7 @@
 
 use os_core::{Branch, BranchState, ButtonKind, Desktop, IconName, Run, UiNode, tr, tr_with};
 
+use super::agent_box::numbered;
 use super::view_state::ViewState;
 
 /// With a number after it, it chooses how many copies the next requests get. See
@@ -47,7 +48,7 @@ pub fn copy_rows(view: &ViewState, conversation: &str) -> Vec<UiNode> {
         return Vec::new();
     }
     let row = |count: usize, label: &str, name| {
-        let mut row = UiNode::button(&format!("{COPY}:{count}"), label, ButtonKind::Normal);
+        let mut row = UiNode::button(&numbered(COPY, count), label, ButtonKind::Normal);
         if let UiNode::Button { icon, active, .. } = &mut row {
             (*icon, *active) = (Some(name), copies(view, conversation) == Some(count));
         }

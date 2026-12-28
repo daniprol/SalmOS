@@ -41,9 +41,10 @@ impl Change {
         let end_of = |line: usize| Spot { line, letter: lines[line].text.chars().count() };
         if self.new.is_empty() {
             let is_at_end = self.new.start >= lines.len();
-            return Selection::caret(match is_at_end {
-                true => end_of(lines.len().saturating_sub(1)),
-                false => Spot { line: self.new.start, letter: 0 },
+            return Selection::caret(if is_at_end {
+                end_of(lines.len().saturating_sub(1))
+            } else {
+                Spot { line: self.new.start, letter: 0 }
             });
         }
         Selection { from: Spot { line: self.new.start, letter: 0 }, to: end_of(self.new.end - 1) }
@@ -76,9 +77,10 @@ pub(super) fn changes_seen(old: &[Line], new: &[Line], seen: &Seen) -> Vec<Chang
 pub(super) fn places_of_changes(old: &[Line], new: &[Line], from: Selection, back: bool) -> Places {
     let all: Vec<Selection> = changes(old, new).iter().map(|it| it.selection(new)).collect();
     let (start, end) = from.ends();
-    let next = match back {
-        true => all.iter().rposition(|it| it.to < start).or(all.len().checked_sub(1)),
-        false => all.iter().position(|it| it.from > end).or((!all.is_empty()).then_some(0)),
+    let next = if back {
+        all.iter().rposition(|it| it.to < start).or(all.len().checked_sub(1))
+    } else {
+        all.iter().position(|it| it.from > end).or((!all.is_empty()).then_some(0))
     };
     Places { total: all.len(), next: next.map(|index| (index, all[index])) }
 }

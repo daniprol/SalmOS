@@ -25,7 +25,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
-use crate::mode::Source;
+use crate::foreign::Source;
 use crate::ui::IconName;
 pub use address::{Address, Moment};
 pub use may::May;

@@ -9,7 +9,7 @@ use crate::desktop::DESKTOP_ID;
 use crate::harness::{AgentPrompt, cut_middle};
 use crate::origin::add_all;
 use crate::permissions::is_from_person;
-use crate::runtime::{MAX_TIMERS, Origin, Runtime};
+use crate::runtime::{Cause, MAX_TIMERS, Runtime};
 
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
@@ -24,8 +24,8 @@ impl Runtime {
                 self.mark_target(request, &target, &msg_type, &mut payload);
                 let message = Message::new(request.acting_as(), target, msg_type, payload);
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
-                let action = Origin::Action(request.run().map(String::from));
-                self.enqueue(message, if from_timer { Origin::Timer } else { action });
+                let action = Cause::Action(request.run().map(String::from));
+                self.enqueue(message, if from_timer { Cause::Timer } else { action });
             }
             Command::OpenPath { path, line } => {
                 let from_timer = request.step.as_ref().is_some_and(|step| step.from_timer);
@@ -44,7 +44,7 @@ impl Runtime {
                 );
                 // The app opens it as itself, so what the other app then reads passes the gate too.
                 let payload = self.opening(&place)?;
-                let action = Origin::Action(request.run().map(String::from));
+                let action = Cause::Action(request.run().map(String::from));
                 self.enqueue(Message { payload, ..place }, action);
             }
             Command::Schedule { delay_ms, msg_type, mut payload } => {

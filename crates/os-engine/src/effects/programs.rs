@@ -13,7 +13,7 @@ use super::shell::{Handle, Screen, Shell, Typed};
 use super::{Outcome, Request};
 use crate::jobs::JobResult;
 use crate::permissions::may_send;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 /// How long a command may run that is quick, or that the person did not write.
 const TIME_LIMIT: Duration = Duration::from_secs(30);
@@ -150,7 +150,7 @@ impl Runtime {
         if self.app(&request.window_id).is_some() {
             let screen = json!(screen);
             let message = Message::new(Actor::System, &request.window_id, SHELL_OUTPUT, screen);
-            self.enqueue(message, Origin::PartOf(request.step.clone()));
+            self.enqueue(message, Cause::PartOf(request.step.clone()));
         }
     }
 

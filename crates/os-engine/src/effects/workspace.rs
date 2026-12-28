@@ -7,6 +7,7 @@
 //! - [`bin`]: what people see of it.
 //! - [`making`]: new folders and copies.
 //! - [`names`]: what else a path can mean on Windows.
+//! - [`paths`]: how a path becomes a full path, so that nothing leaves the folder.
 //! - [`open_files`]: texts that are open as documents.
 //! - [`whole_files`]: files that are not text.
 
@@ -14,22 +15,25 @@ pub mod bin;
 pub(super) mod making;
 pub mod names;
 mod open_files;
+mod paths;
 mod trash;
 mod whole_files;
 
 use std::fs;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::package::{ENDING, MANIFEST, MAX_BYTES};
-use os_core::{ChangeKind, Command, OsError, fill, to_translate, tr, tr_with};
+use os_core::{ChangeKind, Command, OsError, fill, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::{safe_write, text_file};
 use crate::lua::local_times;
 
 pub(crate) use open_files::Stamp;
+pub(crate) use paths::is_present;
+pub(super) use paths::is_trash;
 
 /// The name of the trash in paths, also in the history. The folder itself is somewhere else.
 pub(crate) const TRASH: &str = ".trash";
@@ -40,10 +44,6 @@ const MAX_TRASH_NAME: usize = 200;
 /// Larger files are refused rather than cut, so that nobody saves half a file over a whole one.
 const MAX_FILE_BYTES: u64 = MEGABYTE;
 const MEGABYTE: u64 = 1024 * 1024;
-/// For Windows, where the words of a model or a habit of a person can differ from this.
-const HINT: &str =
-    to_translate("Write it from the workspace and with `/`, such as `notes/ideas.txt`");
-
 #[derive(Debug, Clone)]
 pub struct Workspace {
     root: PathBuf,
@@ -305,23 +305,33 @@ impl Workspace {
             .map_err(|error| file_error(tr("can't move `{path}`: {error}"), &from, error))
     }
 
+    // Four ways to read a text. They differ only in the trash and the limit of the size:
+    //
+    // | Reader         | The trash        | The limit          |
+    // | :--            | :--              | :--                |
+    // | `current_text` | out of reach     | the usual one      |
+    // | `text_within`  | out of reach     | given              |
+    // | `text_at`      | may be read      | the usual one      |
+    // | `text_up_to`   | may be read      | given: all use it  |
+
     /// The text in a file, or `None` when there is no file. Fails for anything that is not a
-    /// text file of a sensible size.
+    /// text file of a sensible size, and for the trash.
     fn current_text(&self, path: &str) -> Result<Option<String>, OsError> {
         self.text_within(path, most_bytes(path))
     }
 
-    /// The same with another limit.
+    /// The same with another limit, in bytes.
     fn text_within(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
         self.resolve(path)?;
         self.text_up_to(path, most)
     }
 
-    /// The same for a file that may be in the trash.
+    /// The same as `current_text` for a file that may be in the trash, such as an old version.
     pub(crate) fn text_at(&self, path: &str) -> Result<Option<String>, OsError> {
         self.text_up_to(path, most_bytes(path))
     }
 
+    /// The reader behind the other three: the trash may be read, and `most` is the limit in bytes.
     fn text_up_to(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
         let full = self.inside(path)?;
         if !is_present(&full) {
@@ -379,88 +389,6 @@ impl Workspace {
             number += 1;
         }
     }
-
-    /// Like [`Workspace::inside`], but the trash is out of reach too.
-    fn resolve(&self, path: &str) -> Result<PathBuf, OsError> {
-        let full = self.inside(path)?;
-        let in_trash = || OsError::Denied(tr_with("`{path}` is in the bin", &[("path", &path)]));
-        if full.starts_with(&self.trash) {
-            return Err(in_trash());
-        }
-        let real = deepest_real_path(&full);
-        for candidate in [Some(&full), real.as_ref()].into_iter().flatten() {
-            let first = candidate.strip_prefix(&self.root).ok().and_then(|p| p.iter().next());
-            if first.is_some_and(|name| is_trash(&name.to_string_lossy())) {
-                return Err(in_trash());
-            }
-        }
-        Ok(full)
-    }
-
-    /// Models like to write the whole path of a file. The same path, from the workspace.
-    pub fn from_root<'a>(&self, path: &'a str) -> &'a str {
-        let rest = self.root.to_str().and_then(|root| path.strip_prefix(root));
-        match rest.map(|rest| rest.strip_prefix('/').unwrap_or(rest)) {
-            Some("") => ".",
-            // `/home/dani-2` is not in `/home/dani`.
-            Some(rest) if path.len() - rest.len() > self.root.as_os_str().len() => rest,
-            _ => path,
-        }
-    }
-
-    /// Where something really is after following links, from the workspace. `None` for what is out of
-    /// reach.
-    pub fn real(&self, path: &str) -> Option<String> {
-        let full = self.resolve(path).ok()?;
-        let exists = full.ancestors().find(|part| is_present(part))?;
-        let real = deepest_real_path(&full)?.join(full.strip_prefix(exists).ok()?);
-        Some(names::with_slashes(real.strip_prefix(&self.root).ok()?))
-    }
-
-    /// The full path of something in the workspace or the trash, which may not exist yet.
-    pub(crate) fn inside(&self, path: &str) -> Result<PathBuf, OsError> {
-        let outside = || OsError::Denied(format!("`{path}` is outside the workspace"));
-        if cfg!(windows) && !names::are_ordinary(path) {
-            return Err(OsError::Denied(format!(
-                "{} {}",
-                tr_with("`{path}` is not a path that works here.", &[("path", &path)]),
-                tr(HINT)
-            )));
-        }
-        let mut inner = PathBuf::new();
-        for part in Path::new(path).components() {
-            match part {
-                Component::Normal(name) => inner.push(name),
-                Component::CurDir => {}
-                _ => return Err(outside()),
-            }
-        }
-        let (folder, inner) = match inner.strip_prefix(TRASH) {
-            Ok(inner) => (&self.trash, inner),
-            Err(_) => (&self.root, &*inner),
-        };
-        let full = folder.join(inner);
-        match deepest_real_path(&full) {
-            Some(real) if real.starts_with(folder) => Ok(full),
-            _ => Err(outside()),
-        }
-    }
-}
-
-/// Where `path` really is after following links, looking at the deepest part that exists.
-/// `None` when a link points nowhere, because writing to it would create its target.
-fn deepest_real_path(path: &Path) -> Option<PathBuf> {
-    path.ancestors().find(|part| is_present(part))?.canonicalize().ok().map(names::plain)
-}
-
-/// Unlike `Path::exists`, this is also true for a link that points nowhere.
-pub(crate) fn is_present(path: &Path) -> bool {
-    path.symlink_metadata().is_ok()
-}
-
-/// Some file systems ignore case, so `.Trash` is the same folder there.
-pub(super) fn is_trash(name: &str) -> bool {
-    name.eq_ignore_ascii_case(TRASH)
 }
 
 /// `what` is a sentence with a place for the path and one for the error.

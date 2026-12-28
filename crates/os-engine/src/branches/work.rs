@@ -153,10 +153,10 @@ impl Runtime {
                 self.delete_folders(vec![folder]);
                 let Err(error) = result else { return };
                 let wanted = self.harness.task(&run).is_some_and(|it| it.prompt.copies.is_some());
-                match wanted {
-                    // The person wanted their files to stay as they are.
-                    true => self.fail_task(&run, error.to_string()),
-                    false => self.results.push_back((ticket, ToolResult::error(error))),
+                if wanted {
+                    self.fail_task(&run, error.to_string())
+                } else {
+                    self.results.push_back((ticket, ToolResult::error(error)))
                 }
             }
         }

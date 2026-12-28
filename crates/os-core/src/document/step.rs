@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Line;
+use crate::diff::same_ends;
 use crate::error::OsError;
 use crate::language::tr;
 use crate::typing::merged;
@@ -23,12 +24,10 @@ pub enum Step {
 impl Step {
     /// The smallest single step from one list of lines to another. `None` when they are the same.
     pub fn between(old: &[Line], new: &[Line]) -> Option<Step> {
-        let at = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+        let (at, end) = same_ends(old, new, |a, b| a == b);
         if at == old.len() && at == new.len() {
             return None;
         }
-        let ends = old[at..].iter().rev().zip(new[at..].iter().rev());
-        let end = ends.take_while(|(a, b)| a == b).count();
         Some(Step::Lines {
             at,
             old: old[at..old.len() - end].to_vec(),

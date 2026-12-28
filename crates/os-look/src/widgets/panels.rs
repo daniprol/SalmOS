@@ -24,20 +24,20 @@ pub struct MenuRow<'a> {
 impl Ui<'_> {
     /// A frame with a name.
     pub fn group(&mut self, r: Rect, name: &str) {
-        let t = self.t;
+        let t = self.theme;
         if name.is_empty() {
-            return self.c.skin(r, &t.display());
+            return self.canvas.skin(r, &t.display());
         }
         let above = t.group_above();
         if !t.has_name_on_frame() {
             let font = if t.family == Family::Mac { t.small } else { t.strong };
             let left = if t.family == Family::Mac { 2. } else { 0. };
-            self.c.label(rect(r.x + left, r.y, r.w, above - 4.), name, font, t.text, 0.);
-            return self.c.skin(rect(r.x, r.y + above, r.w, r.h - above), &t.group);
+            self.canvas.label(rect(r.x + left, r.y, r.w, above - 4.), name, font, t.text, 0.);
+            return self.canvas.skin(rect(r.x, r.y + above, r.w, r.h - above), &t.group);
         }
         let font = t.name_font();
         let frame = rect(r.x, r.y + above, r.w, r.h - above);
-        let w = self.c.measure(name, font);
+        let w = self.canvas.measure(name, font);
         // The frame stops for the name.
         let (from, to) = (r.x + 9., r.x + 17. + w);
         let parts = [
@@ -46,21 +46,21 @@ impl Ui<'_> {
             rect(r.x - 2., r.y + above * 2., r.w + 8., r.h),
         ];
         for part in parts {
-            self.c.clip(part, [0.; 4]);
+            self.canvas.clip(part, [0.; 4]);
             if t.family == Family::Win95 {
                 let q = rect(frame.x, frame.y, frame.w - 1., frame.h - 1.);
-                self.c.ring(q.shift(1., 1.), [0.; 4], 1., &WHITE.into());
-                self.c.ring(q, [0.; 4], 1., &hex(0x808080).into());
+                self.canvas.ring(q.shift(1., 1.), [0.; 4], 1., &WHITE.into());
+                self.canvas.ring(q, [0.; 4], 1., &hex(0x808080).into());
             } else {
-                self.c.skin(frame, &Skin { fill: Fill::None, ..t.group.clone() });
+                self.canvas.skin(frame, &Skin { fill: Fill::None, ..t.group.clone() });
             }
-            self.c.unclip();
+            self.canvas.unclip();
         }
-        self.c.label(rect(from + 4., r.y, w, above * 2.), name, font, t.group.ink, 0.);
+        self.canvas.label(rect(from + 4., r.y, w, above * 2.), name, font, t.group.ink, 0.);
     }
 
     pub fn head(&mut self, r: Rect, cells: &[(&str, f32, f32)]) {
-        let t = self.t;
+        let t = self.theme;
         let mut x = r.x;
         let f = match t.family {
             Family::Mac => t.small,
@@ -73,18 +73,18 @@ impl Ui<'_> {
             ..f
         };
         if t.family != Family::Win95 {
-            self.c.skin(r, &t.head)
+            self.canvas.skin(r, &t.head)
         }
         for (i, (name, w, align)) in cells.iter().enumerate() {
             let b = rect(x, r.y, *w, r.h);
             if t.family == Family::Win95 {
-                self.c.skin(b, &t.head)
+                self.canvas.skin(b, &t.head)
             }
-            self.c.label_cut(rect(b.x + 8., b.y, b.w - 16., b.h), name, f, t.head.ink, *align);
+            self.canvas.label_cut(rect(b.x + 8., b.y, b.w - 16., b.h), name, f, t.head.ink, *align);
             if i + 1 < cells.len() && matches!(t.family, Family::Mac | Family::Breeze | Family::Xp)
             {
-                let line = self.c.hair(1.);
-                self.c.rect(rect(b.right() - line, b.y + 3., line, b.h - 6.), t.line)
+                let line = self.canvas.hair(1.);
+                self.canvas.rect(rect(b.right() - line, b.y + 3., line, b.h - 6.), t.line)
             }
             x += w
         }
@@ -94,18 +94,18 @@ impl Ui<'_> {
             } else {
                 1.
             };
-            let l = self.c.hair(l);
-            self.c.rect(rect(r.x, r.bottom() - l, r.w, l), t.line)
+            let l = self.canvas.hair(l);
+            self.canvas.rect(rect(r.x, r.bottom() - l, r.w, l), t.line)
         }
     }
 
     pub fn menu(&mut self, r: Rect) {
-        self.c.skin(r, &self.t.menu);
+        self.canvas.skin(r, &self.theme.menu);
     }
 
     /// `r` goes from edge to edge.
     pub fn menu_rule(&mut self, r: Rect) {
-        let t = self.t;
+        let t = self.theme;
         let y = r.y + 4.;
         if t.family == Family::Win95 {
             return self.rule(r.x + 4., y, r.w - 8.);
@@ -116,12 +116,12 @@ impl Ui<'_> {
         };
         let color = if t.is_bold() { t.text } else { t.line };
         let h = t.menu.border.0.clamp(1., 2.);
-        self.c.rect(rect(r.x + side, y, r.w - side * 2., h), color);
+        self.canvas.rect(rect(r.x + side, y, r.w - side * 2., h), color);
     }
 
     /// `r` goes from edge to edge.
     pub fn menu_row(&mut self, r: Rect, item: &MenuRow) {
-        let t = self.t;
+        let t = self.theme;
         let side = match t.family {
             Family::Mac | Family::Material => t.menu.border.0.min(1.),
             _ => t.menu_pad() + t.menu.border.0.min(1.),
@@ -129,7 +129,7 @@ impl Ui<'_> {
         let b = rect(r.x + side, r.y, r.w - side * 2., r.h);
         let look = if item.on { &t.menu_on } else { &t.menu };
         if item.on {
-            self.c.skin(b, look);
+            self.canvas.skin(b, look);
         }
         // Old Windows presses what can't be chosen into the ground.
         let is_pressed_in = item.off && t.family == Family::Win95;
@@ -142,9 +142,9 @@ impl Ui<'_> {
                 self.small_picture(icon, x, y, size, item.on.then_some(look));
             } else {
                 if is_pressed_in {
-                    line_icon(self.c, t, icon, x + 1., y + 1., size, WHITE);
+                    line_icon(self.canvas, t, icon, x + 1., y + 1., size, WHITE);
                 }
-                line_icon(self.c, t, icon, x, y, size, ink);
+                line_icon(self.canvas, t, icon, x, y, size, ink);
             }
         }
         if item.has_icons {
@@ -155,62 +155,63 @@ impl Ui<'_> {
             let to = b.right() - t.menu_inset() - 2.;
             let room = rect(b.x, b.y, to - b.x, b.h);
             if is_pressed_in {
-                self.c.label(room.shift(1., 1.), item.keys, t.small, WHITE, 1.);
+                self.canvas.label(room.shift(1., 1.), item.keys, t.small, WHITE, 1.);
             }
             let ink = if item.on || item.off { ink } else { t.dim };
-            self.c.label(room, item.keys, t.small, ink, 1.);
-            right = to - self.c.measure(item.keys, t.small) - MENU_KEYS_GAP / 2.;
+            self.canvas.label(room, item.keys, t.small, ink, 1.);
+            right = to - self.canvas.measure(item.keys, t.small) - MENU_KEYS_GAP / 2.;
         }
         let room = rect(x, b.y, right - x, b.h);
         if is_pressed_in {
-            self.c.label_cut(room.shift(1., 1.), item.label, t.body, WHITE, 0.);
+            self.canvas.label_cut(room.shift(1., 1.), item.label, t.body, WHITE, 0.);
         }
-        self.c.label_cut(room, item.label, t.body, ink, 0.);
+        self.canvas.label_cut(room, item.label, t.body, ink, 0.);
     }
 
     /// The ground of what went wrong. Returns the color for its text.
     pub fn problem(&mut self, r: Rect) -> Rgba {
-        let t = self.t;
+        let t = self.theme;
         let (paper, ink) = match t.family {
             Family::Contrast => (BLACK, t.warn),
             _ => (t.warn.mix(WHITE, 0.9), t.warn.mix(BLACK, 0.35)),
         };
         let radius = t.button.normal.radius[0].min(8.);
-        self.c.skin(r, &skin(paper, ink).round(radius).line(t.line_w(), t.warn.mix(paper, 0.4)));
+        self.canvas
+            .skin(r, &skin(paper, ink).round(radius).line(t.line_w(), t.warn.mix(paper, 0.4)));
         ink
     }
 
     pub fn tip(&mut self, r: Rect, text: &str) {
-        self.c.skin(r, &self.t.tip);
-        self.c.label(r, text, self.t.small, self.t.tip.ink, 0.5);
+        self.canvas.skin(r, &self.theme.tip);
+        self.canvas.label(r, text, self.theme.small, self.theme.tip.ink, 0.5);
     }
 
     pub fn rule(&mut self, x: f32, y: f32, w: f32) {
-        let t = self.t;
+        let t = self.theme;
         if t.family == Family::Win95 {
-            self.c.rect(rect(x, y, w, 1.), hex(0x808080));
-            self.c.rect(rect(x, y + 1., w, 1.), WHITE)
+            self.canvas.rect(rect(x, y, w, 1.), hex(0x808080));
+            self.canvas.rect(rect(x, y + 1., w, 1.), WHITE)
         } else {
-            let line = self.c.hair(if t.stroke > 2. { 2. } else { 1. });
-            self.c.rect(rect(x, y, w, line), t.line)
+            let line = self.canvas.hair(if t.stroke > 2. { 2. } else { 1. });
+            self.canvas.rect(rect(x, y, w, line), t.line)
         }
     }
 
     pub fn stand(&mut self, x: f32, y: f32, h: f32) {
-        let t = self.t;
+        let t = self.theme;
         if t.family == Family::Win95 {
-            self.c.rect(rect(x, y, 1., h), hex(0x808080));
-            self.c.rect(rect(x + 1., y, 1., h), WHITE)
+            self.canvas.rect(rect(x, y, 1., h), hex(0x808080));
+            self.canvas.rect(rect(x + 1., y, 1., h), WHITE)
         } else {
-            let line = self.c.hair(if t.stroke > 2. { 2. } else { 1. });
-            self.c.rect(rect(x, y, line, h), t.line)
+            let line = self.canvas.hair(if t.stroke > 2. { 2. } else { 1. });
+            self.canvas.rect(rect(x, y, line, h), t.line)
         }
     }
 
     /// The name of a key, such as `Enter`.
     pub fn key(&mut self, r: Rect, name: &str) {
-        self.c.skin(r, &self.t.key);
-        self.c.label(r, name, self.t.small, self.t.key.ink, 0.5);
+        self.canvas.skin(r, &self.theme.key);
+        self.canvas.label(r, name, self.theme.small, self.theme.key.ink, 0.5);
     }
 }
 

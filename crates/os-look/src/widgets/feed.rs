@@ -65,7 +65,7 @@ impl Theme {
 impl Ui<'_> {
     /// The color for the less important words of a row. It can be read on the ground of the row.
     pub fn feed_quiet(&self, ink: Rgba, on: bool, hover: bool) -> Rgba {
-        let t = self.t;
+        let t = self.theme;
         let ground = match () {
             _ if on && self.front => &t.select.fill,
             _ if on => &t.select_off.fill,
@@ -82,20 +82,20 @@ impl Ui<'_> {
 
     /// Between two rows. Windows 95 has nothing there.
     pub fn feed_line(&mut self, x: f32, y: f32, w: f32) {
-        let t = self.t;
+        let t = self.theme;
         let color = match t.family {
             Family::Win95 => return,
             Family::Xp => hex(0xe6e2d0),
-            Family::Contrast => t.line.a(45),
-            Family::Pop | Family::Manga => t.line.a(18),
+            Family::Contrast => t.line.alpha(45),
+            Family::Pop | Family::Manga => t.line.alpha(18),
             _ => t.line,
         };
-        self.c.rect(rect(x, y, w, self.c.hair(1.)), color);
+        self.canvas.rect(rect(x, y, w, self.canvas.hair(1.)), color);
     }
 
     /// The sign of something new, in the middle of `r`.
     pub fn feed_dot(&mut self, r: Rect, ink: Rgba) {
-        let radius = if self.t.is_bold() { 4.5 } else { 3.75 };
+        let radius = if self.theme.is_bold() { 4.5 } else { 3.75 };
         self.dot(r.x + r.w / 2., r.y + r.h / 2., radius, &ink.into());
     }
 
@@ -106,45 +106,51 @@ impl Ui<'_> {
             _ if is_hovered => State::Hover,
             _ => State::Normal,
         };
-        let look = self.t.check_box.get(state).clone();
-        self.c.skin(r, &look);
+        let look = self.theme.check_box.get(state).clone();
+        self.canvas.skin(r, &look);
         if is_marked {
             self.tick(r, look.ink);
         }
         if is_hovered && !is_marked {
-            self.tick(r, self.t.dim.a(60));
+            self.tick(r, self.theme.dim.alpha(60));
         }
     }
 
     pub fn feed_icon(&mut self, name: &str, x: f32, y: f32, ink: Rgba) {
-        line_icon(self.c, self.t, name, x, y, self.t.feed_icon(), ink);
+        line_icon(self.canvas, self.theme, name, x, y, self.theme.feed_icon(), ink);
     }
 
     /// What the agent suggests for a row. It is dotted, like every suggestion.
     pub fn feed_hint(&mut self, r: Rect, label: &str, is_hovered: bool) {
-        let t = self.t;
+        let t = self.theme;
         let radius = t.ghost.radius[0].min(r.h / 2.);
         let (ground, ink) = if is_hovered {
             (Fill::Solid(t.agent), t.on_agent)
         } else {
             (t.ghost.fill.clone(), t.agent)
         };
-        self.c.skin(r, &skin(ground, ink).round(radius));
-        self.c.dashed(r, radius, 1., [3., 2.], if t.is_bold() { t.agent } else { t.agent.a(65) });
+        self.canvas.skin(r, &skin(ground, ink).round(radius));
+        self.canvas.dashed(
+            r,
+            radius,
+            1.,
+            [3., 2.],
+            if t.is_bold() { t.agent } else { t.agent.alpha(65) },
+        );
         let icon = t.hint_icon();
         let y = (r.y + (r.h - icon) / 2.).round();
-        line_icon(self.c, t, "sparkles", r.x + HINT_PAD, y, icon, ink);
+        line_icon(self.canvas, t, "sparkles", r.x + HINT_PAD, y, icon, ink);
         let x = r.x + HINT_PAD + icon + HINT_GAP;
         let room = rect(x, r.y, r.right() - HINT_PAD - x, r.h);
-        self.c.label_cut(room, label, t.small, ink, 0.);
+        self.canvas.label_cut(room, label, t.small, ink, 0.);
     }
 
     /// Stands for a text that is not here yet.
     pub fn feed_bar(&mut self, r: Rect) {
-        let t = self.t;
+        let t = self.theme;
         let round = if t.is_classic() { 0. } else { (r.h / 2.).min(4.) };
-        let ink = t.text.a(if t.family == Family::Contrast { 35 } else { 9 });
-        self.c.skin(r, &skin(ink, ink).round(round));
+        let ink = t.text.alpha(if t.family == Family::Contrast { 35 } else { 9 });
+        self.canvas.skin(r, &skin(ink, ink).round(round));
     }
 }
 
@@ -157,7 +163,7 @@ mod tests {
         for theme in crate::theme::all() {
             let mut canvas = Canvas::new(1., 1., 1.);
             for front in [true, false] {
-                let ui = Ui { c: &mut canvas, t: &theme, front };
+                let ui = Ui { canvas: &mut canvas, theme: &theme, front };
                 let look = if front { &theme.select } else { &theme.select_off };
                 for (ground, ink, on) in [(look, look.ink, true), (&theme.hover, theme.text, false)]
                 {

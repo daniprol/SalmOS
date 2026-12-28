@@ -23,10 +23,10 @@ impl Painter<'_> {
         selected: Option<usize>,
     ) {
         self.rows_ground(placed, part, items.len());
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let size = px(theme.small_icon());
         let at_side = placed.surface == Surface::Side;
-        self.ui.c.clip(part.view.into(), [0.0; 4]);
+        self.ui.canvas.clip(part.view.into(), [0.0; 4]);
         for (index, row) in &part.rows {
             let Some(item) = items.get(*index) else { continue };
             let is_selected = selected == Some(*index);
@@ -48,15 +48,15 @@ impl Painter<'_> {
 
             let detail_w = px(measure(&item.detail, theme.small).ceil());
             let detail = Rect::new(row.right() - CELL_MARGIN - detail_w, row.y, detail_w, row.h);
-            self.ui.c.label(detail.into(), &item.detail, theme.small, quiet, 1.0);
+            self.ui.canvas.label(detail.into(), &item.detail, theme.small, quiet, 1.0);
             let x = sign.right() + CELL_MARGIN;
             let label = Rect::new(x, row.y, (detail.x - CELL_MARGIN - x).max(0), row.h);
             let is_open = matches!(item.stage, Stage::Working | Stage::Asking);
             let font = if is_open { theme.strong } else { theme.body };
             let ink = if item.stage == Stage::Waiting { quiet } else { ink };
-            self.ui.c.label_cut(label.into(), &item.label, font, ink, 0.0);
+            self.ui.canvas.label_cut(label.into(), &item.label, font, ink, 0.0);
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
         if let Some(scroll) = &part.scroll {
             self.scrollbar(scroll);
         }

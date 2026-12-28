@@ -13,8 +13,5 @@ pub(super) fn check(attempt: &Attempt) -> Verdict {
     if *attempt.actor != agent() || attempt.code_was_patched {
         return Verdict::Deny("only the agent can talk to the agents of other people".into());
     }
-    match attempt.is_expected && !attempt.has_foreign {
-        true => Verdict::Allow,
-        false => Verdict::Ask,
-    }
+    if attempt.is_expected && !attempt.has_foreign { Verdict::Allow } else { Verdict::Ask }
 }

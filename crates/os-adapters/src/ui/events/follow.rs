@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use os_core::ui::window_button_id;
 use os_core::{Desktop, UiNode};
 
 use super::typing::caret_at_end;
@@ -202,7 +203,7 @@ fn is_there(about: &About, desktop: &Desktop, has_box: bool) -> bool {
             has_window && (key.widget.is_empty() || find::node(desktop, key).is_some())
         }
         About::Window { id, .. } => {
-            let button = WidgetKey::new("", format!("window:{id}"));
+            let button = WidgetKey::new("", window_button_id(id));
             find::window(desktop, id).is_some() || find::node(desktop, &button).is_some()
         }
     }

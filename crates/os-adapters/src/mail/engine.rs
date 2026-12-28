@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use os_core::language::{self, Language};
@@ -15,6 +15,7 @@ use super::secret::Secret;
 use super::sign_in::Tokens;
 use super::store::{Store, drafts, parcels, raws};
 use super::trouble::Trouble;
+use crate::lock::lock;
 use crate::secrets::Keys;
 
 /// The time in milliseconds since 1970.
@@ -235,8 +236,4 @@ impl Engine {
         office.fetch(letter).recv_timeout(FETCH_PATIENCE).map_err(|_| far())??;
         known()?.0.ok_or_else(missing)
     }
-}
-
-fn lock<T>(it: &Mutex<T>) -> MutexGuard<'_, T> {
-    it.lock().unwrap_or_else(PoisonError::into_inner)
 }

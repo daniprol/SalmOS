@@ -34,7 +34,7 @@ impl Painter<'_> {
         if let Some(area) = &part.scroll {
             self.scrollbar(area);
         }
-        self.ui.c.unclip();
+        self.ui.canvas.unclip();
     }
 
     pub(super) fn scrollbar(&mut self, area: &ScrollArea) {
@@ -47,13 +47,13 @@ impl Painter<'_> {
     /// works on.
     pub(super) fn agent_marks(&mut self, layout: &ScreenLayout, frame: &Placed) {
         let Parts::Window(part) = &frame.parts else { return };
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let is_worked_on = layout.worked_on.contains(&frame.window);
         if layout.asked_about == Some(frame.window) || is_worked_on {
             let radii =
                 theme.window.radius.map(|radius| if radius > 0.0 { radius + 2.0 } else { 0.0 });
             let ring = frame.rect.inset(-2).into();
-            self.ui.c.ring(ring, radii, 2.0, &Fill::Solid(theme.agent));
+            self.ui.canvas.ring(ring, radii, 2.0, &Fill::Solid(theme.agent));
         }
         if is_worked_on {
             // On the corner, so that it covers no title and no button.
@@ -64,7 +64,7 @@ impl Painter<'_> {
                 side,
                 side,
             );
-            self.ui.c.skin(corner, &theme.ask.normal.clone().round(side / 2.0));
+            self.ui.canvas.skin(corner, &theme.ask.normal.clone().round(side / 2.0));
             self.ui.icon("sparkles", corner, theme.on_agent);
         }
     }

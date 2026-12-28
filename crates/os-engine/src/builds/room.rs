@@ -52,7 +52,7 @@ impl Room {
         command: &Command,
         app: &dyn App,
     ) -> Result<Outcome, OsError> {
-        self.allows(window_id, command, app)?;
+        self.allows(&Actor::Human, window_id, command, app, Access::Reads)?;
         let what = match command {
             Command::Compute { files, input } => {
                 return compute_now(app, &self.workspace, files, input.clone());
@@ -102,10 +102,18 @@ impl Room {
         )))
     }
 
-    /// The same rules, without doing anything.
-    pub fn allows(&self, window_id: &str, command: &Command, app: &dyn App) -> Result<(), OsError> {
+    /// The same rules, without doing anything. `actor` caused the command, and `access` is what it does with an
+    /// outside service.
+    pub fn allows(
+        &self,
+        actor: &Actor,
+        window_id: &str,
+        command: &Command,
+        app: &dyn App,
+        access: Access,
+    ) -> Result<(), OsError> {
         let verdict = check(&Attempt {
-            actor: &Actor::Human,
+            actor,
             window_id,
             command,
             capabilities: &app.capabilities(),
@@ -119,7 +127,7 @@ impl Room {
             limits: Limits::of(app, &self.workspace, command),
             stays_on_copy: false,
             is_expected: false,
-            access: Access::Reads,
+            access,
         });
         if let Verdict::Deny(reason) = verdict {
             return Err(OsError::Denied(reason));

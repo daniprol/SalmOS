@@ -6,12 +6,14 @@ use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use os_core::{OsError, tr, tr_with};
 use serde_json::{Value, json};
+
+use crate::lock::lock;
 
 /// Who gets the messages of a page. It is nobody when Chromium has ended.
 type Readers = Arc<Mutex<Option<HashMap<String, Sender<Value>>>>>;
@@ -204,8 +206,4 @@ fn deliver(readers: &Readers, message: Value) {
         // Nobody misses it when the page was closed just now.
         let _ = reader.send(message);
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

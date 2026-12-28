@@ -1,3 +1,5 @@
+//! How an operation fails, with a text for people.
+
 use thiserror::Error;
 
 use crate::language::tr_with;

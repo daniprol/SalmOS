@@ -10,7 +10,7 @@ use os_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::{dim, row, send, send_to, spaced, text, window};
+use super::widgets::{dim, page, row, send, send_to, short_time, spaced, text};
 use super::{TALK_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -22,10 +22,6 @@ const MAX_TEXT: usize = 4000;
 const CARD: &str = "card";
 /// The link below a card. The window opens at the computer of whoever clicks.
 pub const OPEN_CARD: &str = "open_card";
-/// How long the date is in `2026-12-27 14:03`.
-const DATE: usize = 10;
-/// How long the year is in it, with the dash.
-const YEAR: usize = 5;
 
 #[derive(Default)]
 pub struct Talk {
@@ -249,18 +245,12 @@ impl Talk {
         if let UiNode::Input { own, .. } = &mut write {
             *own = true;
         }
-        let mut window = window(self.title(), 440, 540, vec![row(head), log, write]);
-        if let UiNode::Window { flush, .. } = &mut window {
-            *flush = true;
-        }
-        window
+        page(self.title(), 440, 540, vec![row(head), log, write])
     }
 
     fn line(&self, line: &Line) -> UiNode {
-        let latest = self.model.lines.last().and_then(|line| line.at.get(..DATE));
-        let is_today = line.at.get(..DATE) == latest;
-        let from = if is_today { DATE + 1 } else { YEAR };
-        let time = format!(" {}", line.at.get(from..).unwrap_or_default());
+        let latest = self.model.lines.last().map_or("", |line| line.at.as_str());
+        let time = format!(" {}", short_time(&line.at, latest));
         let head = UiNode::Flow { children: vec![text(&line.who, TextStyle::Strong), dim(time)] };
         let content = match &line.card {
             None => text(&line.text, TextStyle::Normal),

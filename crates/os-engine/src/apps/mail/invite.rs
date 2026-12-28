@@ -54,9 +54,10 @@ impl Model {
         let mut words = if invite.all_day {
             // The end is the midnight after the last day.
             let last = end.saturating_sub(DAY / 2).max(start);
-            match times.is_same_day(start, last) {
-                true => times.day(start),
-                false => format!("{} – {}", times.day(start), times.day(last)),
+            if times.is_same_day(start, last) {
+                times.day(start)
+            } else {
+                format!("{} – {}", times.day(start), times.day(last))
             }
         } else {
             match end {

@@ -74,7 +74,7 @@ fn label_h(t: &Theme) -> f32 {
 
 impl Ui<'_> {
     pub fn chart(&mut self, r: Rect, chart: &Chart) {
-        let t = self.t;
+        let t = self.theme;
         let labels_h = if chart.labels.is_empty() { 0. } else { LABEL_GAP + label_h(t) };
         let mut plot = rect(r.x, r.y, r.w, r.h - labels_h);
         if t.is_classic() && !chart.has_bars {
@@ -100,18 +100,18 @@ impl Ui<'_> {
 
     /// Classic themes show measurements on a dark screen with a grid. Returns the screen.
     fn monitor(&mut self, r: Rect) -> Rect {
-        self.c.skin(r, &self.t.field.normal);
+        self.canvas.skin(r, &self.theme.field.normal);
         let screen = r.inset(2.);
-        self.c.rect(screen, BLACK);
-        let (green, step, line) = (hex(0x005c00), 12., self.c.hair(1.));
+        self.canvas.rect(screen, BLACK);
+        let (green, step, line) = (hex(0x005c00), 12., self.canvas.hair(1.));
         let mut x = screen.right() - step;
         while x > screen.x {
-            self.c.rect(rect(x, screen.y, line, screen.h), green);
+            self.canvas.rect(rect(x, screen.y, line, screen.h), green);
             x -= step;
         }
         let mut y = screen.bottom() - step;
         while y > screen.y {
-            self.c.rect(rect(screen.x, y, screen.w, line), green);
+            self.canvas.rect(rect(screen.x, y, screen.w, line), green);
             y -= step;
         }
         screen
@@ -119,13 +119,13 @@ impl Ui<'_> {
 
     /// `zero` is how high nothing is, which is above the lower edge when some values are below zero.
     fn curve(&mut self, r: Rect, shares: &[f32], zero: f32) {
-        let t = self.t;
+        let t = self.theme;
         let (color, width, below) = match t.family {
             Family::Win95 | Family::Xp => (hex(0x00ff00), 1.25, Fill::None),
             Family::Contrast => (t.accent, 2.5, Fill::None),
             Family::Pop => (t.text, 2.5, t.bar_fill.fill.clone()),
             Family::Manga => (t.text, 2.5, t.bar_fill.fill.clone()),
-            _ => (t.accent, 1.75, two(t.accent.a(24), t.accent.a(3))),
+            _ => (t.accent, 1.75, two(t.accent.alpha(24), t.accent.alpha(3))),
         };
         if !t.is_classic() {
             self.zero_line(r, zero);
@@ -146,21 +146,21 @@ impl Ui<'_> {
             area.line_to((r.w as f64, ground));
             area.line_to((0., ground));
             area.close_path();
-            self.c.path(&area, r.x, r.y, 1., &below);
+            self.canvas.path(&area, r.x, r.y, 1., &below);
         }
-        self.c.clip(r.grow(1.), [0.; 4]);
-        self.c.stroke(&line, r.x, r.y, 1., width, color);
-        self.c.unclip();
+        self.canvas.clip(r.grow(1.), [0.; 4]);
+        self.canvas.stroke(&line, r.x, r.y, 1., width, color);
+        self.canvas.unclip();
     }
 
     fn zero_line(&mut self, r: Rect, zero: f32) {
-        let line = self.c.hair(self.t.line_w());
+        let line = self.canvas.hair(self.theme.line_w());
         let y = (r.bottom() - r.h * zero).round() - line;
-        self.c.rect(rect(r.x, y, r.w, line), self.t.line);
+        self.canvas.rect(rect(r.x, y, r.w, line), self.theme.line);
     }
 
     fn bars(&mut self, r: Rect, shares: &[f32], zero: f32) {
-        let t = self.t;
+        let t = self.theme;
         let slot = r.w / shares.len().max(1) as f32;
         let w = (slot * 0.68).round().clamp(2., MOST_BAR_W);
         let mut look = t.bar_fill.clone().flat();
@@ -185,16 +185,16 @@ impl Ui<'_> {
                 (ground, [0., 0., round, round])
             };
             look.radius = if w < 6. { look.radius } else { radius };
-            self.c.skin(rect(x, y, w, h), &look);
+            self.canvas.skin(rect(x, y, w, h), &look);
         }
         self.zero_line(r, zero);
     }
 
     fn dashes(&mut self, r: Rect, y: f32) {
-        let (color, h) = (self.t.warn, if self.t.is_bold() { 2. } else { 1. });
+        let (color, h) = (self.theme.warn, if self.theme.is_bold() { 2. } else { 1. });
         let mut x = r.x;
         while x < r.right() {
-            self.c.rect(rect(x, y.round(), (r.right() - x).min(5.), h), color);
+            self.canvas.rect(rect(x, y.round(), (r.right() - x).min(5.), h), color);
             x += 9.;
         }
     }
@@ -202,7 +202,7 @@ impl Ui<'_> {
     /// Leaves out some when there is no room for all. The last one always stays.
     fn chart_labels(&mut self, r: Rect, chart: &Chart) {
         let Chart { labels, values, has_bars, .. } = *chart;
-        let t = self.t;
+        let t = self.theme;
         let widest = labels.iter().map(|label| measure(label, t.small)).fold(1., f32::max);
         let most = ((r.w + LABEL_SPACE) / (widest + LABEL_SPACE)).floor().max(1.) as usize;
         let every = labels.len().div_ceil(most).max(1);
@@ -220,7 +220,7 @@ impl Ui<'_> {
                 r.x + r.w * index as f32 / last.max(1) as f32
             };
             let x = (middle - w / 2.).clamp(r.x, (r.right() - w).max(r.x));
-            self.c.label_cut(rect(x, r.y, w + 1., r.h), label, t.small, t.dim, 0.);
+            self.canvas.label_cut(rect(x, r.y, w + 1., r.h), label, t.small, t.dim, 0.);
         }
     }
 }

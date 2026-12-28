@@ -166,14 +166,11 @@ impl Model {
                 if let UiNode::Button { kind, .. } = &mut open {
                     *kind = ButtonKind::Primary;
                 }
-                let screen = match now.is_screen {
-                    true => {
-                        button(&format!("os.end_screen:{id}"), tr("End the second screen"), true)
-                    }
-                    false => {
-                        let words = tr("Use as second screen");
-                        button(&format!("os.second_screen:{id}"), words, now.is_on)
-                    }
+                let screen = if now.is_screen {
+                    button(&format!("os.end_screen:{id}"), tr("End the second screen"), true)
+                } else {
+                    let words = tr("Use as second screen");
+                    button(&format!("os.second_screen:{id}"), words, now.is_on)
                 };
                 let remove = format!("os.remove_device:{id}");
                 let remove = UiNode::icon_button(&remove, IconName::Trash, tr("Remove"), true);

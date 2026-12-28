@@ -1,3 +1,5 @@
+//! An event store that keeps everything in memory, for tests and demos.
+
 use std::collections::BTreeMap;
 
 use serde_json::Value;

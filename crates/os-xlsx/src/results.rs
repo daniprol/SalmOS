@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use crate::book::Book;
+use crate::book::{Book, Sheet};
 use crate::calc::{self, Outcome, Results};
 use crate::cell::{self, Cell};
 use crate::cells::{self, CellEdit, New};
@@ -169,25 +169,15 @@ fn new_results(
             }
             let is_lost = area.is_some_and(|area| other_areas.contains(&area));
             let new = outcome.and_then(|outcome| outcome.content.clone()).filter(|_| !is_lost);
-            match before.get(&(sheet.name.clone(), cell.at)) {
-                Some(None) => {
-                    let formula = cell.formula.as_ref().filter(|_| area.is_none());
-                    // What fills an area can depend on more than its text says.
-                    let text = formula.and_then(|formula| xml::text(formula.inner).ok());
-                    doubtful.push(Doubtful {
-                        sheet: sheet.name.clone(),
-                        part: sheet.part.clone(),
-                        at: cell.at,
-                        has_result: cell.value.is_some(),
-                        names: text.map(|text| found_in(&text)),
-                    });
-                    return;
+            match result_after(&sheet, &cell, area, new, before) {
+                ResultAfter::Doubtful(formula) => doubtful.push(formula),
+                ResultAfter::Kept => {}
+                ResultAfter::Changed(new) => {
+                    reached.add(&sheet.name, cell.at);
+                    if new.is_some() || cell.value.is_some() {
+                        of_sheet.insert(cell.at, New::Result(new).into());
+                    }
                 }
-                Some(old) if *old == new => return,
-                _ => reached.add(&sheet.name, cell.at),
-            }
-            if new.is_some() || cell.value.is_some() {
-                of_sheet.insert(cell.at, New::Result(new).into());
             }
         })?;
     }
@@ -199,6 +189,43 @@ fn new_results(
     }
     edits.retain(|_, edits| !edits.is_empty());
     Ok(edits)
+}
+
+/// What happens with the saved result of one cell.
+enum ResultAfter {
+    /// IronCalc got the formula wrong before the change, so only the end says whether the change reaches it.
+    Doubtful(Doubtful),
+    /// The result stays as it is.
+    Kept,
+    /// The result is another one now, or `None` when IronCalc doesn't know it.
+    Changed(Option<Content>),
+}
+
+/// What happens with the saved result of a cell, which IronCalc says is `new` now. `area` is the one that its
+/// formula fills.
+fn result_after(
+    sheet: &Sheet,
+    cell: &Cell,
+    area: Option<Area>,
+    new: Option<Content>,
+    before: &Before,
+) -> ResultAfter {
+    match before.get(&(sheet.name.clone(), cell.at)) {
+        Some(None) => {
+            let formula = cell.formula.as_ref().filter(|_| area.is_none());
+            // What fills an area can depend on more than its text says.
+            let text = formula.and_then(|formula| xml::text(formula.inner).ok());
+            ResultAfter::Doubtful(Doubtful {
+                sheet: sheet.name.clone(),
+                part: sheet.part.clone(),
+                at: cell.at,
+                has_result: cell.value.is_some(),
+                names: text.map(|text| found_in(&text)),
+            })
+        }
+        Some(old) if *old == new => ResultAfter::Kept,
+        _ => ResultAfter::Changed(new),
+    }
 }
 
 /// What the names of the workbook stand for, by name in small letters.

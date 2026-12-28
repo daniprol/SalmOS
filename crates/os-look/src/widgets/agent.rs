@@ -73,7 +73,7 @@ impl Theme {
 impl Ui<'_> {
     /// `ink` is the color of the text beside it.
     pub fn stage(&mut self, r: Rect, stage: Stage, ink: Rgba) {
-        let quiet = ink.a(55);
+        let quiet = ink.alpha(55);
         match stage {
             Stage::Waiting => self.circle(r, 0., TAU, quiet),
             Stage::Working(at) => self.turning(r, at % TURNS, ink),
@@ -87,10 +87,10 @@ impl Ui<'_> {
 
     fn turning(&mut self, r: Rect, at: u8, ink: Rgba) {
         let from = TAU * f64::from(at) / f64::from(TURNS);
-        if self.t.is_classic() || self.is(Family::Mac) {
+        if self.theme.is_classic() || self.is(Family::Mac) {
             return self.spokes(r, at, ink);
         }
-        self.circle(r, 0., TAU, ink.a(20));
+        self.circle(r, 0., TAU, ink.alpha(20));
         self.circle(r, from, TAU * 0.3, ink);
     }
 
@@ -98,12 +98,12 @@ impl Ui<'_> {
     fn circle(&mut self, r: Rect, from: f64, sweep: f64, ink: Rgba) {
         let (cx, cy) = (r.x + r.w / 2., r.y + r.h / 2.);
         let arc = Arc::new((0., 0.), (1., 1.), from, sweep, 0.);
-        self.c.stroke(
+        self.canvas.stroke(
             &arc.to_path(0.01),
             cx,
             cy,
-            6. * self.t.sizes.icons,
-            self.t.stroke.min(2.2),
+            6. * self.theme.sizes.icons,
+            self.theme.stroke.min(2.2),
             ink,
         );
     }
@@ -117,14 +117,21 @@ impl Ui<'_> {
             line.move_to((cos * 3., sin * 3.));
             line.line_to((cos * 6., sin * 6.));
             let age = (at + TURNS - spoke) % TURNS;
-            self.c.stroke(&line, cx, cy, self.t.sizes.icons, 1.6, ink.a(100 - u32::from(age) * 11));
+            self.canvas.stroke(
+                &line,
+                cx,
+                cy,
+                self.theme.sizes.icons,
+                1.6,
+                ink.alpha(100 - u32::from(age) * 11),
+            );
         }
     }
 
     /// The strip below the title of a window that the person must know something about. `label_w` is
     /// what its buttons leave of the width.
     pub fn window_sign(&mut self, r: Rect, picture: &str, label: &str, label_w: f32) {
-        let t = self.t;
+        let t = self.theme;
         let (paper, ink) = match t.family {
             Family::Contrast => (BLACK, WHITE),
             Family::Win95 => (hex(0xffffe1), BLACK),
@@ -132,14 +139,14 @@ impl Ui<'_> {
             _ => (t.agent.mix(WHITE, 0.9), t.text),
         };
         let line = t.line_w();
-        self.c.skin(r, &skin(paper, ink));
+        self.canvas.skin(r, &skin(paper, ink));
         let edge = if t.is_classic() || t.family == Family::Contrast { ink } else { t.line };
-        self.c.skin(rect(r.x, r.bottom() - line, r.w, line), &skin(edge, ink));
+        self.canvas.skin(rect(r.x, r.bottom() - line, r.w, line), &skin(edge, ink));
         let size = t.icon_size(14.);
         let y = (r.y + (r.h - size) / 2.).round();
         let sign = if t.family == Family::Contrast { ink } else { t.agent };
-        line_icon(self.c, t, picture, r.x + 10., y, size, sign);
-        self.c.label_cut(
+        line_icon(self.canvas, t, picture, r.x + 10., y, size, sign);
+        self.canvas.label_cut(
             rect(r.x + 17. + size, r.y, label_w - 25. - size, r.h - line),
             label,
             t.small,
@@ -154,20 +161,20 @@ impl Ui<'_> {
         let dot = rect(picture.right() - size * 0.6, picture.y - size * 0.4, size, size);
         let edge = if self.is(Family::Contrast) { BLACK } else { WHITE };
         // The agent's own color would not stand out from the pictures there.
-        let ink = if self.is(Family::Shadcn) { hex(0x2563eb) } else { self.t.agent };
-        self.c.skin(dot, &skin(ink, WHITE).round(size / 2.).line(1., edge));
+        let ink = if self.is(Family::Shadcn) { hex(0x2563eb) } else { self.theme.agent };
+        self.canvas.skin(dot, &skin(ink, WHITE).round(size / 2.).line(1., edge));
     }
 
     /// The mode of a conversation. `is_loud` for the one that asks no questions.
     pub fn mode(&mut self, r: Rect, label: &str, is_loud: bool, is_open: bool) {
-        let t = self.t;
+        let t = self.theme;
         let look = if is_loud { &t.fix } else { &t.chip };
-        self.c.skin(r, look);
+        self.canvas.skin(r, look);
         let icon = if is_loud { "triangle-alert" } else { "lock" };
         let size = t.icon_size(14.);
         let y = (r.y + (r.h - size) / 2.).round();
-        line_icon(self.c, t, icon, r.x + 7., y, size, look.ink);
-        self.c.label_cut(
+        line_icon(self.canvas, t, icon, r.x + 7., y, size, look.ink);
+        self.canvas.label_cut(
             rect(r.x + 13. + size, r.y, r.w - 33. - size, r.h),
             label,
             t.small,
@@ -176,7 +183,7 @@ impl Ui<'_> {
         );
         let turn = if is_open { "chevron-up" } else { "chevron-down" };
         line_icon(
-            self.c,
+            self.canvas,
             t,
             turn,
             r.right() - 19.,

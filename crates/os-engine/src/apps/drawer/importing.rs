@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Model;
-use crate::apps::widgets::{browse, send};
+use crate::apps::widgets::{browse, dismiss_error, send};
 use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
@@ -93,16 +93,17 @@ impl Model {
         importing.choose(Some(Chosen::Link(address.into())));
         (self.importing, self.sharing) = (Some(importing), None);
         // The last link may have been a wrong one.
-        let forget = send("os.dismiss_error", json!({}));
+        let forget = dismiss_error();
         vec![forget, Command::ReadPackage { address: address.into() }]
     }
 
     /// What is on the screen is what gets added. So only the person chooses, and only the OS
     /// says what is in it: another app could otherwise change it just before the click.
     pub fn import(&mut self, msg: &Message) -> Vec<Command> {
-        let is_right = match is_answer(&msg.msg_type) {
-            true => msg.actor == Actor::System,
-            false => msg.actor.is_owner(),
+        let is_right = if is_answer(&msg.msg_type) {
+            msg.actor == Actor::System
+        } else {
+            msg.actor.is_owner()
         };
         if !is_right {
             return Vec::new();

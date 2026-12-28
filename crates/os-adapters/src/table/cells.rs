@@ -92,10 +92,7 @@ fn cell(shown: Shown, has_comma: bool) -> ShownCell {
     };
     let is_plain = |sign: char| sign.is_ascii_digit() || matches!(sign, '-' | '.');
     let is_plain_number = kind == ShownKind::Number && shown.text.chars().all(is_plain);
-    let text = match is_plain_number && has_comma {
-        true => shown.text.replace('.', ","),
-        false => shown.text,
-    };
+    let text = if is_plain_number && has_comma { shown.text.replace('.', ",") } else { shown.text };
     let exact = if has_comma { exact.replace('.', ",") } else { exact };
     let exact = if exact == text { String::new() } else { exact };
     ShownCell { column: shown.at.column as usize, text, kind, exact }

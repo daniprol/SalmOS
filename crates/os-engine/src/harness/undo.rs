@@ -35,7 +35,7 @@ impl Runtime {
         let (to, any_text) = own.fold((from + 1, has_text(first)), |(_, any_text), (index, it)| {
             (index + 1, any_text || has_text(it))
         });
-        let can_undo = deeds(&changes[from..], &family).any(|deed| deed.obstacle.is_none());
+        let can_undo = deeds(&changes[from..], &family).iter().any(|deed| deed.obstacle.is_none());
         (can_undo, any_text.then_some((from, to)))
     }
 
@@ -51,7 +51,7 @@ impl Runtime {
         let Some(from) = conversation.yolo_from else { return false };
         let family = self.runs_of(conversation);
         let changes = self.history.part(self.history.after(from)..self.history.position());
-        deeds(changes, &family).any(|deed| deed.obstacle.is_none())
+        deeds(changes, &family).iter().any(|deed| deed.obstacle.is_none())
     }
 
     /// Takes back everything that the agents of a conversation changed since YOLO began there.
@@ -101,6 +101,7 @@ impl Runtime {
         let from = from.min(end);
         let changes = self.history.part(from..end);
         let found: Vec<(usize, Change, Option<Obstacle>)> = deeds(changes, runs)
+            .into_iter()
             .map(|deed| (from + deed.index, deed.change.clone(), deed.obstacle))
             .collect();
         let sent = self.sent_by(runs);
@@ -230,9 +231,10 @@ impl Runtime {
             return Err(OsError::Invalid(if missed.is_empty() { nothing() } else { problem }));
         }
         self.announce_changed_files();
-        let label = match missed.is_empty() {
-            true => tr("Took back what it changed"),
-            false => tr("Took back a part of what it changed"),
+        let label = if missed.is_empty() {
+            tr("Took back what it changed")
+        } else {
+            tr("Took back a part of what it changed")
         };
         let step = RunStep {
             kind: StepKind::Use,

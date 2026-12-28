@@ -73,10 +73,7 @@ impl Workspace {
         let mut path = path.to_string();
         loop {
             let full = self.resolve(&path)?;
-            let made = match is_dir {
-                true => fs::create_dir(full),
-                false => File::create_new(full).map(drop),
-            };
+            let made = if is_dir { fs::create_dir(full) } else { File::create_new(full).map(drop) };
             match made {
                 Ok(()) => return Ok(path),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
@@ -145,9 +142,10 @@ fn copy_all(source: &Path, target: &Path) -> io::Result<()> {
     for entry in fs::read_dir(source)? {
         let entry = entry?;
         let target = target.join(entry.file_name());
-        match entry.file_type()?.is_dir() {
-            true => fs::create_dir(&target)?,
-            false => File::create_new(&target).map(drop)?,
+        if entry.file_type()?.is_dir() {
+            fs::create_dir(&target)?
+        } else {
+            File::create_new(&target).map(drop)?
         }
         copy_all(&entry.path(), &target)?;
     }

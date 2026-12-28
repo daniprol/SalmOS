@@ -105,3 +105,11 @@ impl AgentStatus {
         self.runs.iter().find(|run| run.outcome == Outcome::Working && !run.paused)
     }
 }
+
+/// The start of the id of a window's button in the taskbar, such as `window:notes-1`.
+pub const WINDOW_BUTTON: &str = "window:";
+
+/// The id of the button in the taskbar for the window with this id.
+pub fn window_button_id(window: &str) -> String {
+    format!("{WINDOW_BUTTON}{window}")
+}

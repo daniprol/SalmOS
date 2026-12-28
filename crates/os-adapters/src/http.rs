@@ -8,6 +8,20 @@ use ureq::Agent;
 use ureq::http::Uri;
 use ureq::tls::{RootCerts, TlsConfig};
 
+/// The longest text of a server that a person has to read. A proxy may answer with a whole web page.
+const MAX_ERROR_CHARS: usize = 400;
+
+/// The text of a server for a person: without the secrets first, because some servers repeat them, and then short.
+pub fn without_secrets(text: &str, secrets: &[&str]) -> String {
+    let mut text = text.to_string();
+    for secret in secrets {
+        if !secret.is_empty() {
+            text = text.replace(secret, "(hidden)");
+        }
+    }
+    text.chars().take(MAX_ERROR_CHARS).collect()
+}
+
 /// A client for the server at `url`. An answer with an error is an answer like any other.
 pub fn client(url: &str) -> Agent {
     let mut settings = Agent::config_builder()

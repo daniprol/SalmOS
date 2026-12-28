@@ -110,6 +110,7 @@
 //! messages about tasks come from the person at this computer, and all others have to ask.
 
 mod arranging;
+mod asking;
 mod cards;
 mod icons;
 mod notices;
@@ -126,20 +127,18 @@ mod views;
 mod windows;
 
 pub use os_core::Rect;
-use os_core::{ASK_VIEW, Actor, App, Message, OsError, to_translate, tr};
+use os_core::{ASK_VIEW, Actor, App, Message, OsError, to_translate};
 use serde_json::Value;
 
 use crate::apps::{SETTINGS_ID, needs_one_window};
-use crate::branches::MAX_ATTEMPTS;
 use crate::drawer::memory::recall;
 use crate::effects::files_changed;
-use crate::harness::{AgentPrompt, BY_PERSON};
 use crate::history::Author;
-use crate::origin::{asked_by, carried};
-use crate::permissions::{HINT_NAME, changes_people, may_send};
+use crate::origin::carried;
+use crate::permissions::{changes_people, may_send};
 use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
-use crate::runtime::{Origin, Runtime};
+use crate::runtime::{Cause, Runtime};
 
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
@@ -238,9 +237,9 @@ impl Runtime {
         self.carry_out(message, &by)
     }
 
+    /// Carries out an `os.` message that passed [`may_send`]: one line for each, see the table at the top.
     fn carry_out(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
         let id = &message.window_id;
-        let is_guest = matches!(message.actor, Actor::Remote(_));
         match message.msg_type.as_str() {
             "os.open" => self.open(message, by)?,
             "os.view" | ASK_VIEW => self.open_view(message)?,
@@ -251,46 +250,21 @@ impl Runtime {
             "os.go_space" => self.go_space(message)?,
             "os.remove_space" => self.remove_space(message, by)?,
             "os.close" => self.close(id, by)?,
-            "os.focus" => {
-                let window = self.windows.find_mut(id)?;
-                if window.is_away && window.screen.is_none() {
-                    self.go_to(self.space_of(id).map(|space| space.id.clone()));
-                }
-                self.windows.focus(id)?;
-                self.forget_notice(id);
-                // The page of a window that was minimized goes on.
-                self.move_hand(id);
-            }
+            "os.focus" => self.focus(id)?,
             "os.edit" => self.type_in_document(message)?,
             "os.copy_lines" => self.copy_lines(message)?,
             "os.learn_word" => self.learn_word(message)?,
             "os.look" => self.look_at_document(message)?,
             "os.minimize" => self.windows.find_mut(id)?.place.minimized = true,
             "os.zoom" => self.windows.zoom(id)?,
-            "os.snap" => {
-                let side = text(message, "side")?;
-                let side = serde_json::from_value(side.into()).map_err(|_| {
-                    OsError::Invalid(format!("`{side}` is not a side, only left or right"))
-                })?;
-                self.windows.snap(id, side)?;
-            }
+            "os.snap" => self.snap(message)?,
             "os.move" => {
                 self.windows.move_to(id, number(message, "x")?, number(message, "y")?)?;
             }
             "os.resize" => {
                 self.windows.resize(id, number(message, "w")?, number(message, "h")?)?;
             }
-            "os.theme" => {
-                let theme = text(message, "id")?;
-                if !self.themes.iter().any(|(id, _)| id == theme) {
-                    let known: Vec<_> = self.themes.iter().map(|(id, _)| id.as_str()).collect();
-                    let known = known.join(", ");
-                    return Err(OsError::Invalid(format!(
-                        "no theme called `{theme}`, only {known}"
-                    )));
-                }
-                self.theme = theme.into();
-            }
+            "os.theme" => self.use_theme(text(message, "id")?)?,
             "os.save_app" => self.save_app(message)?,
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,
@@ -323,17 +297,7 @@ impl Runtime {
             "os.scale" => self.step_scale(message)?,
             "os.undo" => self.undo()?,
             "os.redo" => self.redo()?,
-            "os.travel" => {
-                let position = message.index("position");
-                let position = position.or_else(|| message.text("arg")?.parse().ok());
-                let was_front = self.windows.front().is_some_and(|front| front.id == *id);
-                let result = self.travel(position.ok_or_else(|| missing("position"))?);
-                // A window that comes back must not cover the slider under the person's mouse.
-                if was_front && self.windows.get(id).is_some() {
-                    self.windows.focus(id)?;
-                }
-                result?;
-            }
+            "os.travel" => self.travel_from(message)?,
             "os.permit" | "os.deny" => self.answer(message)?,
             "os.share" => self.invite(message)?,
             "os.unshare" => self.unshare(message)?,
@@ -346,66 +310,10 @@ impl Runtime {
             "os.save_settings" => self.save_settings_file(message)?,
             "os.use_settings" => self.use_settings_file(message)?,
             msg_type if changes_devices(msg_type) => self.change_devices(message)?,
-            "os.accept_ghost" => {
-                let hint = self.windows.find_mut(id)?.hint.take();
-                let hint = hint.ok_or_else(|| OsError::Invalid("there is no hint".into()))?;
-                // The person saw only the label, so the message gets an agent's rights.
-                let agent = Actor::Agent(HINT_NAME.into());
-                let accepted = Message::new(agent, id, hint.msg_type, hint.payload);
-                // The next message doesn't say who accepted, and a guest must not get this.
-                if is_guest {
-                    self.copied = None;
-                }
-                self.enqueue(accepted, Origin::Action(None));
-            }
+            "os.accept_ghost" => self.accept_hint(message)?,
             "os.dismiss_ghost" => self.windows.find_mut(id)?.hint = None,
-            "os.ask" => {
-                let prompt = message.text("prompt").or_else(|| message.text("value"));
-                let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
-                let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
-                if self.ask_about_build(message, &prompt)? {
-                    return Ok(());
-                }
-                let target = message.text("target").map(String::from);
-                let foreign = asked_by(&message.actor, &prompt);
-                let copies = message.index("copies").filter(|_| message.actor.is_owner());
-                let prompt = AgentPrompt {
-                    window_id: id.clone(),
-                    prompt,
-                    target,
-                    copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
-                    with_copied: !is_guest,
-                    by_person: message.actor.is_owner(),
-                    foreign,
-                    ..AgentPrompt::default()
-                };
-                self.ask_agent(prompt, false)?;
-            }
-            "os.fix" => {
-                let is_trial = self.is_trial(id);
-                if is_trial && !message.actor.is_owner() {
-                    self.refuse_trial(id)?;
-                }
-                let error = self.windows.find_mut(id)?.error.clone();
-                let error = error.ok_or_else(|| OsError::Invalid("there is no error".into()))?;
-                if is_trial {
-                    self.change_tried_build(id, tr(FIX_PROMPT), Some(error))?;
-                    self.windows.find_mut(id)?.error = None;
-                    return Ok(());
-                }
-                self.windows.find_mut(id)?.error = None;
-                // It can quote the output of a program, so it is not a part of the request.
-                let prompt = AgentPrompt {
-                    window_id: id.clone(),
-                    prompt: tr(FIX_PROMPT).to_string(),
-                    input: Some(error),
-                    with_copied: !is_guest,
-                    by_person: message.actor.is_owner(),
-                    foreign: asked_by(&message.actor, tr(FIX_PROMPT)),
-                    ..AgentPrompt::default()
-                };
-                self.ask_agent(prompt, false)?;
-            }
+            "os.ask" => self.ask(message)?,
+            "os.fix" => self.fix(message)?,
             "os.cancel" => match message.text("id") {
                 Some(run) => self.stop_runs(|it| it.id == run),
                 None => self.stop_runs(|it| it.window_id == *id),
@@ -420,13 +328,7 @@ impl Runtime {
             },
             "os.mode" => self.change_mode(message)?,
             "os.sign_in" => self.sign_in(text(message, "service")?)?,
-            "os.pause_agent" | "os.resume_agent" => {
-                let pause = message.msg_type == "os.pause_agent";
-                match message.text("id").or_else(|| message.text("arg")) {
-                    Some(run) => self.pause_run(run, pause)?,
-                    None => self.pause_agent(pause.then_some(tr(BY_PERSON)))?,
-                }
-            }
+            "os.pause_agent" | "os.resume_agent" => self.pause_or_resume(message)?,
             people if changes_people(people) => self.decide_about_people(message)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
             "os.clear_chat" => self.forget_conversation(id),
@@ -435,6 +337,41 @@ impl Runtime {
             other => return Err(OsError::Invalid(format!("the OS has no message `{other}`"))),
         }
         Ok(())
+    }
+
+    /// `os.focus`: brings the window to the front, and shows its workspace if it is in another one.
+    fn focus(&mut self, id: &str) -> Result<(), OsError> {
+        let window = self.windows.find_mut(id)?;
+        if window.is_away && window.screen.is_none() {
+            self.go_to(self.space_of(id).map(|space| space.id.clone()));
+        }
+        self.windows.focus(id)?;
+        self.forget_notice(id);
+        // The page of a window that was minimized goes on.
+        self.move_hand(id);
+        Ok(())
+    }
+
+    /// `os.snap`: fills the left or the right half of the desktop.
+    fn snap(&mut self, message: &Message) -> Result<(), OsError> {
+        let side = text(message, "side")?;
+        let side = serde_json::from_value(side.into())
+            .map_err(|_| OsError::Invalid(format!("`{side}` is not a side, only left or right")))?;
+        self.windows.snap(&message.window_id, side)
+    }
+
+    /// `os.travel`: goes to another moment in the history. The window that sent it stays in front.
+    fn travel_from(&mut self, message: &Message) -> Result<(), OsError> {
+        let id = &message.window_id;
+        let position = message.index("position");
+        let position = position.or_else(|| message.text("arg")?.parse().ok());
+        let was_front = self.windows.front().is_some_and(|front| front.id == *id);
+        let result = self.travel(position.ok_or_else(|| missing("position"))?);
+        // A window that comes back must not cover the slider under the person's mouse.
+        if was_front && self.windows.get(id).is_some() {
+            self.windows.focus(id)?;
+        }
+        result
     }
 
     pub(crate) fn open(&mut self, message: &Message, by: &Author) -> Result<(), OsError> {
@@ -485,7 +422,7 @@ impl Runtime {
         if let Some((msg_type, payload)) = first_message {
             self.mark_window(&window_id, &carried(&message.payload));
             let first = Message::new(message.actor.clone(), window_id, msg_type, payload);
-            self.enqueue(first, Origin::Action(by.run.clone()));
+            self.enqueue(first, Cause::Action(by.run.clone()));
         }
         Ok(())
     }
@@ -507,7 +444,7 @@ impl Runtime {
         self.forget_opened(&id);
         self.forget_documents(&id);
         if wants_files_changed {
-            self.enqueue(files_changed(&id), Origin::PartOf(None));
+            self.enqueue(files_changed(&id), Cause::PartOf(None));
         }
         self.announce_opened_window(&id);
         id
@@ -516,7 +453,7 @@ impl Runtime {
     /// The files of a window that comes from elsewhere can be others than those that it saw last.
     fn tell_about_files(&mut self, id: &str) {
         if self.windows.get(id).is_some_and(Window::wants_files_changed) {
-            self.enqueue(files_changed(id), Origin::PartOf(None));
+            self.enqueue(files_changed(id), Cause::PartOf(None));
         }
     }
 }

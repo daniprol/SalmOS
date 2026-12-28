@@ -89,7 +89,7 @@ impl Runtime {
     fn changed_by_task(&self, run: &str) -> BTreeMap<String, (Option<String>, Option<String>)> {
         let family = self.harness.family(run);
         let changes = self.history.part(0..self.history.position());
-        let mut own: Vec<_> = deeds(changes, &family).collect();
+        let mut own = deeds(changes, &family);
         own.reverse();
         let mut changed = BTreeMap::new();
         for deed in own {

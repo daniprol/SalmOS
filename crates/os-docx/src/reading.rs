@@ -84,23 +84,7 @@ impl<'s> Reader<'s> {
                 "r" => self.add_run(&element, paragraph, kind)?,
                 "hyperlink" | "ins" | "moveTo" | "smartTag" | "sdt" | "fldSimple" | "customXml"
                 | "dir" | "bdo" => {
-                    let content = match name {
-                        "sdt" => {
-                            child(element.inner, "sdtContent")?.map_or("", |content| content.inner)
-                        }
-                        // What the tag says about itself goes away with it.
-                        "smartTag" | "customXml" | "fldSimple" => {
-                            let own = match name {
-                                "smartTag" => "smartTagPr",
-                                "customXml" => "customXmlPr",
-                                _ => "fldData",
-                            };
-                            child(element.inner, own)?.map_or(element.inner, |own| {
-                                &element.inner[offset(element.inner, own.raw) + own.raw.len()..]
-                            })
-                        }
-                        _ => element.inner,
-                    };
+                    let content = wrapped_content(name, &element)?;
                     if content.is_empty() {
                         paragraph.items.push(hidden(Role::Other));
                         continue;
@@ -210,10 +194,7 @@ fn opened(tag: &Tag) -> String {
 fn picture_or_other(raw: &str) -> Object {
     let is_picture = raw.contains(":pic ") || raw.contains(":pic>") || raw.contains(":imagedata");
     // A box with text can have a picture too, but its text is more.
-    match is_picture && !raw.contains("txbxContent") {
-        true => Object::Picture,
-        false => Object::Other,
-    }
+    if is_picture && !raw.contains("txbxContent") { Object::Picture } else { Object::Other }
 }
 
 /// The letters of a `t`. Those that mean something here are written as they were.
@@ -231,6 +212,25 @@ fn letters_in(part: &Element, run: Option<usize>) -> Result<Vec<Item>, Unreadabl
         Item::Letter(Letter { letter, run, raw })
     };
     Ok(text.chars().map(item).collect())
+}
+
+/// What is in a tag that only wraps other things, such as a link around words. What the tag says about itself is in a
+/// child of its own, which goes away with it.
+fn wrapped_content<'a>(name: &str, element: &Element<'a>) -> Result<&'a str, Unreadable> {
+    let own = match name {
+        "sdt" => {
+            let content = child(element.inner, "sdtContent")?;
+            return Ok(content.map_or("", |content| content.inner));
+        }
+        "smartTag" => "smartTagPr",
+        "customXml" => "customXmlPr",
+        "fldSimple" => "fldData",
+        _ => return Ok(element.inner),
+    };
+    match child(element.inner, own)? {
+        Some(own) => Ok(&element.inner[offset(element.inner, own.raw) + own.raw.len()..]),
+        None => Ok(element.inner),
+    }
 }
 
 #[cfg(test)]

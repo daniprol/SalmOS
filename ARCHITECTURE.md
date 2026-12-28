@@ -20,7 +20,7 @@ change office files, and `os-office` is what both need for that. `os-engine` use
 
 | Crate | Job | May depend on |
 | :-- | :-- | :-- |
-| `os-core` | The contracts: widgets, messages, commands, five traits | serde only |
+| `os-core` | The contracts: widgets, messages, commands, five traits | `serde`, `serde_json` and `thiserror` only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, `os-xlsx` without IronCalc, mlua, `wasmi`, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
 | `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look`, `os-xlsx`, `os-docx` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |

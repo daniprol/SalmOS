@@ -159,9 +159,10 @@ impl<'a> Pen<'a> {
         surface.set_fill(Some(paint(ink)));
         let Point { x, y } = point(x, y);
         // From here on `x` and `y` are from the start of the letters.
-        surface.push_transform(&match font.leans {
-            true => Transform::from_row(1.0, 0.0, -LEAN, 1.0, x, y),
-            false => Transform::from_translate(x, y),
+        surface.push_transform(&if font.leans {
+            Transform::from_row(1.0, 0.0, -LEAN, 1.0, x, y)
+        } else {
+            Transform::from_translate(x, y)
         });
         let size = font.size * POINTS;
         let mut ends: Vec<usize> = run.glyphs.iter().map(|glyph| glyph.byte).collect();

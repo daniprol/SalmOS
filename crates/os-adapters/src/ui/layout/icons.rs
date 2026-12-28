@@ -9,7 +9,7 @@ use os_look::widgets::{cargo_size, dock_boxes};
 
 use super::place::{Inside, Placer};
 use super::taskbar::is_window_button;
-use super::{Parts, Placed, Surface, owned};
+use super::{Parts, Placed, Surface, add_own};
 use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::{Cargo, Carried, ViewState};
 
@@ -108,9 +108,7 @@ pub fn dock<'a>(desktop: &'a Desktop, theme: &Theme, view: &ViewState, screen: R
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
     let nothing = UiNode::Row { gap: None, children: Vec::new() };
-    let mut empty = Placer::new(theme, view);
-    empty.add(&nothing, ground.into(), inside, Parts::Dock);
-    placer.placed.extend(empty.placed.into_iter().map(|it| owned(it, "")));
+    placer.placed.push(add_own(&nothing, ground.into(), inside, Parts::Dock));
     let after = desktop.icons.len();
     let items = without_carried(items, &desktop.icons, view);
     for (index, item) in items.into_iter().chain((after..).zip(extra)) {

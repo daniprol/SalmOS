@@ -189,7 +189,12 @@ impl History {
         }
         for (at, later) in self.changes.iter_mut().enumerate().skip(index) {
             if let ChangeKind::Reverted { ago, .. } = &mut later.kind {
-                *ago += usize::from(at.saturating_sub(*ago) < index);
+                // It took back the change `ago` places before it. When that one is before the new
+                // change, the new one comes in between, and the distance grows by one.
+                let taken_back_at = at.saturating_sub(*ago);
+                if taken_back_at < index {
+                    *ago += 1;
+                }
             }
         }
         self.changes.insert(index, change);

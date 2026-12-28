@@ -132,16 +132,18 @@ impl<'a> Registration<'a> {
                 }
                 let mut wanted: Vec<&str> = WANTED.into_iter().filter(|name| has(name)).collect();
                 wanted.extend(wants_sasl.then_some(SASL));
-                match wanted.is_empty() {
-                    true => Step::Send(vec!["CAP END".into()]),
-                    false => Step::Send(vec![format!("CAP REQ :{}", wanted.join(" "))]),
+                if wanted.is_empty() {
+                    Step::Send(vec!["CAP END".into()])
+                } else {
+                    Step::Send(vec![format!("CAP REQ :{}", wanted.join(" "))])
                 }
             }
             "ACK" => {
                 self.abilities.extend(names.map(String::from));
-                match wants_sasl {
-                    true => Step::Send(vec!["AUTHENTICATE PLAIN".into()]),
-                    false => Step::Send(vec!["CAP END".into()]),
+                if wants_sasl {
+                    Step::Send(vec!["AUTHENTICATE PLAIN".into()])
+                } else {
+                    Step::Send(vec!["CAP END".into()])
                 }
             }
             "NAK" if wants_sasl => {
@@ -180,6 +182,8 @@ impl<'a> Registration<'a> {
         }
     }
 
+    /// Who answers about the sign-in. Chat Hispano, the network that signs in with the nick, writes the name of
+    /// its service `NiCK`.
     fn service(&self) -> &str {
         if self.network.sign_in == ChatSignIn::WithNick { "NiCK" } else { "NickServ" }
     }

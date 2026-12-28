@@ -71,10 +71,7 @@ impl Workspace {
         let path = self.from_root(path);
         match self.real(path) {
             Some(real) if !is_private(path) && !is_private(&real) => {
-                match self.root().join(real).is_dir() {
-                    true => Place::Folder,
-                    false => Place::File,
-                }
+                if self.root().join(real).is_dir() { Place::Folder } else { Place::File }
             }
             _ => Place::OutOfReach,
         }

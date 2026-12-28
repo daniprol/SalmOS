@@ -7,10 +7,10 @@ use serde_json::{Value, json};
 
 use super::folder::{after_cd, in_folder, prompt};
 use super::pipe::{Stage, stages};
-use super::session::{Session, Work, clear_error, lines_of};
+use super::session::{Session, Work, lines_of};
 use crate::apps::OUTPUT_ID;
 use crate::apps::plain_text::{plain_lines, wrapped};
-use crate::apps::widgets::send;
+use crate::apps::widgets::{dismiss_error, open_app, send};
 use crate::lua::console::{Answer, evaluate};
 
 /// How much of the output goes into the error that the agent gets.
@@ -40,8 +40,9 @@ impl Session {
         let line = line.trim();
         let entered = format!("{} {line}", prompt(&self.folder));
         self.add([TerminalLine::new(entered, LineStyle::Command)]);
+        // The error belongs to the last command, so it goes away with the next one.
         if line.is_empty() {
-            return vec![clear_error()];
+            return vec![dismiss_error()];
         }
         // Commands of others stay out, because bringing one back makes it the person's.
         if is_own {
@@ -51,10 +52,10 @@ impl Session {
             return self.clear();
         }
         if is_exit(line) {
-            return vec![clear_error(), send("os.close", json!({}))];
+            return vec![dismiss_error(), send("os.close", json!({}))];
         }
         let stages = stages(line);
-        let mut commands = vec![clear_error()];
+        let mut commands = vec![dismiss_error()];
         self.code = None;
         let asks_agent = matches!(stages.back(), Some(Stage::Agent(_)));
         if asks_agent && !is_own {
@@ -107,8 +108,7 @@ impl Session {
                 }
                 Ok(Answer::Window(view)) => {
                     self.end(0);
-                    let show = json!({ "msg_type": "show", "payload": { "view": view } });
-                    vec![send("os.open", json!({ "app": OUTPUT_ID, "message": show }))]
+                    vec![open_app(OUTPUT_ID, "show", json!({ "view": view }), false)]
                 }
                 Err(error) => {
                     self.print(&error.to_string(), LineStyle::Error);
@@ -149,17 +149,18 @@ impl Session {
         let seconds = msg.payload["seconds"].as_u64().unwrap_or_default();
         if seconds >= LONG_SECONDS {
             let (minutes, seconds) = (seconds / 60, seconds % 60);
-            let minutes = if minutes > 0 { format!("{minutes} min ") } else { String::new() };
-            self.print(
-                &tr_with(
-                    "took {minutes}{seconds} s",
+            let took = if minutes > 0 {
+                tr_with(
+                    "took {minutes} min {seconds} s",
                     &[("minutes", &minutes), ("seconds", &seconds)],
-                ),
-                LineStyle::Dim,
-            );
+                )
+            } else {
+                tr_with("took {seconds} s", &[("seconds", &seconds)])
+            };
+            self.print(&took, LineStyle::Dim);
         }
         if was_stopped {
-            self.print("stopped", LineStyle::Dim);
+            self.print(tr("stopped"), LineStyle::Dim);
             self.end(STOPPED);
             return Vec::new();
         }
@@ -211,7 +212,7 @@ impl Session {
         self.code = None;
         let error = msg.text("error").unwrap_or(tr("this did not work"));
         self.print(error, LineStyle::Error);
-        // It came at once, so `clear_error` has removed the one from the OS.
+        // It came at once, so `dismiss_error` has removed the one from the OS.
         let is_quick = what != Some("run_shell");
         let error = format!("`{line}`: {error}");
         if is_quick { vec![Command::ReportError { error }] } else { Vec::new() }

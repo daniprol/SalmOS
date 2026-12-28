@@ -154,18 +154,16 @@ impl Model {
         };
         let words = msg.text("words").unwrap_or_default().into();
         // What the person fills in on a page about an account stays there.
-        let commands = match self.is_for_owner() {
-            true => Vec::new(),
-            false => self.leave_for(Page::Letters),
-        };
+        let commands = if self.is_for_owner() { Vec::new() } else { self.leave_for(Page::Letters) };
         Ok([commands, self.go(MailQuery { place, words, account: None })].concat())
     }
 
     /// Without an account there is only the page where the person connects one.
     fn check_accounts(&self) -> Result<(), String> {
-        match self.is_ready && self.accounts.is_empty() {
-            true => Err("no account is connected. Only the person can do that, here".into()),
-            false => Ok(()),
+        if self.is_ready && self.accounts.is_empty() {
+            Err("no account is connected. Only the person can do that, here".into())
+        } else {
+            Ok(())
         }
     }
 
@@ -230,12 +228,11 @@ impl Model {
         let receivers = words.go_into(writing);
         writing.doubt = None;
         let saves = writing.save();
-        let text = match receivers.is_empty() {
-            true => tr("The agent changed your letter").into(),
-            false => {
-                let lines = [("lines", &receivers.join(" · ") as &dyn Display)];
-                tr_with("The agent changed who gets your letter: {lines}", &lines)
-            }
+        let text = if receivers.is_empty() {
+            tr("The agent changed your letter").into()
+        } else {
+            let lines = [("lines", &receivers.join(" · ") as &dyn Display)];
+            tr_with("The agent changed who gets your letter: {lines}", &lines)
         };
         self.notice = Some(Notice::of(text).with(Offer::OldDraft { draft, number }));
         Ok(saves)

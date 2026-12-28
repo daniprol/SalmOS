@@ -19,15 +19,13 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 pub use self::moments::{Moment, ago, current, moments};
-use super::widgets::send;
+use super::widgets::{send, short_time};
 use super::{HISTORY_ID, patches_only};
 use crate::history::TOOK_BACK;
 use crate::lua::{LuaHooks, local_times};
 
 const CHANGES: usize = 0;
 const EVENTS: usize = 1;
-/// What the times start with.
-const DATE: &str = "2026-12-25";
 const MESSAGES: [&str; 13] = [
     "tab",
     "travel",
@@ -235,9 +233,7 @@ impl History {
     fn time(&self, at_ms: u64) -> String {
         let time_of = |at_ms: &u64| self.times.get(at_ms).map_or("", String::as_str);
         let latest = self.system.events.last().map_or("", |event| time_of(&event.at_ms));
-        let time = time_of(&at_ms);
-        let is_today = time.get(..DATE.len()) == latest.get(..DATE.len());
-        time.get(if is_today { DATE.len() + 1 } else { "2026-".len() }..).unwrap_or_default().into()
+        short_time(time_of(&at_ms), latest).into()
     }
 
     /// Works out the local time of whatever is new. Only that, because it takes a moment and this

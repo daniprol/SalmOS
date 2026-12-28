@@ -107,9 +107,10 @@ impl<'a> Flow<'a> {
         deep: usize,
     ) -> Result<(), Unreadable> {
         let is_table = element.tag.name.ends_with("tbl");
-        let content = match element.tag.name.ends_with("sdt") {
-            true => child(element.inner, "sdtContent")?.map_or("", |content| content.inner),
-            false => behind_properties(element.inner)?,
+        let content = if element.tag.name.ends_with("sdt") {
+            child(element.inner, "sdtContent")?.map_or("", |content| content.inner)
+        } else {
+            behind_properties(element.inner)?
         };
         let (blocks, containers) = (self.blocks.len(), self.containers.len());
         if !content.is_empty() {

@@ -10,6 +10,7 @@ use os_core::OsError;
 use os_core::mail::MailState;
 
 use super::line::Stopper;
+use crate::lock::lock;
 
 /// A letter whose text somebody waits for.
 pub struct Fetch {
@@ -35,6 +36,8 @@ impl Wishes {
     }
 }
 
+/// The shared state of one account's worker threads: what they should do next (`Wishes`), its connection state,
+/// and how to stop them.
 pub struct Office {
     pub account: String,
     pub stopper: Arc<Stopper>,
@@ -106,12 +109,12 @@ impl Office {
     }
 
     pub fn state(&self) -> MailState {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        lock(&self.state).clone()
     }
 
     /// Returns whether it was another one before.
     pub fn set_state(&self, state: MailState) -> bool {
-        let mut known = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut known = lock(&self.state);
         let has_changed = *known != state;
         *known = state;
         has_changed
@@ -122,6 +125,6 @@ impl Office {
     }
 
     fn lock(&self) -> MutexGuard<'_, Wishes> {
-        self.wishes.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.wishes)
     }
 }

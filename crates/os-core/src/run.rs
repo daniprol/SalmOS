@@ -6,8 +6,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::foreign::Source;
 use crate::language::{Language, spoken, tr, tr_with};
-use crate::mode::{Mode, Source};
+use crate::mode::Mode;
 use crate::usage::Used;
 
 /// What the person and the agent said about one thing. It lasts over a restart.

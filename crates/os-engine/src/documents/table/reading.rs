@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 /// Nobody needs a cell further away from all others, and every row between is a line of the file.
 const FURTHEST: usize = 10_000;
 /// As many columns as Excel has.
-const MOST_COLUMNS: usize = 16_384;
+const EXCEL_COLUMNS: usize = 16_384;
 
 /// The rows of a CSV file, or of one sheet of a book.
 #[derive(Clone, Copy)]
@@ -71,7 +71,7 @@ impl<'l> Table<'l> {
             rows: named.rows.map_or(0..rows.len(), end),
             columns: named.columns.map_or_else(|| 0..self.width(&rows), end),
         };
-        if part.rows.end > rows.len() + FURTHEST || part.columns.end > MOST_COLUMNS {
+        if part.rows.end > rows.len() + FURTHEST || part.columns.end > EXCEL_COLUMNS {
             return Err(OsError::Invalid(tr("this is too far away from the other cells").into()));
         }
         Ok(part)

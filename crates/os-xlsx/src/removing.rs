@@ -43,9 +43,10 @@ fn check(book: &mut Book, sheet: &Sheet) -> Result<(), Refused> {
     let workbook = book.package.read(&book.workbook)?;
     let is_other = |tag: &Tag| tag.get("name") != Some(&sheet.name);
     let sheets = find_all(&workbook, "sheet")?;
-    match sheets.iter().any(|entry| is_other(&entry.tag) && is_seen(&entry.tag)) {
-        true => Ok(()),
-        false => Err(Refused::LastSheet),
+    if sheets.iter().any(|entry| is_other(&entry.tag) && is_seen(&entry.tag)) {
+        Ok(())
+    } else {
+        Err(Refused::LastSheet)
     }
 }
 

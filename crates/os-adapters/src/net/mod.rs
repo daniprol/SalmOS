@@ -15,7 +15,8 @@
 //!                                  ◄──     PACKAGE { package }: settings, apps and files to take along
 //! ```
 //!
-//! - [`server`]: the host's side, and `connection` for what happens with each client.
+//! - [`server`]: the host's side, `hub` for what all its connections share, and `connection` for what happens
+//!   with each client. `presence` says who is here.
 //! - [`client`]: the viewer's side. [`RemoteDesktop`] keeps the copy.
 //! - [`diff`]: finds what changed.
 //! - `light`: what is left out because it would be too much.
@@ -35,11 +36,13 @@ pub mod client;
 mod connection;
 pub mod device_keys;
 pub mod diff;
+mod hub;
 mod light;
 pub mod link;
 pub mod local;
 mod nearby;
 pub mod pairing;
+mod presence;
 mod quic;
 pub mod server;
 pub mod stay;
@@ -51,12 +54,13 @@ mod tests;
 
 pub use client::NetworkTransport;
 pub use device_keys::{DeviceKeys, Identity, KnownDevice};
+pub use hub::{Access, Fetch, Part};
 pub use link::{Link, Protocol};
 pub use local::LocalChannelTransport;
 pub use nearby::PORT as NEARBY_PORT;
 pub use os_core::{People, RemoteDesktop};
 pub use pairing::{Asking, Introduction, Paired};
-pub use server::{Access, DesktopServer, Fetch, Part};
+pub use server::DesktopServer;
 pub use stay::Stay;
 
 /// Called from the network thread when something arrived. It must return quickly.

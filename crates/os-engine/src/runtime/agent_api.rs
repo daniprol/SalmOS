@@ -27,12 +27,11 @@ impl Runtime {
         capabilities: &[Capability],
     ) -> Result<u64, OsError> {
         let Author { actor, run } = by.into();
-        let details = match command.is_private() {
-            true => json!({ "cmd": command_name(&command) }),
-            false => {
-                let kept = self.command_without_words(&actor, window_id, &command);
-                serde_json::to_value(kept.as_ref().unwrap_or(&command))?
-            }
+        let details = if command.is_private() {
+            json!({ "cmd": command_name(&command) })
+        } else {
+            let kept = self.command_without_words(&actor, window_id, &command);
+            serde_json::to_value(kept.as_ref().unwrap_or(&command))?
         };
         let event = self.log(Message::new(actor.clone(), window_id, "os.request", details))?;
         let ticket = self.next_id();

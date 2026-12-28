@@ -78,9 +78,10 @@ fn take_over(
                 let text = tr_with("`{path}` is not a file", &[("path", path)]);
                 return Err(OsError::File(text));
             }
-            let after = match Some(path) == new {
-                true => Some(copy_out(workspace, &comparison.copy, path, place)?),
-                false => None,
+            let after = if Some(path) == new {
+                Some(copy_out(workspace, &comparison.copy, path, place)?)
+            } else {
+                None
             };
             files.push(FileSwap { path: path.clone(), before, after });
         }

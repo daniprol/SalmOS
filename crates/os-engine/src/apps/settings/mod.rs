@@ -18,7 +18,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{column, icon_list, page, scroll, send, split, text};
+use super::widgets::{column, icon_list, open_app, page, scroll, send, split, text};
 use super::{DRAWER_ID, SETTINGS_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -85,9 +85,7 @@ impl App for Settings {
         match msg.msg_type.as_str() {
             "tab" => self.model.tab = msg.index("index").unwrap_or(0),
             appearance::ADD => {
-                let import = json!({ "msg_type": "import", "payload": { "open": true } });
-                let open = json!({ "app": DRAWER_ID, "reuse": true, "message": import });
-                return vec![send("os.open", open)];
+                return vec![open_app(DRAWER_ID, "import", json!({ "open": true }), true)];
             }
             appearance::LANGUAGE => {
                 let index = msg.index("index");

@@ -55,6 +55,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use os_core::UiNode;
+use os_look::Theme;
 
 pub use agent_box::{BoxPart, TalkPart};
 pub use card::CARD_DETAIL;
@@ -75,8 +76,8 @@ pub use screen::{ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
-    bar_height, chart_of, group_inside, label_width, line_height, natural_size, row_height,
-    text_font, text_margin,
+    bar_height, chart_of, error_padding, group_inside, label_width, line_height, natural_size,
+    row_height, text_font,
 };
 pub use slider::SliderPart;
 pub use switcher::{SwitcherPart, Tile};
@@ -88,6 +89,8 @@ pub use tooltip::Tooltip;
 pub use window::{WindowPart, sign_height};
 
 use super::rect::Rect;
+use super::view_state::ViewState;
+use place::{Inside, Placer};
 
 /// A widget and the box it got.
 #[derive(Debug, Clone, PartialEq)]
@@ -181,10 +184,40 @@ pub enum Parts {
     Notice(NoticePart),
 }
 
-/// A widget that is not in the desktop, because the OS made it for this picture.
-fn owned<'a>(placed: Placed, window: &'a str) -> Placed<'a> {
-    let Placed { node, rect, clip, surface, parts, .. } = placed;
-    Placed { node: Cow::Owned(node.into_owned()), rect, clip, window, surface, parts }
+// Most widgets are borrowed from the desktop, which lives longer than the picture. Some the OS makes
+// while it lays out the picture, such as the clock: they would be gone when the function that made
+// them ends. So what is placed for them holds a copy of the widget (`Cow::Owned`), and then it can
+// stay with the rest of the picture.
+
+/// Places one widget that the OS made for this picture, without what is in it.
+fn add_own<'a>(node: &UiNode, rect: Rect, inside: Inside<'a>, parts: Parts) -> Placed<'a> {
+    let Inside { window, clip, surface } = inside;
+    Placed { node: Cow::Owned(node.clone()), rect, clip, window, surface, parts }
+}
+
+/// Places a widget that the OS made for this picture, and everything in it.
+fn place_own<'a>(
+    node: &UiNode,
+    rect: Rect,
+    inside: Inside<'a>,
+    theme: &Theme,
+    view: &ViewState,
+) -> Vec<Placed<'a>> {
+    let window = inside.window;
+    let mut placer = Placer::new(theme, view);
+    placer.place(node, rect, inside);
+    let mut own = Vec::new();
+    for Placed { node, rect, clip, surface, parts, .. } in placer.placed {
+        own.push(Placed {
+            node: Cow::Owned(node.into_owned()),
+            rect,
+            clip,
+            window,
+            surface,
+            parts,
+        });
+    }
+    own
 }
 
 impl Placed<'_> {

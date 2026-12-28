@@ -3,7 +3,7 @@
 
 use os_core::{Message, OsError};
 
-use super::{Origin, Runtime};
+use super::{Cause, Runtime};
 
 /// How many messages in a row can lead to each other. Two apps that keep answering each other
 /// stop here.
@@ -14,14 +14,14 @@ const MAX_MESSAGES: usize = 2_000;
 /// A message that waits for its turn.
 pub(super) struct Queued {
     message: Message,
-    origin: Origin,
+    origin: Cause,
     /// How many messages led to it, one after the other.
     depth: usize,
 }
 
 impl Runtime {
     /// Lets a message wait until the current one is handled.
-    pub(crate) fn enqueue(&mut self, message: Message, origin: Origin) {
+    pub(crate) fn enqueue(&mut self, message: Message, origin: Cause) {
         self.queue.push_back(Queued { message, origin, depth: self.depth + 1 });
     }
 
@@ -29,7 +29,7 @@ impl Runtime {
     /// being handled.
     pub(crate) fn finish_now(&mut self, message: Message) -> Result<(), OsError> {
         let depth = self.depth;
-        let result = self.handle(message, Origin::Timer).and(self.empty_queue());
+        let result = self.handle(message, Cause::Timer).and(self.empty_queue());
         self.depth = depth;
         result
     }

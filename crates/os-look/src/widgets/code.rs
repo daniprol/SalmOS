@@ -46,18 +46,18 @@ impl Theme {
 impl Ui<'_> {
     /// Dots below letters: something is wrong with them. A line can be a style of the text.
     pub fn dots_under_letters(&mut self, r: Rect, ink: Rgba) {
-        let size = self.c.hair(2.0);
+        let size = self.canvas.hair(2.0);
         let count = (r.w / (2.0 * size)).ceil() as usize;
         for index in 0..count {
             let x = r.x + index as f32 * 2.0 * size;
-            self.c.rect(rect(x, r.bottom() - 3.0, size, size), ink);
+            self.canvas.rect(rect(x, r.bottom() - 3.0, size, size), ink);
         }
     }
 
     /// A thin line below letters, such as those of a link.
     pub fn under_letters(&mut self, r: Rect, ink: Rgba) {
-        let h = self.c.hair(self.t.line_w());
-        self.c.rect(rect(r.x, r.bottom() - 3.0, r.w, h), ink);
+        let h = self.canvas.hair(self.theme.line_w());
+        self.canvas.rect(rect(r.x, r.bottom() - 3.0, r.w, h), ink);
     }
 
     /// The colored corner of something with a note on it, at its top right.
@@ -67,13 +67,13 @@ impl Ui<'_> {
         path.line_to((1.0, 0.0));
         path.line_to((1.0, 1.0));
         path.close_path();
-        self.c.path(&path, r.x, r.y, r.w, &Fill::Solid(ink));
+        self.canvas.path(&path, r.x, r.y, r.w, &Fill::Solid(ink));
     }
 
     /// A thin line through letters.
     pub fn through_letters(&mut self, r: Rect, ink: Rgba) {
-        let h = self.c.hair(self.t.line_w());
-        self.c.rect(rect(r.x, r.y + r.h * 0.55, r.w, h), ink);
+        let h = self.canvas.hair(self.theme.line_w());
+        self.canvas.rect(rect(r.x, r.y + r.h * 0.55, r.w, h), ink);
     }
 }
 

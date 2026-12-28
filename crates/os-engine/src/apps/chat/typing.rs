@@ -8,8 +8,7 @@ use serde_json::json;
 use super::model::Model;
 use super::order_list::ORDERS;
 use crate::apps::BROWSER_ID;
-use crate::apps::widgets::send_to;
-use crate::desktop::DESKTOP_ID;
+use crate::apps::widgets::open_app_from_desktop;
 
 const MAX_SENT: usize = 100;
 
@@ -87,17 +86,18 @@ impl Model {
     /// A click on a name begins an answer to that person, and one on an address opens it.
     pub fn use_log(&mut self, msg: &Message) -> Vec<Command> {
         if let Some(address) = msg.text("link") {
-            let go = json!({ "msg_type": "go", "payload": { "value": address } });
-            return vec![send_to(
-                DESKTOP_ID,
-                "os.open",
-                json!({ "app": BROWSER_ID, "message": go }),
+            return vec![open_app_from_desktop(
+                BROWSER_ID,
+                "go",
+                json!({ "value": address }),
+                false,
             )];
         }
         if let (Some(who), Some(room)) = (msg.text("who"), self.room_mut()) {
-            room.draft = match room.draft.is_empty() {
-                true => format!("{who}: "),
-                false => format!("{}{who} ", room.draft),
+            room.draft = if room.draft.is_empty() {
+                format!("{who}: ")
+            } else {
+                format!("{}{who} ", room.draft)
             };
         }
         Vec::new()

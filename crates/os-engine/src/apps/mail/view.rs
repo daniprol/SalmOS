@@ -8,7 +8,7 @@ use super::model::{Model, Page, TimeFor};
 use crate::apps::SETTINGS_ID;
 use crate::apps::settings::PRIVACY;
 use crate::apps::widgets::{
-    button, column, dim, input, page, row, scroll, send, spaced, split, text,
+    button, column, dim, input, open_app, page, row, scroll, spaced, split, text,
 };
 
 /// What the menu for the whole window can do.
@@ -76,9 +76,10 @@ impl Model {
             vec![write, input(&search_id, &self.query.words, tr("Search in all letters"))];
         if !self.query.words.is_empty() {
             let is_kept = self.kept.searches.contains(&self.query.words);
-            let (id, icon, tip) = match is_kept {
-                true => ("drop_search", IconName::Trash, tr("Take this search out of the list")),
-                false => ("keep_search", IconName::Save, tr("Keep this search at the left")),
+            let (id, icon, tip) = if is_kept {
+                ("drop_search", IconName::Trash, tr("Take this search out of the list"))
+            } else {
+                ("keep_search", IconName::Save, tr("Keep this search at the left"))
             };
             parts.push(UiNode::icon_button(id, icon, tip, true));
             parts.push(UiNode::icon_button(
@@ -131,9 +132,7 @@ impl Model {
             Some(Act::Accounts) => return self.show_accounts(),
             // The page says what it means before anything is switched on.
             Some(Act::Hints) => {
-                let page = json!({ "msg_type": "tab", "payload": { "index": PRIVACY } });
-                let open = json!({ "app": SETTINGS_ID, "message": page });
-                return vec![send("os.open", open)];
+                return vec![open_app(SETTINGS_ID, "tab", json!({ "index": PRIVACY }), false)];
             }
             Some(Act::Keys) => return self.leave_for(Page::Keys),
             Some(Act::Line) | None => {}

@@ -10,12 +10,12 @@ use crate::ui::layout::{Placed, TerminalPart, TerminalRow};
 
 impl Painter<'_> {
     pub(super) fn terminal(&mut self, placed: &Placed, part: &TerminalPart) {
-        let theme = self.ui.t;
+        let theme = self.ui.theme;
         let colors = theme.term;
         if part.fills_window {
-            self.ui.c.rect(placed.rect.into(), colors.back);
+            self.ui.canvas.rect(placed.rect.into(), colors.back);
         } else {
-            self.ui.c.skin(placed.rect.into(), &theme.list.clone().fill(colors.back));
+            self.ui.canvas.skin(placed.rect.into(), &theme.list.clone().fill(colors.back));
         }
         for (row, y) in part.shown_rows() {
             let ink = match row.style {
@@ -37,7 +37,7 @@ impl Painter<'_> {
             if start < end {
                 let (left, right) = (part.x_of(row, start).floor(), part.x_of(row, end).ceil());
                 let ground = rect(left, y as f32, right - left, part.line_h as f32);
-                self.ui.c.rect(ground, colors.text);
+                self.ui.canvas.rect(ground, colors.text);
                 self.letters(part, y, start..end, row, colors.back);
             }
         }
@@ -58,7 +58,7 @@ impl Painter<'_> {
         row: &TerminalRow,
         ink: &Ink,
     ) {
-        let colors = self.ui.t.term;
+        let colors = self.ui.theme.term;
         let look = |color: InkColor| match color {
             InkColor::Named(number) => colors.ansi[usize::from(number) % colors.ansi.len()],
             InkColor::Rgb(rgb) => hex(rgb),
@@ -70,25 +70,25 @@ impl Painter<'_> {
         if let Some(ground) = ground {
             let (left, right) = (part.x_of(row, range.start), part.x_of(row, range.end));
             let (left, right) = (left.round(), right.round());
-            self.ui.c.rect(rect(left, y as f32, right - left, part.line_h as f32), ground);
+            self.ui.canvas.rect(rect(left, y as f32, right - left, part.line_h as f32), ground);
         }
         self.letters(part, y, range, row, text.unwrap_or(colors.text));
     }
 
     /// Filled while the terminal has the keyboard. The letter below it shows through.
     fn block_caret(&mut self, placed: &Placed, part: &TerminalPart, caret: crate::ui::Rect) {
-        let colors = self.ui.t.term;
+        let colors = self.ui.theme.term;
         let place = os_look::Rect::from(caret);
         if !self.is_focused(placed) {
-            return self.ui.c.ring(place, [0.0; 4], 1.0, &colors.text.into());
+            return self.ui.canvas.ring(place, [0.0; 4], 1.0, &colors.text.into());
         }
         self.caret = Some(caret);
-        self.ui.c.rect(place, colors.text);
+        self.ui.canvas.rect(place, colors.text);
         let row = part.shown_rows().find(|(_, y)| (*y..*y + part.line_h).contains(&caret.y));
         if let Some((row, y)) = row {
-            self.ui.c.clip(place, [0.0; 4]);
+            self.ui.canvas.clip(place, [0.0; 4]);
             self.letters(part, y, row.range.clone(), row, colors.back);
-            self.ui.c.unclip();
+            self.ui.canvas.unclip();
         }
     }
 
@@ -101,6 +101,6 @@ impl Painter<'_> {
         ink: Rgba,
     ) {
         let line = rect(part.x_of(row, range.start), y as f32, 0.0, part.line_h as f32);
-        self.ui.c.label(line, &part.text[range], part.font, ink, 0.0);
+        self.ui.canvas.label(line, &part.text[range], part.font, ink, 0.0);
     }
 }
