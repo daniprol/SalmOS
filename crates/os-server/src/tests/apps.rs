@@ -29,7 +29,11 @@ impl World {
 
     fn publish_as(&self, person: &Person, repo: &str) -> (StatusCode, Value) {
         let at_ms = self.clock.load(Ordering::Relaxed);
-        self.ask("POST", "/api/apps", person.sign(Publish { repo: repo.into(), at_ms }))
+        self.ask(
+            "POST",
+            "/api/apps",
+            person.sign(Publish { repo: repo.into(), files: Vec::new(), at_ms }),
+        )
     }
 
     fn found(&self, search: &str) -> Vec<String> {
@@ -188,7 +192,7 @@ fn only_the_owner_of_a_repository_publishes_it() {
     assert_eq!(status, 403);
     assert_eq!(answer["problem"], "ana/trips belongs to ana, and you are eve on GitHub");
     assert_eq!(world.found(""), ["Trip planner"], "eve can't take it out either");
-    let old = ana.sign(Publish { repo: "ana/trips".into(), at_ms: NOW });
+    let old = ana.sign(Publish { repo: "ana/trips".into(), files: Vec::new(), at_ms: NOW });
     world.wait(6 * 60 * 1000);
     assert!(world.problem("POST", "/api/apps", old).1.contains("clock"));
 }

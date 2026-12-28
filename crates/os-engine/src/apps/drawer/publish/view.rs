@@ -1,14 +1,15 @@
 //! What the page Publish shows: the form, how others will see the app, and what is done.
 
 use os_core::ui::{Stage, StepItem};
-use os_core::{ButtonKind, Circle, IconName, Listing, Package, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    ButtonKind, Circle, IconName, Listing, Package, PackageKind, TextStyle, UiNode, tr, tr_with,
+};
 
 use super::super::agora::{TAGS, card};
 use super::{Doing, Publish};
 use crate::apps::app_words::abilities;
 use crate::apps::people::github;
 use crate::apps::widgets::{button, column, dim, input, row, scroll, spaced, split, text};
-use crate::drawer::package_folder;
 
 impl Publish {
     /// The button for the next step.
@@ -49,29 +50,18 @@ impl Publish {
     }
 
     fn form(&self, circle: &Circle) -> Vec<UiNode> {
-        let mut news = input("publish_news", &self.news, tr("The first version."));
-        if let UiNode::Input { rows, .. } = &mut news {
-            *rows = 2;
-        }
-        let tags = TAGS.iter().map(|(name, _)| tr(name).to_string());
-        let can_ask = self.is_written && !self.is_there && self.folder().is_some();
-        let mut fields = vec![
-            field(
-                tr("One line about it"),
-                input("publish_about", &self.about, tr("What it is good for")),
-            ),
-            row(vec![
-                field(tr("Version"), input("publish_version", &self.version, "1.0")),
-                field(
-                    tr("Kind"),
-                    UiNode::Select {
-                        id: "publish_tag".into(),
-                        options: tags.collect(),
-                        selected_index: self.tag,
-                    },
+        let mut fields = if self.is_skill {
+            vec![text(
+                tr(
+                    "Everybody can read all of it then, so there should be nothing private in it. What others see on its card is the description in its SKILL.md.",
                 ),
-            ]),
-            field(tr("What is new in this version"), news),
+                TextStyle::Normal,
+            )]
+        } else {
+            self.about_it()
+        };
+        let can_ask = self.is_written && !self.is_there && self.folder().is_some();
+        fields.extend([
             field(
                 tr("Where the code is on GitHub"),
                 input("publish_repo", &self.repo, tr("your-name/repository/folder")),
@@ -80,7 +70,7 @@ impl Publish {
                 self.next(circle),
                 action("publish_ask", tr("Let the agent put them there"), can_ask, false),
             ]),
-        ];
+        ]);
         fields.extend(self.problem.as_ref().map(|problem| text(problem, TextStyle::Error)));
         if self.is_gone {
             let is_theirs = self.is_theirs(circle);
@@ -100,12 +90,40 @@ impl Publish {
         fields
     }
 
+    /// What an app says in its manifest.
+    fn about_it(&self) -> Vec<UiNode> {
+        let mut news = input("publish_news", &self.news, tr("The first version."));
+        if let UiNode::Input { rows, .. } = &mut news {
+            *rows = 2;
+        }
+        let tags = TAGS.iter().map(|(name, _)| tr(name).to_string());
+        vec![
+            field(
+                tr("One line about it"),
+                input("publish_about", &self.about, tr("What it is good for")),
+            ),
+            row(vec![
+                field(tr("Version"), input("publish_version", &self.version, "1.0")),
+                field(
+                    tr("Kind"),
+                    UiNode::Select {
+                        id: "publish_tag".into(),
+                        options: tags.collect(),
+                        selected_index: self.tag,
+                    },
+                ),
+            ]),
+            field(tr("What is new in this version"), news),
+        ]
+    }
+
     fn preview(&self) -> Vec<UiNode> {
         let package = Package {
             name: self.title.clone(),
             about: self.about.clone(),
             icon: self.icon,
-            tags: vec![TAGS[self.tag].1.into()],
+            tags: if self.is_skill { Vec::new() } else { vec![TAGS[self.tag].1.into()] },
+            kind: if self.is_skill { PackageKind::Skill } else { PackageKind::App },
             ..Package::default()
         };
         let repo = self.address().map(|it| it.to_string());
@@ -131,10 +149,13 @@ impl Publish {
         };
         let is_done = self.doing == Doing::Done;
         let abilities = abilities(&self.may);
-        let folder = package_folder(&self.app);
-        [
+        let folder = self.place();
+        let own = [
             (Stage::Done, tr_with("It can {abilities}", &[("abilities", &abilities)])),
             (Stage::Done, tr("None of your data is in it").into()),
+        ];
+        let own = own.into_iter().filter(|_| !self.is_skill);
+        let steps = [
             (
                 stage(self.is_written, false),
                 tr_with("Its files are in {folder}", &[("folder", &folder)]),
@@ -144,14 +165,19 @@ impl Publish {
                 tr("The same files are in the repository").into(),
             ),
             (stage(is_done, self.doing == Doing::Publishing), tr("Everybody can find it").into()),
-        ]
-        .map(|(stage, label)| StepItem { stage, label, ..StepItem::default() })
-        .to_vec()
+        ];
+        own.chain(steps)
+            .map(|(stage, label)| StepItem { stage, label, ..StepItem::default() })
+            .collect()
     }
 
     pub fn status(&self) -> String {
         match self.doing {
             Doing::Done => tr("It is in Agora now").into(),
+            _ if self.is_skill => {
+                tr("To take it out again, remove its SKILL.md from the repository and check it")
+                    .into()
+            }
             _ => {
                 tr("To take it out again, remove its salmos.json from the repository and check it")
                     .into()

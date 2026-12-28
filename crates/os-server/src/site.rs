@@ -11,10 +11,10 @@ use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::get;
-use os_core::Listing;
 use os_core::online::Search;
 use os_core::package::Address;
 use os_core::settings::OnlineSettings;
+use os_core::{Listing, PackageKind};
 
 use crate::apps::{by_owner, one, search};
 use crate::{Outside, Refusal};
@@ -111,8 +111,9 @@ struct App {
     picture: Option<String>,
     /// Where its updates come from, when that is not the main branch.
     updates: Option<String>,
-    /// SalmOS 0.4.0 can't read the address.
-    is_for_newer: bool,
+    /// The first SalmOS that can get it, when that is not 0.4.
+    needs: Option<&'static str>,
+    is_skill: bool,
     tags: Vec<Category>,
     limits: Vec<Limit>,
     more: Vec<Card>,
@@ -135,8 +136,9 @@ struct Missing {
 
 async fn front(State(outside): State<Outside>) -> Response {
     // The page has to come even when the list of apps doesn't.
-    let apps =
-        search(&outside, &Search { folders: true, ..Search::default() }).await.unwrap_or_default();
+    let apps = search(&outside, &Search { folders: true, skills: true, ..Search::default() })
+        .await
+        .unwrap_or_default();
     let line = "Say what you want done. Agents do it in the same windows that you use, and ask before it counts.";
     let about = About::new("SalmOS: a desktop that works for you", line, "/");
     page(&Front {
@@ -152,7 +154,7 @@ async fn market(
 ) -> Response {
     let Ok(Query(query)) = query else { return missing("This address doesn't make sense.") };
     let words = query.words.chars().take(MAX_WORDS).collect();
-    let query = Search { words, folders: true, ..query };
+    let query = Search { words, folders: true, skills: true, ..query };
     let apps = match search(&outside, &query).await {
         Ok(apps) => apps,
         Err(refusal) => return trouble(&refusal),
@@ -172,7 +174,8 @@ async fn market(
         Some(of) => format!("{} in Agora", of.name),
         None => "Agora: apps for SalmOS".into(),
     };
-    let line = "Apps, themes and workspaces that people made. Each one says what it may do.";
+    let line =
+        "Apps, skills, themes and workspaces that people made. Each one says what it may do.";
     let path = of.as_ref().map_or("/agora", |of| of.link.as_str()).to_string();
     page(&Market {
         about: About::new(title, line, path),
@@ -212,7 +215,9 @@ async fn app(
     );
     let app = Card::new(&found);
     let about =
-        About::new(format!("{} for SalmOS", package.name), &package.about, app.link.clone());
+        About::new(format!("{} for SalmOS", package.name), package.short_about(), app.link.clone());
+    let of_kind = Search { kind: Some(package.kind), ..Search::default() };
+    let tags = package.tags.iter().map(|tag| Category::of_tag(tag));
     page(&App {
         about,
         version: package.version.clone(),
@@ -226,8 +231,12 @@ async fn app(
             (false, "") => None,
             (false, branch) => Some(format!("From the branch {branch}")),
         },
-        is_for_newer: address.to_string() != address.repo,
-        tags: package.tags.iter().map(|tag| Category::of_tag(tag)).collect(),
+        needs: match package.kind {
+            PackageKind::Skill => Some("0.6"),
+            _ => (address.to_string() != address.repo).then_some("0.5"),
+        },
+        is_skill: package.kind == PackageKind::Skill,
+        tags: category_of(&of_kind).into_iter().chain(tags).collect(),
         limits: limits(&package.may),
         more: others.iter().filter(|it| it.repo != found.repo).take(6).map(Card::new).collect(),
         repo: found.repo.clone(),

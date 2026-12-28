@@ -42,7 +42,7 @@ pub use shelf::{Kept, Note, SkillShelf};
 pub(crate) use updates::{KEY, all_texts, id_in_key};
 
 /// Where exported skills go in the workspace, and where an agent writes a new one.
-const EXPORTS: &str = "skills";
+pub(crate) const EXPORTS: &str = "skills";
 /// The answers to [`Command::FindSkills`] and [`Command::ReadSkill`].
 pub(crate) const SKILLS_FOUND: &str = "skills_found";
 pub(crate) const SKILL_READ: &str = "skill_read";

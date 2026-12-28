@@ -97,8 +97,12 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 - **A skill gives no right.** No rule in `permissions.rs` knows about them. `allowed-tools` is shown nowhere as a promise and allows nothing.
 - **Whose words it has is known.** One from somebody else has their mark, and `use_skill` gives it to the run, as for a web page. The person can say that they
   have read it. That is a hash of all of its files (`Note.trusted`), so it ends with every change.
+- **A question names the skill, but not in its own words.** `question/read.rs` takes the title from the id and the owner from the address of the repository, so a skill can't
+  call itself something else there. One from a link keeps the name of the website, because trust in it counts for all of that website.
 - **Only the person decides which there are.** The folder is outside of the workspace. An agent writes a new one into `skills/` in the workspace, and the
   person adds it.
+- **Agora tells old versions nothing about skills.** `Search::skills` says that whoever asks knows them, because SalmOS 0.5 would refuse the whole list for a
+  kind that it can't read. `Publish::files` has the names of the files, for a server that can only read files by their name.
 - **The folder is the truth.** `SkillShelf::refresh` looks at it before each request, because the command line and an editor change it too. A skill that can't
   be read is shown with the reason and never used.
 

@@ -27,6 +27,7 @@ pub const CATEGORIES: &[Known] = &[
     ("Money", Finds::Tag("money"), "chart", "#f1d48c", INK),
     ("Games", Finds::Tag("games"), "shapes", "#b6c8ea", INK),
     ("Themes", Finds::Kind(PackageKind::Theme), "palette", "#2f6f80", "#eefafd"),
+    ("Skills", Finds::Kind(PackageKind::Skill), "skill", "#c9c4a0", INK),
     ("Workspaces", Finds::Kind(PackageKind::Space), "apps", "#a5d6c8", INK),
 ];
 
@@ -130,7 +131,7 @@ impl Card {
         let (color, ink) = category.map_or(("#9fc9d0", INK), |it| (it.color, it.ink));
         Card {
             name: app.package.name.clone(),
-            about: app.package.about.clone(),
+            about: app.package.short_about().into(),
             owner: app.repo.split('/').next().unwrap_or_default().into(),
             link: format!("/agora/{}", address.map_or_else(|| app.repo.clone(), |it| it.place())),
             icon: app.package.icon.map_or_else(|| usual.into(), icon_name),

@@ -1,15 +1,19 @@
 //! The page Publish: puts an app of the person into Agora. The code stays in their own repository on GitHub,
 //! at its top or in a folder. So the way there is: write its files, put them into the repository,
-//! compare, publish. One button leads through it.
+//! compare, publish. One button leads through it. A skill goes the same way, but says everything about itself in
+//! its `SKILL.md`, so the page asks for less.
 //!
 //! Without the comparison, somebody would publish an older version and not notice it.
 
 mod view;
 
+use std::collections::BTreeMap;
+
 use os_core::package::{Address, MANIFEST};
+use os_core::skill::SKILL_FILE;
 use os_core::{
     Actor, Command, IconName, MarketAction, May, Message, Package, PackageSource, PackedFile,
-    SavedApp, tr_with,
+    SavedApp, SavedSkill, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -17,6 +21,7 @@ use serde_json::{Value, json};
 use super::agora::TAGS;
 use crate::apps::widgets::{dismiss_error, send};
 use crate::drawer::package_folder;
+use crate::skills::EXPORTS;
 
 /// Where the code of an app in Lua is, beside the manifest.
 const CODE: &str = "app.lua";
@@ -25,6 +30,7 @@ const CODE: &str = "app.lua";
 pub struct Publish {
     /// Its id in the drawer.
     pub app: String,
+    is_skill: bool,
     title: String,
     #[serde(skip)]
     may: May,
@@ -40,6 +46,9 @@ pub struct Publish {
     /// The code in the files that SalmOS wrote last.
     #[serde(skip)]
     code: Option<PackedFile>,
+    /// All files of a skill, as they are here and in the repository.
+    #[serde(skip)]
+    files: [Option<Files>; 2],
     is_written: bool,
     /// The repository has the same files.
     is_there: bool,
@@ -48,6 +57,8 @@ pub struct Publish {
     doing: Doing,
     problem: Option<String>,
 }
+
+type Files = BTreeMap<String, PackedFile>;
 
 #[derive(Default, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -79,6 +90,22 @@ impl Publish {
         }
     }
 
+    pub fn of_skill(skill: &SavedSkill) -> Self {
+        Publish {
+            app: skill.id.clone(),
+            is_skill: true,
+            title: skill.title.clone(),
+            icon: Some(IconName::Skill),
+            version: skill.head.version.clone(),
+            about: skill.head.about.clone(),
+            repo: match &skill.source {
+                Some(PackageSource::Repo { repo, .. }) => repo.clone(),
+                _ => String::new(),
+            },
+            ..Publish::default()
+        }
+    }
+
     /// Only the person publishes, and only the OS says what came of it.
     pub fn change(&mut self, msg: &Message) -> Vec<Command> {
         let is_wish = msg.msg_type.starts_with("publish_");
@@ -99,25 +126,34 @@ impl Publish {
             }
             "publish_write" if self.is_complete() => {
                 (self.problem, self.code) = (None, None);
+                if self.is_skill {
+                    return vec![send("os.export_skill", json!({ "skill": self.app }))];
+                }
                 return vec![send("os.export_app", self.package())];
             }
             "publish_ask" if self.is_written => {
                 return self.folder().map(|it| self.ask_agent(&it)).into_iter().collect();
             }
-            "publish_check" if self.code.is_some() => {
+            "publish_check" if self.is_skill || self.code.is_some() => {
                 let Some(address) = self.address() else { return Vec::new() };
                 let address = address.to_string();
                 (self.doing, self.problem, self.is_gone) = (Doing::Comparing, None, false);
-                return vec![Command::ReadPackage { address }];
+                self.files = [None, None];
+                let own = self.is_skill.then(|| Command::ReadFolder { path: self.place() });
+                return own.into_iter().chain([Command::ReadPackage { address }]).collect();
             }
             // Without a package in the repository, the same request takes the app out.
             "publish_go" if self.is_there || self.is_gone => {
                 let Some(address) = self.address() else { return Vec::new() };
                 let repo = address.to_string();
                 (self.doing, self.problem, self.is_gone) = (Doing::Publishing, None, false);
-                return vec![Command::Market { action: MarketAction::Publish { repo } }];
+                let files = self.files[1].iter().flat_map(|files| files.keys().cloned()).collect();
+                return vec![Command::Market { action: MarketAction::Publish { repo, files } }];
             }
             // The last one that is written.
+            "file_written" if msg.text("path") == Some(&self.file(SKILL_FILE)) => {
+                (self.is_written, self.doing) = (true, Doing::Nothing);
+            }
             "file_written" if msg.text("path") == Some(&self.file(MANIFEST)) => {
                 (self.is_written, self.doing) = (true, Doing::Nothing);
                 return vec![Command::ReadFile { path: self.file(MANIFEST), lines: None }];
@@ -132,6 +168,9 @@ impl Publish {
             }
             "file_read" if msg.text("path") == Some(&self.file(CODE)) => {
                 self.code = msg.text("content").map(|text| PackedFile::Text(text.into()));
+            }
+            "package_read" if self.doing == Doing::Comparing && self.is_skill => {
+                self.compare_skill(&msg.payload);
             }
             "package_read" if self.doing == Doing::Comparing => self.compare(&msg.payload),
             "app_published" if self.doing == Doing::Publishing => {
@@ -156,14 +195,32 @@ impl Publish {
     fn compare(&mut self, answer: &Value) {
         let package: Package =
             serde_json::from_value(answer["package"].clone()).unwrap_or_default();
-        let text = |file: &PackedFile| match file {
-            // Git may change the end of a line on Windows.
-            PackedFile::Text(text) => PackedFile::Text(text.trim().replace("\r\n", "\n")),
-            program => program.clone(),
-        };
-        let is_same = package.files.get(&package.entry).map(text) == self.code.as_ref().map(text);
-        (self.doing, self.is_there) =
-            (Doing::Nothing, is_same && package.version == self.version.trim());
+        let code = package.files.get(&package.entry).map(plain);
+        let is_same = code == self.code.as_ref().map(plain);
+        self.compared(is_same && package.version == self.version.trim(), answer);
+    }
+
+    /// All files of the skill count. The answers come one after the other: its folder here, and the repository.
+    fn compare_skill(&mut self, answer: &Value) {
+        let package: Package =
+            serde_json::from_value(answer["package"].clone()).unwrap_or_default();
+        let is_there = answer["address"] != json!(self.place());
+        if is_there {
+            // Without a number of its author, it is the beginning of a hash.
+            self.version = package.version.clone();
+            self.repo = answer["source"]["repo"].as_str().unwrap_or(&self.repo).into();
+        }
+        self.files[usize::from(is_there)] = Some(package.files);
+        if let [Some(here), Some(there)] = &self.files {
+            let all = |files: &Files| -> Files {
+                files.iter().map(|(path, file)| (path.clone(), plain(file))).collect()
+            };
+            self.compared(all(here) == all(there), answer);
+        }
+    }
+
+    fn compared(&mut self, is_same: bool, answer: &Value) {
+        (self.doing, self.is_there) = (Doing::Nothing, is_same);
         if self.is_there {
             // The beginning of a commit is the whole one from here on, because the server only knows that.
             if let Some(repo) = answer["source"]["repo"].as_str() {
@@ -171,7 +228,7 @@ impl Publish {
             }
         } else {
             let known: [(&str, &dyn std::fmt::Display); 2] =
-                [("repo", &self.repo), ("folder", &package_folder(&self.app))];
+                [("repo", &self.repo), ("folder", &self.place())];
             self.problem = Some(tr_with(
                 "{repo} has something else than {folder}. Put the new files there first",
                 &known,
@@ -187,7 +244,7 @@ impl Publish {
     }
 
     fn ask_agent(&self, address: &Address) -> Command {
-        let folder = package_folder(&self.app);
+        let folder = self.place();
         let known: [(&str, &dyn std::fmt::Display); 3] =
             [("repo", &address.repo), ("folder", &folder), ("place", &address.path)];
         let mut prompt = if address.path.is_empty() {
@@ -215,7 +272,12 @@ impl Publish {
     }
 
     fn file(&self, name: &str) -> String {
-        format!("{}/{name}", package_folder(&self.app))
+        format!("{}/{name}", self.place())
+    }
+
+    /// The folder with its files in the workspace.
+    fn place(&self) -> String {
+        if self.is_skill { format!("{EXPORTS}/{}", self.app) } else { package_folder(&self.app) }
     }
 
     fn address(&self) -> Option<Address> {
@@ -228,6 +290,14 @@ impl Publish {
     }
 
     fn is_complete(&self) -> bool {
-        !self.about.trim().is_empty() && !self.version.trim().is_empty()
+        self.is_skill || !self.about.trim().is_empty() && !self.version.trim().is_empty()
+    }
+}
+
+/// Git may change the end of a line on Windows.
+fn plain(file: &PackedFile) -> PackedFile {
+    match file {
+        PackedFile::Text(text) => PackedFile::Text(text.trim().replace("\r\n", "\n")),
+        program => program.clone(),
     }
 }

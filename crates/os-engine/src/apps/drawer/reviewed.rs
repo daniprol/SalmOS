@@ -1,6 +1,7 @@
 //! What the person's own agent found in the code of an app, and the button that lets it look. See
 //! [`crate::reviews`].
 
+use os_core::package::PackageKind;
 use os_core::{
     Command, Message, PackageSource, Review, ReviewState, SavedApp, TextStyle, UiNode, tr, tr_with,
 };
@@ -17,19 +18,24 @@ use crate::question::visible;
 pub struct Subject<'a> {
     /// See [`Review::code`].
     code: &'a str,
+    is_skill: bool,
     source: Option<&'a PackageSource>,
 }
 
 impl<'a> From<&'a Candidate> for Subject<'a> {
     fn from(app: &'a Candidate) -> Self {
-        Subject { code: &app.code_id, source: Some(&app.source) }
+        Subject {
+            code: &app.code_id,
+            is_skill: app.package.kind == PackageKind::Skill,
+            source: Some(&app.source),
+        }
     }
 }
 
 impl<'a> From<&'a SavedApp> for Subject<'a> {
     fn from(app: &'a SavedApp) -> Self {
         let source = app.installed.as_ref().map(|it| &it.source);
-        Subject { code: &app.code, source }
+        Subject { code: &app.code, is_skill: false, source }
     }
 }
 
@@ -85,9 +91,15 @@ impl Drawer {
                 if has_agent {
                     return vec![row(vec![start(label)]), dim(tr("It uses your model."))];
                 }
-                let hint = tr(
-                    "With an agent, you can let it read the code. Choose one in Settings, on the page Agent.",
-                );
+                let hint = if app.is_skill {
+                    tr(
+                        "With an agent, you can let it read the text. Choose one in Settings, on the page Agent.",
+                    )
+                } else {
+                    tr(
+                        "With an agent, you can let it read the code. Choose one in Settings, on the page Agent.",
+                    )
+                };
                 vec![row(vec![start(label)]), dim(hint)]
             }
             Some(ReviewState::Working { run }) => {
@@ -127,7 +139,7 @@ impl Drawer {
             )));
         }
         let advice = tr_with(
-            "{model} read it on {date}. It can miss something, and code can try to fool it. So this is advice and no proof.",
+            "{model} read it on {date}. It can miss something, and what it reads can try to fool it. So this is advice and no proof.",
             &[("model", &visible(&review.by)), ("date", &self.date(review.at_ms))],
         );
         let mut words = vec![dim(advice + " ")];

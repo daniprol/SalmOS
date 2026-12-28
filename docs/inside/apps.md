@@ -125,7 +125,7 @@ and `examples/earth` an example. Nobody can patch such an app.
   list. `os.limit_app` can take a website away but never add one, and a package for others leaves them out.
 - **Nothing updates itself.** `drawer/updates.rs` looks for versions once a day, and only the person takes one: the version that they saw,
   from the place that the app came from. What they took away from the app stays away.
-- **A mark is for files, not for an app.** `os-core/src/checks.rs` makes a fingerprint of the manifest and the entry file. The adapter that reads the repository
+- **A mark is for files, not for an app.** `os-core/src/checks.rs` makes a fingerprint of the manifest and the entry file, and of all files of a skill. The adapter that reads the repository
   (`os-adapters/src/package/github.rs`) works it out from the bytes that it got, never from what a server or the author says. `drawer/checks.rs` keeps
   the list of marks. No rule in `permissions.rs` knows about them.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, Agora, workspaces
