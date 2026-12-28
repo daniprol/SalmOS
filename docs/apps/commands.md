@@ -123,12 +123,13 @@ end
 | :-- | :-- | :-- | :-- |
 | `cmd.use_service(tool, arguments)` | The tool in `services` | `service_answered` | `tool`, `arguments`, `answer` |
 
-- What is in `answer` depends on the tool. All tools with their arguments are in
-  [these files](https://github.com/daniprol/salmos/tree/main/crates/os-engine/src/services/catalog). Ask the agent for the
+- What is in `answer` depends on the tool. All tools of GitHub, Google and Cloudflare are with their arguments in
+  [these files](https://github.com/daniprol/salmos/tree/main/crates/os-engine/src/services/catalog). A server that the person
+  [added](../get-started/connections.md#add-one) has its name before the dot, such as `linear.list_issues`. Ask the agent for the
   app, and it can look at a real answer first.
 - An app asks the person once for all tools in its `services` that only read at the same service, and shows them as a list. So list only
   what you use.
-- A tool that changes something asks the person each time.
+- A tool that changes something asks the person each time. A tool of an added server does too, until the person says that it only reads.
 - An answer has at most 1 MB. It stays in the history as long as it is in your model, so keep only what you show.
 
 ## Everything else

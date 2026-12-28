@@ -17,6 +17,7 @@ use crate::package::{Installed, May};
 use crate::review::Review;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
+use crate::server::Adding;
 use crate::service::ServiceInfo;
 use crate::settings::{AgentSetup, Settings};
 use crate::share::{DeviceInfo, Invite, Space};
@@ -110,6 +111,9 @@ pub struct SystemInfo {
     /// The outside services that the person can connect.
     #[serde(default)]
     pub services: Vec<ServiceInfo>,
+    /// What came of adding one.
+    #[serde(default)]
+    pub adding: Adding,
     /// What the agent does at a certain time, in the order in which it was made.
     pub schedule: Vec<ScheduledTask>,
     /// What runs now.

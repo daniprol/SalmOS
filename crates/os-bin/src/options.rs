@@ -6,6 +6,7 @@ use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::folders::Folders;
+use crate::mcp::McpJob;
 use crate::packages::AppJob;
 use crate::skills::SkillOptions;
 
@@ -195,6 +196,15 @@ pub enum Job {
     #[command(subcommand)]
     App(AppJob),
 
+    /// Add services and programs for your agent and your apps, with their MCP servers
+    Mcp {
+        /// The file with the keys, when SalmOS starts with --keys too
+        #[arg(long, value_name = "FILE")]
+        keys: Option<PathBuf>,
+
+        #[command(subcommand)]
+        job: McpJob,
+    },
     /// The skills of your agent: add one from a folder or an address, list them, or make one for others
     Skill(SkillOptions),
 

@@ -138,6 +138,7 @@ impl Runtime {
             work: self.work(),
             runs: self.runs_in_detail(),
             services: self.service_infos(),
+            adding: self.links.adding.clone(),
             readings: self.readings.iter().copied().collect(),
         }
     }

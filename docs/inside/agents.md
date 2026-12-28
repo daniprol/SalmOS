@@ -144,7 +144,7 @@ it what went wrong. This is the list that we go through when a task is slow or f
 | Tables, documents, code | `fs_ops edit`, or the messages of the open app | The lines and cells that the person sees | Hashes of files and rows, `run_command` for tests |
 | Open, arrange, remind | `send_message` with `os.*` | Which windows are open, all apps, the time | The new state in the answer |
 | Look something up | `read_page`, and `browser` when the person wants to see it | | |
-| Services and other people | `use_service`, `ask_people` | Which ones are there | |
+| Services and other people | `find_tools`, `use_service`, `ask_people` | Which ones are there | |
 | What the person wants done in their way | `use_skill` | The name of each skill, and what it is for | |
 | Long jobs | `plan`, `start_agents`, `work_on_copy` | | The person looks at the copy |
 

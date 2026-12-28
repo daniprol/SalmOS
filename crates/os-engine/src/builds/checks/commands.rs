@@ -1,7 +1,7 @@
 //! What becomes of the commands of a [`Running`] app: the same as on the desktop, but at once, and with
 //! prepared answers instead of a shell and an agent.
 
-use os_core::{Actor, Capability, Command, Message, Notice, OsError};
+use os_core::{Actor, Capability, Command, KNOWN_SERVICES, Message, Notice, OsError};
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
@@ -160,10 +160,12 @@ impl Running {
         }
     }
 
-    /// Whether the person switched a tool on is not known here.
+    /// Whether the person switched a tool on is not known here, and neither are the servers that they added.
     fn access(&self, command: &Command) -> Access {
         let Command::UseService { tool, .. } = command else { return Access::default() };
-        let is_known = catalog().iter().any(|service| service.tool(tool).is_some());
+        let service = tool.split('.').next().unwrap_or_default();
+        let is_known = !KNOWN_SERVICES.contains(&service)
+            || catalog().iter().any(|service| service.tool(tool).is_some());
         match self.app.app().services().contains(tool) {
             _ if !is_known => Access::Unknown,
             true => Access::Reads,

@@ -1,8 +1,9 @@
 //! Outside services with an account of the person, such as GitHub. SalmOS reaches them over MCP, the
 //! Model Context Protocol.
 //!
-//! SalmOS has its own list of services and of their tools, in `os-engine/src/services/catalog.rs`. What a
-//! server says about its tools counts for nothing: it could call a tool harmless that is not.
+//! SalmOS has its own list of some services and of their tools, in `os-engine/src/services/catalog.rs`. The
+//! person can add any other server, see [`crate::server`]. What a server says about its tools decides nothing: it
+//! could call a tool harmless that is not.
 
 use std::sync::Arc;
 
@@ -10,9 +11,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::OsError;
+use crate::server::{Added, Said, Servers};
 use crate::settings::Connection;
 
-/// A service that SalmOS knows.
+/// The ids of the services in the catalog of SalmOS. A server that the person adds can't have one of them.
+pub const KNOWN_SERVICES: [&str; 4] = ["github", "google_calendar", "gmail", "cloudflare"];
+
+/// A service that SalmOS knows, or a server that the person added.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Service {
     /// The first part of the ids of its tools, such as `github`.
@@ -21,7 +26,7 @@ pub struct Service {
     pub name: String,
     /// What it is good for, in one line.
     pub about: String,
-    /// Its MCP server.
+    /// Its MCP server. Empty for one that the person added.
     pub address: String,
     pub sign_in: SignIn,
     /// Headers that the server wants with every call, by name.
@@ -45,6 +50,8 @@ pub enum SignIn {
     },
     /// On the page of the service, in their own web browser.
     Browser(OAuth),
+    /// The person added this server, and it says itself what it needs.
+    Added(Added),
 }
 
 /// Where and how to sign in with OAuth 2.
@@ -60,7 +67,7 @@ pub struct OAuth {
 }
 
 /// One thing that a service can do.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ServiceTool {
     /// Such as `github.list_issues`.
     pub id: String,
@@ -68,10 +75,14 @@ pub struct ServiceTool {
     pub about: String,
     /// For models, such as `owner, repo, state?: OPEN|CLOSED`.
     pub arguments: String,
-    /// It changes nothing, and nobody but the service sees what it asks for.
+    /// It changes nothing, and nobody but the service sees what it asks for. About a tool of an added server
+    /// only the person can say that.
     pub only_reads: bool,
     /// The right that it needs, when the person signs in with [`SignIn::Browser`].
     pub scope: String,
+    /// What the server says about it. Only for a server that the person added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<Said>,
 }
 
 impl Service {
@@ -82,6 +93,14 @@ impl Service {
 
     pub fn tool(&self, id: &str) -> Option<&ServiceTool> {
         self.tools.iter().find(|tool| tool.id == id)
+    }
+
+    /// What is known about a server that the person added. `None` for the services that SalmOS knows itself.
+    pub fn added(&self) -> Option<&Added> {
+        match &self.sign_in {
+            SignIn::Added(added) => Some(added),
+            _ => None,
+        }
     }
 }
 
@@ -108,6 +127,8 @@ pub struct ServiceInfo {
 pub struct Services {
     pub call: CallService,
     pub sign_in: SignInTo,
+    /// The servers that the person adds. `None` where there can't be any.
+    pub servers: Option<Servers>,
 }
 
 /// Uses a tool: `call(service, tool, arguments)`. Never tries again on its own, because the first try could

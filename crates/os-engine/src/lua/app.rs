@@ -163,7 +163,7 @@ pub fn manifest(script: &Script) -> Result<Manifest, OsError> {
     }
     let manifest: Manifest = serde_json::from_value(table)
         .map_err(|error| OsError::Lua(format!("the `app` table: {error}")))?;
-    let is_letter = |it: char| it.is_ascii_alphanumeric() || "._".contains(it);
+    let is_letter = |it: char| it.is_ascii_alphanumeric() || "._-".contains(it);
     match manifest.services.iter().find(|name| !name.chars().all(is_letter)) {
         Some(name) => Err(OsError::Lua(format!("the `app` table: {name:?} is no service"))),
         None => Ok(manifest),

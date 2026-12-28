@@ -182,6 +182,12 @@ impl Runtime {
                     name.clone(),
                 ),
             },
+            ToolCall::FindTools { query } => Words::new(
+                StepKind::Look,
+                tr("Looking for {what}"),
+                tr("Looked for {what}"),
+                cut_line(query, MAX_COMMAND),
+            ),
             ToolCall::UseSkill { name, .. } => Words::new(
                 StepKind::Look,
                 tr("Reading the skill {what}"),

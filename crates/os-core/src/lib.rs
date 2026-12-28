@@ -18,7 +18,7 @@
 //! 15. [`mode`]: how much the agent may do without a question, and [`foreign`]: what it has read that is not
 //!     from the person.
 //! 16. [`run`]: what the agents work on, step by step.
-//! 17. [`service`]: outside services such as GitHub, and their tools.
+//! 17. [`service`]: outside services such as GitHub, and their tools, and [`server`]: those that the person adds.
 //! 18. [`build`]: an app that an agent is making.
 //! 19. [`branch`]: a copy of the files that an agent works on.
 //! 20. [`language`]: the words in the language of the person.
@@ -75,6 +75,7 @@ pub mod remote;
 pub mod review;
 pub mod run;
 pub mod schedule;
+pub mod server;
 pub mod service;
 pub mod settings;
 pub mod share;
@@ -130,9 +131,12 @@ pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Tra
 pub use program::{Around, Computer, Job, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
 pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome, clean_name};
 pub use review::{Odd, Review, ReviewState};
-pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
+pub use run::{
+    Conversation, NeededService, NeededState, Outcome, PlanItem, Run, RunStep, StepKind, StepState,
+};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
-pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
+pub use server::{Added, Adding, FoundServer, Said, ServerValue, Servers};
+pub use service::{KNOWN_SERVICES, OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, OnlineSettings, Provider,
     Secrets, Settings,

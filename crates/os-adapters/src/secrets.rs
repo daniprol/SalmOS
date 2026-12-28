@@ -56,6 +56,11 @@ impl Keys {
         Keys { path, has_keyring: false, known: Mutex::default() }
     }
 
+    /// The folder of the file. Other things about the same connections can be there too.
+    pub fn folder(&self) -> &Path {
+        self.path.parent().unwrap_or(Path::new("."))
+    }
+
     /// Where a new key goes, to go after `The key is kept in`.
     pub fn place(&self) -> String {
         if self.has_keyring {

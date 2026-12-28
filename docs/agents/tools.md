@@ -11,6 +11,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?`, `to?`, `words?` | `op` is `list`, `read`, `write`, `edit`, `delete`, `move`, `copy` or `find`, in the workspace. `move` and `copy` need the new path in `to`, and make the folders that are missing. `find` looks for `words` in the names and texts of all files below `path`. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
+| `find_tools` | `query` | Looks for tools of the [servers that you added](../get-started/connections.md#add-one), and answers with their arguments. When the service isn't connected, you get a button for it |
 | `use_skill` | `name`, `file?`, `part?` | Reads one of your [skills](skills.md), or a file in it. Which ones there are, and what for, is in each request |
 | `read_page` | `url`, `link` or `part` | [Reads a web page](../get-started/browser.md#with-an-agent) in the background: an address or a search, a link of the page that it read last, or another part of that page |
 | `start_build` | `name`, `goal`, `app?`, `samples?` | Hands a whole app to another agent, which makes it [in the background](../apps/builds.md) |
@@ -35,8 +36,9 @@ As JSON, a call is one object with the name in `tool`:
 
 1. The model gets the request and the window in front: its state, its widgets, the messages it understands, and the
    code of its app. It also gets the names of the other windows, of the apps and of your files, and the earlier
-   requests of the same conversation. When you connected a service, also its tools that are on. Of your
-   [skills](skills.md), it gets the names and what each is for.
+   requests of the same conversation. When you connected a service, also its tools that are on. Of a server that
+   you added it gets only the names, because one can have a hundred. Of your [skills](skills.md), it gets the names and
+   what each is for.
 2. It answers with one or more calls. They run in order. The last one can have the words for you in the field `reply`: when
    all calls worked, you get them at once, without another round.
 3. The results go back to the model, with the state of the window as it is now.

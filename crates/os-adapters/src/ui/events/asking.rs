@@ -7,10 +7,10 @@ use serde_json::json;
 use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, os_message};
 use crate::ui::agent_box::{
-    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, IDEA, IDEAS, KEEP, LEAVE_FULL_SCREEN,
+    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FOUND, GROW, IDEA, IDEAS, KEEP, LEAVE_FULL_SCREEN,
     MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES,
-    STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of, conversation_id,
-    number_of, shown,
+    SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of,
+    conversation_id, number_of, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -291,6 +291,15 @@ impl Controller {
                 return self.answer_card(button, scene);
             }
             LOOK_AT_COPY | KEEP_COPY | DISCARD_COPY => return self.press_copy(button, scene),
+            other if other.starts_with(CONNECT) => {
+                let service = other.strip_prefix(CONNECT)?.strip_prefix(':')?;
+                self.close_box();
+                return Some(open_app("drawer", "connection", json!({ "arg": service })));
+            }
+            other if other.starts_with(SIGN_IN) => {
+                let service = other.strip_prefix(SIGN_IN)?.strip_prefix(':')?;
+                return Some(os_message(DESKTOP, "os.sign_in", json!({ "service": service })));
+            }
             other if other.starts_with(COPY) => return self.press_copy(other, scene),
             // The mode button itself, and its rows such as `box.mode:auto`.
             other if other.starts_with(MODE) => return self.press_mode(other, scene),

@@ -18,7 +18,11 @@ impl Drawer {
                 tr("Get an app, a skill or a theme from a file"),
                 true,
             ),
-            input("find", &self.model.words, tr("Find an app or a skill, or paste an address")),
+            input(
+                "find",
+                &self.model.words,
+                tr("Find an app, a skill or a connection, or paste an address"),
+            ),
         ]);
         let content = split(0.2, self.side(), self.page());
         let window = page(tr("App drawer"), 1000, 600, vec![toolbar, content, dim(self.status())]);
@@ -34,6 +38,9 @@ impl Drawer {
         }
         if self.shelf() == Shelf::Agora {
             return self.model.agora.view();
+        }
+        if self.shelf() == Shelf::Connections {
+            return self.connections_view();
         }
         if self.shelf() == Shelf::Skills {
             return self.skills_view();
@@ -59,6 +66,7 @@ impl Drawer {
         let row = |shelf: &Shelf| match shelf {
             Shelf::All => (IconName::Apps, tr("Your apps").into()),
             Shelf::Skills => (IconName::Skill, tr("Skills").into()),
+            Shelf::Connections => (IconName::Link, tr("Connections").into()),
             Shelf::Updates => (IconName::Reload, tr("Updates").into()),
             Shelf::Agora => (IconName::Store, tr("Agora").into()),
             Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),
@@ -66,18 +74,33 @@ impl Drawer {
         };
         let mut list = icon_list("shelf", shelves.iter().map(row), chosen);
         if let UiNode::List { notes, .. } = &mut list {
-            let count = |shelf: &Shelf| match shelf {
-                Shelf::Unsaved => self.unsaved().count(),
-                Shelf::Updates => self.updatable().count(),
-                Shelf::All | Shelf::Skills | Shelf::Agora | Shelf::Tag(_) => 0,
-            };
-            let words = |count: usize| if count == 0 { String::new() } else { count.to_string() };
-            *notes = shelves.iter().map(|shelf| words(count(shelf))).collect();
+            *notes = shelves.iter().map(|shelf| self.note(shelf)).collect();
         }
         list
     }
 
+    /// How many things are on a shelf that need the person. While they look for something, how many fit.
+    fn note(&self, shelf: &Shelf) -> String {
+        let is_searching = !self.model.words.trim().is_empty();
+        let count = match shelf {
+            // What is there is only known after Enter.
+            Shelf::Agora => 0,
+            Shelf::Connections if is_searching => self.count_connections(),
+            Shelf::Connections if self.some_need_person() => return "!".into(),
+            Shelf::Connections => 0,
+            Shelf::Skills if is_searching => self.skills().len(),
+            Shelf::Skills => 0,
+            Shelf::Unsaved | Shelf::Updates => self.items(shelf).len(),
+            Shelf::All | Shelf::Tag(_) if is_searching => self.items(shelf).len(),
+            Shelf::All | Shelf::Tag(_) => 0,
+        };
+        if count == 0 { String::new() } else { count.to_string() }
+    }
+
     fn menus(&self) -> Vec<WidgetMenu> {
+        if self.shelf() == Shelf::Connections {
+            return self.tool_menus();
+        }
         let items = match self.selected() {
             Some(Item::App(_)) => vec![
                 MenuItem::new("open", tr("Open"), IconName::Play).keys("enter"),
@@ -119,6 +142,9 @@ impl Drawer {
         }
         if self.shelf() == Shelf::Agora {
             return self.model.agora.status();
+        }
+        if self.shelf() == Shelf::Connections {
+            return self.about_connections();
         }
         if self.shelf() == Shelf::Skills {
             return self.skills_status();

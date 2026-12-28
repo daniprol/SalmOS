@@ -32,7 +32,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.setting" | "os.scale" | "os.mode" | "os.secret" | "os.sign_in" => {
             *actor == Actor::Human
         }
-        _ if changes_devices(msg_type) => *actor == Actor::Human,
+        _ if changes_devices(msg_type) || changes_servers(msg_type) => *actor == Actor::Human,
         _ if moves_windows(msg_type) => actor.is_owner(),
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => actor.is_owner(),
@@ -125,6 +125,12 @@ pub(super) fn decides_about_copies(msg_type: &str) -> bool {
 /// An agent makes an app, but whether to try, change, install or remove it is up to the person.
 pub(super) fn changes_builds(msg_type: &str) -> bool {
     matches!(msg_type, "os.try_build" | "os.change_build" | "os.install_build" | "os.remove_build")
+}
+
+/// A new server is a new way out of SalmOS, or a program with all rights of the person. And the words that somebody
+/// looks for go to a list on the web.
+pub fn changes_servers(msg_type: &str) -> bool {
+    matches!(msg_type, "os.add_server" | "os.remove_server" | "os.find_servers")
 }
 
 /// Whom the person knows, what others may ask their agent, and what they say to each other.

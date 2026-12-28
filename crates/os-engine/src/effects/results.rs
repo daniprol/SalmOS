@@ -38,6 +38,7 @@ impl Runtime {
                 }
             }
             Err(error) => {
+                self.note_needed_by(&request);
                 if request.ticket.is_none() && !self.shows_problem(&request) {
                     self.set_error(&request.window_id, Some(error.to_string()));
                 }
@@ -155,6 +156,8 @@ impl Runtime {
             JobResult::SignedIn { service, number, result } => {
                 self.signed_in(&service, number, result);
             }
+            JobResult::ServersAdded { result, connect } => self.servers_added(result, connect),
+            JobResult::ServersFound { words, result } => self.servers_found(&words, result),
             JobResult::News { app, payload } => self.spread_news(app, payload),
             JobResult::People(news) => self.take_people_news(news),
             JobResult::Checks { server, list } => self.keep_checks(server, list),

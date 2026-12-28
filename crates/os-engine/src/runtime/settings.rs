@@ -24,6 +24,7 @@ impl Runtime {
             saved.and_then(|value| serde_json::from_value(value).ok()).unwrap_or_default();
         self.speak();
         self.windows.set_sizes(self.settings.sizes);
+        self.read_servers();
         Ok(())
     }
 
@@ -63,6 +64,7 @@ impl Runtime {
     }
 
     pub(crate) fn save_settings(&mut self) -> Result<(), OsError> {
+        self.judge_tools();
         self.store.set_value(SETTINGS, &json!(self.settings))
     }
 
@@ -77,6 +79,9 @@ impl Runtime {
         let name = text(&message, "name")?.to_string();
         let key = key.as_ref().and_then(Value::as_str).map(|key| key.trim().to_string());
         let key = key.ok_or_else(|| OsError::Invalid("the message needs `value`".into()))?;
+        if Self::is_new_server(&name) {
+            return self.add_server(key, false);
+        }
         let secrets = self.secrets.as_ref();
         let secrets = secrets
             .ok_or_else(|| OsError::Denied(tr("this SalmOS has no place for keys").into()))?;

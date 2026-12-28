@@ -161,6 +161,11 @@ pub enum ToolCall {
         #[serde(default)]
         arguments: Value,
     },
+    /// Looks for tools of the services that the person added. They are in [`AgentRequest::services`] only by name.
+    FindTools {
+        /// Words, the name of a tool, or the id of a service for all that it has.
+        query: String,
+    },
     /// Reads the instructions of a skill, one of [`AgentRequest::skills`], or another file of it.
     UseSkill {
         /// Such as `weekly-report`.

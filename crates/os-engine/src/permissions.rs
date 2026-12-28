@@ -33,7 +33,7 @@ use messages::{
     changes_builds, changes_desktop, changes_drawer, decides_about_copies, shares_desktop,
     switches_tools,
 };
-pub use messages::{changes_people, is_from_person, is_personal, may_send};
+pub use messages::{changes_people, changes_servers, is_from_person, is_personal, may_send};
 pub use services::Access;
 
 /// Suggestions that a person accepted act as `agent:hint`: the person saw only the label, so
@@ -324,6 +324,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 "os.trust_skill" => Verdict::Deny("only the person can trust a skill".into()),
                 "os.review_app" => Verdict::Deny("only the person can start a review".into()),
                 "os.sign_in" => Verdict::Deny("only the person can connect a service".into()),
+                servers if changes_servers(servers) => {
+                    Verdict::Deny("only the person can add or remove a connection".into())
+                }
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
                 }

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
-use os_core::{Check, Heard, Idea, Language, OsError, ToolCall, Transport, Usage};
+use os_core::{Check, FoundServer, Heard, Idea, Language, OsError, ToolCall, Transport, Usage};
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
@@ -68,6 +68,10 @@ pub enum JobResult {
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// A sign-in at an outside service, or a try of its key, is over. `number` says which one.
     SignedIn { service: String, number: u64, result: Result<(), OsError> },
+    /// The person added servers, or could not. `connect` when they want to use the new one at once.
+    ServersAdded { result: Result<Vec<String>, OsError>, connect: bool },
+    /// What the public list of servers has for some words.
+    ServersFound { words: String, result: Result<Vec<FoundServer>, OsError> },
     /// Something that nobody waits for happened outside, such as a new mail. Every window of the app
     /// gets it as the message `news`, which is not stored.
     News { app: &'static str, payload: Value },

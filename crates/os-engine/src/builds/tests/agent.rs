@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::harness::MockBrain;
 use crate::harness::brains::Seen;
 use crate::runtime::test_app::TestDesk;
+use crate::services::tests::added::connect_added;
 
 pub(super) const COUNTER: &str = r#"app = { title = "Counter", icon = "notes" }
 function init() return { n = 0 } end
@@ -302,4 +303,17 @@ fn a_new_version_without_a_name_has_that_of_its_app() {
     let order = json!({ "goal": "a new version that can search", "app": "diary" });
     desk.person("desktop", "os.build", order);
     assert_eq!(desk.build("diary-2").title, "Diary");
+}
+
+#[test]
+fn it_can_look_up_the_tools_of_an_added_server_but_not_use_them() {
+    let find = ToolCall::FindTools { query: "search pages".into() };
+    let name = "notion.notion-search".into();
+    let search = ToolCall::UseService { name, arguments: json!({ "query": "plan" }) };
+    let (mut desk, seen) = desk(vec![vec![find], vec![search], vec![reply("Done.")]]);
+    connect_added(&mut desk.os);
+    desk.order("search my pages");
+    let last = requests(&seen).pop().unwrap();
+    assert!(heard(&last, 0).1.contains("query: string"), "{:?}", heard(&last, 0));
+    assert!(heard(&last, 1).1.contains("you work on a build now"), "{:?}", heard(&last, 1));
 }

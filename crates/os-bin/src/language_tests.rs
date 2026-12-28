@@ -15,16 +15,18 @@ use serde_json::{Value, json};
 use crate::options::Options;
 use crate::{brains, start};
 
-const PAGES: [(&str, usize); 2] = [("settings", 7), ("showcase", 10)];
+const PAGES: [(&str, usize); 2] = [("settings", 6), ("showcase", 10)];
 
 /// More to look at in some apps: messages, each with an `index`.
-const THEN: [(&str, &[(&str, usize)]); 5] = [
+const THEN: [(&str, &[(&str, usize)]); 4] = [
     ("schedule", &[("pick", 0), ("new", 0)]),
     ("files", &[("pick", 0), ("new_file", 0), ("rename", 0)]),
     ("bin", &[("pick", 0)]),
-    ("settings", &[("tab", 3), ("service", 1), ("service", 2)]),
     ("history", &[("tab", 1)]),
 ];
+
+/// Pages of the App drawer: services that SalmOS knows well, one that it only knows by name, and a program.
+const CONNECTIONS: [&str; 4] = ["github", "google_calendar", "linear", "notes"];
 
 fn new_desktop(folder: &Path) -> Runtime {
     let path = |name: &str| folder.join(name).display().to_string();
@@ -76,9 +78,27 @@ fn windows(desktop: &mut Runtime) -> Vec<(String, UiNode)> {
                 all.push((format!("{} {msg_type} {number}", app.id), window));
             }
         }
+        if app.id == "drawer" {
+            all.extend(connections(desktop));
+        }
         send(desktop, &app.id, "os.close", json!({}));
     }
     all
+}
+
+fn connections(desktop: &mut Runtime) -> Vec<(String, UiNode)> {
+    let program = json!({ "config": "npx -y @acme/server-notes" });
+    send(desktop, DESKTOP_ID, "os.add_server", program);
+    let pages = CONNECTIONS.iter().map(|id| ("connection", json!({ "arg": id })));
+    let pages = pages.chain([("back", json!({})), ("add_own", json!({}))]);
+    pages
+        .map(|(msg_type, payload)| {
+            let place = format!("drawer {msg_type} {payload}");
+            send(desktop, "drawer", msg_type, payload);
+            let mut window = desktop.desktop().windows.into_iter();
+            (place, window.find(|it| it.id() == Some("drawer")).unwrap())
+        })
+        .collect()
 }
 
 #[test]
