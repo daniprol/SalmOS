@@ -12,11 +12,12 @@ app = {
   title = "Write",
   icon = "feather",
   capabilities = { "fs_read", "fs_write", "fs_delete" },
-  messages = { "files_changed", "document", "open_file", "new_document", "find" },
+  messages = { "files_changed", "document", "open_file", "new_document", "find", "insert_picture" },
   fields = {
     open_file = { path = "a Markdown or Word file, such as `documents/Plan.md`", line = "where to go, from 1" },
     new_document = { title = "its name", text = "what is in it, in Markdown",
       word = "true for a Word file, which begins empty" },
+    insert_picture = { path = "a picture of the workspace, for where the person is in the open Word file" },
     find = { value = "words to find in the open document" },
   },
   -- The model says only what shows. So undo is about what is in the documents, and never closes one.
@@ -25,6 +26,9 @@ app = {
 }
 
 FOLDER = "documents"
+
+-- The endings of files that can go into a document.
+PICTURES = { "png", "jpg", "jpeg", "gif", "webp", "bmp" }
 
 -- The languages with a dictionary, as their speakers write them.
 LANGUAGES = {
@@ -61,7 +65,7 @@ function init()
     goes_to = nil,   -- the line to go to when the document has changed
     made = "",       -- the PDF that was just made
     bar = nil,       -- the line above it: { does = "find" }, { does = "replace" }, { does = "rename" }
-                     -- { does = "table" } or { does = "spelling" }
+                     -- { does = "table" }, { does = "picture", found = paths } or { does = "spelling" }
     bars = 0,        -- counts them, so that each one gets the keyboard
     words = "",      -- to find, and what replaces them
     with = "",
@@ -387,6 +391,65 @@ function on.in_table(m, msg)
   return one and on[one.id](m)
 end
 
+---------------------------------------------------------------------------------------------------
+-- Pictures
+---------------------------------------------------------------------------------------------------
+
+-- Only Word files have them. The bar shows those of the workspace, and one of them goes where the person is.
+function on.picture(m)
+  if not side_here(m) then return end
+  start(m, "picture")
+  m.bar.found = {}
+  return look_for_pictures("")
+end
+
+function look_for_pictures(words)
+  if words ~= "" then return { cmd.find_files(words) } end
+  local commands = {}
+  for _, ending in ipairs(PICTURES) do table.insert(commands, cmd.find_files("." .. ending)) end
+  return commands
+end
+
+function on.picture_name(m, msg)
+  if not m.bar or m.bar.does ~= "picture" then return end
+  if msg.submit then return on.pick_picture(m, { index = 1 }) end
+  m.bar.value, m.bar.found = msg.value, {}
+  return look_for_pictures(msg.value:match("^%s*(.-)%s*$"))
+end
+
+function on.files_found(m, msg)
+  if not m.bar or m.bar.does ~= "picture" then return end
+  local wanted = m.bar.value:match("^%s*(.-)%s*$")
+  if msg.words ~= wanted and not (wanted == "" and msg.words:sub(1, 1) == ".") then return end
+  local known = {}
+  for _, path in ipairs(m.bar.found) do known[path] = true end
+  for _, hit in ipairs(msg.found) do
+    local ending = hit.path:lower():match("%.(%w+)$")
+    for _, one in ipairs(PICTURES) do
+      if ending == one and not hit.is_dir and not hit.line and not known[hit.path] then
+        table.insert(m.bar.found, hit.path)
+      end
+    end
+  end
+  m.bar.has_looked = true
+  if wanted == "" then table.sort(m.bar.found, function(a, b) return a:lower() < b:lower() end) end
+end
+
+function on.pick_picture(m, msg)
+  local picture = m.bar and m.bar.found and m.bar.found[msg.index]
+  if not picture then return end
+  m.bar = nil
+  return on.insert_picture(m, { path = picture })
+end
+
+function on.insert_picture(m, msg)
+  if m.path ~= "" and msg.path then return { cmd.insert_picture(m.path, msg.path) } end
+end
+
+function on.picture_inserted(m, msg)
+  if msg.path == m.path then m.show = msg.selection end
+end
+
 function on.document_styled(m, msg)
   -- The keyboard goes back to the document, and what was selected still is.
   if msg.path == m.path then m.show = msg.selection end
@@ -635,6 +698,7 @@ function toolbar(m)
     line(7, "quote"),
     side_here(m) and not in_table(m) and Button { id = "table", icon = "table", tip = tr("Table") },
     in_table(m) and Menu { id = "in_table", label = tr("Table"), items = table_labels },
+    side_here(m) and Button { id = "picture", icon = "picture", tip = tr("Insert a picture") },
     side_here(m) and side("start", tr("Left")),
     side_here(m) and side("center", tr("Centered")),
     side_here(m) and side("end", tr("Right")),
@@ -692,6 +756,21 @@ function bar(m)
     for count = 2, 6 do table.insert(row, Button { id = "columns:" .. count, label = tostring(count) }) end
     table.insert(row, Button { id = "cancel", icon = "close", tip = tr("Close") })
     return row
+  end
+  if m.bar.does == "picture" then
+    local icons, notes, names = {}, {}, {}
+    for index, path in ipairs(m.bar.found) do
+      names[index], icons[index], notes[index] = path:match("[^/]*$"), "picture", folder_of(path)
+    end
+    return Column {
+      gap = 4,
+      Row {
+        Input { id = "picture_name:" .. m.bars, value = m.bar.value, placeholder = tr("Name of the picture") },
+        Button { id = "cancel", icon = "close", tip = tr("Close") },
+      },
+      #names > 0 and List { id = "pick_picture", items = names, icons = icons, notes = notes }
+        or m.bar.has_looked and Text(tr("There is no such picture in the workspace."), "dim"),
+    }
   end
   if m.bar.does == "spelling" then
     local names, here = { tr("Off") }, m.languages[m.path] == "off" and 1 or nil
@@ -769,6 +848,7 @@ function menus(m)
     { id = "line:3", label = tr("Heading {number}", { number = 2 }), keys = "ctrl+2", disabled = off },
     { id = "line:4", label = tr("Heading {number}", { number = 3 }), keys = "ctrl+3", disabled = off },
     { id = "table", label = tr("Table"), icon = "table", disabled = not side_here(m) },
+    { id = "picture", label = tr("Insert a picture…"), icon = "picture", disabled = not side_here(m) },
     { label = "-" },
     { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
     { id = "next", label = tr("Next"), keys = "f3" },

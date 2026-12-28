@@ -42,7 +42,14 @@ pub enum ChangeKind {
         made_folder: Option<String>,
     },
     /// Some lines of a text file changed, while it was open or because an agent worked in it.
-    Edited { path: String, steps: Vec<Step> },
+    /// `file` is a number for the bytes that its lines came from, when it is no text: the letters for pictures
+    /// mean something only there.
+    Edited {
+        path: String,
+        steps: Vec<Step>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        file: Option<u64>,
+    },
     /// A file or folder was moved to the trash.
     FileTrashed { path: String, trash_path: String },
     /// A file or folder got another path.

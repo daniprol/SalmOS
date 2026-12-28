@@ -210,3 +210,23 @@ fn write_changes_the_table_of_the_person() {
     reply(&mut app, "document", about(None));
     assert!(app.view().find("in_table").is_none() && app.view().find("table").is_some());
 }
+
+#[test]
+fn write_puts_a_picture_of_the_workspace_into_a_word_file() {
+    let mut app = open("write");
+    reply(&mut app, "open_file", json!({ "path": "trip.docx" }));
+    let style = json!({ "kind": "plain", "looks": [], "align": "start" });
+    let about =
+        json!({ "path": "trip.docx", "lines": 5, "version": 1, "saved": true, "style": style });
+    reply(&mut app, "document", about);
+    assert!(!click(&mut app, "picture").is_empty());
+    let hit = |path: &str| json!({ "path": path, "is_dir": false });
+    let found = json!([hit("photos/Lake.PNG"), hit("png.txt")]);
+    reply(&mut app, "files_found", json!({ "path": ".", "words": ".png", "found": found }));
+    let found = json!([hit("beach.jpg")]);
+    reply(&mut app, "files_found", json!({ "path": ".", "words": ".jpg", "found": found }));
+    let commands = act(&mut app, "pick_picture", Interaction::Pick(1));
+    let (path, picture) = ("trip.docx".into(), "photos/Lake.PNG".into());
+    assert_eq!(commands, [Command::InsertPicture { path, picture }]);
+    assert!(app.view().find("pick_picture").is_none());
+}

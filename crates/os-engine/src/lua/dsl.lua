@@ -68,6 +68,9 @@
 --     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
 --                                             cells such as "B2:C9", "B:B" or "Prices!B:B", also those that formulas
 --                                             give. Each of `rows` is a list. The file must be open
+--     cmd.insert_picture(path, picture)    -> picture_inserted { path, selection }
+--                                             puts the file `picture` into the open Word file `path`,
+--                                             where the person is
 --     cmd.edit_document { path = p, take_back = { against = other } }
 --                                             makes the text the same as in this other open document,
 --                                             or only the lines that are selected in `take_back.at`
@@ -414,6 +417,8 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
 define_command("outline_document", "outline_document", { "path" }, { path = text }, {})
 define_command("export_document", "export_document", { "path", "new_path" },
   { path = text, new_path = text }, {})
+define_command("insert_picture", "insert_picture", { "path", "picture" },
+  { path = text, picture = text }, {})
 define_command("dictionary", "dictionary", { "language", "get" }, {},
   { language = one_of(languages), get = flag })
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },

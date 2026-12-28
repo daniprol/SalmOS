@@ -109,7 +109,7 @@ impl Runtime {
             ChangeKind::FileWritten { path, before, after, .. } => {
                 vec![(path.clone(), before.clone(), Some(after.clone()))]
             }
-            ChangeKind::Edited { path, steps } => {
+            ChangeKind::Edited { path, steps, .. } => {
                 let after = now(path);
                 vec![(path.clone(), after.as_deref().and_then(|it| before(it, steps)), after)]
             }

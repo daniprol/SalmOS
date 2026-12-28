@@ -36,6 +36,8 @@ mod finding;
 #[cfg(test)]
 mod format_tests;
 mod formats;
+#[cfg(test)]
+mod inserting_tests;
 mod keeping;
 mod languages;
 mod page_tables;
@@ -62,6 +64,7 @@ use document::Document;
 pub(crate) use format_tests::toy_format;
 pub(crate) use formats::{ReadFile, WrittenFile};
 pub(crate) use keeping::in_copy;
+pub use pictures::AddedPicture;
 pub(crate) use pictures::FoundPictures;
 
 /// This message tells an app about a document that it has open, whenever something about it changes:

@@ -3,6 +3,7 @@
 use os_core::{Actor, ChangeKind, Command};
 use serde_json::Value;
 
+use crate::documents::AddedPicture;
 use crate::history::Step;
 
 /// A command together with who wants it and who gets the result.
@@ -67,6 +68,8 @@ pub struct Outcome {
     pub change: Option<ChangeKind>,
     /// The outermost folder that was made for it. Undo takes that away too.
     pub made_folder: Option<String>,
+    /// The runtime puts it into its document when the work is done.
+    pub picture: Option<Box<AddedPicture>>,
     /// Files may be different now, so file lists should refresh.
     pub files_changed: bool,
 }

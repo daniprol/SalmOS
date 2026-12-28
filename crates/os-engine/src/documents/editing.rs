@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::as_text::readable;
 use super::finding::Wanted;
+use super::pictures::brings_objects;
 use super::showing::WHOLE;
 use super::table::{check_large_cells, sheet_in};
 use super::tracing::turned;
@@ -226,9 +227,7 @@ impl Runtime {
                 let steps = self.edit_document(path, &request.acting_as(), steps, *seen)?;
                 self.note_own_steps(request.run(), path, &steps);
                 if let Some(after) = style.as_ref().and_then(|style| style.at) {
-                    self.documents.select(&request.window_id, path, after);
-                    // The app heard of the change with what was selected before it.
-                    self.tell_about_document(&request.window_id, path);
+                    self.go_on_at(&request.window_id, path, after);
                 }
                 // Only what a person types is saved a moment later.
                 let is_typed = seen.is_some();
@@ -238,7 +237,8 @@ impl Runtime {
                 }
                 // Sorting what is sorted already is nothing to undo.
                 let is_new = !steps.is_empty();
-                let change = is_new.then(|| ChangeKind::Edited { path: path.clone(), steps });
+                let file = self.documents.loaded.get(path).and_then(Document::file);
+                let change = is_new.then(|| ChangeKind::Edited { path: path.clone(), steps, file });
                 Ok(Outcome { change, ..done })
             }
             Command::FindInDocument { path, words, against, from, back } => {
@@ -269,7 +269,13 @@ impl Runtime {
         Some((readable(&old), readable(&new)))
     }
 
-    fn edit_document(
+    /// The person goes on there. The app has heard of the change with what was selected before it.
+    pub(super) fn go_on_at(&mut self, window_id: &str, path: &str, selection: Selection) {
+        self.documents.select(window_id, path, selection);
+        self.tell_about_document(window_id, path);
+    }
+
+    pub(super) fn edit_document(
         &mut self,
         path: &str,
         by: &os_core::Actor,
@@ -301,6 +307,7 @@ impl Runtime {
         &mut self,
         path: &str,
         steps: &[Step],
+        file: Option<u64>,
         back: bool,
     ) -> Result<(), OsError> {
         // What the person decided about a copy stays, and what they typed in it doesn't matter any more.
@@ -311,6 +318,14 @@ impl Runtime {
             true => turned(steps),
             false => steps.to_vec(),
         };
+        self.load_document(path)?;
+        let now = self.documents.loaded.get(path).and_then(Document::file);
+        if now != file && steps.iter().any(brings_objects) {
+            return Err(OsError::File(
+                tr("a picture, note or table of an older version of this file can't come back")
+                    .into(),
+            ));
+        }
         self.edit_document(path, &os_core::Actor::System, &steps, None)?;
         self.save_documents();
         self.drop_unused_documents();

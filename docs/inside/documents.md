@@ -78,6 +78,10 @@ second kind of document. A widget shows the rows from one title to the next (`do
 - **Pictures come after the lines** (`os-engine/src/documents/pictures.rs`). `FileFormat.pictures` finds them in a run of its own, so one that is broken or slow keeps no file from
   opening, and until then its name shows. `Seen.pictures` has those of its lines, shared and not copied. On the page, a picture is a letter that is as wide as the picture, and it makes
   its row higher. The PDF asks again, for more pixels.
+- **A new picture is one that somebody moves.** `FileFormat.add_picture` gives the bytes of the file with the picture at the end, where no line has it, and its letter. All saves start
+  from these bytes then, and the letter goes where the person is. One that isn't in the text when the file is saved leaves it again.
+- **A letter means something only in its file.** Each file counts its pictures again, so `ChangeKind::Edited` knows the bytes that its lines came from. Undo refuses to bring back a
+  picture from other bytes, because it could be another one.
 - **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
   is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused, unless all rows of the table are
   written at once: then it has other columns.

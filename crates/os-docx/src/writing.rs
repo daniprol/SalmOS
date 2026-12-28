@@ -7,6 +7,7 @@ use os_office::relations::{add_part, relations};
 use os_office::xml::insert_after;
 
 use crate::Refused;
+use crate::adding::tidy_pictures;
 use crate::comparing::{check, has_whole_fields};
 use crate::flow::{Flow, Of};
 use crate::layout::put_together;
@@ -14,7 +15,7 @@ use crate::maker::Maker;
 use crate::word::Word;
 
 const MAIN: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const KIND: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 
 pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
@@ -37,6 +38,7 @@ pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
     if was_whole && !has_whole_fields(&xml)? {
         return Err(Refused::Lost("half of a field".into()));
     }
+    tidy_pictures(&mut word.package, &word.part, &xml)?;
     word.package.write(&word.part, xml)?;
     if maker.numbering.is_changed() {
         change_part(&mut word.package, &word.part, "numbering", |xml| {

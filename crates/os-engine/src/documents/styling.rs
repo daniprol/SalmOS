@@ -96,7 +96,7 @@ impl Document {
                 continue;
             }
             if let (true, LineKind::Heading(level)) = (is_rich, line.kind) {
-                let text = [numbers[index].as_str(), line.text.trim()].join(" ");
+                let text = [numbers[index].as_str(), line.copied().trim()].join(" ");
                 titles.push(json!({ "line": index, "level": level, "text": text.trim() }));
             }
             if is_rich || !line.text.trim_start().starts_with('#') {

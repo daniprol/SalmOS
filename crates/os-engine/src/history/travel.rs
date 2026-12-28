@@ -165,11 +165,11 @@ impl Runtime {
                 }
                 Ok(())
             }
-            ChangeKind::Edited { path, steps } => {
-                let (path, steps) = (path.clone(), std::mem::take(steps));
-                self.touch(&ChangeKind::Edited { path: path.clone(), steps: Vec::new() });
-                let result = self.move_document(&path, &steps, back);
-                *kind = ChangeKind::Edited { path, steps };
+            ChangeKind::Edited { path, steps, file } => {
+                let (path, steps, file) = (path.clone(), std::mem::take(steps), *file);
+                self.touch(&ChangeKind::Edited { path: path.clone(), steps: Vec::new(), file });
+                let result = self.move_document(&path, &steps, file, back);
+                *kind = ChangeKind::Edited { path, steps, file };
                 result
             }
             ChangeKind::PathMade { path, kept } => {

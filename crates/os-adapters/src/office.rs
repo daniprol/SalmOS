@@ -7,7 +7,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::document::PictureFinder;
+use os_core::document::{PictureAdder, PictureFinder};
 use os_core::{FileFormat, FileLines, Language, Line, OsError, PictureInText, language, tr};
 use os_xlsx::Calculator;
 
@@ -16,6 +16,7 @@ use crate::picture::in_text;
 use crate::table::{reading, writing};
 
 type Writes = fn(&[u8], &[Line]) -> Result<Vec<u8>, OsError>;
+type Adds = fn(&[u8], &[u8]) -> Result<(Vec<u8>, char), OsError>;
 type Pictures = fn(&[u8], u32) -> Result<Vec<PictureInText>, OsError>;
 
 /// One kind of files. The program gets its name as the first argument, then what to do, and then the language of its
@@ -27,6 +28,8 @@ struct Kind {
     write: Writes,
     /// The pictures in its text, with at most so many pixels.
     pictures: Option<Pictures>,
+    /// One more picture in a file.
+    add_picture: Option<Adds>,
     /// A way to write that does less, for when the other one is too much for this computer.
     write_less: Option<Writes>,
 }
@@ -38,6 +41,7 @@ const KINDS: [Kind; 2] = [
         read: reading::read,
         write: |original, lines| writing::write(original, lines, Calculator::IronCalc),
         pictures: None,
+        add_picture: None,
         // Without the results of formulas, which Excel finds when it opens the file.
         write_less: Some(|original, lines| writing::write(original, lines, Calculator::Excel)),
     },
@@ -47,6 +51,7 @@ const KINDS: [Kind; 2] = [
         read: os_docx::read,
         write: os_docx::write,
         pictures: Some(in_text::read),
+        add_picture: Some(in_text::add),
         write_less: None,
     },
 ];
@@ -54,6 +59,7 @@ const KINDS: [Kind; 2] = [
 const READ: &str = "read";
 const WRITE: &str = "write";
 const PICTURES: &str = "pictures";
+const ADD_PICTURE: &str = "add-picture";
 const WRITE_LESS: &str = "write-less";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MOST_BYTES: u64 = 1024 * 1024 * 1024;
@@ -64,7 +70,7 @@ pub fn formats(program: PathBuf) -> Vec<FileFormat> {
 }
 
 fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
-    let (writer, finder) = (program.clone(), program.clone());
+    let (writer, finder, adder) = (program.clone(), program.clone(), program.clone());
     FileFormat {
         endings: kind.endings,
         read: Arc::new(move |bytes| {
@@ -72,7 +78,7 @@ fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
             Ok(serde_json::from_slice(&answer)?)
         }),
         write: Arc::new(move |original, lines| {
-            let input = joined(original, lines)?;
+            let input = joined(original, &serde_json::to_vec(lines)?);
             let Some(answer) = ask(&writer, kind, WRITE, input.clone()) else {
                 let answer = kind.write_less.and_then(|_| ask(&writer, kind, WRITE_LESS, input));
                 return answer.ok_or_else(broken)?;
@@ -84,6 +90,15 @@ fn format(kind: &'static Kind, program: PathBuf) -> FileFormat {
                 let input = [&most.to_le_bytes(), bytes].concat();
                 let answer = ask(&finder, kind, PICTURES, input).ok_or_else(broken)??;
                 Ok(serde_json::from_slice(&answer)?)
+            })
+        }),
+        add_picture: kind.add_picture.map(|_| -> PictureAdder {
+            Arc::new(move |file, picture| {
+                let input = joined(file, picture);
+                let answer = ask(&adder, kind, ADD_PICTURE, input).ok_or_else(broken)??;
+                let (file, letter) = taken_apart(&answer).ok_or_else(broken)?;
+                let letter = std::str::from_utf8(letter).ok().and_then(|it| it.chars().next());
+                Ok((file.to_vec(), letter.ok_or_else(broken)?))
             })
         }),
     }
@@ -105,18 +120,14 @@ fn broken() -> OsError {
     OsError::File(tr("this file is broken, or too much for this computer").into())
 }
 
-/// The length of the file, the file, and then the lines.
-fn joined(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, OsError> {
-    let mut input = (original.len() as u64).to_le_bytes().to_vec();
-    input.extend(original);
-    serde_json::to_writer(&mut input, lines)?;
-    Ok(input)
+/// The length of the file, the file, and then its lines as JSON or a picture.
+fn joined(file: &[u8], other: &[u8]) -> Vec<u8> {
+    [&(file.len() as u64).to_le_bytes(), file, other].concat()
 }
 
-fn taken_apart(input: &[u8]) -> Option<(&[u8], Vec<Line>)> {
+fn taken_apart(input: &[u8]) -> Option<(&[u8], &[u8])> {
     let (length, rest) = input.split_first_chunk()?;
-    let (original, lines) = rest.split_at_checked(u64::from_le_bytes(*length).try_into().ok()?)?;
-    Some((original, serde_json::from_slice(lines).ok()?))
+    rest.split_at_checked(u64::from_le_bytes(*length).try_into().ok()?)
 }
 
 /// The other side: gets bytes from stdin and writes others to stdout. `None` when the program was started for
@@ -140,10 +151,18 @@ fn work(kind: &Kind, what: &str, spoken: &str) -> std::io::Result<()> {
                 .ok_or_else(|| std::io::Error::other("there are no pictures"))?;
             find(file, u32::from_le_bytes(*most)).and_then(|found| Ok(serde_json::to_vec(&found)?))
         }
+        ADD_PICTURE => {
+            let (add, (file, picture)) = kind
+                .add_picture
+                .zip(taken_apart(&input))
+                .ok_or_else(|| std::io::Error::other("there is no picture"))?;
+            add(file, picture).map(|(file, letter)| joined(&file, letter.to_string().as_bytes()))
+        }
         _ => {
             let write = kind.write_less.filter(|_| what == WRITE_LESS).unwrap_or(kind.write);
             let (original, lines) = taken_apart(&input)
                 .ok_or_else(|| std::io::Error::other("the lines are missing"))?;
+            let lines: Vec<Line> = serde_json::from_slice(lines)?;
             write(original, &lines)
         }
     };
@@ -194,9 +213,8 @@ mod tests {
 
     #[test]
     fn a_file_and_its_lines_travel_together() {
-        let lines = vec![Line { origin: Some(3), ..Line::from("a") }];
-        let input = joined(b"file", &lines).unwrap();
-        assert_eq!(taken_apart(&input), Some((&b"file"[..], lines)));
+        let input = joined(b"file", b"lines");
+        assert_eq!(taken_apart(&input), Some((&b"file"[..], &b"lines"[..])));
         assert_eq!(taken_apart(&input[..9]), None);
     }
 }
