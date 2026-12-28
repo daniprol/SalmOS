@@ -7,7 +7,7 @@ use super::model::{Model, Page, mail};
 use super::reader::size_in_words;
 use super::writing::{TEXT, Writing};
 use crate::apps::file_icon;
-use crate::apps::widgets::{dim, input, row, spaced, text};
+use crate::apps::widgets::{checkbox, dim, input, row, spaced, text};
 use crate::question::capitalized;
 
 /// The least height of the letter. It gets all the space that is left.
@@ -64,12 +64,8 @@ impl Model {
         }
         parts.push(body);
         if draft.answers.is_some() {
-            parts.push(UiNode::Checkbox {
-                id: "with_original".into(),
-                label: tr("Put the older letter below").into(),
-                checked: draft.with_original,
-                done_style: false,
-            });
+            let label = tr("Put the older letter below");
+            parts.push(checkbox("with_original", label, draft.with_original));
         } else if draft.forwards.is_some() {
             parts.push(dim(tr("The forwarded letter goes below your text.")));
         }

@@ -17,7 +17,7 @@ use os_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::widgets::{dim, note, page, row, scroll, send, shorten, split, table, text};
+use super::widgets::{checkbox, dim, note, page, row, scroll, send, shorten, split, table, text};
 use super::{SCHEDULE_ID, patches_only};
 use crate::lua::{LuaHooks, short_times};
 use draft::Draft;
@@ -245,12 +245,7 @@ impl Scheduled {
     fn task(&self, task: &ScheduledTask) -> Vec<UiNode> {
         let saved = Draft { id: Some(task.id), plan: task.plan.clone() };
         let draft = self.model.draft.as_ref().unwrap_or(&saved);
-        let switch = UiNode::Checkbox {
-            id: "switch".into(),
-            label: tr("On").into(),
-            checked: task.on,
-            done_style: false,
-        };
+        let switch = checkbox("switch", tr("On"), task.on);
         let title = text(task.plan.when(), TextStyle::Heading);
         let mut children = vec![row(vec![title, switch])];
         children.extend(draft.view());

@@ -9,7 +9,7 @@ use serde_json::json;
 use super::Drawer;
 use super::mine::titled;
 use crate::apps::PEOPLE_ID;
-use crate::apps::widgets::{button, dim, row, scroll, spaced, text};
+use crate::apps::widgets::{button, checkbox, dim, row, scroll, spaced, text};
 
 #[derive(Default, Serialize)]
 pub struct Sharing {
@@ -56,12 +56,7 @@ impl Sharing {
         let mut parts = vec![row(vec![back, spaced(2, names)])];
         if !app.holds.is_empty() {
             let label = tr_with("What is in it: {data}", &[("data", &app.holds)]);
-            let checkbox = UiNode::Checkbox {
-                id: "with_data".into(),
-                label,
-                checked: self.with_data,
-                done_style: false,
-            };
+            let checkbox = checkbox("with_data", &label, self.with_data);
             let warning = tr("Everybody who opens it can read this data. Your files, keys and \
                               talks with your agent never go along.");
             parts.push(titled(tr("What goes along with the app"), vec![checkbox, dim(warning)]));

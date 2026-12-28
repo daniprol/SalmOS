@@ -9,7 +9,8 @@ use os_core::{ButtonKind, IconName, Page, PagePart, TextStyle, UiNode, to_transl
 use super::address::site_of;
 use super::{Model, Trouble};
 use crate::apps::widgets::{
-    button, column, dim, input, page as page_window, page_picture, row, scroll, shorten, text,
+    button, checkbox, column, dim, input, page as page_window, page_picture, row, scroll, shorten,
+    text,
 };
 
 pub const WELCOME: &str = to_translate("Write an address above, or words to search for, and press Enter.
@@ -235,15 +236,11 @@ impl Model {
             }
             PagePart::Check { node, label, checked } => {
                 let draft = self.drafts.get(node).map(|draft| &draft.value);
-                UiNode::Checkbox {
-                    id: format!("check:{node}"),
-                    label: label.clone(),
-                    checked: match draft {
-                        Some(FieldValue::Checked(draft)) => *draft,
-                        _ => *checked,
-                    },
-                    done_style: false,
-                }
+                let checked = match draft {
+                    Some(FieldValue::Checked(draft)) => *draft,
+                    _ => *checked,
+                };
+                checkbox(&format!("check:{node}"), label, checked)
             }
             PagePart::Choice { label, options, selected, open } => {
                 let id = format!("choice:{}", options.first()?.node);

@@ -9,7 +9,7 @@ use serde_json::json;
 use super::Drawer;
 use super::choosing::Item;
 use crate::apps::app_words::{permissions, version_in};
-use crate::apps::widgets::{button, dim, input, row, scroll, spaced, table, text};
+use crate::apps::widgets::{button, checkbox, dim, input, row, scroll, spaced, table, text};
 use crate::question::visible;
 
 impl Drawer {
@@ -76,12 +76,8 @@ impl Drawer {
                 if line.words.is_empty() {
                     return dim(format!("{}: {}", line.what, line.limit));
                 }
-                let checkbox = UiNode::Checkbox {
-                    id: format!("allow:{index}"),
-                    label: line.what,
-                    checked: line.words.iter().all(|word| now.contains(word)),
-                    done_style: false,
-                };
+                let checked = line.words.iter().all(|word| now.contains(word));
+                let checkbox = checkbox(&format!("allow:{index}"), &line.what, checked);
                 let limit = match is_agreed(&line.words) {
                     true => tr("without a question, because you said yes").into(),
                     false => line.limit,

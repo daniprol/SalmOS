@@ -1,12 +1,12 @@
 //! Putting conversations in order: archive, trash, stars and so on, with the way back.
 
 use os_core::mail::{MailChange, MailPlace};
-use os_core::{Command, IconName, Message, UiNode, fill, tr, tr_with};
+use os_core::{Command, IconName, Message, UiNode, tr, tr_with};
 use serde_json::json;
 
 use super::model::{Model, Notice, Offer, TimeFor};
 use super::times::Later;
-use crate::apps::widgets::send;
+use crate::apps::widgets::{count, send};
 
 /// What the menu `…` for conversations can do.
 #[derive(Clone, Copy, PartialEq)]
@@ -247,10 +247,6 @@ impl Model {
             None => Vec::new(),
         }
     }
-}
-
-fn count(number: usize, one: &str, many: &str) -> String {
-    if number == 1 { one.into() } else { fill(many, &[("count", &number)]) }
 }
 
 fn menu(id: &str, label: &str, items: Vec<String>) -> UiNode {

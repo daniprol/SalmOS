@@ -10,7 +10,7 @@ use os_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::widgets::{dim, row, send, send_to, spaced, text, window};
+use super::widgets::{dim, page, row, send, send_to, spaced, text};
 use super::{TALK_ID, patches_only};
 use crate::lua::{LuaHooks, local_times};
 
@@ -249,11 +249,7 @@ impl Talk {
         if let UiNode::Input { own, .. } = &mut write {
             *own = true;
         }
-        let mut window = window(self.title(), 440, 540, vec![row(head), log, write]);
-        if let UiNode::Window { flush, .. } = &mut window {
-            *flush = true;
-        }
-        window
+        page(self.title(), 440, 540, vec![row(head), log, write])
     }
 
     fn line(&self, line: &Line) -> UiNode {

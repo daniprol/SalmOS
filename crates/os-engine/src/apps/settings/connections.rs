@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::apps::app_words::for_people;
 use crate::apps::widgets::{
-    button, change_setting, dim, forget_secret, input, row, section, spaced, text,
+    button, change_setting, checkbox, dim, forget_secret, input, row, section, spaced, text,
 };
 
 /// Handles a message from this page. `open` is the service that it shows.
@@ -92,12 +92,8 @@ pub fn view(open: usize, system: &SystemInfo) -> Vec<UiNode> {
 }
 
 fn switch(tool: &ServiceTool, system: &SystemInfo) -> UiNode {
-    UiNode::Checkbox {
-        id: format!("tool:{}", tool.id),
-        label: for_people(&tool.about).into(),
-        checked: system.settings.tools.get(&tool.id).copied().unwrap_or(tool.only_reads),
-        done_style: false,
-    }
+    let checked = system.settings.tools.get(&tool.id).copied().unwrap_or(tool.only_reads);
+    checkbox(&format!("tool:{}", tool.id), for_people(&tool.about), checked)
 }
 
 fn connection(info: &ServiceInfo, system: &SystemInfo) -> Vec<UiNode> {

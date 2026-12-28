@@ -1,8 +1,9 @@
 //! Short ways to write the widgets and commands that the built-in apps use.
 
+use os_core::ui::StepItem;
 use os_core::{
     ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
-    UiNode, WidgetMenu, tr, tr_with,
+    UiNode, WidgetMenu, fill, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -133,6 +134,11 @@ pub fn button(id: &str, label: &str, enabled: bool) -> UiNode {
     button
 }
 
+/// Steps of a plan or of a check, one below the other, with what each one has come to.
+pub fn steps(id: &str, items: Vec<StepItem>, selected_index: Option<usize>) -> UiNode {
+    UiNode::Steps { id: id.into(), items, selected_index, follow: false }
+}
+
 pub fn checkbox(id: &str, label: &str, checked: bool) -> UiNode {
     UiNode::Checkbox { id: id.into(), label: label.into(), checked, done_style: false }
 }
@@ -227,6 +233,12 @@ pub fn press_to_ask(system: &SystemInfo) -> String {
         Some(keys) => tr_with("Press {keys}", &[("keys", &keys)]),
         None => tr("Click on Ask").into(),
     }
+}
+
+/// Such as `1 line` or `12 lines`, from a translated text for one and one for all other numbers, where
+/// `{count}` stands for the number.
+pub fn count(number: usize, one: &str, many: &str) -> String {
+    if number == 1 { one.into() } else { fill(many, &[("count", &number)]) }
 }
 
 /// At most `max` characters of a text.

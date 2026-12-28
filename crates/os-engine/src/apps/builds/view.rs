@@ -11,7 +11,7 @@ use super::{Builds, Question, can_remove, can_try, has_code};
 use crate::apps::agents::plan;
 use crate::apps::app_words::abilities;
 use crate::apps::widgets::{
-    button, dim, input, note, row, scroll, shorten, spaced, split, table, text,
+    button, count, dim, input, note, row, scroll, shorten, spaced, split, steps, table, text,
 };
 
 /// The title is up to the agent, so it can be of any length.
@@ -279,13 +279,8 @@ fn part(name: &str, children: Vec<UiNode>) -> UiNode {
     spaced(4, [vec![text(name, TextStyle::Strong)], children].concat())
 }
 
-/// Such as `1 line` or `12 lines`, from a text for one and a text for all other numbers.
-fn count(number: usize, one: &'static str, many: &'static str) -> String {
-    if number == 1 { tr(one).into() } else { tr_with(many, &[("count", &number)]) }
-}
-
 pub fn count_lines(number: usize) -> String {
-    count(number, to_translate("1 line"), to_translate("{count} lines"))
+    count(number, tr("1 line"), tr("{count} lines"))
 }
 
 /// Without a good check, an empty list says nothing about what the app may do.
@@ -312,28 +307,21 @@ fn progress(run: &Run) -> UiNode {
     let plan = plan(run);
     let mut lines = Vec::new();
     if !plan.is_empty() {
-        lines.push(steps("plan", plan));
+        lines.push(steps("plan", plan, None));
     }
     lines.push(dim(run.now().map_or(tr("Thinking"), |step| &step.label)));
     part(tr("How far it is"), lines)
-}
-
-fn steps(id: &str, items: Vec<StepItem>) -> UiNode {
-    UiNode::Steps { id: id.into(), items, selected_index: None, follow: false }
 }
 
 fn checks(build: &Build) -> Vec<UiNode> {
     let line = |stage, label: String| StepItem { stage, label, ..StepItem::default() };
     let Some(checks) = &build.checks else {
         let label = tr("Not checked since the last change").into();
-        return vec![steps("checks", vec![line(Stage::Waiting, label)])];
+        return vec![steps("checks", vec![line(Stage::Waiting, label)], None)];
     };
     let passed = match checks.passed {
         0 => line(Stage::Failed, tr("No test passed").into()),
-        passed => {
-            let (one, many) = (to_translate("1 test passed"), to_translate("{count} tests passed"));
-            line(Stage::Done, count(passed, one, many))
-        }
+        passed => line(Stage::Done, count(passed, tr("1 test passed"), tr("{count} tests passed"))),
     };
     let mut lines = Vec::new();
     if build.from_run.is_some() && checks.problems.is_empty() {
@@ -350,7 +338,7 @@ fn checks(build: &Build) -> Vec<UiNode> {
     lines.push(passed);
     let problems = checks.problems.iter().map(|problem| line(Stage::Failed, problem.clone()));
     lines.extend(problems);
-    vec![steps("checks", lines)]
+    vec![steps("checks", lines, None)]
 }
 
 fn parts(build: &Build) -> UiNode {

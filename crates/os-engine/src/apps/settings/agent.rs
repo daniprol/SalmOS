@@ -9,7 +9,8 @@ use os_core::{
 use serde_json::json;
 
 use crate::apps::widgets::{
-    button, change_setting, dim, forget_secret, input, press_to_ask, row, section, spaced, text,
+    button, change_setting, checkbox, dim, forget_secret, input, press_to_ask, row, section,
+    spaced, text,
 };
 
 /// What the person wrote in a field, by its name, until it is saved.
@@ -240,12 +241,11 @@ fn limits(drafts: &Drafts, budget: &Budget) -> UiNode {
         tr("Limits"),
         vec![
             UiNode::Grid { cols: 3, gap: Some(16), children },
-            UiNode::Checkbox {
-                id: "os.setting:budget.save".into(),
-                label: tr("Use the small model for background work after 80 % of a limit").into(),
-                checked: budget.save,
-                done_style: false,
-            },
+            checkbox(
+                "os.setting:budget.save",
+                tr("Use the small model for background work after 80 % of a limit"),
+                budget.save,
+            ),
             dim(tr(
                 "The money is an estimate from public prices. Your provider's bill can differ.",
             )),

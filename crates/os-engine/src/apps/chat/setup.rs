@@ -8,7 +8,7 @@ use super::form::Form;
 use super::model::{Model, Page, Place, Spot};
 use super::nets::KNOWN;
 use crate::apps::widgets::{
-    button, column, dim, forget_secret, input, row, scroll, section, spaced, text,
+    button, checkbox, column, dim, forget_secret, input, row, scroll, section, spaced, text,
 };
 
 const SIGN_INS: [ChatSignIn; 5] = [
@@ -53,7 +53,7 @@ impl Model {
                         input("host", &network.host, "irc.example.org"),
                         input("port", &form.port, tr("Port")),
                     ]),
-                    check("tls", tr("Encrypted"), network.tls),
+                    checkbox("tls", tr("Encrypted"), network.tls),
                 ],
             ));
             if !network.tls {
@@ -77,7 +77,7 @@ impl Model {
                         &form.channels,
                         tr("Channels to go to, such as #linux, #rust"),
                     ),
-                    check("starts", tr("Connect when SalmIRC opens"), form.starts),
+                    checkbox("starts", tr("Connect when SalmIRC opens"), form.starts),
                 ],
             ));
         }
@@ -102,7 +102,7 @@ impl Model {
         let network = &form.network;
         let known = KNOWN.get(form.choice);
         let mut parts = vec![match known {
-            Some(_) => check(
+            Some(_) => checkbox(
                 "account_here",
                 tr("I have an account here"),
                 network.sign_in != ChatSignIn::None,
@@ -258,10 +258,6 @@ fn sign_in_in_words(sign_in: ChatSignIn) -> &'static str {
         ChatSignIn::WithNick => to_translate("With the password of the nick, as on Chat Hispano"),
         ChatSignIn::Server => to_translate("With a password for the server"),
     }
-}
-
-fn check(id: &str, label: &str, checked: bool) -> UiNode {
-    UiNode::Checkbox { id: id.into(), label: label.into(), checked, done_style: false }
 }
 
 /// Without a network there is nothing else to show.
