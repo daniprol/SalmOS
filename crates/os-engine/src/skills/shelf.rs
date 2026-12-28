@@ -261,7 +261,7 @@ fn describe(id: &str, kept: Result<Kept, OsError>) -> SavedSkill {
     });
     match read {
         Ok(head) => skill.head = head,
-        Err(error) => skill.problem = Some(error.to_string()),
+        Err(error) => skill.problem = Some(error.reason()),
     }
     skill
 }

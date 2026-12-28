@@ -67,6 +67,19 @@ Only the person, here or at [another computer of theirs](../devices.md), can sen
 
 `os.open` opens the apps of the drawer too.
 
+## Skills
+
+For the [skills](../agents/skills.md) of the agent. Only the person can send these too.
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.add_skill` | `package`, `source`, `replace?` | Keeps a skill that the person looked at. A new version from the same address takes the place of the old one, and with `replace` so does any other skill with this name |
+| `os.write_skill` | `skill`, `text` | Puts this text in the place of its `SKILL.md`. It gets no updates from then on |
+| `os.switch_skill` | `skill`, `checked` | Whether the agent sees it without being told |
+| `os.trust_skill` | `skill`, `checked` | The person has read exactly these files, and they count like their own words. No code of an agent can send it |
+| `os.export_skill` | `skill` | Writes its files to `skills/<name>/` in the workspace |
+| `os.remove_skill` | `skill` | Removes it. Undo brings it back |
+
 The same goes for the themes that the person [adds](../themes/make-your-own.md#share-a-theme):
 
 | Message | Fields | |

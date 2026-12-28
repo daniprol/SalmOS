@@ -29,13 +29,16 @@ impl Candidate {
     pub fn skill_view(&self, head: &SkillHead, page: &Importing, drawer: &Drawer) -> UiNode {
         let old = drawer.skill_in_place(self);
         let is_same = old.is_some_and(|old| is_from(old, &self.source));
-        let is_here = is_same && old.is_some_and(|old| old.version == self.package.version);
+        // Nobody counts versions in their own folder, so it can always be newer.
+        let is_folder = matches!(self.source, PackageSource::File { .. });
+        let is_here =
+            is_same && !is_folder && old.is_some_and(|old| old.version == self.package.version);
         let subject = self.into();
         let findings = drawer.findings(&subject);
         let label = match self.source {
             _ if is_here => tr("Get it again"),
             _ if is_same => tr("Update"),
-            PackageSource::File { .. } => tr("Add it"),
+            _ if is_folder => tr("Add it"),
             _ => tr("Get it"),
         };
         let kind =
@@ -45,11 +48,11 @@ impl Candidate {
         let names = vec![
             text(self.package.name.clone(), TextStyle::Heading),
             text(visible(&head.about), TextStyle::Normal),
-            dim(self.from_line(&names_of(&page.foreign))),
+            dim(self.subtitle(&names_of(&page.foreign))),
         ];
         let get = UiNode::button("get", label, kind);
         let mut parts = vec![row(vec![back(), picture, spaced(2, names), get])];
-        if let Some(old) = old.filter(|_| !is_here) {
+        if let Some(old) = old.filter(|old| !is_same || !is_here && !old.version.is_empty()) {
             parts.push(dim(if is_same {
                 let number = shorten(&visible(&old.version), MAX_VERSION);
                 tr_with(
@@ -104,7 +107,7 @@ impl Candidate {
     }
 
     /// Such as `Skill · Version 1.2 · github.com/marta/skills/meeting-notes`.
-    fn from_line(&self, from: &str) -> String {
+    fn subtitle(&self, from: &str) -> String {
         let number = shorten(&visible(&self.package.version), MAX_VERSION);
         let version =
             (!number.is_empty()).then(|| tr_with("Version {number}", &[("number", &number)]));
@@ -195,7 +198,7 @@ fn good_to_know(head: &SkillHead) -> UiNode {
 }
 
 fn is_from(old: &SavedSkill, source: &PackageSource) -> bool {
-    old.source.as_ref().is_some_and(|it| it.is_same_app(source))
+    old.source.as_ref().is_some_and(|it| it.is_same_app(source) || it == source)
 }
 
 impl Drawer {

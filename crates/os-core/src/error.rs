@@ -31,6 +31,16 @@ pub enum OsError {
     Screen(String),
 }
 
+impl OsError {
+    /// Only what is wrong, for a place that already says what it is about.
+    pub fn reason(&self) -> String {
+        match self {
+            OsError::Invalid(reason) => reason.clone(),
+            other => other.to_string(),
+        }
+    }
+}
+
 impl From<serde_json::Error> for OsError {
     fn from(error: serde_json::Error) -> Self {
         OsError::Invalid(error.to_string())

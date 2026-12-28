@@ -80,7 +80,7 @@ They are in `docs/inside/`, and on the web site. Each has the files, the rules w
 | Page | For changes to |
 | :-- | :-- |
 | [`apps.md`](https://daniprol.github.io/SalmOS/inside/apps/) | The loop, widgets, commands, `os.` messages, Lua, WebAssembly, the app drawer, packages, builds |
-| [`agents.md`](https://daniprol.github.io/SalmOS/inside/agents/) | The harness, runs, helpers, tools, prompts, copies, costs, scheduled tasks |
+| [`agents.md`](https://daniprol.github.io/SalmOS/inside/agents/) | The harness, runs, helpers, tools, prompts, skills, copies, costs, scheduled tasks |
 | [`safety.md`](https://daniprol.github.io/SalmOS/inside/safety/) | Permissions, questions, foreign content, confined commands, private data |
 | [`state.md`](https://daniprol.github.io/SalmOS/inside/state/) | History, undo, the bin, files, the database, the session |
 | [`screen.md`](https://daniprol.github.io/SalmOS/inside/screen/) | Layout, drawing, themes, sizes, keyboard and mouse, search, languages |

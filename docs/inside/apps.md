@@ -130,6 +130,7 @@ and `examples/earth` an example. Nobody can patch such an app.
   the list of marks. No rule in `permissions.rs` knows about them.
 - **An app travels as one package.** `os-core/src/package.rs` is the only format, for files, repositories, Agora, workspaces
   and settings. What an app may do is one list of words, `May`, on every screen, in every manifest and in `lua/pin.rs`.
+- **A skill is a package too**, with the kind `skill` and all files of its folder. The drawer shows it (`apps/drawer/skills.rs`), and [another folder](agents.md#skills) keeps it.
 - **Only one place reads addresses.** `os-core/src/package/address.rs` knows folders, branches, tags and commits, for the drawer, the
   command line and the server. It takes only letters that mean nothing in a web address. `Address::id` is the name of the
   app: the place without the version.

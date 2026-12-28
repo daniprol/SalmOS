@@ -37,7 +37,7 @@ impl Drawer {
             return Vec::new();
         };
         if let Err(error) = SkillHead::read(text) {
-            *problem = error.to_string();
+            *problem = error.reason();
             return Vec::new();
         }
         let text = std::mem::take(text);

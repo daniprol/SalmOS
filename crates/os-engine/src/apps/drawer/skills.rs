@@ -286,7 +286,7 @@ fn about(skill: &SavedSkill) -> UiNode {
         let is_on = checkbox("skill_on", tr("Your agent uses it when it fits"), skill.is_on);
         parts.push(spaced(4, vec![is_on, dim(by_hand)]));
     }
-    if skill.is_trusted || !skill.foreign.is_empty() {
+    if skill.problem.is_none() && (skill.is_trusted || !skill.foreign.is_empty()) {
         let label = tr("I have read it, and it counts like my own words");
         parts.push(spaced(
             4,
@@ -298,7 +298,9 @@ fn about(skill: &SavedSkill) -> UiNode {
             ],
         ));
     }
-    parts.push(titled(tr("What is in it"), vec![files_of(&skill.files)]));
+    if !skill.files.is_empty() {
+        parts.push(titled(tr("What is in it"), vec![files_of(&skill.files)]));
+    }
     scroll("about", parts)
 }
 

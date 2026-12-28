@@ -120,6 +120,9 @@ may do, and it never gets more than that. For an agent, the texts in such an app
 The mark [Checked by SalmOS](../apps/drawer.md#checked-by-salmos) and a [review by your agent](../apps/drawer.md#a-review-by-your-agent) help you to
 decide if you want an app. They change none of these rules.
 
+A [skill](../agents/skills.md) from somebody else is only text for your agent. It gets no right at all, and an agent that has read it asks more, until
+you say that you have read it too.
+
 ## Closing windows
 
 An agent can close only the apps that it made. You and your guests can close every window, and undo

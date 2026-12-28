@@ -54,6 +54,9 @@ impl Runtime {
         for skill in &mut skills {
             skill.is_on = self.is_skill_on(&skill.id);
             skill.update = self.updates.of_skill(skill);
+            if let Some(title) = built_in::title(&skill.id).filter(|_| skill.is_built_in) {
+                skill.title = title.into();
+            }
         }
         skills
     }

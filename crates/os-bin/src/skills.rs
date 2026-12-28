@@ -146,28 +146,15 @@ fn add(
 ) -> Result<ExitCode, OsError> {
     let marks = vec![source.mark()];
     let (package, kept) = to_keep(package, source, marks)?;
-    let print = |output: &mut dyn Write, text: &str| {
-        let done = write!(output, "{text}").and_then(|()| output.flush());
-        done.map_err(|error| OsError::Screen(error.to_string()))
-    };
     print(output, &format!("{}\n", about(&package)?))?;
     if let Some(old) = shelf.own(&package.id) {
         let from = old.source.as_ref().map_or("yours".into(), |it| visible(&it.to_string()));
         let old = format!("It takes the place of the one that you have: {from} {}", old.version);
         print(output, &format!("{}\n", old.trim_end()))?;
     }
-    while !is_sure {
-        print(output, "Add it? [y/N, r to read all of it] ")?;
-        let mut answer = String::new();
-        answers.read_line(&mut answer).map_err(|error| OsError::Screen(error.to_string()))?;
-        match answer.trim().to_lowercase().as_str() {
-            "y" | "yes" => break,
-            "r" => print(output, &whole_text(&package))?,
-            _ => {
-                print(output, "Nothing was added.\n")?;
-                return Ok(ExitCode::FAILURE);
-            }
-        }
+    if !is_sure && !agrees(&package, answers, output)? {
+        print(output, "Nothing was added.\n")?;
+        return Ok(ExitCode::FAILURE);
     }
     shelf.put(&package.id, Some(&kept))?;
     let (title, id) = (&package.name, &package.id);
@@ -177,6 +164,29 @@ fn add(
     );
     print(output, &words)?;
     Ok(ExitCode::SUCCESS)
+}
+
+/// Asks until there is an answer. The person can read everything first.
+fn agrees(
+    package: &Package,
+    answers: &mut impl BufRead,
+    output: &mut impl Write,
+) -> Result<bool, OsError> {
+    loop {
+        print(output, "Add it? [y/N, r to read all of it] ")?;
+        let mut answer = String::new();
+        answers.read_line(&mut answer).map_err(|error| OsError::Screen(error.to_string()))?;
+        match answer.trim().to_lowercase().as_str() {
+            "y" | "yes" => return Ok(true),
+            "r" => print(output, &whole_text(package))?,
+            _ => return Ok(false),
+        }
+    }
+}
+
+fn print(output: &mut impl Write, text: &str) -> Result<(), OsError> {
+    let done = write!(output, "{text}").and_then(|()| output.flush());
+    done.map_err(|error| OsError::Screen(error.to_string()))
 }
 
 /// `Weekly report: writes the report of the week. 1 text, 1 script (totals.py)`.
