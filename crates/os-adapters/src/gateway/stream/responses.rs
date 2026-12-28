@@ -1,5 +1,5 @@
 //! The events of the OpenAI Responses API. The last one has the whole answer, so the pieces before it
-//! are only for the person who waits.
+//! are only for the person who waits. Some servers leave the output out of the last one.
 //! See <https://developers.openai.com/api/docs/guides/streaming-responses>.
 
 use serde_json::Value;
@@ -8,7 +8,8 @@ use super::{Listener, Partial, State};
 
 pub(super) fn add(partial: &mut Partial, event: &Value, listener: &mut Listener) {
     let piece = event["delta"].as_str().unwrap_or_default();
-    // Until the end, `answer` has the names of the calls by their place in the output.
+    // Until the end, `answer` has the names of the calls by their place in the output, and in `done`
+    // the items that are complete.
     let place = event["output_index"].to_string();
     match event["type"].as_str() {
         Some("response.output_item.added") => {
@@ -29,8 +30,17 @@ pub(super) fn add(partial: &mut Partial, event: &Value, listener: &mut Listener)
         Some("response.reasoning_summary_part.added") if event["summary_index"] != 0 => {
             listener.think("\n\n");
         }
+        Some("response.output_item.done") => match &mut partial.answer["done"] {
+            Value::Array(items) => items.push(event["item"].clone()),
+            none => *none = vec![event["item"].clone()].into(),
+        },
         Some("response.completed" | "response.incomplete" | "response.failed") => {
+            let done = partial.answer["done"].take();
             partial.answer = event["response"].clone();
+            let has_output = partial.answer["output"].as_array().is_some_and(|it| !it.is_empty());
+            if partial.answer.is_object() && done.is_array() && !has_output {
+                partial.answer["output"] = done;
+            }
             partial.state = State::Over;
         }
         _ => {}

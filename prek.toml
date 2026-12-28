@@ -7,7 +7,8 @@ default_stages = ["pre-commit"]
 repo = "builtin"
 hooks = [
   { id = "trailing-whitespace", exclude = "LICENSE", stages = ["pre-commit"] },
-  { id = "end-of-file-fixer", exclude = "LICENSE", stages = ["pre-commit"] },
+  # A recorded answer keeps its last empty line, which ends its last event.
+  { id = "end-of-file-fixer", exclude = '(LICENSE|/tests/recorded/.*)$', stages = ["pre-commit"] },
   # The film of the website is the only large thing here, and Cloudflare gives it out from this folder.
   { id = "check-added-large-files", exclude = '^crates/os-server/site/static/film(-square)?\.mp4$', stages = ["pre-commit"] },
   { id = "check-case-conflict", stages = ["pre-commit"] },
