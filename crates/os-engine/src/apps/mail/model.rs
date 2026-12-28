@@ -14,6 +14,7 @@ use super::loads::{Asked, List};
 use super::setup::Form;
 use super::times::Times;
 use super::writing::Writing;
+use crate::apps::private_app::FromOs;
 
 #[derive(Default)]
 pub struct Model {
@@ -48,14 +49,10 @@ pub struct Model {
     /// A new number gives the line for searching the keyboard, like every line that is new.
     pub search_number: usize,
     pub times: Times,
-    /// The names of the passwords that are kept.
-    pub secrets: Vec<String>,
-    pub keys_go_to: String,
-    pub has_brain: bool,
+    /// What the window knows of the OS, such as the passwords that are kept.
+    pub from_os: FromOs,
     /// The person allowed the small model to read new letters.
     pub has_hints: bool,
-    /// The window is only a button on the taskbar now.
-    pub is_minimized: bool,
     /// A guest does what happens just now, and not the person at this computer.
     pub is_guest: bool,
 }

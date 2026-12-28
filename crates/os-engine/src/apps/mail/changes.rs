@@ -96,7 +96,7 @@ impl Model {
             (More::Delete, is_away),
             (More::Unsubscribe, is_open && has_list),
             (More::CopyText, is_open),
-            (More::Ask, is_open && self.has_brain),
+            (More::Ask, is_open && self.from_os.has_brain),
         ];
         offers.into_iter().filter(|(_, fits)| *fits).map(|(act, _)| act).collect()
     }

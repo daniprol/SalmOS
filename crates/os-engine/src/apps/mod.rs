@@ -44,6 +44,7 @@ mod os_bar;
 mod output;
 pub(crate) mod people;
 mod plain_text;
+mod private_app;
 mod schedule;
 mod settings;
 mod share;

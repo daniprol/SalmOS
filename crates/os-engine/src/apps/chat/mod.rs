@@ -29,9 +29,10 @@ mod typing;
 mod view;
 
 use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::CHAT_ID;
+use super::private_app::{empty_snapshot, only_the_owner};
 use form::Form;
 use kept::REMEMBERED;
 use model::{LinkState, Model, Page};
@@ -86,6 +87,7 @@ impl App for Chat {
         MESSAGES.iter().chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
     }
 
+    /// Each sender has a method of its own, as in every private app: see [`super::private_app`].
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match &msg.actor {
             Actor::System => self.model.take_from_os(&msg),
@@ -93,9 +95,7 @@ impl App for Chat {
             Actor::Human => self.model.take_from_person(&msg),
             // A guest can talk after the person agreed, and not change who the person is.
             Actor::Device(_) | Actor::Remote(_) if self.model.is_for_owner(&msg) => {
-                vec![Command::ReportError {
-                    error: os_core::tr("Only the person at this computer can do that").into(),
-                }]
+                only_the_owner()
             }
             Actor::Device(_) | Actor::Remote(_) => self.model.take_from_person(&msg),
         }
@@ -115,7 +115,7 @@ impl App for Chat {
     }
 
     fn snapshot(&self) -> AppState {
-        AppState { model: json!({}), patches: Vec::new() }
+        empty_snapshot()
     }
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
@@ -145,18 +145,8 @@ impl App for Chat {
     }
 
     fn observe(&mut self, system: &SystemInfo) {
-        let model = &mut self.model;
-        model.secrets.clone_from(&system.secrets);
-        model.has_brain = system.agent.is_some();
-        if let Some(setup) = &system.agent_setup {
-            model.keys_go_to.clone_from(&setup.keys_go_to);
-        }
-        // There is one window of this app at most, but its id can have a number.
-        model.is_front = system
-            .windows
-            .iter()
-            .any(|window| window.title == TITLE && window.focused && !window.minimized);
-        model.look();
+        self.model.from_os.observe(system, TITLE);
+        self.model.look();
     }
 }
 

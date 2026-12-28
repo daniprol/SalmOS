@@ -145,7 +145,7 @@ impl Model {
             *secret = true;
         }
         parts.push(field);
-        let place = match self.keys_go_to.as_str() {
+        let place = match self.from_os.keys_go_to.as_str() {
             "" => tr("a safe place"),
             place => place,
         };
@@ -200,7 +200,9 @@ impl Model {
                 return Vec::new();
             }
         };
-        if network.sign_in != ChatSignIn::None && !self.secrets.contains(&network.key_name()) {
+        if network.sign_in != ChatSignIn::None
+            && !self.from_os.secrets.contains(&network.key_name())
+        {
             form.problem = Some(tr("Type your password in its field and press Enter first").into());
             return Vec::new();
         }
@@ -238,7 +240,7 @@ impl Model {
         };
         let mut commands = self.disconnect(at, "");
         let key = self.places[at].network.key_name();
-        if self.secrets.contains(&key) {
+        if self.from_os.secrets.contains(&key) {
             commands.push(forget_secret(&key));
         }
         self.places.remove(at);

@@ -71,7 +71,7 @@ impl Model {
     }
 
     pub fn has_password(&self, form: &Form) -> bool {
-        self.secrets.contains(&mail_key(&form.account.id))
+        self.from_os.secrets.contains(&mail_key(&form.account.id))
     }
 
     pub fn use_setup(&mut self, msg: &Message) -> Vec<Command> {
@@ -168,7 +168,7 @@ impl Model {
         let Page::Setup(form) = std::mem::take(&mut self.page) else { return Vec::new() };
         let key = mail_key(&form.account.id);
         let is_left = !form.is_old && self.account(&form.account.id).is_none();
-        match is_left && self.secrets.contains(&key) {
+        match is_left && self.from_os.secrets.contains(&key) {
             true => vec![forget_secret(&key)],
             false => Vec::new(),
         }

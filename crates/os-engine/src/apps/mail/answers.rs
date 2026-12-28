@@ -24,7 +24,7 @@ impl Model {
             MailNews::Accounts => self.load_accounts(),
             MailNews::Changed => [self.load_list(), self.load_open()].concat(),
             MailNews::New { rows, .. } => {
-                let wants_hints = self.has_hints && self.has_brain;
+                let wants_hints = self.has_hints && self.from_os.has_brain;
                 let new = rows.into_iter().filter(|row| wants_hints && row.hint.is_none());
                 let asks =
                     new.take(MAX_HINTS).map(|row| mail(MailAction::AskHint { thread: row.thread }));
@@ -200,7 +200,8 @@ impl Model {
         let before = before.map(|it| (it, !open.turned.contains(&it)));
         let new = letters.iter().filter(|it| it.unread && !open.seen.contains(&it.id));
         let new: Vec<i64> = new.map(|letter| letter.id).collect();
-        let is_read = !open.by_other && !open.stays_new && !self.is_minimized && !new.is_empty();
+        let is_read =
+            !open.by_other && !open.stays_new && !self.from_os.is_minimized && !new.is_empty();
         if is_read {
             // What was new stays open, also after it counts as read.
             open.turned.extend(new.iter().filter(|it| **it != last));

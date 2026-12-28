@@ -110,7 +110,7 @@ impl Model {
             *secret = true;
         }
         parts.push(field);
-        let place = match self.keys_go_to.as_str() {
+        let place = match self.from_os.keys_go_to.as_str() {
             "" => tr("a safe place"),
             place => place,
         };
