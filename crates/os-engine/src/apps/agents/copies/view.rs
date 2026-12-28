@@ -165,9 +165,10 @@ impl Copies {
                     *disabled = chosen == 0;
                 }
                 buttons.push(keep);
-                buttons.push(match is_attempt {
-                    true => button("discard_all", tr("Discard all"), true),
-                    false => button("discard", tr("Discard"), true),
+                buttons.push(if is_attempt {
+                    button("discard_all", tr("Discard all"), true)
+                } else {
+                    button("discard", tr("Discard"), true)
                 });
             }
             BranchState::Discarded => {

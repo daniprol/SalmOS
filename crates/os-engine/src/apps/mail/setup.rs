@@ -168,9 +168,10 @@ impl Model {
         let Page::Setup(form) = std::mem::take(&mut self.page) else { return Vec::new() };
         let key = mail_key(&form.account.id);
         let is_left = !form.is_old && self.account(&form.account.id).is_none();
-        match is_left && self.from_os.secrets.contains(&key) {
-            true => vec![forget_secret(&key)],
-            false => Vec::new(),
+        if is_left && self.from_os.secrets.contains(&key) {
+            vec![forget_secret(&key)]
+        } else {
+            Vec::new()
         }
     }
 }

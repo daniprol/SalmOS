@@ -78,9 +78,10 @@ impl Sharing {
             ),
         ];
         if has_market {
-            let about = match self.with_data {
-                true => tr("Agora never takes your data"),
-                false => tr("Everybody can find it there. Its code stays in your repository."),
+            let about = if self.with_data {
+                tr("Agora never takes your data")
+            } else {
+                tr("Everybody can find it there. Its code stays in your repository.")
             };
             let publish = button("publish", tr("Publish…"), !self.with_data);
             ways.push(way(IconName::Store, tr("Agora"), about, publish));

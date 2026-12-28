@@ -188,9 +188,10 @@ impl Model {
 
     /// The conversations that a button or a key is about.
     pub fn targets(&self) -> Vec<i64> {
-        match self.marked.is_empty() {
-            true => self.chosen.into_iter().collect(),
-            false => self.marked.iter().copied().collect(),
+        if self.marked.is_empty() {
+            self.chosen.into_iter().collect()
+        } else {
+            self.marked.iter().copied().collect()
         }
     }
 

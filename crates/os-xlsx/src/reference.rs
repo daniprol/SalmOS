@@ -71,10 +71,8 @@ impl Reference {
         }
         let position = |old| shift.map_or(Some(old), |shift| shift.position(old));
         for line in first.into_iter().chain(last) {
-            line.at = match line.is_fixed {
-                true => position(line.at)?,
-                false => rule.line(line.at, position)?,
-            };
+            line.at =
+                if line.is_fixed { position(line.at)? } else { rule.line(line.at, position)? };
         }
         Some(new)
     }

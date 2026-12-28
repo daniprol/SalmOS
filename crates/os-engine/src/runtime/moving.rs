@@ -152,10 +152,7 @@ impl Runtime {
                     Err(_) => stay += 1,
                 }
             } else if let Some(path) = path.strip_prefix(FILES) {
-                match self.bring_file(path, file, &foreign) {
-                    true => new_files += 1,
-                    false => stay += 1,
-                }
+                if self.bring_file(path, file, &foreign) { new_files += 1 } else { stay += 1 }
             }
         }
         let counted = [

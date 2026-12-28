@@ -178,10 +178,13 @@ impl Runtime {
                 self.set_pairing(Pairing::Joins);
                 DeviceWish::Join(words.into())
             }
-            "os.answer_device" => match message.payload["yes"] == true {
-                true => DeviceWish::Accept(baggage(message)),
-                false => DeviceWish::Stop,
-            },
+            "os.answer_device" => {
+                if message.payload["yes"] == true {
+                    DeviceWish::Accept(baggage(message))
+                } else {
+                    DeviceWish::Stop
+                }
+            }
             "os.stop_pairing" => DeviceWish::Stop,
             "os.change_device" => return self.change_device(message),
             "os.remove_device" => {

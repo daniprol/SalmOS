@@ -34,10 +34,13 @@ impl Headless {
             "events" => Ok(self.events()),
             "screenshot" => self.screenshot(rest),
             "assert" if rest.is_empty() => Err("assert needs a text".into()),
-            "assert" => match self.look()?.tree().contains(rest) {
-                true => Ok("ok".into()),
-                false => Err(format!("`{rest}` is not on the desktop")),
-            },
+            "assert" => {
+                if self.look()?.tree().contains(rest) {
+                    Ok("ok".into())
+                } else {
+                    Err(format!("`{rest}` is not on the desktop"))
+                }
+            }
 
             "open" => {
                 self.send(DESKTOP_ID, "os.open", json!({ "app": rest }))?;

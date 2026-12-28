@@ -32,9 +32,10 @@ impl Runtime {
         }
         self.show_call(id, &kept);
         // Nobody else changes the files of a copy.
-        let is_current = match self.edits_in_copy(id, &step.call) {
-            true => Ok(()),
-            false => self.check_seen(id, &step.call),
+        let is_current = if self.edits_in_copy(id, &step.call) {
+            Ok(())
+        } else {
+            self.check_seen(id, &step.call)
         };
         match is_current.and_then(|()| self.run_tool(id, &window_id, &step.call)) {
             Ok(Ran::Now(output)) => self.finish_step(step, ToolResult::ok(output)),

@@ -231,9 +231,10 @@ impl Runtime {
             return Err(OsError::Invalid(if missed.is_empty() { nothing() } else { problem }));
         }
         self.announce_changed_files();
-        let label = match missed.is_empty() {
-            true => tr("Took back what it changed"),
-            false => tr("Took back a part of what it changed"),
+        let label = if missed.is_empty() {
+            tr("Took back what it changed")
+        } else {
+            tr("Took back a part of what it changed")
         };
         let step = RunStep {
             kind: StepKind::Use,

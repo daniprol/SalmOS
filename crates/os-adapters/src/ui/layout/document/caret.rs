@@ -73,9 +73,10 @@ impl DocumentPart {
         let here = &self.rows[at];
         // At the end of a cell the next row is the one below it, and not the one beside it.
         let is_next = |row: &&DocumentRow| row.line != here.line || row.is_beside(here);
-        let row = match down {
-            true => self.rows[at + 1..].iter().find(is_next)?,
-            false => self.rows[..at].iter().rev().find(is_next)?,
+        let row = if down {
+            self.rows[at + 1..].iter().find(is_next)?
+        } else {
+            self.rows[..at].iter().rev().find(is_next)?
         };
         if row.cell.is_none() || row.is_beside(here) {
             return Some(self.spot_in(row, x));

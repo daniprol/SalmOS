@@ -68,9 +68,10 @@ impl<'s> Editing<'s> {
 
     /// Deletes what is selected, or else everything up to `spot`.
     pub fn delete_to(&self, spot: Spot) -> Done {
-        let selection = match self.selection.is_empty() {
-            true => Selection { from: self.selection.to, to: spot },
-            false => self.selection,
+        let selection = if self.selection.is_empty() {
+            Selection { from: self.selection.to, to: spot }
+        } else {
+            self.selection
         };
         self.put_at(selection, "")
     }
@@ -136,9 +137,10 @@ impl<'s> Editing<'s> {
         let indent = self.indent();
         if !back && from.line == to.line {
             let before = self.line(from.line).chars().take(from.letter).count();
-            let text = match indent.starts_with('\t') || self.look == DocumentLook::Page {
-                true => "\t".into(),
-                false => " ".repeat(indent.len() - before % indent.len()),
+            let text = if indent.starts_with('\t') || self.look == DocumentLook::Page {
+                "\t".into()
+            } else {
+                " ".repeat(indent.len() - before % indent.len())
             };
             return self.put(&text);
         }
@@ -246,9 +248,10 @@ impl<'s> Editing<'s> {
 
     /// The whole line with its line break.
     pub fn whole_line(&self, line: usize) -> Selection {
-        let to = match line + 1 < self.seen.total {
-            true => Spot { line: line + 1, letter: 0 },
-            false => self.end_of(line),
+        let to = if line + 1 < self.seen.total {
+            Spot { line: line + 1, letter: 0 }
+        } else {
+            self.end_of(line)
         };
         Selection { from: Spot { line, letter: 0 }, to }
     }

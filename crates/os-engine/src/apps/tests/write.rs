@@ -20,9 +20,10 @@ fn write_app() -> Desk {
         // Enough of a PDF to see what was in the document.
         config.printer = Some(Arc::new(|seen: &Seen| {
             let texts: Vec<&str> = seen.lines.iter().map(|line| line.text.as_str()).collect();
-            match texts.iter().any(|text| text.contains("unprintable")) {
-                true => Err(OsError::File("the printer is broken".into())),
-                false => Ok(format!("pdf of {}", texts.join("|")).into_bytes()),
+            if texts.iter().any(|text| text.contains("unprintable")) {
+                Err(OsError::File("the printer is broken".into()))
+            } else {
+                Ok(format!("pdf of {}", texts.join("|")).into_bytes())
             }
         }));
     });

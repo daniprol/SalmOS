@@ -229,9 +229,10 @@ impl Question {
             Command::WriteFile { .. } if !self.also.is_empty() => {
                 let is_new = self.before.iter().any(Option::is_none);
                 let count = self.also.len() + 1;
-                let what = match is_new {
-                    true => tr_with("write {count} files", &[("count", &count)]),
-                    false => tr_with("overwrite {count} files", &[("count", &count)]),
+                let what = if is_new {
+                    tr_with("write {count} files", &[("count", &count)])
+                } else {
+                    tr_with("overwrite {count} files", &[("count", &count)])
                 };
                 (what, tr("Undo brings the old versions back.").into())
             }
@@ -352,9 +353,10 @@ fn web_question(action: &PageAction) -> (String, String) {
             });
             let entered = enter.iter().map(|_| tr("Press Enter").to_string());
             let detail: Vec<String> = filled.chain(pressed).chain(entered).collect();
-            let what = match fields.is_empty() {
-                true => tr_with("press a button on {site}", &[("site", site)]),
-                false => tr_with("fill in a form on {site}", &[("site", site)]),
+            let what = if fields.is_empty() {
+                tr_with("press a button on {site}", &[("site", site)])
+            } else {
+                tr_with("fill in a form on {site}", &[("site", site)])
             };
             (what, detail.join("\n"))
         }

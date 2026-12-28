@@ -79,9 +79,10 @@ impl Chats {
                 network
             }
         };
-        match self.open.contains_key(network) {
-            true => Ok(()),
-            false => Err(OsError::Invalid(tr("there is no connection to this network now").into())),
+        if self.open.contains_key(network) {
+            Ok(())
+        } else {
+            Err(OsError::Invalid(tr("there is no connection to this network now").into()))
         }
     }
 

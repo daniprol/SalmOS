@@ -200,9 +200,10 @@ fn shrink(pixels: &[u32], (width, height): (u32, u32), (w, h): (u32, u32)) -> Op
         .collect();
     rgba.resize(width as usize * height as usize * 4, 0);
     let picture = RgbaImage::from_raw(width, height, rgba)?;
-    let small = match (width, height) == (w, h) {
-        true => picture,
-        false => resize(&picture, w, h, FilterType::Triangle),
+    let small = if (width, height) == (w, h) {
+        picture
+    } else {
+        resize(&picture, w, h, FilterType::Triangle)
     };
     let metadata = PixelMetadata::new(ImageAlphaType::Alpha, true);
     Some(Pixmap::from_parts(small.into_raw(), w16, h16, metadata))

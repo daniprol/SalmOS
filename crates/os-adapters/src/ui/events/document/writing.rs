@@ -55,13 +55,17 @@ impl Editing<'_> {
         list_start(&old.text)?;
         let by = LIST_INDENT.len();
         let spaces = old.text.len() - old.text.trim_start_matches(' ').len();
-        let text = match back {
-            true => old.text[spaces.min(by)..].to_string(),
-            false => format!("{LIST_INDENT}{}", old.text),
+        let text = if back {
+            old.text[spaces.min(by)..].to_string()
+        } else {
+            format!("{LIST_INDENT}{}", old.text)
         };
-        let moved = |spot: Spot| match back {
-            true => Spot { letter: spot.letter.saturating_sub(spaces.min(by)), ..spot },
-            false => Spot { letter: spot.letter + by, ..spot },
+        let moved = |spot: Spot| {
+            if back {
+                Spot { letter: spot.letter.saturating_sub(spaces.min(by)), ..spot }
+            } else {
+                Spot { letter: spot.letter + by, ..spot }
+            }
         };
         let selection =
             Selection { from: moved(self.selection.from), to: moved(self.selection.to) };

@@ -52,9 +52,10 @@ impl Model {
         let rooms = self.places.iter().flat_map(|place| &place.rooms);
         let rooms: Vec<&str> =
             rooms.filter(|room| room.has_agent).map(|room| room.name.as_str()).collect();
-        let about = match rooms.is_empty() {
-            true => "The person has not switched the agent on in any conversation.".into(),
-            false => format!("The agent is switched on in: {}", rooms.join(", ")),
+        let about = if rooms.is_empty() {
+            "The person has not switched the agent on in any conversation.".into()
+        } else {
+            format!("The agent is switched on in: {}", rooms.join(", "))
         };
         window("SalmIRC", 940, 600, vec![dim(about)])
     }

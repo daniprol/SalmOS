@@ -49,11 +49,10 @@ impl Canvas {
                 vello_cpu::Glyph { id: g.id, x, y }
             });
             let run = self.ctx.glyph_run(&mut self.res, &font.data).font_size(f.size * k);
-            let _ = match f.leans {
-                true => {
-                    run.glyph_transform(Affine::skew(-LEAN, 0.)).hint(false).fill_glyphs(glyphs)
-                }
-                false => run.hint(!is_pixel(source)).fill_glyphs(glyphs),
+            let _ = if f.leans {
+                run.glyph_transform(Affine::skew(-LEAN, 0.)).hint(false).fill_glyphs(glyphs)
+            } else {
+                run.hint(!is_pixel(source)).fill_glyphs(glyphs)
             };
         }
         self.ctx.set_aliasing_threshold(None);

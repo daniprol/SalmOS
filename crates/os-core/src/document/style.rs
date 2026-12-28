@@ -140,10 +140,7 @@ impl Page<'_> {
             let ends = [&mut after.from, &mut after.to];
             for spot in ends.into_iter().filter(|spot| spot.line == *index) {
                 let is_end = spot.letter >= *to;
-                spot.letter = match is_end {
-                    true => moved(to - 1) + 1,
-                    false => moved(spot.letter),
-                };
+                spot.letter = if is_end { moved(to - 1) + 1 } else { moved(spot.letter) };
             }
             new.text = text;
         }

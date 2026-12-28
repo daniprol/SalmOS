@@ -14,9 +14,12 @@ fn desk_with_themes() -> Desk {
     let mut desk =
         desk(&[("got/ocean.json", OCEAN), ("other.json", "{}"), ("bad.json", "{\"like\": 1}")]);
     let known = |id: &'static str| {
-        move |source: &str| match source.contains("Ocean") {
-            true => Ok((id.to_string(), "Ocean".to_string())),
-            false => Err(OsError::Invalid("this is no theme to add".into())),
+        move |source: &str| {
+            if source.contains("Ocean") {
+                Ok((id.to_string(), "Ocean".to_string()))
+            } else {
+                Err(OsError::Invalid("this is no theme to add".into()))
+            }
         }
     };
     desk.os.theme_shelf = Some(ThemeShelf {

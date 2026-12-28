@@ -68,10 +68,7 @@ impl Document {
         let (from, to) = selection.ends();
         let end = (to.line + 1).min(self.lines().len());
         let range = from.line.saturating_sub(1).min(end)..end;
-        let kinds = match self.is_rich() {
-            true => Vec::new(),
-            false => self.page(range.clone())?.0,
-        };
+        let kinds = if self.is_rich() { Vec::new() } else { self.page(range.clone())?.0 };
         Some(does(&Page { first: range.start, lines: &self.lines()[range], kinds: &kinds }))
     }
 

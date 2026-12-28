@@ -109,9 +109,10 @@ impl Model {
             (_, MailAnswer::Sending { draft, at_ms }) => {
                 self.times.learn([at_ms]);
                 let is_soon = at_ms <= self.times.now_ms + 60_000;
-                let text = match is_soon {
-                    true => tr("Sending…").into(),
-                    false => tr_with("It leaves: {time}", &[("time", &self.times.long(at_ms))]),
+                let text = if is_soon {
+                    tr("Sending…").into()
+                } else {
+                    tr_with("It leaves: {time}", &[("time", &self.times.long(at_ms))])
                 };
                 self.notice = Some(Notice::of(text).with(Offer::Unsend(draft)));
                 self.load_list()

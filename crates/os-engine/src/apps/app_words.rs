@@ -112,15 +112,11 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
     }
     lines.extend(may.sites.iter().map(|site| {
         let one = May { sites: vec![site.clone()], ..May::default() };
-        let (what, limit) = match one.takes_sites() {
-            true => (
-                tr("Get data from websites that you add"),
-                tr("asks you about each new one").into(),
-            ),
-            false => {
-                let only = tr_with("only from {site}", &[("site", &site)]);
-                (tr("Get data from a website"), format!("{only}, {free}"))
-            }
+        let (what, limit) = if one.takes_sites() {
+            (tr("Get data from websites that you add"), tr("asks you about each new one").into())
+        } else {
+            let only = tr_with("only from {site}", &[("site", &site)]);
+            (tr("Get data from a website"), format!("{only}, {free}"))
         };
         Permission { icon: IconName::Globe, what: what.into(), limit, words: one.words() }
     }));

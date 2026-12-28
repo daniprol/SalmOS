@@ -142,9 +142,10 @@ fn plain(folder: &str) -> &str {
 
 /// The payload of the answer to `Command::FindFiles`.
 pub fn answer(root: &Path, folder: &str, words: &str, every_line: bool) -> Value {
-    let found = match every_line {
-        true => find_every_line(root, folder, words, MAX_FOUND_LINES),
-        false => find(root, folder, words, MAX_FOUND_FILES),
+    let found = if every_line {
+        find_every_line(root, folder, words, MAX_FOUND_LINES)
+    } else {
+        find(root, folder, words, MAX_FOUND_FILES)
     };
     json!({ "path": folder, "words": words, "found": found })
 }

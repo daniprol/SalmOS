@@ -78,9 +78,10 @@ impl Drawer {
                 }
                 let checked = line.words.iter().all(|word| now.contains(word));
                 let checkbox = checkbox(&format!("allow:{index}"), &line.what, checked);
-                let limit = match is_agreed(&line.words) {
-                    true => tr("without a question, because you said yes").into(),
-                    false => line.limit,
+                let limit = if is_agreed(&line.words) {
+                    tr("without a question, because you said yes").into()
+                } else {
+                    line.limit
                 };
                 spaced(2, vec![checkbox, dim(limit)])
             })

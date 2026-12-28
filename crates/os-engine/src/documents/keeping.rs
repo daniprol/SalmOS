@@ -18,12 +18,11 @@ const OPENED: &str = "documents";
 impl Runtime {
     /// Lets a window show and change a file. Fails when it can't be read.
     pub(super) fn open_for(&mut self, window_id: &str, path: &str) -> Result<(), OsError> {
-        match self.has_format(path) && !self.documents.can_show(path) {
-            true => self.read_soon(path),
-            false => {
-                self.load_document(path)?;
-                self.find_pictures(path);
-            }
+        if self.has_format(path) && !self.documents.can_show(path) {
+            self.read_soon(path)
+        } else {
+            self.load_document(path)?;
+            self.find_pictures(path);
         }
         if self.documents.opened.insert((window_id.into(), path.into())) {
             self.save_opened_documents();

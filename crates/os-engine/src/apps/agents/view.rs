@@ -72,9 +72,10 @@ impl Agents {
     fn tools(&self) -> Vec<UiNode> {
         let shown = self.shown();
         let is_open = shown.is_some_and(|run| run.outcome.is_open());
-        let (icon, tip) = match self.is_paused() {
-            true => (IconName::Play, tr("Go on")),
-            false => (IconName::Pause, tr("Pause")),
+        let (icon, tip) = if self.is_paused() {
+            (IconName::Play, tr("Go on"))
+        } else {
+            (IconName::Pause, tr("Pause"))
         };
         let tool = |id, icon, tip, enabled| UiNode::icon_button(id, icon, tip, enabled);
         vec![

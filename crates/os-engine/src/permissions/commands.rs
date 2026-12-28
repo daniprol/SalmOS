@@ -143,9 +143,12 @@ fn finds_only(words: &[String], may_look: impl Fn(&str) -> bool) -> bool {
         let digits = word.trim_start_matches(['-', '+']).trim_end_matches(['c', 'k', 'M', 'G']);
         !digits.is_empty() && digits.chars().all(|letter| letter.is_ascii_digit())
     };
-    words.iter().all(|word| match is_option(word) {
-        true => FIND.contains(&word.as_str()) || is_number(word),
-        false => may_look(word),
+    words.iter().all(|word| {
+        if is_option(word) {
+            FIND.contains(&word.as_str()) || is_number(word)
+        } else {
+            may_look(word)
+        }
     })
 }
 

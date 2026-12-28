@@ -136,9 +136,10 @@ impl Model {
             wanted.id = form.new_id(network, &self.places);
         }
         let is_kept = self.has_key(&wanted);
-        let example = match is_kept {
-            true => tr("Type another password to replace it, and press Enter"),
-            false => tr("Type your password and press Enter"),
+        let example = if is_kept {
+            tr("Type another password to replace it, and press Enter")
+        } else {
+            tr("Type your password and press Enter")
         };
         let mut field = input(&format!("os.secret:{}", wanted.key_name()), "", example);
         if let UiNode::Input { secret, .. } = &mut field {
@@ -149,12 +150,10 @@ impl Model {
             "" => tr("a safe place"),
             place => place,
         };
-        parts.push(dim(match is_kept {
-            true => tr_with("Your password is saved in {place}", &[("place", &place)]),
-            false => tr_with(
-                "It is kept in {place}. No app and no agent can read it.",
-                &[("place", &place)],
-            ),
+        parts.push(dim(if is_kept {
+            tr_with("Your password is saved in {place}", &[("place", &place)])
+        } else {
+            tr_with("It is kept in {place}. No app and no agent can read it.", &[("place", &place)])
         }));
         section(tr("Account"), parts)
     }

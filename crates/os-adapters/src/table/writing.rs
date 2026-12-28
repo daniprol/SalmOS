@@ -33,13 +33,11 @@ pub fn write(original: &[u8], lines: &[Line], calculator: Calculator) -> Result<
     let old = read(original)?;
     let (was, now) = (sheets_of(&old), sheets_of(lines));
     let mut steps = shape_steps(&was, &now)?;
-    let changes = match steps.is_empty() {
-        true => cell_steps(&was, &now),
-        // The cells are compared with where they are after the rows and columns have moved.
-        false => {
-            let moved = save(original, &steps, Calculator::Excel).map_err(in_words)?;
-            cell_steps(&sheets_of(&read(&moved.bytes)?), &now)
-        }
+    let changes = if steps.is_empty() {
+        cell_steps(&was, &now)
+    } else {
+        let moved = save(original, &steps, Calculator::Excel).map_err(in_words)?;
+        cell_steps(&sheets_of(&read(&moved.bytes)?), &now)
     };
     steps.extend(changes);
     if steps.is_empty() {

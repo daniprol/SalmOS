@@ -194,10 +194,7 @@ fn opened(tag: &Tag) -> String {
 fn picture_or_other(raw: &str) -> Object {
     let is_picture = raw.contains(":pic ") || raw.contains(":pic>") || raw.contains(":imagedata");
     // A box with text can have a picture too, but its text is more.
-    match is_picture && !raw.contains("txbxContent") {
-        true => Object::Picture,
-        false => Object::Other,
-    }
+    if is_picture && !raw.contains("txbxContent") { Object::Picture } else { Object::Other }
 }
 
 /// The letters of a `t`. Those that mean something here are written as they were.

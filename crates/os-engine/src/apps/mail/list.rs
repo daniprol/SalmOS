@@ -55,9 +55,10 @@ impl Model {
         let is_to_others = self.has_drafts() || self.query.place == MailPlace::Sent;
         let mut title = self.names(&row.people);
         if is_to_others {
-            title = match title.is_empty() {
-                true => tr("Nobody yet").into(),
-                false => tr_with("To {name}", &[("name", &title)]),
+            title = if title.is_empty() {
+                tr("Nobody yet").into()
+            } else {
+                tr_with("To {name}", &[("name", &title)])
             };
         }
         if row.letters > 1 {
@@ -170,12 +171,13 @@ impl Model {
         let Some(row) = self.row(draft) else { return };
         let when = self.times.long(row.due_ms.unwrap_or(row.at_ms));
         let name = subject(&row.subject);
-        let text = match row.problem.is_empty() {
-            true => tr_with("“{subject}” leaves: {time}", &[("subject", &name), ("time", &when)]),
-            false => tr_with(
+        let text = if row.problem.is_empty() {
+            tr_with("“{subject}” leaves: {time}", &[("subject", &name), ("time", &when)])
+        } else {
+            tr_with(
                 "“{subject}” was not sent yet, and it tries again: {problem}",
                 &[("subject", &name), ("problem", &row.problem)],
-            ),
+            )
         };
         self.notice = Some(Notice::of(text).with(Offer::Unsend(draft)));
     }

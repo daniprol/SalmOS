@@ -97,9 +97,10 @@ fn most_in_both(old: &[Word], new: &[Word]) -> Vec<(usize, usize)> {
     let mut counts = vec![0_u32; (old.len() + 1) * width];
     for at in (0..old.len()).rev() {
         for there in (0..new.len()).rev() {
-            counts[at * width + there] = match old[at].text == new[there].text {
-                true => counts[(at + 1) * width + there + 1] + 1,
-                false => counts[(at + 1) * width + there].max(counts[at * width + there + 1]),
+            counts[at * width + there] = if old[at].text == new[there].text {
+                counts[(at + 1) * width + there + 1] + 1
+            } else {
+                counts[(at + 1) * width + there].max(counts[at * width + there + 1])
             };
         }
     }

@@ -9,9 +9,10 @@ use crate::apps::widgets::{button, column, dim, input, row, scroll, section, spa
 
 impl Model {
     pub fn view_setup(&self, form: &Form) -> UiNode {
-        let title = match form.is_old {
-            true => tr_with("Sign in to {address}", &[("address", &form.account.address)]),
-            false => tr("Connect your mail").into(),
+        let title = if form.is_old {
+            tr_with("Sign in to {address}", &[("address", &form.account.address)])
+        } else {
+            tr("Connect your mail").into()
         };
         let mut parts = vec![text(title, TextStyle::Heading)];
         if !form.is_old {
@@ -100,9 +101,10 @@ impl Model {
             parts.push(row(vec![button("page", tr("Open the page"), true)]));
         }
         let is_kept = self.has_password(form);
-        let example = match is_kept {
-            true => tr("Type another password to replace it, and press Enter"),
-            false => tr("Type your password and press Enter"),
+        let example = if is_kept {
+            tr("Type another password to replace it, and press Enter")
+        } else {
+            tr("Type your password and press Enter")
         };
         let key = mail_key(&form.account.id);
         let mut field = input(&format!("os.secret:{key}"), "", example);
@@ -114,12 +116,10 @@ impl Model {
             "" => tr("a safe place"),
             place => place,
         };
-        parts.push(dim(match is_kept {
-            true => tr_with("Your password is saved in {place}", &[("place", &place)]),
-            false => tr_with(
-                "It is kept in {place}. No app and no agent can read it.",
-                &[("place", &place)],
-            ),
+        parts.push(dim(if is_kept {
+            tr_with("Your password is saved in {place}", &[("place", &place)])
+        } else {
+            tr_with("It is kept in {place}. No app and no agent can read it.", &[("place", &place)])
         }));
         let title = match form.provider.as_str() {
             "" => tr("Password").to_string(),

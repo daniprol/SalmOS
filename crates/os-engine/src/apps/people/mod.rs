@@ -125,9 +125,10 @@ impl App for People {
             }
             "find" => {
                 model.find = msg.text("value").unwrap_or_default().into();
-                match msg.payload.get("submit").is_some() && !model.find.trim().is_empty() {
-                    true => self.look_for(),
-                    false => self.look_while_typing(),
+                if msg.payload.get("submit").is_some() && !model.find.trim().is_empty() {
+                    self.look_for()
+                } else {
+                    self.look_while_typing()
                 }
             }
             // Something was added. Its page shows it as soon as it is there.

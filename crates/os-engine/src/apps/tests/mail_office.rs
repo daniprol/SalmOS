@@ -101,9 +101,12 @@ impl Office {
             MailPlace::Drafts => self.drafts.iter().map(as_row).collect(),
             MailPlace::Outbox => self.outbox.iter().map(as_row).collect(),
             place => {
-                let fits = |(at, row): &&(MailPlace, MailRow)| match words.is_empty() {
-                    true => *at == place,
-                    false => format!("{row:?}").to_lowercase().contains(&words),
+                let fits = |(at, row): &&(MailPlace, MailRow)| {
+                    if words.is_empty() {
+                        *at == place
+                    } else {
+                        format!("{row:?}").to_lowercase().contains(&words)
+                    }
                 };
                 self.rows.iter().filter(fits).map(|(_, row)| row.clone()).collect()
             }

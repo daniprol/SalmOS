@@ -76,9 +76,10 @@ impl Model {
             vec![write, input(&search_id, &self.query.words, tr("Search in all letters"))];
         if !self.query.words.is_empty() {
             let is_kept = self.kept.searches.contains(&self.query.words);
-            let (id, icon, tip) = match is_kept {
-                true => ("drop_search", IconName::Trash, tr("Take this search out of the list")),
-                false => ("keep_search", IconName::Save, tr("Keep this search at the left")),
+            let (id, icon, tip) = if is_kept {
+                ("drop_search", IconName::Trash, tr("Take this search out of the list"))
+            } else {
+                ("keep_search", IconName::Save, tr("Keep this search at the left"))
             };
             parts.push(UiNode::icon_button(id, icon, tip, true));
             parts.push(UiNode::icon_button(

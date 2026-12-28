@@ -247,9 +247,10 @@ impl Runtime {
                 Ok(Outcome { change, ..done })
             }
             Command::FindInDocument { path, words, against, from, back } => {
-                let what = match against.is_empty() {
-                    true => Wanted::Words(words),
-                    false => Wanted::ChangesFrom(against),
+                let what = if against.is_empty() {
+                    Wanted::Words(words)
+                } else {
+                    Wanted::ChangesFrom(against)
                 };
                 self.find_in_document(&request.window_id, &plain(path), what, *from, *back)
             }
@@ -319,10 +320,7 @@ impl Runtime {
         if self.place_of(path).is_err() {
             return Ok(());
         }
-        let steps: Vec<Step> = match back {
-            true => turned(steps),
-            false => steps.to_vec(),
-        };
+        let steps: Vec<Step> = if back { turned(steps) } else { steps.to_vec() };
         self.load_document(path)?;
         let now = self.documents.loaded.get(path).and_then(Document::file);
         if now != file && steps.iter().any(brings_objects) {

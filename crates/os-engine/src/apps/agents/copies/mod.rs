@@ -183,9 +183,10 @@ impl Copies {
 
     /// Everything is kept, but only the person decides about a file that they changed too.
     fn is_kept(&self, file: &BranchFile) -> bool {
-        match file.is_conflict {
-            true => self.model.replaced.contains(&file.path),
-            false => !self.model.left.contains(&file.path),
+        if file.is_conflict {
+            self.model.replaced.contains(&file.path)
+        } else {
+            !self.model.left.contains(&file.path)
         }
     }
 

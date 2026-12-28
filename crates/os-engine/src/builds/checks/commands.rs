@@ -100,9 +100,10 @@ impl Running {
             // Nothing else opens here. The test sees what the app wanted, and also when it isn't there.
             Command::OpenPath { path, line } => {
                 self.opened = Some((path.clone(), *line));
-                match self.room.workspace().exists(path) {
-                    true => Ok(Outcome::default()),
-                    false => Err(OsError::File(format!("{path} is not there"))),
+                if self.room.workspace().exists(path) {
+                    Ok(Outcome::default())
+                } else {
+                    Err(OsError::File(format!("{path} is not there")))
                 }
             }
             Command::RunShell { command, .. } => {

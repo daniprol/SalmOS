@@ -94,9 +94,10 @@ impl Model {
             )];
         }
         if let (Some(who), Some(room)) = (msg.text("who"), self.room_mut()) {
-            room.draft = match room.draft.is_empty() {
-                true => format!("{who}: "),
-                false => format!("{}{who} ", room.draft),
+            room.draft = if room.draft.is_empty() {
+                format!("{who}: ")
+            } else {
+                format!("{}{who} ", room.draft)
             };
         }
         Vec::new()

@@ -254,11 +254,12 @@ impl Runtime {
 
     fn file_in(&self, kind: &ChangeKind, file: &str, after: bool) -> Option<u64> {
         // Nobody kept the text of a file that moved, so what is there now counts.
-        let moved = |is_here: bool| match is_here {
-            true => {
+        let moved = |is_here: bool| {
+            if is_here {
                 self.workspace.exists(file).then(|| self.version_of(&Target::File(file.into())))
+            } else {
+                Some(no_file())
             }
-            false => Some(no_file()),
         };
         match kind {
             ChangeKind::FileWritten { path, before, after: end, .. }
