@@ -80,7 +80,7 @@ impl Ui<'_> {
         match self.t.focus {
             Focus::Dotted => {
                 let q = r.inset(if self.is(Family::Win95) { 4. } else { 3. });
-                self.dotted(q, self.t.text.a(70));
+                self.dotted(q, self.t.text.alpha(70));
             }
             Focus::Ring { gap, width, color } => {
                 let g = r.grow(gap + width);

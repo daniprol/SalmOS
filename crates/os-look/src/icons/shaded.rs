@@ -19,9 +19,9 @@ pub fn squircle(c: &mut Canvas, icon: &Icon) {
             r,
             &skin(two(hex(a), hex(b)), BLACK)
                 .round(size * 0.22)
-                .line(if size > 30. { 0.7 } else { 0. }, BLACK.a(14))
-                .shade(drop(size * 0.03, size * 0.07, 0., BLACK.a(38)))
-                .shade(inner(1., 0., WHITE.a(55))),
+                .line(if size > 30. { 0.7 } else { 0. }, BLACK.alpha(14))
+                .shade(drop(size * 0.03, size * 0.07, 0., BLACK.alpha(38)))
+                .shade(inner(1., 0., WHITE.alpha(55))),
         );
         let f = if matches!(name, "terminal" | "activity") { 0.86 } else { 0.70 };
         let s = size * f;
@@ -95,7 +95,7 @@ pub fn flat(c: &mut Canvas, icon: &Icon) {
         if l.2 == 0. {
             let p = path(l.0);
             if size >= 28. {
-                c.path(&p, x, y + 1.2 * k, k, &Fill::Solid(BLACK.a(22)));
+                c.path(&p, x, y + 1.2 * k, k, &Fill::Solid(BLACK.alpha(22)));
             }
             if l.1 == Paper {
                 c.stroke(&p, x, y, k, (1.2 * k).max(0.7), hex(0xb0b7be))
@@ -130,7 +130,7 @@ pub fn soft(c: &mut Canvas, icon: &Icon) {
         }
         let p = path(l.0);
         if size >= 28. {
-            c.path(&p, x, y + 1.6 * k, k, &Fill::Solid(BLACK.a(16)))
+            c.path(&p, x, y + 1.6 * k, k, &Fill::Solid(BLACK.alpha(16)))
         }
         let rim = if l.1 == Paper { hex(0x8d959d) } else { col.mix(BLACK, 0.38) };
         c.stroke(&p, x, y, k, (1.5 * k).max(0.9), rim);
@@ -146,7 +146,13 @@ pub fn gloss(c: &mut Canvas, icon: &Icon) {
         for l in ls.iter().filter(|l| l.2 == 0.) {
             let p = path(l.0);
             for (d, a) in [(1.6, 10), (0.9, 12)] {
-                c.path(&p, x + d * k * 1.4, y + d * k * 1.6, k, &Fill::Solid(hex(0x1a2a4a).a(a)))
+                c.path(
+                    &p,
+                    x + d * k * 1.4,
+                    y + d * k * 1.6,
+                    k,
+                    &Fill::Solid(hex(0x1a2a4a).alpha(a)),
+                )
             }
         }
     }

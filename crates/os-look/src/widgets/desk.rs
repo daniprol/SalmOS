@@ -78,11 +78,11 @@ impl Ui<'_> {
         }
         if t.family == Family::Upstream {
             // The lines of the water would go through the letters.
-            self.c.skin(around, &skin(WHITE.a(72), t.text).round(7.));
+            self.c.skin(around, &skin(WHITE.alpha(72), t.text).round(7.));
         }
         if t.desk_shadow.3 > 0 {
             self.c.label_cut(label.shift(0., 1.), name, font, t.desk_shadow, 0.);
-            self.c.label_cut(label.shift(1., 1.), name, font, t.desk_shadow.a(40), 0.);
+            self.c.label_cut(label.shift(1., 1.), name, font, t.desk_shadow.alpha(40), 0.);
         }
         self.c.label_cut(label, name, font, t.desk_text, 0.);
     }

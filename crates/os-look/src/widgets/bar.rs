@@ -191,7 +191,7 @@ impl Ui<'_> {
             return;
         }
         if t.family == Family::Xp {
-            self.c.label(word.shift(1., 1.), label, font, BLACK.a(45), 0.);
+            self.c.label(word.shift(1., 1.), label, font, BLACK.alpha(45), 0.);
         }
         self.c.label(word, label, font, s.ink, 0.);
     }
@@ -273,7 +273,7 @@ impl Ui<'_> {
         let t = self.t;
         let ink = if t.family == Family::Xp { WHITE } else { t.bar.ink };
         let ink = match state {
-            State::Off if t.family == Family::Xp => ink.a(45),
+            State::Off if t.family == Family::Xp => ink.alpha(45),
             State::Off => ink.mix(behind(&t.bar.fill), 0.65),
             _ => ink,
         };
@@ -281,7 +281,7 @@ impl Ui<'_> {
             let radius = t.task.normal.radius[0].min(r.h / 2.);
             self.c.skin(
                 r,
-                &skin(ink.a(if state == State::Down { 22 } else { 12 }), ink).round(radius),
+                &skin(ink.alpha(if state == State::Down { 22 } else { 12 }), ink).round(radius),
             );
         }
         self.icon(icon, r, ink);

@@ -69,7 +69,7 @@ impl Painter<'_> {
     ) {
         let link = self.ui.t.link;
         self.write(pieces, label, style, link);
-        let line = if self.is_hovered(placed) { link } else { link.a(45) };
+        let line = if self.is_hovered(placed) { link } else { link.alpha(45) };
         for Fragment { rect: piece, .. } in pieces {
             let below = (piece.y + piece.h - 3) as f32;
             self.ui.c.rect(rect(piece.x as f32, below, piece.w as f32, 1.0), line);

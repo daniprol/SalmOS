@@ -15,9 +15,9 @@ use serde_json::{Value, json};
 use super::asking::agent_of;
 use super::{MAX_TEXT, limited};
 use crate::apps::PEOPLE_ID;
-use crate::builds::Answer as Tool;
 use crate::desktop::DESKTOP_ID;
 use crate::effects::{Outcome as Came, Request};
+use crate::harness::ToolAnswer;
 use crate::harness::{AgentPrompt, Ran, agent};
 use crate::history::Step;
 use crate::permissions::paths::{is_hidden, is_private};
@@ -102,7 +102,7 @@ impl Runtime {
         id: &str,
         talk: &str,
         call: &ToolCall,
-    ) -> Result<Tool, String> {
+    ) -> Result<ToolAnswer, String> {
         match call {
             ToolCall::FsOps { op: op @ (FsOp::List | FsOp::Read), path, .. } => {
                 let key = self.asker_of(talk).map_err(|error| error.to_string())?.card.key.clone();
@@ -116,7 +116,7 @@ impl Runtime {
                     FsOp::List => self.workspace.list(path),
                     _ => self.workspace.read(path).map(|text| json!(text)),
                 };
-                read.map(Tool::Now).map_err(|error| error.to_string())
+                read.map(ToolAnswer::Now).map_err(|error| error.to_string())
             }
             ToolCall::Reply { text } if !text.trim().is_empty() => {
                 let sources = self.files_read_for(id);
@@ -129,7 +129,7 @@ impl Runtime {
                 if self.questions.iter().any(|it| is_about(&it.request, &talk)) {
                     self.wait_for_person(&talk);
                 }
-                Ok(Tool::Later(ticket))
+                Ok(ToolAnswer::Later(ticket))
             }
             _ => Err(
                 "you answer somebody else's agent now. Use `fs_ops` to list and read files, and \

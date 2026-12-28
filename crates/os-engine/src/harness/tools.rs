@@ -6,7 +6,7 @@ use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
 use super::{AGENT_CAPABILITIES, agent};
-use crate::builds::{Answer, build_of};
+use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
 use crate::history::Author;
 use crate::people::answer_of;
@@ -14,6 +14,16 @@ use crate::permissions::may_send;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+
+/// How a tool call went that a special run handles first, such as the one of a build or of an answer to
+/// somebody else's agent.
+pub(crate) enum ToolAnswer {
+    Now(Value),
+    /// The result comes later, under this ticket.
+    Later(u64),
+    /// It is no matter of the special run: the usual tool does it.
+    Usual,
+}
 
 /// How a tool call that didn't fail went.
 pub(crate) enum Ran {
@@ -42,16 +52,16 @@ impl Runtime {
         self.save_all_documents();
         if let Some(build) = build_of(window_id) {
             match self.run_build_tool(build, call)? {
-                Answer::Now(output) => return Ok(Ran::Now(output)),
-                Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
-                Answer::Usual => {}
+                ToolAnswer::Now(output) => return Ok(Ran::Now(output)),
+                ToolAnswer::Later(ticket) => return Ok(Ran::Later(ticket)),
+                ToolAnswer::Usual => {}
             }
         }
         if let Some(talk) = answer_of(window_id) {
             match self.run_answer_tool(id, talk, call)? {
-                Answer::Now(output) => return Ok(Ran::Now(output)),
-                Answer::Later(ticket) => return Ok(Ran::Later(ticket)),
-                Answer::Usual => {}
+                ToolAnswer::Now(output) => return Ok(Ran::Now(output)),
+                ToolAnswer::Later(ticket) => return Ok(Ran::Later(ticket)),
+                ToolAnswer::Usual => {}
             }
         }
         self.check_on_copy(id, call)?;

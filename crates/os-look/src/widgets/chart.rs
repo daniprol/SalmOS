@@ -125,7 +125,7 @@ impl Ui<'_> {
             Family::Contrast => (t.accent, 2.5, Fill::None),
             Family::Pop => (t.text, 2.5, t.bar_fill.fill.clone()),
             Family::Manga => (t.text, 2.5, t.bar_fill.fill.clone()),
-            _ => (t.accent, 1.75, two(t.accent.a(24), t.accent.a(3))),
+            _ => (t.accent, 1.75, two(t.accent.alpha(24), t.accent.alpha(3))),
         };
         if !t.is_classic() {
             self.zero_line(r, zero);

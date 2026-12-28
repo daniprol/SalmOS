@@ -49,8 +49,8 @@ pub fn river(c: &mut Canvas, w: f32, h: f32) {
     let view = View { x: (w - SIZE.0 * k) / 2., y: (h - SIZE.1 * k) / 2., k };
     let (cold, warm) = (hex(0xb4ded8), hex(0xfde2d6));
     c.rect(rect(0., 0., w, h), hex(0xdcefe9));
-    c.glow(w, 0., w.max(h) * 0.8, cold, cold.a(0));
-    c.glow(0., h, w.max(h) * 0.62, warm, warm.a(0));
+    c.glow(w, 0., w.max(h) * 0.8, cold, cold.alpha(0));
+    c.glow(0., h, w.max(h) * 0.62, warm, warm.alpha(0));
 
     let turn = Affine::rotate_about(
         f64::from(TURN).to_radians(),
@@ -59,12 +59,12 @@ pub fn river(c: &mut Canvas, w: f32, h: f32) {
     for index in 0..94u32 {
         let line = turn * open(&water(-260. + index as f32 * 17.));
         let (width, color) =
-            if index % 5 == 2 { (1.2, hex(0x6fb5ae).a(42)) } else { (1.8, WHITE.a(85)) };
+            if index % 5 == 2 { (1.2, hex(0x6fb5ae).alpha(42)) } else { (1.8, WHITE.alpha(85)) };
         c.stroke(&line, view.x, view.y, k, width * k, color);
     }
     for (index, (x, y, radius)) in STONES.into_iter().enumerate() {
         let one = turn * (Affine::translate((x.into(), y.into())) * stone(index as u32, radius));
-        c.path(&one, view.x + 8. * k, view.y + 10. * k, k, &hex(0x5f9791).a(25).into());
+        c.path(&one, view.x + 8. * k, view.y + 10. * k, k, &hex(0x5f9791).alpha(25).into());
         let light = Fill::Diagonal(vec![(0., hex(0xfdfefd)), (1., hex(0xc3d4d0))]);
         c.path(&one, view.x, view.y, k, &light);
     }
@@ -86,7 +86,7 @@ fn leaping(c: &mut Canvas, view: &View) {
     let fin = hex(0xd9573c);
     fish.fins.iter().for_each(|path| fill(path, fin.into()));
     fill(&fish.body, Fill::Diagonal(vec![(0., hex(0xff9176)), (1., hex(0xf4694a))]));
-    fill(&fish.back, hex(0xc9472e).a(55).into());
+    fill(&fish.back, hex(0xc9472e).alpha(55).into());
     fill(&fish.belly, hex(0xffe9e0).into());
     let mut dot = |at: Point, radius: f32, color: Rgba| {
         let at = (f64::from(at.0), f64::from(at.1));
@@ -96,7 +96,7 @@ fn leaping(c: &mut Canvas, view: &View) {
     for index in 0..46u32 {
         let at = spot(noise(index + 60), noise(index + 260));
         let radius = long * (0.0025 + noise(index + 460) * 0.004);
-        dot(pose.place(at), radius, hex(0x8c2a18).a(80));
+        dot(pose.place(at), radius, hex(0x8c2a18).alpha(80));
     }
     dot(fish.eye, long * 0.0156, hex(0xfff4ee));
     dot(fish.eye, long * 0.01, hex(0x2a1310));

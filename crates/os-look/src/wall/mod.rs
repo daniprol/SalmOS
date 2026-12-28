@@ -59,9 +59,9 @@ pub fn wall(c: &mut Canvas, kind: Wall) {
                 c.rect(rect(0., y, w, line), hex(0xe9e9ec));
                 y += step
             }
-            c.glow(w * 0.5, h * 0.42, w * 0.62, hex(0xf7f7f8), hex(0xf7f7f8).a(0));
-            c.glow(w * 0.78, h * 0.12, w * 0.42, hex(0xc7d2fe).a(48), hex(0xc7d2fe).a(0));
-            c.glow(w * 0.2, h * 0.92, w * 0.40, hex(0xfbcfe8).a(42), hex(0xfbcfe8).a(0));
+            c.glow(w * 0.5, h * 0.42, w * 0.62, hex(0xf7f7f8), hex(0xf7f7f8).alpha(0));
+            c.glow(w * 0.78, h * 0.12, w * 0.42, hex(0xc7d2fe).alpha(48), hex(0xc7d2fe).alpha(0));
+            c.glow(w * 0.2, h * 0.92, w * 0.40, hex(0xfbcfe8).alpha(42), hex(0xfbcfe8).alpha(0));
         }
         Wall::Dots => comic::pop(c, w, h),
         Wall::Speed => comic::speed(c, w, h),
@@ -100,7 +100,7 @@ fn meadow(c: &mut Canvas, w: f32, h: f32) {
                     x + u * 105. * s,
                     y - r * 0.55 + (1 - pass) as f32 * 7. * s,
                     r,
-                    if pass == 0 { hex(0x9fc4ee).a(38) } else { WHITE.a(74) },
+                    if pass == 0 { hex(0x9fc4ee).alpha(38) } else { WHITE.alpha(74) },
                 )
             }
         }
@@ -138,10 +138,14 @@ fn meadow(c: &mut Canvas, w: f32, h: f32) {
             x,
             y,
             g,
-            &Fill::Solid(if i % 3 == 0 { hex(0xb5e36e).a(60) } else { hex(0x2a6f1c).a(35) }),
+            &Fill::Solid(if i % 3 == 0 {
+                hex(0xb5e36e).alpha(60)
+            } else {
+                hex(0x2a6f1c).alpha(35)
+            }),
         );
     }
-    c.glow(w * 0.72, h * 0.06, w * 0.5, WHITE.a(26), WHITE.a(0));
+    c.glow(w * 0.72, h * 0.06, w * 0.5, WHITE.alpha(26), WHITE.alpha(0));
 }
 
 fn ridge(seed: u32, base: f32, tall: f32, w: f32, h: f32, rough: f32) -> BezPath {
@@ -192,10 +196,10 @@ fn ridges(c: &mut Canvas, w: f32, h: f32) {
             noise(i) * w,
             y,
             r,
-            &Fill::Solid(WHITE.a((60. * (1. - y / (h * 0.32))) as u32 + 8)),
+            &Fill::Solid(WHITE.alpha((60. * (1. - y / (h * 0.32))) as u32 + 8)),
         );
     }
-    c.glow(w * 0.66, h * 0.60, w * 0.36, hex(0xffe9c0).a(85), hex(0xffc58f).a(0));
+    c.glow(w * 0.66, h * 0.60, w * 0.36, hex(0xffe9c0).alpha(85), hex(0xffc58f).alpha(0));
     for (i, (base, tall, a, b, r)) in [
         (0.70, 0.34, 0xc58ba6, 0xe8ae9f, 0.56),
         (0.78, 0.30, 0x8f6f9c, 0xc4909d, 0.55),
@@ -253,7 +257,7 @@ fn sheets(c: &mut Canvas, w: f32, h: f32) {
         let q: Vec<_> = pts.iter().map(|p| (p.0 * w, p.1 * h)).collect();
         let p = shape(&q);
         for i in (1..=9).rev() {
-            c.stroke(&p, 1., 3., 1., i as f32 * 3.2, BLACK.a(5));
+            c.stroke(&p, 1., 3., 1., i as f32 * 3.2, BLACK.alpha(5));
         }
         c.path(&p, 0., 0., 1., &Fill::Solid(hex(col)))
     };
@@ -272,7 +276,7 @@ fn waves(c: &mut Canvas, w: f32, h: f32) {
             BLACK,
         ),
     );
-    c.glow(w * 0.24, h * 0.10, w * 0.55, hex(0x9fd0f5).a(55), hex(0x9fd0f5).a(0));
+    c.glow(w * 0.24, h * 0.10, w * 0.55, hex(0x9fd0f5).alpha(55), hex(0x9fd0f5).alpha(0));
     for (d, a, z) in [
         ("M0 58C18 40 38 38 58 54C74 66 88 62 100 46V100H0z", 14, 3),
         ("M0 70C16 78 34 62 52 64C70 66 84 84 100 72V100H0z", 16, 4),
@@ -283,6 +287,6 @@ fn waves(c: &mut Canvas, w: f32, h: f32) {
             (w / 100.) as f64,
             (h / 100.) as f64,
         ));
-        c.path(&p, 0., 0., 1., &two(hex(0xbfe2ff).a(a * 2), hex(0xbfe2ff).a(z)));
+        c.path(&p, 0., 0., 1., &two(hex(0xbfe2ff).alpha(a * 2), hex(0xbfe2ff).alpha(z)));
     }
 }

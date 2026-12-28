@@ -1,5 +1,8 @@
 //! What a widget shows of a document, and what its app hears.
 
+use std::ops::Range;
+
+use os_core::document::TableShape;
 use os_core::document::lists::numbers_of;
 use os_core::document::sheets::{is_book, sheet_named};
 use os_core::{Actor, DocumentLook, Message, Seen, UiNode, tr};
@@ -9,7 +12,7 @@ use super::calculating::is_table;
 use super::comparing::changes_seen;
 use super::finding::mark_found;
 use super::table::{Table, mark_cells};
-use super::{DOCUMENT, Document, Look, Place, plain};
+use super::{DOCUMENT, Document, Look, plain};
 use crate::runtime::{Origin, Runtime};
 
 /// A document that is not longer than this is in the widget as a whole, so that most of them never have to
@@ -17,104 +20,100 @@ use crate::runtime::{Origin, Runtime};
 pub(super) const WHOLE: usize = 1000;
 /// Two people who look at parts that are further away from each other than this can't both have theirs.
 const MOST_APART: usize = 6000;
-/// How much of what is selected an agent sees, in letters.
-const MOST_SELECTED: usize = 2000;
 
-/// How many results of formulas an agent sees.
-const MOST_RESULTS: usize = 60;
-/// And how many words that are spelled wrong.
-const MOST_WRONG: usize = 60;
+/// Which lines of a document a widget gets.
+struct Part {
+    /// The lines that the widget counts in: the rows of one sheet, or the whole document.
+    rows: Range<usize>,
+    /// The lines that it gets, counted from the start of `rows`.
+    first: usize,
+    end: usize,
+    /// How the table looks, when the widget shows one.
+    table: Option<TableShape>,
+}
 
 impl Runtime {
     /// Puts the visible lines into the widgets of a window.
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
-        let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, look, sheet, find, against, spelling, seen, .. } =
-                node
-            else {
-                return;
-            };
-            let opened = |path: &str| {
-                let path = plain(&self.whole_path(window_id, path));
-                self.documents.opened_by(window_id, &path).ok()
-            };
-            let document = opened(path);
-            *seen = Some(Box::new(match document {
-                Some(document) => {
-                    let mut seen = self.seen(window_id, (id, sheet), *look, document);
-                    if *look == DocumentLook::Table {
-                        mark_cells(&mut seen, find);
-                    } else {
-                        if let Some(language) = spelling {
-                            self.mark_wrong(&mut seen, (window_id, id), *language);
-                        }
-                        mark_found(&mut seen, find);
-                        if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
-                            seen.changes = changes_seen(other.lines(), document.lines(), &seen);
-                        }
-                    }
-                    seen
-                }
-                None if path.is_empty() => Seen::default(),
-                None if is_trial => problem(tr("Documents don't open while you try an app")),
-                None => problem(tr("This document is not open")),
-            }));
+            let Some(filled) = self.seen_in_widget(window_id, node) else { return };
+            if let UiNode::Document { seen, .. } = node {
+                *seen = Some(Box::new(filled));
+            }
         });
     }
 
-    fn seen(
+    /// What a document widget gets: its lines and what is marked in them, or why it has none. `None` for
+    /// other widgets.
+    fn seen_in_widget(&self, window_id: &str, node: &UiNode) -> Option<Seen> {
+        let UiNode::Document { id, path, look, sheet, find, against, spelling, .. } = node else {
+            return None;
+        };
+        let opened = |path: &str| {
+            let path = plain(&self.whole_path(window_id, path));
+            self.documents.opened_by(window_id, &path).ok()
+        };
+        let Some(document) = opened(path) else {
+            if path.is_empty() {
+                return Some(Seen::default());
+            }
+            if self.is_trial(window_id) {
+                return Some(problem(tr("Documents don't open while you try an app")));
+            }
+            return Some(problem(tr("This document is not open")));
+        };
+        let part = self.part_shown(window_id, id, sheet, *look, document);
+        let mut seen = seen_of(document, *look, part);
+        if *look == DocumentLook::Table {
+            mark_cells(&mut seen, find);
+            return Some(seen);
+        }
+        if let Some(language) = spelling {
+            self.mark_wrong(&mut seen, window_id, id, *language);
+        }
+        mark_found(&mut seen, find);
+        if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
+            seen.changes = changes_seen(other.lines(), document.lines(), &seen);
+        }
+        Some(seen)
+    }
+
+    /// Which lines a widget gets, from what the people who look at it need.
+    fn part_shown(
         &self,
         window_id: &str,
-        (widget, sheet): (&str, &str),
+        widget: &str,
+        sheet: &str,
         look: DocumentLook,
         document: &Document,
-    ) -> Seen {
-        // One sheet of a book is like a document of its own.
-        let is_table = look == DocumentLook::Table;
-        let named = sheet_named(document.lines(), is_table.then_some(sheet));
-        let place = named.or_else(|| sheet_named(document.lines(), None)).filter(|_| is_table);
-        let part = place.as_ref().map_or(0..document.lines().len(), |place| place.rows.clone());
-        let lines = &document.lines()[part.clone()];
-        let total = lines.len();
-        let (first, end) = self.lines_shown((window_id, widget, sheet), total);
-        let row = place.map(|place| {
-            let (line, row) = Table::of(document.lines(), &place).start_of_row(first);
-            (line, document.table_shape(&place, row))
-        });
-        let (first, table) = row.map_or((first, None), |(line, table)| (line, Some(table)));
-        let whole = part.start + first..part.start + end;
-        let results = if is_table { document.results(whole.clone()) } else { Vec::new() };
-        let page = if look == DocumentLook::Page { document.page(whole.clone()) } else { None };
-        let (kinds, colors) = page.unwrap_or_else(|| (Vec::new(), document.colors(whole)));
-        let is_rich = look == DocumentLook::Page && document.is_rich();
-        let mut numbers = if is_rich { numbers_of(&lines[..end]) } else { Vec::new() };
-        numbers.drain(..first.min(numbers.len()));
-        Seen {
-            first,
-            is_rich,
-            numbers,
-            pictures: match &document.original {
-                Some(original) if is_rich => original.pictures_in(&lines[first..end]),
-                _ => Vec::new(),
-            },
-            table,
-            kinds,
-            changes: Vec::new(),
-            word: None,
-            lines: lines[first..end].to_vec(),
-            colors,
-            results,
-            total,
-            version: document.version,
-            problem: document.problem.clone(),
+    ) -> Part {
+        // One sheet of a book is like a document of its own. Without the sheet's name, it is the first one.
+        let mut sheet_place = None;
+        if look == DocumentLook::Table {
+            let named = sheet_named(document.lines(), Some(sheet));
+            sheet_place = named.or_else(|| sheet_named(document.lines(), None));
         }
+        let rows = match &sheet_place {
+            Some(place) => place.rows.clone(),
+            None => 0..document.lines().len(),
+        };
+        let (mut first, end) = self.lines_shown(window_id, widget, sheet, rows.len());
+        let mut table = None;
+        if let Some(place) = &sheet_place {
+            // A table begins with a whole row, which can have more than one line.
+            let (line, row) = Table::of(document.lines(), place).start_of_row(first);
+            first = line;
+            table = Some(document.table_shape(place, row));
+        }
+        Part { rows, first, end, table }
     }
 
     /// The lines out of `total` that a widget needs.
     pub(super) fn lines_shown(
         &self,
-        (window_id, widget, sheet): (&str, &str, &str),
+        window_id: &str,
+        widget: &str,
+        sheet: &str,
         total: usize,
     ) -> (usize, usize) {
         if total <= WHOLE {
@@ -164,12 +163,7 @@ impl Runtime {
                 about["refused"] = json!(reason);
             }
         }
-        let human = Actor::Human.to_string();
-        let mut looks = self.documents.looks.iter();
-        let look = looks.find(|(place, look)| {
-            place.window == window_id && place.who == human && look.path == path
-        });
-        let mut look = look.map(|(_, look)| look.clone());
+        let mut look = self.documents.look_at_path(window_id, path, &Actor::Human).cloned();
         if is_book(document.lines()) {
             let sheet = self.sheet_shown(window_id, path).unwrap_or_default();
             // Nobody has looked at another sheet that the app has just begun to show.
@@ -213,64 +207,42 @@ impl Runtime {
     }
 }
 
-impl Runtime {
-    /// Adds to the widgets of a window what an agent wants to know about its documents: how long they are,
-    /// and where the person is. The text is a file, which it can read in parts.
-    pub(crate) fn describe_documents(&self, window_id: &str, widgets: &mut Value) {
-        match widgets {
-            Value::Array(all) => {
-                all.iter_mut().for_each(|widget| self.describe_documents(window_id, widget));
-            }
-            Value::Object(fields) if fields.get("type").is_some_and(|it| it == "document") => {
-                let text =
-                    |name: &str| fields.get(name).and_then(Value::as_str).unwrap_or_default();
-                let path = plain(&self.whole_path(window_id, text("path")));
-                let sheet = text("sheet").to_string();
-                let human = Actor::Human.to_string();
-                let is_here = |place: &Place| {
-                    place.window == window_id && place.widget == text("id") && place.who == human
-                };
-                let look = self.documents.looks.iter().find(|(place, _)| is_here(place));
-                let selection = look.map(|(_, look)| look.selection).unwrap_or_default();
-                if !self.documents.may_use(window_id, &path) {
-                    return;
-                }
-                let Some(document) = self.documents.loaded.get(&path) else { return };
-                fields.insert("path".into(), json!(path));
-                fields.insert("line_count".into(), json!(document.lines().len()));
-                fields.insert("caret_line".into(), json!(selection.to.line + 1));
-                let is_table = fields.get("look").is_some_and(|look| look == "table");
-                let look = if is_table { DocumentLook::Table } else { DocumentLook::Code };
-                let selected = document.selected(&sheet, selection, look).unwrap_or_default();
-                if is_table {
-                    fields.insert(
-                        "cells".into(),
-                        document.about_selected(&sheet, selection)["cells"].clone(),
-                    );
-                    fields.insert("results".into(), document.results_by_name(&sheet, MOST_RESULTS));
-                }
-                if let Some(cells) = document.cells_on_page(selection) {
-                    fields.insert("cells".into(), json!(cells));
-                }
-                let language = fields.get("spelling").cloned();
-                let language = language.and_then(|it| serde_json::from_value(it).ok());
-                if let Some(language) = language {
-                    let mut wrong = self.wrong_words(document, language);
-                    wrong.truncate(MOST_WRONG);
-                    fields.insert("spelled_wrong".into(), json!(wrong));
-                }
-                if !selected.is_empty() {
-                    fields.insert(
-                        "selected".into(),
-                        crate::harness::cut(&selected, MOST_SELECTED).into(),
-                    );
-                }
-            }
-            Value::Object(fields) => {
-                fields.values_mut().for_each(|field| self.describe_documents(window_id, field));
-            }
-            _ => {}
-        }
+/// The lines of a part of a document, and what a widget shows with them.
+fn seen_of(document: &Document, look: DocumentLook, part: Part) -> Seen {
+    let Part { rows, first, end, table } = part;
+    let lines = &document.lines()[rows.clone()];
+    // The lines that the widget gets, counted from the start of the document.
+    let whole = rows.start + first..rows.start + end;
+    let results =
+        if look == DocumentLook::Table { document.results(whole.clone()) } else { Vec::new() };
+    let page = if look == DocumentLook::Page { document.page(whole.clone()) } else { None };
+    let (kinds, colors) = match page {
+        Some(page) => page,
+        None => (Vec::new(), document.colors(whole)),
+    };
+    let is_rich = look == DocumentLook::Page && document.is_rich();
+    // Numbered lists count from their first line, which can be above the screen.
+    let mut numbers = if is_rich { numbers_of(&lines[..end]) } else { Vec::new() };
+    numbers.drain(..first.min(numbers.len()));
+    let pictures = match &document.original {
+        Some(original) if is_rich => original.pictures_in(&lines[first..end]),
+        _ => Vec::new(),
+    };
+    Seen {
+        first,
+        is_rich,
+        numbers,
+        pictures,
+        table,
+        kinds,
+        changes: Vec::new(),
+        word: None,
+        lines: lines[first..end].to_vec(),
+        colors,
+        results,
+        total: lines.len(),
+        version: document.version,
+        problem: document.problem.clone(),
     }
 }
 

@@ -168,7 +168,7 @@ impl Ui<'_> {
             rect(start, bar.y + lower, first - 6. - start, bar.h)
         };
         if t.family == Family::Xp && self.front {
-            let shade = hex(0x0a1f6b).a(75);
+            let shade = hex(0x0a1f6b).alpha(75);
             self.c.label_cut(room.shift(1., 1.), title.text, t.title, shade, 0.);
         }
         let align = if t.title_center { 0.5 } else { 0. };
@@ -209,7 +209,7 @@ impl Ui<'_> {
         self.dot(x, y, 6. * size, &hex(rim).into());
         self.dot(x, y, 5.4 * size, &two(hex(fill).mix(WHITE, 0.12), hex(fill)));
         if hovered {
-            self.line(sign, b.x, b.y, 0.5 * size, 1.3 * size, BLACK.a(65));
+            self.line(sign, b.x, b.y, 0.5 * size, 1.3 * size, BLACK.alpha(65));
         }
     }
 

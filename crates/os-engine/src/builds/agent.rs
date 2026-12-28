@@ -9,19 +9,11 @@ use serde_json::{Value, json};
 use super::Report;
 use super::code::mistakes_in;
 use super::look::is_left_out;
+use crate::harness::ToolAnswer;
 use crate::runtime::Runtime;
 
 /// How often the model is asked for one request about a build. A usual request has 12 turns or so.
 pub(super) const MAX_TURNS: usize = 80;
-
-/// How a tool call for a build went.
-pub(crate) enum Answer {
-    Now(Value),
-    /// The result comes later, under this ticket.
-    Later(u64),
-    /// It is no matter of the build: the usual tool does it.
-    Usual,
-}
 
 impl Runtime {
     /// Runs a tool call of the agent that works on this build.
@@ -29,21 +21,21 @@ impl Runtime {
         &mut self,
         build: &str,
         call: &ToolCall,
-    ) -> Result<Answer, String> {
+    ) -> Result<ToolAnswer, String> {
         match call {
             ToolCall::FsOps { op, path, content, old, .. } => {
-                self.build_file(build, *op, path, (old, content)).map(Answer::Now)
+                self.build_file(build, *op, path, old, content).map(ToolAnswer::Now)
             }
             ToolCall::CheckApp {} => {
                 let ticket = self.next_id();
                 let checks = self.check_build(build, Some(ticket));
-                checks.map(|_| Answer::Later(ticket)).map_err(|error| error.to_string())
+                checks.map(|_| ToolAnswer::Later(ticket)).map_err(|error| error.to_string())
             }
             ToolCall::Reply { text } => {
                 self.finish_build(build, text)?;
-                Ok(Answer::Usual)
+                Ok(ToolAnswer::Usual)
             }
-            ToolCall::Plan { .. } => Ok(Answer::Usual),
+            ToolCall::Plan { .. } => Ok(ToolAnswer::Usual),
             _ => Err(
                 "you work on a build now, and not on the desktop of the person. Use `fs_ops` for \
                       the files of the app, `check_app` to run it, and `reply` at the end"
@@ -52,28 +44,18 @@ impl Runtime {
         }
     }
 
+    /// One `fs_ops` call on the files of a build.
     fn build_file(
         &mut self,
         build: &str,
         op: FsOp,
         path: &str,
-        (old, content): (&str, &str),
+        old: &str,
+        content: &str,
     ) -> Result<Value, String> {
-        let in_words = |error: OsError| error.to_string();
-        match op {
-            FsOp::List => {
-                let files = &self.builds.get(build).map_err(in_words)?.files;
-                let entry = |(path, text): (&String, &String)| (path.clone(), json!(text.len()));
-                return Ok(
-                    json!({ "bytes": files.iter().map(entry).collect::<serde_json::Map<_, _>>() }),
-                );
-            }
-            FsOp::Read => {
-                let text = self.builds.get(build).and_then(|it| it.file(path)).map(String::from);
-                let text = text.map_err(in_words)?;
-                self.builds.use_file(build, path);
-                return Ok(json!(text));
-            }
+        let changed = match op {
+            FsOp::List => return self.list_build_files(build),
+            FsOp::Read => return self.read_build_file(build, path),
             FsOp::Write if is_left_out(content) => {
                 return Err(
                     "write the whole text of the file. The mark in your steps only stands for \
@@ -84,8 +66,8 @@ impl Runtime {
             FsOp::Write => self.write_build_file(build, path, content),
             FsOp::Edit => self.edit_build_file(build, path, old, content),
             FsOp::Delete => self.delete_build_file(build, path),
-        }
-        .map_err(in_words)?;
+        };
+        changed.map_err(|error| error.to_string())?;
         self.builds.use_file(build, path);
         let text = self.builds.get(build).ok().and_then(|project| project.files.get(path));
         let Some(text) = text else { return Ok(json!("deleted")) };
@@ -96,6 +78,23 @@ impl Runtime {
             result["mistakes"] = json!(mistakes);
         }
         Ok(result)
+    }
+
+    /// The files of a build, with how long each one is.
+    fn list_build_files(&self, build: &str) -> Result<Value, String> {
+        let files = &self.builds.get(build).map_err(|error| error.to_string())?.files;
+        let mut bytes = serde_json::Map::new();
+        for (path, text) in files {
+            bytes.insert(path.clone(), json!(text.len()));
+        }
+        Ok(json!({ "bytes": bytes }))
+    }
+
+    fn read_build_file(&mut self, build: &str, path: &str) -> Result<Value, String> {
+        let text = self.builds.get(build).and_then(|it| it.file(path)).map(String::from);
+        let text = text.map_err(|error| error.to_string())?;
+        self.builds.use_file(build, path);
+        Ok(json!(text))
     }
 
     /// The agent says that it is done. That is only true when the last check found nothing. An agent

@@ -33,7 +33,6 @@ mod task_files;
 mod tests;
 pub mod trial;
 
-pub(crate) use agent::Answer;
 pub use checks::Report;
 pub(crate) use paths::replace_once;
 pub use projects::{Project, Projects};

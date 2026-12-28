@@ -198,7 +198,10 @@ impl Runtime {
         let kept = match read {
             Ok((text, stamp)) => document.renew(&text, stamp),
             // It is written again with what was typed.
-            Err(_) if !document.is_saved() && stamp.is_none() => return document.stamp = None,
+            Err(_) if !document.is_saved() && stamp.is_none() => {
+                document.stamp = None;
+                return;
+            }
             Err(error) => {
                 document.fail(in_words(error));
                 None
