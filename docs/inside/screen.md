@@ -36,6 +36,8 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
   `Runtime::set_display`. The wish of the person is in `Settings.scale`.
 - **Sizes are a theme.** `Theme::sized` (`os-look/src/theme/sized.rs`) makes a theme with larger letters, icons or buttons from `Settings.sizes`. Layout
   and painters ask it, such as `theme.tall(32.)`, and have no lengths of their own.
+- **A `List` with an empty id is only for reading.** It keeps the height of its rows, where a list to choose from takes the room that is
+  left (`is_tall` in `ui/layout/size.rs`). Two short lists side by side, as on the page of an app in the drawer, start at the same line.
 - **A missing letter comes from a font of the computer.** `os-look/src/text/installed.rs` looks for one when no built-in font has it, and never
   before. The script of the letter decides which files are read, not the text.
 - **A theme is data.** One [`Skin`](https://github.com/daniprol/salmos/blob/main/crates/os-look/src/skin.rs) for each kind of box in each state, colors, fonts and sizes. A

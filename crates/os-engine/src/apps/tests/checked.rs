@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use os_core::ButtonKind;
 use os_core::ToolCall;
 use os_core::agent::FsOp;
 
@@ -10,7 +11,7 @@ use super::*;
 use crate::harness::{MockBrain, agent};
 use crate::wasm::tests::{counter, in_package};
 
-const NOT_CHECKED: &str = "Not checked by SalmOS, like most apps.";
+const NOT_CHECKED: &str = "not checked, like most";
 const REVIEW: &str =
     "DOES: Shows one town.\nFITS: Yes, it wants nothing.\nODD 3: It only knows Lisbon.";
 
@@ -31,6 +32,11 @@ fn has_button(desk: &mut Desk, id: &str) -> bool {
     desk.window("drawer").find(id).is_some()
 }
 
+fn is_primary(desk: &mut Desk, id: &str) -> bool {
+    let button = desk.window("drawer").find(id).cloned();
+    matches!(button, Some(UiNode::Button { kind: ButtonKind::Primary, .. }))
+}
+
 #[test]
 fn the_mark_is_for_exactly_this_code_from_this_place() {
     let repository = Arc::new(Mutex::new(trips(TRIPS)));
@@ -44,20 +50,23 @@ fn the_mark_is_for_exactly_this_code_from_this_place() {
     desk.click("drawer", "check");
     settle(&mut desk);
     let page = desk.text("drawer");
-    assert!(page.contains("Checked by SalmOS") && page.contains("on 2025-12-1"), "{page}");
+    assert!(page.contains("Who looked at version 1.0") && page.contains("checked 1"), "{page}");
 
     // The same files somewhere else, and other files at the same place.
     let page = look_at(&mut desk, "eve/trips");
     assert!(page.contains(NOT_CHECKED), "{page}");
     repository.lock().unwrap().version = "1.1".into();
     let page = look_at(&mut desk, "ana/trips");
-    assert!(page.contains("This version is not checked yet. Version 1.0 was, on 2025"), "{page}");
+    assert!(
+        page.contains("Who looked at version 1.1") && page.contains("only version 1.0"),
+        "{page}"
+    );
 
     repository.lock().unwrap().version = "1.0".into();
     look_at(&mut desk, "ana/trips");
     desk.click("drawer", "get");
     settle(&mut desk);
-    assert!(desk.text("drawer").contains("Exactly this code"));
+    assert!(desk.text("drawer").contains("checked 1"));
     let table = format!("{:?}", desk.window("drawer").find("pick").unwrap());
     assert!(table.contains("by SalmOS"), "{table}");
 
@@ -120,13 +129,15 @@ fn the_agent_of_the_person_reads_an_app_before_they_get_it() {
     assert_eq!(desk.os.system_info().reviews, [], "it costs the person something");
 
     desk.click("drawer", "review");
-    assert!(desk.text("drawer").contains("Your agent reads the code"));
+    assert!(desk.text("drawer").contains("reads the code…"));
     settle(&mut desk);
     let page = desk.text("drawer");
     for part in ["Shows one town.", "It only knows Lisbon.", "   3  function view(m)", "no proof"] {
         assert!(page.contains(part), "{part} is missing in {page}");
     }
     assert!(page.contains(NOT_CHECKED), "a review is no mark");
+    assert!(page.contains("found 1 thing"), "{page}");
+    assert!(!is_primary(&mut desk, "get"), "nobody should get it without reading that");
 
     // It is about the same code after the person got it, and not about the next version.
     desk.click("drawer", "get");
@@ -136,13 +147,14 @@ fn the_agent_of_the_person_reads_an_app_before_they_get_it() {
         Package { version: "1.1".into(), ..trips(&TRIPS.replace("Lisbon", "Porto")) };
     let page = look_at(&mut desk, "ana/trips");
     assert!(!page.contains("It only knows Lisbon."), "{page}");
+    assert!(is_primary(&mut desk, "get"));
     let button = format!("{:?}", desk.window("drawer").find("review").unwrap());
     assert!(button.contains("Review the changes with my agent"), "{button}");
     desk.click("drawer", "review");
     settle(&mut desk);
     let page = desk.text("drawer");
     assert!(page.contains("It went on from its review of version 1.0."), "{page}");
-    assert!(page.contains("It found nothing odd."), "{page}");
+    assert!(page.contains("found nothing odd"), "{page}");
 }
 
 #[test]

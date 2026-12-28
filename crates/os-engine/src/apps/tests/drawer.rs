@@ -70,7 +70,7 @@ fn a_file_is_shown_before_it_becomes_an_app() {
 
     desk.act("drawer", "file", Interaction::Pick(1));
     let shown = desk.text("drawer");
-    assert!(shown.contains("Read files") && shown.contains("all of your SalmOS folder"), "{shown}");
+    assert!(shown.contains("Read files") && shown.contains("your SalmOS folder"), "{shown}");
     assert!(!shown.contains("glasses"));
     desk.click("drawer", "code");
     assert!(desk.text("drawer").contains("glasses"));

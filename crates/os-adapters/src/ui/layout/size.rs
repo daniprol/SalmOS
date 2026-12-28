@@ -69,8 +69,9 @@ pub fn is_wide(node: &UiNode) -> bool {
 /// True for widgets that use up spare height, or give some up when space is short.
 pub fn is_tall(node: &UiNode) -> bool {
     match node {
-        UiNode::List { .. }
-        | UiNode::Table { .. }
+        // Without an id it is only for reading, such as a few facts, and stays as high as its rows.
+        UiNode::List { id, .. } => !id.is_empty(),
+        UiNode::Table { .. }
         | UiNode::Steps { .. }
         | UiNode::Feed { .. }
         | UiNode::Document { .. }
