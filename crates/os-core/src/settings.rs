@@ -37,8 +37,12 @@ pub struct Settings {
     /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
     pub shortcuts: ChangedKeys,
     /// The tools of outside services that the person switched on or off, by id. The others are on when
-    /// they only read. Nobody can propose a change here, not even with a question.
+    /// they only read, or when the person added their server. Nobody can propose a change here, not even with a question.
     pub tools: BTreeMap<String, bool>,
+    /// The tools of added servers that only read, as the person says, by id. The value is [`crate::Said::version`],
+    /// so this counts only for the tool as it was then. For all others SalmOS asks each time. Nobody can propose a
+    /// change here either.
+    pub tools_that_read: BTreeMap<String, String>,
     /// The skills that the person switched on or off, by name. The others are on. Only `os.switch_skill` changes it.
     pub skills: BTreeMap<String, bool>,
     /// What is on the desktop. Only `os.pin`, `os.unpin` and `os.reset_icons` change it.

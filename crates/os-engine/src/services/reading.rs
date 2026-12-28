@@ -9,7 +9,7 @@
 
 use os_core::{Command, Message, OsError, SavedApp, Source, tr_with};
 
-use crate::apps::app_words::for_people;
+use super::title_of;
 use crate::drawer::read;
 use crate::effects::Request;
 use crate::runtime::Runtime;
@@ -36,8 +36,8 @@ impl Runtime {
         let tools: Vec<_> = tools
             .filter(|tool| tool.only_reads && is_asked(&tool.id) && self.is_on(tool))
             .collect();
-        let line = |about: &str| format!("• {}", for_people(about));
-        let list: Vec<String> = tools.iter().map(|tool| line(&tool.about)).collect();
+        let line = |tool| format!("• {}", title_of(service, tool));
+        let list: Vec<String> = tools.iter().map(|tool| line(tool)).collect();
         Some(Reading {
             service: service.name.clone(),
             tools: tools.iter().map(|tool| tool.id.clone()).collect(),

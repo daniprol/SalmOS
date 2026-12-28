@@ -1,6 +1,6 @@
 //! The agent box and the Ask button.
 
-use os_core::{Outcome, Run, RunStep, StepKind, StepState};
+use os_core::{NeededService, NeededState, Outcome, Run, RunStep, StepKind, StepState};
 
 use super::*;
 use crate::ui::agent_box::{
@@ -377,4 +377,31 @@ fn another_computer_gets_nothing_that_was_typed_for_this_one() {
     assert_eq!(person.draft(), "");
     person.agent_says(run("next", "done now", Outcome::Done));
     assert!(person.box_is_open());
+}
+
+#[test]
+fn a_service_that_the_agent_lacks_is_one_click_away() {
+    let needing = |state| {
+        let needs = Some(NeededService { service: "linear".into(), name: "Linear".into(), state });
+        Run { needs, ..run("a", "Connect it, please.", Outcome::Done) }
+    };
+    let pages = [
+        (
+            NeededState::SignInAgain,
+            "box.sign_in:linear",
+            r#"desktop os.sign_in {"service":"linear"}"#,
+        ),
+        (
+            NeededState::NotConnected,
+            "box.connect:linear",
+            r#"desktop os.open {"app":"drawer","message":{"msg_type":"connection","payload":{"arg":"linear"}},"reuse":true}"#,
+        ),
+    ];
+    for (state, button, message) in pages {
+        let mut person = notes_and_files();
+        person.controller.view.agent_box.can_search = true;
+        person.agent_says(needing(state));
+        assert!(person.has(button), "{state:?}");
+        assert_sent(&person.clicks(DESKTOP, button), &[message]);
+    }
 }

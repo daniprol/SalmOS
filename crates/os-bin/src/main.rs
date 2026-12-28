@@ -12,6 +12,7 @@
 //! - `people`: who else is here, in the taskbar of both.
 //! - [`headless`]: the desktop as text, driven by commands.
 //! - [`packages`]: `salmos app`, for people who write apps.
+//! - [`mcp`]: `salmos mcp`, for the connections of the agent.
 //! - [`skills`]: `salmos skill`, for the skills of the agent.
 //! - [`installer`]: `salmos update` and `salmos uninstall`.
 
@@ -25,6 +26,7 @@ mod installer;
 mod language_tests;
 #[cfg(feature = "gui")]
 mod local;
+mod mcp;
 mod options;
 mod packages;
 #[cfg(feature = "gui")]
@@ -69,6 +71,7 @@ fn main() -> ExitCode {
     let result = match &options.job {
         Some(Job::ForgetKeys) => installer::forget_keys(&options),
         Some(Job::App(job)) => packages::run(job),
+        Some(Job::Mcp { keys, job }) => mcp::run(job, keys.clone(), &options),
         Some(Job::Skill(skill)) => skills::run(skill),
         Some(job) => installer::run(job),
         None if options.headless => headless::run(&options),

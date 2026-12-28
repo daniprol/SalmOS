@@ -44,6 +44,7 @@ fn tool(
         arguments: arguments.into(),
         only_reads,
         scope,
+        said: None,
     }
 }
 

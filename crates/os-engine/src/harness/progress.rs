@@ -195,6 +195,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::AskPeople { question, .. } => question.clone(),
         ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
+        ToolCall::FindTools { query } => query.clone(),
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
         | ToolCall::CheckApp {}

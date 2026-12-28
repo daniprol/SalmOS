@@ -29,7 +29,7 @@ pub(super) fn check(attempt: &Attempt, tool: &str) -> Verdict {
     match attempt.access {
         Access::Unknown => Verdict::Deny(format!("there is no tool `{tool}`")),
         Access::Off => Verdict::Deny(format!(
-            "`{tool}` is switched off. Only the person can switch it on, in Settings, on the page \
+            "`{tool}` is switched off. Only the person can switch it on, in the App drawer, under \
              Connections"
         )),
         Access::NotListed => {

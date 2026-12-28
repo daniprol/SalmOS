@@ -41,6 +41,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Reviews of apps** by your agent. They were tried with two apps, and one of these tried to fool the reader.
 - **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.
 - **Cloud Status with a real account** of Cloudflare.
+- **Signing in at a real service** that you added, such as Notion or Linear. That, and keys, were tried with a server of our own. Programs were tried with real ones.
 - **Publishing an app** from a real repository. [Agora](../apps/drawer.md#agora) is still empty.
 - **The translations.** No native speaker has read them all.
 - **Many people on the online server** at the same time.

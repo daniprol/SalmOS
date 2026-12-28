@@ -103,6 +103,8 @@ impl Runtime {
         if let Some(same) = tasks.find(|task| task.turns == 0 && task.prompt == prompt) {
             return Ok(same.id.clone());
         }
+        // The person may have added a server with the `salmos` command in the meantime.
+        self.read_servers();
         let run = self.new_run(&prompt, by_app);
         let id = run.id.clone();
         self.add_run(run);
