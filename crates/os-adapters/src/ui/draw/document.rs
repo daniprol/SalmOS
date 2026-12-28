@@ -1,6 +1,6 @@
 //! A document: its lines with their colors, the numbers beside them, the selection and the caret.
 
-use os_core::{DocumentLook, LineKind, MarkLook, PictureInText, UiNode};
+use os_core::{DocumentLook, LineKind, MarkLook, PictureInText, Seen, UiNode};
 use os_look::Theme;
 use os_look::canvas::rect;
 use os_look::skin::Rgba;
@@ -41,6 +41,17 @@ impl Painter<'_> {
             }
             return;
         }
+        self.grounds_and_numbers(part, seen, is_focused);
+        self.letters_and_selection(part, seen);
+        if let Some(scroll) = &part.scroll {
+            self.scrollbar(scroll);
+        }
+    }
+
+    /// Behind each row: red for lines that are gone, green for new ones, and the line of the caret
+    /// in code. Then the numbers of the lines.
+    fn grounds_and_numbers(&mut self, part: &DocumentPart, seen: &Seen, is_focused: bool) {
+        let theme = self.ui.t;
         let around = part.numbers.union(part.view);
         self.ui.c.clip(around.into(), [0.0; 4]);
         let whole = |row: &DocumentRow| Rect::new(around.x, row.rect.y, around.w, row.rect.h);
@@ -69,6 +80,11 @@ impl Painter<'_> {
             }
         }
         self.ui.c.unclip();
+    }
+
+    /// The letters and pictures of the rows, what is selected of them, and the caret.
+    fn letters_and_selection(&mut self, part: &DocumentPart, seen: &Seen) {
+        let theme = self.ui.t;
         self.ui.c.clip(part.view.into(), [0.0; 4]);
         for row in &part.gone {
             let letters = row.letters.iter();
@@ -88,33 +104,37 @@ impl Painter<'_> {
             }
             self.letters_of(row, letters, None, part.view);
             if let Some(selected) = part.selected_in(row) {
-                // The letters again, but only where they are selected, so that none of them moves.
-                let marked = theme.marked();
-                let ground = rect(
-                    selected.x as f32,
-                    selected.y as f32,
-                    selected.w as f32,
-                    selected.h as f32,
-                );
-                self.ui.c.clip(ground, [0.0; 4]);
-                self.ui.c.skin(ground, &marked);
-                self.letters_of(row, letters, Some(marked.ink), part.view);
-                for (at, place) in row.pictures() {
-                    // It stays to be seen, with an edge around it.
-                    self.ui.c.clip(place.inset(SELECTED).into(), [0.0; 4]);
-                    self.picture_of(&seen.pictures, at, place);
-                    self.ui.c.unclip();
-                }
-                self.ui.c.unclip();
+                self.selected_letters(row, letters, selected, seen, part.view);
             }
         }
         if let Some(caret) = part.caret {
             self.caret_at(caret);
         }
         self.ui.c.unclip();
-        if let Some(scroll) = &part.scroll {
-            self.scrollbar(scroll);
+    }
+
+    /// The letters again, but only where they are selected, so that none of them moves.
+    fn selected_letters(
+        &mut self,
+        row: &DocumentRow,
+        letters: &Letters,
+        selected: Rect,
+        seen: &Seen,
+        view: Rect,
+    ) {
+        let marked = self.ui.t.marked();
+        let ground =
+            rect(selected.x as f32, selected.y as f32, selected.w as f32, selected.h as f32);
+        self.ui.c.clip(ground, [0.0; 4]);
+        self.ui.c.skin(ground, &marked);
+        self.letters_of(row, letters, Some(marked.ink), view);
+        for (at, place) in row.pictures() {
+            // It stays to be seen, with an edge around it.
+            self.ui.c.clip(place.inset(SELECTED).into(), [0.0; 4]);
+            self.picture_of(&seen.pictures, at, place);
+            self.ui.c.unclip();
         }
+        self.ui.c.unclip();
     }
 
     /// `ink` is that of all letters, for those that are selected.
