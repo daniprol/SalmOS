@@ -3,7 +3,7 @@
 use os_core::{Actor, AgentStatus, Found, IconName, Message};
 
 use super::*;
-use crate::ui::agent_box::{ASK_ROW, FOUND};
+use crate::ui::agent_box::{ASK_ROW, FOUND, numbered};
 use crate::ui::view_state::{BOX_INPUT, BoxState, DESKTOP};
 
 fn found(title: &str) -> Found {
@@ -47,7 +47,7 @@ fn results_are_above_the_input_and_can_be_clicked() {
         let desktop = desktop(true);
         let layout = layout_desktop(&desktop, theme, &view, 960, 600);
         let top = |id: &str| layout.find(DESKTOP, id).unwrap().rect.y;
-        let ids = [format!("{FOUND}:0"), format!("{FOUND}:1"), ASK_ROW.into(), BOX_INPUT.into()];
+        let ids = [numbered(FOUND, 0), numbered(FOUND, 1), ASK_ROW.into(), BOX_INPUT.into()];
         assert!(ids.iter().map(|id| top(id)).is_sorted(), "{}", theme.id);
         for id in &ids[..3] {
             let row = layout.find(DESKTOP, id).unwrap();

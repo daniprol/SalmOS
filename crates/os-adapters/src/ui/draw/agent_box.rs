@@ -7,7 +7,7 @@ use os_look::widgets::Stage;
 
 use super::Painter;
 use super::steps::sign_of;
-use crate::ui::agent_box::FOUND;
+use crate::ui::agent_box::{FOUND, number_of};
 use crate::ui::font::text_width;
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{BoxPart, Placed, TalkPart};
@@ -86,8 +86,7 @@ impl Painter<'_> {
         let size = theme.small_icon();
         let icon_y = (y as f32 + (h as f32 - size) / 2.0).round();
         let icon_x = x as f32 + 8.0;
-        let index = id.strip_prefix(FOUND).and_then(|index| index.strip_prefix(':')?.parse().ok());
-        let found = index.and_then(|index: usize| self.view.agent_box.found.get(index));
+        let found = number_of(FOUND, id).and_then(|index| self.view.agent_box.found.get(index));
         match (found, icon) {
             (Some(_), Some(icon)) => {
                 let on = active.then_some(&theme.menu_on);

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::asking::open_app;
 use super::{Controller, Scene, os_message};
-use crate::ui::agent_box::{conversation_id, shown};
+use crate::ui::agent_box::{conversation_id, number_of, shown};
 use crate::ui::on_copy::{COPY, DISCARD_COPY, KEEP_COPY, LOOK_AT_COPY, copies, copy_of, waiting};
 use crate::ui::view_state::{DESKTOP, WidgetKey};
 
@@ -25,7 +25,7 @@ impl Controller {
                 Some(os_message(DESKTOP, "os.discard_branch", json!({ "branch": copy()?.id })))
             }
             _ => {
-                let count = button.strip_prefix(COPY)?.strip_prefix(':')?.parse().ok()?;
+                let count = number_of(COPY, button)?;
                 self.choose_copies(count, scene);
                 None
             }
