@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use os_core::{OsError, Service, ServiceTool, tr, tr_with};
+use os_core::{OsError, Service, ServiceTool, TellPage, tr, tr_with};
 use serde_json::Value;
 use tokio::runtime::{Builder, Handle};
 use tokio::sync::oneshot;
@@ -96,16 +96,16 @@ impl Open {
 
     /// The person wants to use this server: they press Start, Sign in or Try again, or have just added it. That is
     /// their yes to a program. Opens the page for a sign-in where there has to be one.
-    pub fn connect(self: &Arc<Self>, id: &str) -> Result<(), OsError> {
+    pub fn connect(self: &Arc<Self>, id: &str, tell: TellPage) -> Result<(), OsError> {
         let (open, id) = (self.clone(), id.to_string());
         self.wait(async move {
             let server = open.place.change(&id, |server| server.may_start = true)?;
-            let result = open.reach(&server).await;
+            let result = open.reach(&server, &tell).await;
             result.map_err(|trouble| in_words(&server, trouble))
         })
     }
 
-    async fn reach(&self, server: &Server) -> Result<(), Trouble> {
+    async fn reach(&self, server: &Server, tell: &TellPage) -> Result<(), Trouble> {
         self.close(&server.id);
         let result = self.session(server).await;
         let Err(Trouble::SignIn(challenge)) = result else { return result.map(drop) };
@@ -113,7 +113,7 @@ impl Open {
             return Err(Trouble::Other(tr("it doesn't accept the key").into()));
         }
         let server = self.place.change(&server.id, |server| server.signs_in = true)?;
-        sign_in(&server, challenge, &self.place).await?;
+        sign_in(&server, challenge, &self.place, tell).await?;
         if self.place.server(&server.id).is_err() {
             // Whoever removed it while the page was open wants nothing of it to stay.
             self.place.forget_keys(&server.id)?;

@@ -5,6 +5,8 @@ use os_core::{
     OAuth, ServiceInfo, SignIn, SystemInfo, TextStyle, UiNode, tr, tr_with, translation,
 };
 
+use super::KEY_PAGE;
+use super::shelf::link;
 use super::stage::name;
 use crate::apps::drawer::mine::titled;
 use crate::apps::widgets::{dim, input, shorten, spaced, text};
@@ -38,12 +40,13 @@ pub fn fields(info: &ServiceInfo, system: &SystemInfo, changes: bool) -> Option<
             (!open.is_empty()).then(|| titled(title, parts))
         }
         SignIn::Key { page, advice, .. } if changes || !info.is_connected => {
-            let make = tr_with("Make a key at {page}.", &[("page", page)]);
+            let make = tr_with("Make a key at {page}", &[("page", page)]);
             Some(titled(
                 tr("It needs a key"),
                 vec![
                     secret(&info.service.key_name(), tr("Paste the key here and press Enter")),
-                    dim(format!("{make} {}", translation(advice).unwrap_or(advice))),
+                    link(KEY_PAGE, make, TextStyle::Normal),
+                    dim(translation(advice).unwrap_or(advice)),
                     dim(tr_with(
                         "It is kept in {place}. No app and no agent can read it.",
                         &[("place", &place)],
@@ -64,13 +67,27 @@ fn client(oauth: &OAuth, place: &str) -> UiNode {
         tr("First, make a client of your own. You need it only once."),
         vec![
             secret(&oauth.client, tr("Paste its JSON file here and press Enter")),
+            link(
+                KEY_PAGE,
+                tr_with("Make a client at {page}", &[("page", &oauth.client_page)]),
+                TextStyle::Normal,
+            ),
+            dim(tr("Choose the kind Desktop app.")),
             dim(tr_with(
-                "Make it at {page}, of the kind Desktop app. It is kept in {place}. No app and no agent \
-             can read it.",
-                &[("page", &oauth.client_page), ("place", &place)],
+                "It is kept in {place}. No app and no agent can read it.",
+                &[("place", &place)],
             )),
         ],
     )
+}
+
+/// Where the person makes the key or the client that the service needs.
+pub fn key_page(info: &ServiceInfo) -> Option<&str> {
+    match &info.service.sign_in {
+        SignIn::Key { page, .. } => Some(page),
+        SignIn::Browser(oauth) => Some(&oauth.client_page),
+        SignIn::Added(_) => None,
+    }
 }
 
 /// The name of the person's own client, for a service that needs one.

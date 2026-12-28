@@ -19,7 +19,7 @@ use os_core::{OsError, Services, tr};
 use crate::secrets::Keys;
 use crate::servers::{self, Open, Place};
 pub(crate) use sign_in::open_browser;
-use sign_in::sign_in;
+use sign_in::{show_page, sign_in};
 use tokens::Tokens;
 
 /// The services with the keys that the person entered.
@@ -57,11 +57,15 @@ pub(crate) fn with_browser(
             }
             .map_err(|problem| problem.in_words(service))
         }),
-        sign_in: Arc::new(move |service, scopes| {
+        sign_in: Arc::new(move |service, scopes, tell| {
             if service.added().is_some() {
-                return to_sign_in.as_ref().ok_or_else(nowhere)?.connect(&service.id);
+                return to_sign_in.as_ref().ok_or_else(nowhere)?.connect(&service.id, tell);
             }
-            sign_in(&keys, service, scopes, &*open)
+            let show = |page: &str| {
+                show_page(page, &*open, &tell);
+                Ok(())
+            };
+            sign_in(&keys, service, scopes, &show)
         }),
         servers: added.map(|open| servers::connect(&place, open)),
     }

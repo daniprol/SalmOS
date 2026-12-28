@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use super::Drawer;
 use super::choosing::Shelf;
-use crate::apps::widgets::{change_setting, forget_secret, send};
+use crate::apps::widgets::{browse, change_setting, forget_secret, send};
 use crate::services::well_known;
 use tools::May;
 
@@ -29,6 +29,10 @@ use tools::May;
 pub const OPEN: &str = "connection";
 /// The same for one from the public list, by its place there.
 const FOUND: &str = "found";
+/// Copies the address of the page where the person signs in now.
+const COPY_ADDRESS: &str = "copy_address";
+/// Opens the page where the person makes a key for the service.
+const KEY_PAGE: &str = "key_page";
 /// The public list, for the mark on what comes from there.
 const PUBLIC_LIST: &str = "registry.modelcontextprotocol.io";
 /// Nobody looks for more than this. It is something that belongs into the field for adding.
@@ -43,6 +47,9 @@ pub struct Connections {
     changes_values: bool,
     /// Why nothing was added.
     problem: String,
+    /// The last one that the person took away, and whether it is gone by now. Undo can bring it back.
+    #[serde(skip)]
+    removed: Option<(String, bool)>,
     /// The last result of adding that this window knows, see [`os_core::Adding::number`].
     #[serde(skip)]
     seen: Option<u64>,
@@ -102,6 +109,17 @@ impl Drawer {
             "connect" => return Some(self.connect()),
             "change_values" => page.changes_values = !page.changes_values,
             "remove_connection" => return Some(self.remove_connection()),
+            COPY_ADDRESS => {
+                let id = self.open_connection()?.service.id.clone();
+                self.model.news = tr("Copied. Open it in a web browser on this computer").into();
+                return Some(vec![send("os.copy_sign_in", json!({ "service": id }))]);
+            }
+            KEY_PAGE => {
+                let page = self.open_connection().and_then(values::key_page);
+                return Some(
+                    page.map(|page| browse(&format!("https://{page}"))).into_iter().collect(),
+                );
+            }
             "remove_client" => {
                 let name = self.open_connection().and_then(values::client_of).map(String::from);
                 return Some(name.iter().map(|name| forget_secret(name)).collect());
@@ -181,6 +199,16 @@ impl Drawer {
                 }
             }
         }
+        if let Some((id, is_gone)) = &mut self.model.connections.removed {
+            let mut mine = self.system.services.iter().filter(|info| stage::is_mine(info));
+            if !mine.any(|info| info.service.id == *id) {
+                *is_gone = true;
+            } else if *is_gone {
+                // It is back, so what the window said about it is not true any more.
+                self.model.connections.removed = None;
+                self.model.news.clear();
+            }
+        }
         self.mark_connections();
     }
 
@@ -230,12 +258,19 @@ impl Drawer {
     fn remove_connection(&mut self) -> Vec<Command> {
         let Some(info) = self.open_connection() else { return Vec::new() };
         let id = info.service.id.clone();
-        let remove = match info.service.added() {
-            Some(_) => send("os.remove_server", json!({ "service": id })),
-            None => forget_secret(&info.service.key_name()),
+        let (remove, news) = match info.service.added() {
+            Some(_) => (
+                send("os.remove_server", json!({ "service": &id })),
+                tr("Removed. Undo brings it back, without its keys"),
+            ),
+            None => (
+                forget_secret(&info.service.key_name()),
+                tr("Removed. To use it again, connect it again"),
+            ),
         };
         self.model.connections.go(Page::All);
-        self.model.news = tr("Removed. To use it again, connect it again").into();
+        self.model.connections.removed = Some((id, false));
+        self.model.news = news.into();
         vec![remove]
     }
 

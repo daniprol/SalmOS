@@ -136,7 +136,10 @@ pub use run::{
 };
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use server::{Added, Adding, FoundServer, Said, ServerValue, Servers};
-pub use service::{KNOWN_SERVICES, OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};
+pub use service::{
+    KNOWN_SERVICES, OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn, SignInPage,
+    TellPage,
+};
 pub use settings::{
     AgentSettings, AgentSetup, Budget, Connection, Icons, KeepSecret, OnlineSettings, Provider,
     Secrets, Settings,

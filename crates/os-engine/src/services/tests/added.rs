@@ -47,7 +47,8 @@ pub(crate) fn servers() -> Vec<Service> {
 pub(crate) fn connect_added(os: &mut Runtime) -> (Heard, Arc<Mutex<Vec<Service>>>) {
     let heard = connect_with(os, &["service.github"]);
     let list = Arc::new(Mutex::new(servers()));
-    let (shown, removed, added) = (list.clone(), list.clone(), heard.clone());
+    let (shown, removed, restored, added) =
+        (list.clone(), list.clone(), list.clone(), heard.clone());
     os.links.way.as_mut().unwrap().servers = Some(Servers {
         list: Arc::new(move || Ok(shown.lock().unwrap().clone())),
         add: Arc::new(move |text| {
@@ -59,6 +60,11 @@ pub(crate) fn connect_added(os: &mut Runtime) -> (Heard, Arc<Mutex<Vec<Service>>
         }),
         remove: Arc::new(move |id| {
             removed.lock().unwrap().retain(|server| server.id != id);
+            Ok(())
+        }),
+        restore: Arc::new(move |id| {
+            let back = servers().into_iter().find(|server| server.id == id);
+            restored.lock().unwrap().extend(back);
             Ok(())
         }),
         find: Arc::new(|words| {

@@ -2,7 +2,7 @@
 //! person at this computer can do that, because a new one is a new way out of SalmOS, or a program with all of
 //! their rights.
 
-use os_core::{Message, OsError, Servers, Service, ServiceTool, Settings, tr};
+use os_core::{ChangeKind, Message, OsError, Servers, Service, ServiceTool, Settings, tr, tr_with};
 
 use super::Links;
 use crate::desktop::text;
@@ -121,24 +121,34 @@ impl Runtime {
         }
     }
 
-    /// `os.add_server`, `os.remove_server` and `os.find_servers`.
+    /// `os.add_server`, `os.remove_server`, `os.copy_sign_in` and `os.find_servers`.
     pub(crate) fn change_servers(&mut self, message: &Message) -> Result<(), OsError> {
         match message.msg_type.as_str() {
             "os.add_server" => {
                 let connect = message.payload["connect"] == true;
                 self.add_server(text(message, "config")?.into(), connect)
             }
-            "os.remove_server" => self.remove_server(text(message, "service")?),
+            "os.remove_server" => self.remove_server(message),
+            "os.copy_sign_in" => self.copy_sign_in(text(message, "service")?),
             _ => self.find_servers(text(message, "words")?.trim().to_string()),
         }
     }
 
-    /// Forgets the server, its secrets, and what the person decided about its tools.
-    fn remove_server(&mut self, id: &str) -> Result<(), OsError> {
-        let is_added = self.links.added.iter().any(|server| server.id == id);
-        let servers = self.links.servers().cloned().filter(|_| is_added);
-        let servers =
-            servers.ok_or_else(|| OsError::Invalid(format!("there is no server `{id}`")))?;
+    /// Forgets the server, its secrets, and what the person decided about its tools. Undo brings back the server alone.
+    fn remove_server(&mut self, message: &Message) -> Result<(), OsError> {
+        let id = text(message, "service")?;
+        let server = self.links.added.iter().find(|server| server.id == id);
+        let server =
+            server.ok_or_else(|| OsError::Invalid(format!("there is no server `{id}`")))?;
+        let label = tr_with("Removed the connection {name}", &[("name", &server.name)]);
+        self.take_server_away(id)?;
+        let kind = ChangeKind::ServerRemoved { server: id.into() };
+        self.record(self.last_seq(), &message.actor.clone().into(), &message.window_id, label, kind)
+    }
+
+    pub(crate) fn take_server_away(&mut self, id: &str) -> Result<(), OsError> {
+        let servers = self.links.servers().cloned();
+        let servers = servers.ok_or_else(|| OsError::Invalid("there are no servers".into()))?;
         (servers.remove)(id)?;
         let is_its = |tool: &String| tool.split('.').next() == Some(id);
         self.settings.tools.retain(|tool, _| !is_its(tool));
@@ -149,6 +159,14 @@ impl Runtime {
         if let Some(secrets) = &mut self.secrets {
             secrets.names.retain(|name| !name.starts_with(&prefix));
         }
+        self.read_servers();
+        Ok(())
+    }
+
+    pub(crate) fn bring_server_back(&mut self, id: &str) -> Result<(), OsError> {
+        let servers = self.links.servers().cloned();
+        let servers = servers.ok_or_else(|| OsError::Invalid("there are no servers".into()))?;
+        (servers.restore)(id)?;
         self.read_servers();
         Ok(())
     }

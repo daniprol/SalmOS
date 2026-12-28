@@ -12,7 +12,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use aws_lc_rs::rand;
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
-use os_core::{OsError, Service, SignIn, tr, tr_with};
+use os_core::{OsError, Service, SignIn, SignInPage, TellPage, tr, tr_with};
 use url::Url;
 
 use super::tokens::{ask, own_client};
@@ -37,7 +37,7 @@ pub fn sign_in(
     let own = own_client(keys, service, oauth)?;
     let saved = || Ok::<_, OsError>((keys.read(&oauth.client)?, keys.read(&service.key_name())?));
     let before = saved()?;
-    let page = SignInPage {
+    let page = PageOf {
         name: &service.name,
         authorize: &oauth.authorize,
         client: &own.id,
@@ -70,7 +70,7 @@ pub fn sign_in(
 }
 
 /// A page where the person signs in.
-pub struct SignInPage<'a> {
+pub struct PageOf<'a> {
     /// The service, for people.
     pub name: &'a str,
     pub authorize: &'a str,
@@ -91,7 +91,7 @@ pub struct Code {
 
 /// Opens the page and waits until the person has signed in there.
 pub fn ask_person(
-    page: &SignInPage,
+    page: &PageOf,
     open: &dyn Fn(&str) -> Result<(), OsError>,
 ) -> Result<Code, OsError> {
     let visit = Visit::expect()?;
@@ -216,6 +216,12 @@ fn answer(mut stream: TcpStream, state: &str) -> Option<Answer> {
     // The person may have closed the page already.
     let _ = write!(stream, "HTTP/1.1 {status}\r\n{head} {length}\r\n\r\n{text}");
     answer
+}
+
+/// Opens the page for a sign-in, and tells where it is. Without a web browser the person can still open it in one.
+pub fn show_page(page: &str, open: &dyn Fn(&str) -> Result<(), OsError>, tell: &TellPage) {
+    let is_open = open(page).is_ok();
+    tell(SignInPage { address: page.into(), is_open });
 }
 
 /// Opens a page in the web browser that the person uses.

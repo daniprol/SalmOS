@@ -38,7 +38,7 @@ pub(crate) fn connect_with(os: &mut Runtime, keys: &[&str]) -> Heard {
             }
             Ok(json!({ "got": arguments }))
         }),
-        sign_in: Arc::new(move |_, scopes| {
+        sign_in: Arc::new(move |_, scopes, _| {
             sign_ins.lock().unwrap().push(("sign in".into(), json!(scopes)));
             Ok(())
         }),
@@ -50,6 +50,17 @@ pub(crate) fn connect_with(os: &mut Runtime, keys: &[&str]) -> Heard {
         keep: Arc::new(|_, _| Ok(())),
     });
     heard
+}
+
+/// Another way to sign in. It gets what it tells about the page.
+pub(crate) fn signs_in_with(
+    os: &mut Runtime,
+    sign_in: impl Fn(&os_core::TellPage) + Send + Sync + 'static,
+) {
+    os.links.way.as_mut().unwrap().sign_in = Arc::new(move |_, _, tell| {
+        sign_in(&tell);
+        Ok(())
+    });
 }
 
 pub(crate) fn switch(desk: &mut TestDesk, tools: Value) {

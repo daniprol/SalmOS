@@ -8,8 +8,8 @@
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
 //! result. A question for a person is no work: the command ends, and the next one can answer. The same
-//! goes for a program in a terminal that waits for the keyboard. After `start`, the commands don't wait for
-//! the agent either, so the person can work beside it.
+//! goes for a program in a terminal that waits for the keyboard, and for a page where the person signs in.
+//! After `start`, the commands don't wait for the agent either, so the person can work beside it.
 
 mod commands;
 mod film;
@@ -219,6 +219,7 @@ impl Headless {
                 last_news.1.elapsed() >= quiet && !self.runtime.has_starting_terminal(PATIENCE);
             is_idle |= is_quiet && self.runtime.runs_only_terminals();
             is_idle |= started.elapsed() >= PATIENCE && self.runtime.runs_only_endless();
+            is_idle |= self.runtime.waits_only_for_sign_in();
             is_idle |= self.beside_agent && self.runtime.waits_only_for_models();
             let display = display(self.size, &self.runtime);
             start::fit_to_screen(&mut self.runtime, &self.renderer.themes, display);

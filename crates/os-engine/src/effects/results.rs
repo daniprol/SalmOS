@@ -150,6 +150,9 @@ impl Runtime {
             JobResult::Secret { name, is_there, result } => {
                 self.secret_kept(name, is_there, result);
             }
+            JobResult::SignInOpened { service, number, page } => {
+                self.sign_in_opened(service, number, page);
+            }
             JobResult::SignedIn { service, number, result } => {
                 self.signed_in(&service, number, result);
             }

@@ -5,6 +5,7 @@ use os_core::{
     tr, tr_with,
 };
 
+use super::page::program;
 use super::stage::{Stage, name, stage};
 use crate::apps::drawer::Drawer;
 use crate::apps::drawer::mine::titled;
@@ -120,10 +121,13 @@ impl Drawer {
             (false, _) => tr("Changes something"),
         };
         let chosen = self.chosen_tool(info);
-        for (id, label, tools) in [("reads", first.as_str(), &reads), ("changes", second, &changes)]
-        {
+        let changing = if says_nothing { IconName::File } else { IconName::Pencil };
+        for (id, label, tools, usual) in [
+            ("reads", first.as_str(), &reads, IconName::File),
+            ("changes", second, &changes, changing),
+        ] {
             if !tools.is_empty() {
-                parts.push(titled(label, vec![self.list(id, info, tools, chosen)]));
+                parts.push(titled(label, vec![self.list(id, info, tools, chosen, usual)]));
             }
         }
         if chosen.is_none() {
@@ -133,6 +137,9 @@ impl Drawer {
             "What the agent reads goes to the company of your model. Others can write things there to \
              trick it, so after reading it asks before it changes a file or sends something.",
         )));
+        if let Some(added) = info.service.added().filter(|added| added.is_program) {
+            parts.push(program(&added.place, false));
+        }
         let right = chosen.map_or_else(|| dim(""), |tool| self.about_tool(info, tool));
         split(0.56, scroll("one", parts), right)
     }
@@ -172,15 +179,19 @@ impl Drawer {
         info: &ServiceInfo,
         tools: &[&ServiceTool],
         chosen: Option<&ServiceTool>,
+        usual: IconName,
     ) -> UiNode {
+        let works = stage(info, &self.system) == Stage::Works;
         let settings = &self.system.settings;
         let title = |tool: &ServiceTool| shorten(&title_of(&info.service, tool), MAX_TITLE);
-        let rows = tools.iter().map(|tool| (icon_of(tool.name()), title(tool)));
+        let rows = tools.iter().map(|tool| (icon_of(tool.name()).unwrap_or(usual), title(tool)));
         let selected = tools.iter().position(|tool| Some(&tool.id) == chosen.map(|it| &it.id));
         let mut list = icon_list(id, rows, selected);
         if let UiNode::List { notes, tones, .. } = &mut list {
             let state = |tool: &&ServiceTool| match May::now(tool, settings) {
                 May::Off => (tr("off").to_string(), Tone::Neutral),
+                // It does neither before the service is connected.
+                _ if !works => (String::new(), Tone::Neutral),
                 May::Ask if was_changed(tool, settings) => {
                     (tr("changed, asks").into(), Tone::Warning)
                 }
@@ -223,10 +234,18 @@ impl Drawer {
                 &[("name", &name)],
             )));
         }
+        if tool.said.as_ref().is_some_and(|said| said.changes) {
+            parts.push(dim(tr_with(
+                "{name} says that it changes something, so it always asks.",
+                &[("name", &name)],
+            )));
+        }
         parts.push(dim(if only_reads(tool) && tool.said.is_none() {
             tr("It changes nothing.")
         } else if now == May::Run {
             tr("Your agent uses it without asking you. An app still asks you once.")
+        } else if only_reads(tool) {
+            tr("When it asks, you see all of what it would send.")
         } else {
             tr("When it asks, you see all of what it would send. Undo can't take it back.")
         }));
@@ -254,7 +273,7 @@ impl Drawer {
 }
 
 /// A picture for what a tool does, from its name alone.
-fn icon_of(name: &str) -> IconName {
+fn icon_of(name: &str) -> Option<IconName> {
     const PICTURES: [(&[&str], IconName); 11] = [
         (&["search", "find", "query"], IconName::Search),
         (&["delete", "remove", "trash"], IconName::Trash),
@@ -272,5 +291,5 @@ fn icon_of(name: &str) -> IconName {
     let has = |words: &[&str]| {
         name.split(|it: char| !it.is_ascii_alphanumeric()).any(|word| words.contains(&word))
     };
-    PICTURES.iter().find(|(words, _)| has(words)).map_or(IconName::File, |(_, icon)| *icon)
+    PICTURES.iter().find(|(words, _)| has(words)).map(|(_, icon)| *icon)
 }

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::trouble::Trouble;
 use crate::lock::lock;
 use crate::secrets::Keys;
-use crate::services::sign_in::{Code, SignInPage, ask_person};
+use crate::services::sign_in::{Code, PageOf, ask_person};
 use crate::services::tokens::{Client, Refusal, access, ask_for_token};
 
 /// For accounts of people, companies and schools.
@@ -90,7 +90,7 @@ impl Tokens {
         open: &dyn Fn(&str) -> Result<(), OsError>,
     ) -> Result<(), OsError> {
         let own = client(account).map_err(Trouble::into_error)?;
-        let page = SignInPage {
+        let page = PageOf {
             name: "Microsoft",
             authorize: &self.address("authorize"),
             client: &own.id,

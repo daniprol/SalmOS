@@ -109,8 +109,10 @@ pub struct Servers {
     /// Adds what the person pasted: an address, a command, or the JSON from the page of a server. Reaches and
     /// starts nothing. Returns the new ids.
     pub add: Way<Vec<String>>,
-    /// Forgets a server with all its secrets.
+    /// Takes a server away and forgets all its secrets.
     pub remove: Way<()>,
+    /// Brings the last one with this id back, without its secrets. A program needs a new yes.
+    pub restore: Way<()>,
     /// Looks for a word in the public list.
     pub find: Way<Vec<FoundServer>>,
 }

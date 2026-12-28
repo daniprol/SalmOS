@@ -86,6 +86,8 @@ pub enum ChangeKind {
     /// The person added, changed or removed a skill. These are all of its files in one text, or `None` while there
     /// is no such skill.
     SkillChanged { skill: String, before: Option<String>, after: Option<String> },
+    /// The person took away a server that they had added, see [`crate::Servers`].
+    ServerRemoved { server: String },
     /// The person took back what a run of an agent did, while later changes stayed. Going forward
     /// over it applies `change` backward, and the other way round. `ago` is how many places earlier
     /// in the history that change is.

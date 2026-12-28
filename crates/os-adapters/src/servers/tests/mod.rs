@@ -10,7 +10,7 @@ mod web;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use os_core::{Added, OsError, Service, ServiceTool, Services};
+use os_core::{Added, OsError, Service, ServiceTool, Services, SignInPage};
 use serde_json::{Value, json};
 
 use crate::secrets::Keys;
@@ -53,7 +53,7 @@ impl Desk {
     }
 
     fn connect(&self, id: &str) -> Result<(), String> {
-        let result = (self.services.sign_in)(&self.server(id), &[]);
+        let result = (self.services.sign_in)(&self.server(id), &[], Arc::new(|_| ()));
         result.map_err(|error| error.to_string())
     }
 

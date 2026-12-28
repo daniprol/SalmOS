@@ -79,7 +79,7 @@ fn not_added(known: &Known, place: &str, is_program: bool) -> UiNode {
     };
     let mut parts = vec![known.head(&whereabouts(place, is_program), vec![button])];
     if is_program {
-        parts.push(program(place));
+        parts.push(program(place, true));
         parts.push(dim(tr("It doesn't start yet. First you see what it needs.")));
     } else {
         parts.push(what_happens(known.name, &host(place), false));

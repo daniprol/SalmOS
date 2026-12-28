@@ -26,7 +26,8 @@
 //! | `os.secret` | `name` or `arg`, `value` | Keeps a key for the agent or for an outside service, or forgets it when it is empty. Never stored with the event. Only [`Actor::Human`] |
 //! | `os.sign_in` | `service` or `arg` | Lets the person sign in at an outside service in their web browser, or tries its key again. Only [`Actor::Human`] |
 //! | `os.add_server` | `config`, `connect?` | Adds a server for the agent and for apps, see [`os_core::Servers`]. What the person pastes comes as the key `server.new` instead. With `connect` it is reached at once, but a program never starts by that. This and the next two are only for [`Actor::Human`] |
-//! | `os.remove_server` | `service` or `arg` | Forgets a server with all its keys |
+//! | `os.remove_server` | `service` or `arg` | Takes a server away with all its keys. Undo brings it back without them |
+//! | `os.copy_sign_in` | `service` or `arg` | Puts the address of the page where the person signs in now on the clipboard, for when no web browser opened |
 //! | `os.find_servers` | `words` | Looks in the public list of servers. Without words it only reads again which ones the person has |
 //! | `os.undo`, `os.redo` | | One step in the history. Only a person, here or remote |
 //! | `os.travel` | `position` or `arg` | The moment after that many changes. Only a person, here or remote |

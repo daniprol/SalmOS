@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 
 use os_core::{
     Adding, Command, Connection, OsError, Service, ServiceInfo, ServiceTool, Services, Settings,
-    Source, tr_with,
+    SignInPage, Source, tr_with,
 };
 use serde_json::json;
 
@@ -55,12 +55,14 @@ pub(crate) struct Links {
     way: Option<Services>,
     /// The number of the last try and what came of it, by the id of the service.
     tries: BTreeMap<String, (u64, Connection)>,
+    /// Where the person signs in now, by the id of the service.
+    pages: BTreeMap<String, SignInPage>,
 }
 
 impl Links {
     pub fn new(way: Option<Services>) -> Self {
-        let (added, adding) = Default::default();
-        Links { known: catalog(), added, adding, way, tries: BTreeMap::new() }
+        let (added, adding, tries, pages) = Default::default();
+        Links { known: catalog(), added, adding, way, tries, pages }
     }
 
     fn all(&self) -> impl Iterator<Item = &Service> {
@@ -275,6 +277,7 @@ impl Runtime {
         let info = |service: &Service| ServiceInfo {
             is_connected: self.is_connected(service),
             connection: self.links.tries.get(&service.id).cloned().unwrap_or_default().1,
+            has_open_page: self.links.pages.get(&service.id).map(|page| page.is_open),
             service: service.clone(),
         };
         self.links.all().map(info).collect()

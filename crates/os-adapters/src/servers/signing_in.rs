@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use async_trait::async_trait;
-use os_core::{OsError, tr, tr_with};
+use os_core::{OsError, TellPage, tr, tr_with};
 use rmcp::transport::auth::{
     AuthError, AuthorizationManager, AuthorizationRequest, AuthorizationSession, CredentialStore,
     OAuthClientConfig, StoredCredentials,
@@ -19,7 +19,7 @@ use super::trouble::Trouble;
 use crate::http::is_near;
 use crate::lock::lock;
 use crate::secrets::Keys;
-use crate::services::sign_in::Visit;
+use crate::services::sign_in::{Visit, show_page};
 
 /// Says who SalmOS is, for servers that read it there. It is in `docs/`, so the public docs have it.
 const ABOUT_SALMOS: &str = "https://daniprol.github.io/SalmOS/oauth-client.json";
@@ -106,6 +106,7 @@ pub async fn sign_in(
     server: &Server,
     challenge: Option<String>,
     place: &Place,
+    tell: &TellPage,
 ) -> Result<(), Trouble> {
     let Way::Address { url, client, .. } = &server.way else { return Ok(()) };
     let url = url.filled(&place.keys)?;
@@ -151,7 +152,7 @@ pub async fn sign_in(
 
     let page = session.get_authorization_url().to_string();
     check_place(&page, &url)?;
-    (place.open)(&page)?;
+    show_page(&page, &*place.open, tell);
     let state = url::Url::parse(&page).ok();
     let state = state.as_ref().and_then(|page| {
         page.query_pairs().find(|(name, _)| name == "state").map(|(_, value)| value.into_owned())
