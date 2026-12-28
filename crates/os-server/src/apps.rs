@@ -74,50 +74,14 @@ pub async fn publish(
     body: Result<Bytes, BytesRejection>,
 ) -> Answer<Listing> {
     let signed: Signed = read(body)?;
-    let Publish { repo, at_ms } = content(&signed)?;
-    if !is_fresh(at_ms, outside.now()) {
-        return Err(Refusal::wrong("the clock of this computer is wrong"));
-    }
-    let Some(address) = Address::read(&repo) else {
-        let problem =
-            format!("“{repo}” is no repository. Write it as owner/name or owner/name/folder");
-        return Err(Refusal::wrong(problem));
-    };
-    let Some(login) = account_of(&outside, &signed.key).await? else {
-        let problem = "sign in with GitHub before you publish";
-        return Err(Refusal::new(StatusCode::PRECONDITION_REQUIRED, problem));
-    };
-    let owner = address.owner();
-    if !owner.eq_ignore_ascii_case(&login) {
-        let problem = format!("{} belongs to {owner}, and you are {login} on GitHub", address.repo);
-        return Err(Refusal::new(StatusCode::FORBIDDEN, problem));
-    }
+    let address = check_publisher(&outside, &signed).await?;
     let id = address.id();
     let known = outside.sql("select * from apps where repo = ?1", vec![json!(id)]).await?;
     let known = known.first();
     if known.is_some_and(|row| row["blocked"] == 1) {
         return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Agora"));
     }
-    let (Moment { commit, is_fixed }, package) = match latest(&outside, &address).await {
-        Ok(Some((_, package))) if package.tags.iter().any(|tag| tag == UNLISTED) => {
-            take_out(&outside, &id).await?;
-            return Err(Refusal::new(
-                StatusCode::GONE,
-                "it has the tag `unlisted`, so it is not in Agora",
-            ));
-        }
-        Ok(Some(found)) => found,
-        Ok(None) => {
-            take_out(&outside, &id).await?;
-            let problem = format!(
-                "there is no public repository {} with a file {}, so it is not in Agora",
-                address.repo,
-                address.manifest()
-            );
-            return Err(Refusal::new(StatusCode::NOT_FOUND, problem));
-        }
-        Err(refusal) => return Err(refusal),
-    };
+    let (Moment { commit, is_fixed }, package) = latest_or_take_out(&outside, &address).await?;
     check(&package)?;
     let before: Option<Listing> = known.and_then(listing);
     let at_ms = match &before {
@@ -128,17 +92,71 @@ pub async fn publish(
     let used = before.map_or(0, |before| before.used);
     let repo = address.to_string();
     let listing = Listing { repo, package, commit, is_fixed, at_ms, used };
+    store_listing(&outside, &id, &listing).await?;
+    Ok(Json(listing))
+}
+
+/// The repository that somebody asks to publish, when they may: the message is new, and they are its owner on
+/// GitHub.
+async fn check_publisher(outside: &Outside, signed: &Signed) -> Result<Address, Refusal> {
+    let Publish { repo, at_ms } = content(signed)?;
+    if !is_fresh(at_ms, outside.now()) {
+        return Err(Refusal::wrong("the clock of this computer is wrong"));
+    }
+    let Some(address) = Address::read(&repo) else {
+        let problem =
+            format!("“{repo}” is no repository. Write it as owner/name or owner/name/folder");
+        return Err(Refusal::wrong(problem));
+    };
+    let Some(login) = account_of(outside, &signed.key).await? else {
+        let problem = "sign in with GitHub before you publish";
+        return Err(Refusal::new(StatusCode::PRECONDITION_REQUIRED, problem));
+    };
+    let owner = address.owner();
+    if !owner.eq_ignore_ascii_case(&login) {
+        let problem = format!("{} belongs to {owner}, and you are {login} on GitHub", address.repo);
+        return Err(Refusal::new(StatusCode::FORBIDDEN, problem));
+    }
+    Ok(address)
+}
+
+/// The newest version of the app in its repository. When there is none, or it doesn't want to be in the list, it
+/// is taken out of Agora, and the answer says why.
+async fn latest_or_take_out(
+    outside: &Outside,
+    address: &Address,
+) -> Result<(Moment, Package), Refusal> {
+    match latest(outside, address).await? {
+        Some((_, package)) if package.tags.iter().any(|tag| tag == UNLISTED) => {
+            take_out(outside, &address.id()).await?;
+            Err(Refusal::new(StatusCode::GONE, "it has the tag `unlisted`, so it is not in Agora"))
+        }
+        Some(found) => Ok(found),
+        None => {
+            take_out(outside, &address.id()).await?;
+            let problem = format!(
+                "there is no public repository {} with a file {}, so it is not in Agora",
+                address.repo,
+                address.manifest()
+            );
+            Err(Refusal::new(StatusCode::NOT_FOUND, problem))
+        }
+    }
+}
+
+/// Keeps a listing, in the place of the one before.
+async fn store_listing(outside: &Outside, id: &str, listing: &Listing) -> Result<(), Refusal> {
     let values = vec![
         json!(id),
         json!(json!(listing).to_string()),
-        json!(search_words(&listing)),
+        json!(search_words(listing)),
         json!(name_of(listing.package.kind)),
-        json!(at_ms),
+        json!(listing.at_ms),
     ];
     let keep = "insert into apps (repo, listing, words, kind, at_ms) values (?1, ?2, ?3, ?4, ?5) \
         on conflict (repo) do update set listing = ?2, words = ?3, kind = ?4, at_ms = ?5";
     outside.sql(keep, values).await?;
-    Ok(Json(listing))
+    Ok(())
 }
 
 /// Somebody got an app. Each person counts once.
