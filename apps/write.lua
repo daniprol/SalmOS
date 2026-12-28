@@ -21,10 +21,17 @@ app = {
   },
   -- The model says only what shows. So undo is about what is in the documents, and never closes one.
   undo = false,
-  remember = { "path", "others", "contents" },
+  remember = { "path", "others", "contents", "languages", "refused" },
 }
 
 FOLDER = "documents"
+
+-- The languages with a dictionary, as their speakers write them.
+LANGUAGES = {
+  { code = "de", name = "Deutsch" }, { code = "en", name = "English" }, { code = "es", name = "Español" },
+  { code = "fr", name = "Français" }, { code = "gl", name = "Galego" }, { code = "it", name = "Italiano" },
+  { code = "pt", name = "Português" },
+}
 
 -- What a line can be, as the box in the toolbar has it.
 function kinds()
@@ -54,11 +61,15 @@ function init()
     goes_to = nil,   -- the line to go to when the document has changed
     made = "",       -- the PDF that was just made
     bar = nil,       -- the line above it: { does = "find" }, { does = "replace" }, { does = "rename" }
-                     -- or { does = "table" }
+                     -- { does = "table" } or { does = "spelling" }
     bars = 0,        -- counts them, so that each one gets the keyboard
     words = "",      -- to find, and what replaces them
     with = "",
     found = nil,     -- { total, index, selection }
+    languages = {},  -- by path: the language that the person chose for a document, or "off"
+    dictionary = nil, -- what the OS says about the one for the open document
+    refused = {},    -- by language: true when the person doesn't want its dictionary
+    getting = false, -- true while it is downloaded
   }
 end
 
@@ -77,7 +88,10 @@ function on.files_changed(m)
   -- The folder may not exist yet, so look for it first.
   local commands = { cmd.list_dir(".") }
   -- A window that has just opened shows its document again.
-  if m.path ~= "" and not m.about then table.insert(commands, cmd.open_document(m.path)) end
+  if m.path ~= "" and not m.about then
+    table.insert(commands, cmd.open_document(m.path))
+    table.insert(commands, look_up(m))
+  end
   return commands
 end
 
@@ -159,12 +173,14 @@ function current(m) return m.path ~= "" and m.path or m.picked end
 function on.path_deleted(m, msg)
   if m.picked == msg.path then m.picked = "" end
   forget(m, msg.path)
+  m.languages[msg.path] = nil
   if m.path == msg.path then return on.all_documents(m) end
 end
 
 function on.path_renamed(m, msg)
   forget(m, msg.path)
   if m.picked == msg.path then m.picked = msg.new_path end
+  m.languages[msg.new_path], m.languages[msg.path] = m.languages[msg.path], nil
   if m.path == msg.path then return open(m, msg.new_path) end
 end
 
@@ -183,6 +199,7 @@ function on.open_file(m, msg) return open(m, msg.path, msg.line) end
 function open(m, path, line)
   local commands = path ~= m.path and leave(m) or {}
   if path ~= m.path then m.about, m.outline, m.found, m.bar, m.made = nil, nil, nil, nil, "" end
+  if path ~= m.path then m.dictionary = nil end
   m.path, m.picked = path, path
   m.show = line and { from = { line = line, letter = 1 }, to = { line = line, letter = 1 } }
   forget(m, path)
@@ -191,6 +208,7 @@ function open(m, path, line)
     m.others[11] = nil
   end
   table.insert(commands, cmd.open_document(path))
+  table.insert(commands, look_up(m))
   return commands
 end
 
@@ -204,6 +222,7 @@ function on.all_documents(m)
 end
 
 function on.effect_failed(m, msg)
+  if msg.cmd == "dictionary" then m.getting = false end
   if msg.cmd == "open_document" and not m.about then return on.all_documents(m) end
 end
 
@@ -330,6 +349,53 @@ function has_look(m, look)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Spelling: the widget marks the words, and the app says in which language
+---------------------------------------------------------------------------------------------------
+
+-- Asks for the dictionary of the open document. Without a choice it is that of the person's language.
+function look_up(m)
+  if m.languages[m.path] ~= "off" then return cmd.dictionary(m.languages[m.path]) end
+end
+
+function on.dictionary(m, msg)
+  local wanted = m.languages[m.path]
+  m.getting = false
+  if wanted and wanted ~= msg.language then return end
+  m.dictionary = { language = msg.language, name = msg.name, is_here = msg.is_here, kilobytes = msg.kilobytes,
+    licence = msg.licence, site = msg.site }
+end
+
+function on.spelling(m)
+  if m.path ~= "" then start(m, "spelling") end
+end
+
+function on.language(m, msg)
+  local chosen = LANGUAGES[msg.index - 1]
+  m.languages[m.path], m.dictionary = chosen and chosen.code or "off", nil
+  if chosen then
+    m.refused[chosen.code] = nil
+    return { look_up(m) }
+  end
+end
+
+function on.get_dictionary(m)
+  if not m.dictionary or m.getting then return end
+  m.getting = true
+  return { cmd.dictionary(m.dictionary.language, true) }
+end
+
+function on.no_dictionary(m)
+  if m.dictionary then m.refused[m.dictionary.language] = true end
+end
+
+-- Whether to offer the dictionary: it isn't here, somebody can give it, and there is something to check.
+function offers_dictionary(m)
+  local it = m.dictionary
+  return it ~= nil and not it.is_here and it.licence ~= nil and not m.refused[it.language]
+    and m.outline ~= nil and m.outline.words > 0
+end
+
+---------------------------------------------------------------------------------------------------
 -- The line above the document: find, replace and rename
 ---------------------------------------------------------------------------------------------------
 
@@ -440,7 +506,7 @@ function view(m)
   if m.path == "" then
     return Window(tr("Write"), { w = 900, h = 620, flush = true, documents(m), menus = menus(m) })
   end
-  local text = Column { gap = 0, bar(m), page(m) }
+  local text = Column { gap = 0, bar(m), offer(m), page(m) }
   local shows_contents = m.contents and m.outline and #m.outline.titles > 0
   return Window(title_of(m.path), {
     w = 900, h = 620, flush = true,
@@ -522,7 +588,21 @@ end
 
 function page(m)
   local finds = m.bar and (m.bar.does == "find" or m.bar.does == "replace")
-  return Document { id = "text", path = m.path, look = "page", show = m.show, find = finds and m.words or nil }
+  local language = m.dictionary and m.dictionary.is_here and m.dictionary.language or nil
+  return Document { id = "text", path = m.path, look = "page", show = m.show, find = finds and m.words or nil,
+    spelling = language }
+end
+
+function offer(m)
+  if not offers_dictionary(m) then return nil end
+  local it = m.dictionary
+  return Row {
+    Text(tr("Check the spelling in {language}? The dictionary has {size} KB, from {site}, licence {licence}",
+      { language = it.name, size = it.kilobytes, site = it.site, licence = it.licence }), "dim"),
+    Button { id = "get_dictionary", label = m.getting and tr("Downloading…") or tr("Download"),
+      disabled = m.getting },
+    Button { id = "no_dictionary", icon = "close", tip = tr("Not now") },
+  }
 end
 
 function bar(m)
@@ -541,6 +621,18 @@ function bar(m)
     for count = 2, 6 do table.insert(row, Button { id = "columns:" .. count, label = tostring(count) }) end
     table.insert(row, Button { id = "cancel", icon = "close", tip = tr("Close") })
     return row
+  end
+  if m.bar.does == "spelling" then
+    local names, here = { tr("Off") }, m.languages[m.path] == "off" and 1 or nil
+    for index, one in ipairs(LANGUAGES) do
+      names[index + 1] = one.name
+      if m.dictionary and m.dictionary.language == one.code then here = index + 1 end
+    end
+    return Row {
+      Text(tr("Spelling"), "dim"),
+      Select { id = "language", options = names, selected_index = here },
+      Button { id = "cancel", icon = "close", tip = tr("Close") },
+    }
   end
   local none = not m.found or m.found.total == 0
   return Column {
@@ -611,6 +703,7 @@ function menus(m)
     { id = "next", label = tr("Next"), keys = "f3" },
     { id = "previous", label = tr("Previous"), keys = "shift+f3" },
     { id = "replace", label = tr("Replace…"), keys = "ctrl+h" },
+    { id = "spelling", label = tr("Spelling…"), keys = "f7" },
     cancel,
   }
   local for_window = {

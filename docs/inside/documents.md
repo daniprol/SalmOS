@@ -81,6 +81,20 @@ second kind of document. A widget shows the rows from one title to the next (`do
 - **A look that is chosen before its letters** is a mark without letters at the caret. It becomes a real one with the next key.
 - `os-adapters/src/office.rs` starts a second program, `salmos word`, to read, to write and to find pictures. The work is in [`os-docx`](outside.md#word-files).
 
+## Spelling
+
+An app says only `spelling = "es"` in its widget. The rest is in one place for all apps, so the next one that wants it writes the same word.
+
+- **What a word is** (`os-core/src/spelling.rs`): letters with apostrophes and hyphens between them, but no addresses, code, or words with numbers or only capitals.
+- **What is known about a word** (`os-engine/src/spelling.rs`): right, wrong, or being looked up. It has nothing about documents. Whoever shows text gives it words with
+  `check_words` and asks `wrong_in` for the marks. A word counts as right until there is an answer, and each is looked up once.
+- **The documents** (`os-engine/src/documents/spelling.rs`) look up the words that are on the screen after every message, and mark the wrong ones when they are drawn. A mark is never in the document, so it is
+  in no file and no PDF. With 1,000 paragraphs of 60 words, both together take 13 ms for each letter that somebody types. The word that somebody writes just now has none. An agent gets the wrong words as `spelled_wrong` with the widget.
+- **Suggestions take up to 0.2 seconds**, so they are only made for the word where the person is, in the background. `Seen.word` has them, and the menu of the widget shows them when they come.
+- **The person's own words** come with `os.learn_word`, which only the person can send, and are kept in the database.
+
+[The dictionaries](outside.md#dictionaries) are an adapter.
+
 ## Where it is
 
 | File | What it does |
@@ -105,6 +119,7 @@ second kind of document. A widget shows the rows from one title to the next (`do
 | `os-core/src/document/plain.rs`, `objects.rs`, `pasting.rs` | A Word file as plain words and back, what is no text, and copies with looks |
 | `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
 | `os-engine/src/documents/pictures.rs`, `os-adapters/src/picture/in_text.rs` | The pictures of a Word file: when they are looked for, and their pixels |
+| `os-core/src/spelling.rs`, `os-engine/src/spelling.rs`, `os-engine/src/documents/spelling.rs` | Which words are wrong, and what to do about them |
 | `os-adapters/src/ui/print/` | The PDF. It has the same layout as the page on the screen, cut into sheets of paper |
 | `os-engine/src/documents/colors.rs`, `languages.rs` | The colors of code. A language is one entry in a table |
 | `os-adapters/src/ui/layout/document/` | Which lines show, and where. It starts from the first line that shows |

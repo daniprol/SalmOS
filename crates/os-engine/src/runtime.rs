@@ -57,6 +57,7 @@ use crate::question::{Grant, Question};
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
+use crate::spelling::Spelling;
 use crate::visits::Visit;
 use crate::wall::crashed;
 use crate::wasm::programs::MakeApp;
@@ -100,6 +101,7 @@ pub struct Runtime {
     pub(crate) calculator: Option<Calculator>,
     pub(crate) printer: Option<Printer>,
     pub(crate) formats: Vec<FileFormat>,
+    pub(crate) spelling: Spelling,
     pub(crate) secrets: Option<Secrets>,
     pub(crate) links: Links,
     pub(crate) mail: Option<Mail>,

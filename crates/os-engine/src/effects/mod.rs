@@ -292,6 +292,10 @@ impl Runtime {
                 let (files, input) = (files.clone(), input.clone());
                 return self.compute(request, &files, input);
             }
+            Command::Dictionary { language, get } => {
+                let (language, get) = (*language, *get);
+                return self.dictionary(request, language, get);
+            }
             Command::UseService { .. } => match self.service_work(&request.command) {
                 Ok(work) => return self.run_in_background(request, work),
                 Err(error) => Err(error),

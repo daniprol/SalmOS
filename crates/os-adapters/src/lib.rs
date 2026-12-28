@@ -15,6 +15,7 @@
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
+//! - [`spelling`]: the dictionaries, and how words are spelled.
 //! - [`secrets`]: keeps the keys for all of them.
 //! - `http`: what every connection to a server shares.
 //! - [`brain_stdio`]: a language model at the other end of a pipe.
@@ -49,6 +50,8 @@ pub mod picture;
 pub mod secrets;
 #[cfg(not(target_family = "wasm"))]
 pub mod services;
+#[cfg(not(target_family = "wasm"))]
+pub mod spelling;
 #[cfg(not(target_family = "wasm"))]
 pub mod store_sqlite;
 #[cfg(not(target_family = "wasm"))]

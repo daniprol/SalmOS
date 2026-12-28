@@ -9,6 +9,7 @@ use super::code::{Files, samples};
 use crate::effects::{Outcome, Workspace, compute_now, files};
 use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::search;
+use crate::spelling::dictionary_outcome;
 
 /// The window of an app that is not installed. Its files are in the room, and nothing that happens in
 /// it is in the history or comes back after a restart.
@@ -64,6 +65,10 @@ impl Room {
                     payload: search::files::answer(root, path, words, *every_line),
                     ..Outcome::default()
                 });
+            }
+            Command::Dictionary { language, .. } => {
+                let language = language.unwrap_or_else(os_core::language::spoken);
+                return Ok(dictionary_outcome(language, None));
             }
             Command::RunShell { .. } => tr("run commands"),
             Command::AskAgent { .. } => tr("ask the agent"),

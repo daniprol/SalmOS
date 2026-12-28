@@ -168,10 +168,14 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one, and its `sheet` in an Excel file |
 | `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, and `titles`, each with `line`, `level` and `text` |
 | `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
+| `cmd.dictionary(language, get)` | | `dictionary` | `language`, `name`: as its speakers write it, `is_here`, `kilobytes`, `licence`, `site`. For `spelling` of a `Document` |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
   `problem` is only there when the file can't be shown, or not yet. `read_only` says why nobody can change it, and `refused`
   why the last change is not in the file.
+- `cmd.dictionary()` is about the language of the person. When `is_here` is false, `cmd.dictionary("de", true)` downloads it, after a click. Show the size,
+  the licence and the website before. If something else than the person's click in unchanged code wants it, SalmOS asks and shows all of that itself. Without `licence`, there
+  is nothing to get, as while somebody tries an app.
 - A step has the lines as they are and as they should be:
   `cmd.edit_document("a.txt", { { at = 3, old = { "b" }, new = { "c", "d" } } })`. It fails when line 3 is not `b` any more.
 - `cmd.edit_document { path = "a.txt", replace = { words = "milk", with = "bread" } }` replaces words in the whole file. With

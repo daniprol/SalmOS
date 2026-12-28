@@ -12,6 +12,7 @@
 | **Use the programs that you have** | Only what is a window of SalmOS is there for its agents |
 | **Show everything in an Excel file** | Pictures and pivot tables stay in the file, but [you don't see them](../get-started/sheets.md#your-excel-files), and charts are simple ones |
 | **Show a Word file as Word does** | Write shows the text, its styles, tables and pictures. The rest [stays in the file](../get-started/write.md#word-files) |
+| **Check your spelling everywhere** | [Write](../get-started/write.md#spelling) does it in seven languages. Notes, Mail and the other apps don't yet, and nothing checks grammar |
 | **Draw freely** | No games, no photo editor, no video |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |

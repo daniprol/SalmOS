@@ -100,6 +100,19 @@ to calculate with IronCalc.
 - `os-office` has what Excel files need too: the archive (`package.rs`), the way through XML that remembers where each element was (`xml.rs`), and which part belongs to which
   (`relations.rs`).
 
+## Dictionaries
+
+`spelling.rs` knows how words are spelled in the seven languages of SalmOS. The crate `spellbook` reads the dictionaries, which have the format of Hunspell. That takes 13 to 42 ms, and a word takes
+some millionths of a second.
+
+- **Four are in the program**, as the registry of npm has them, unchanged and with their licences: English, Spanish, French and Portuguese. Together they have 1 MB. The texts of the licences and
+  where everything comes from are in `dictionaries/licenses/`, and go with each download of SalmOS.
+- **Three are GPL** and SalmOS is MIT, so SalmOS doesn't give them out: German, Italian and Galician. `Command::Dictionary` gets one from the registry of npm when the person clicks, into the folder `dictionaries` beside the database.
+  The gate asks when anybody else wants it.
+- **Each has a fixed version and a checksum** in `PACKAGES`. Anything else isn't kept, and a file that changed later is deleted and offered again. For a new version, change the version, the size and the checksum, and for one of the
+  four the file.
+- The Galician one has a mistake in one of its 230,125 words, and `spellbook` would read nothing of it. So this word is corrected each time that it is read.
+
 ## Packages and data from websites
 
 - `package/` gets an app from a repository on GitHub or from a link. It is only data there: nothing in it runs, and the person sees it before they keep it.

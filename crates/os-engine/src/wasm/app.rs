@@ -164,6 +164,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::UseService { .. }
             | Command::Fetch { .. }
             | Command::Notify { .. }
+            | Command::Dictionary { .. }
             | Command::ReportError { .. }
     )
 }

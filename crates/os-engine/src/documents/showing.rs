@@ -22,13 +22,17 @@ const MOST_SELECTED: usize = 2000;
 
 /// How many results of formulas an agent sees.
 const MOST_RESULTS: usize = 60;
+/// And how many words that are spelled wrong.
+const MOST_WRONG: usize = 60;
 
 impl Runtime {
     /// Puts the visible lines into the widgets of a window.
     pub(crate) fn fill_documents(&self, window_id: &str, view: &mut UiNode) {
         let is_trial = self.is_trial(window_id);
         view.each(&mut |node| {
-            let UiNode::Document { id, path, look, sheet, find, against, seen, .. } = node else {
+            let UiNode::Document { id, path, look, sheet, find, against, spelling, seen, .. } =
+                node
+            else {
                 return;
             };
             let opened = |path: &str| {
@@ -42,6 +46,9 @@ impl Runtime {
                     if *look == DocumentLook::Table {
                         mark_cells(&mut seen, find);
                     } else {
+                        if let Some(language) = spelling {
+                            self.mark_wrong(&mut seen, (window_id, id), *language);
+                        }
                         mark_found(&mut seen, find);
                         if let Some(other) = opened(against).filter(|it| it.problem.is_empty()) {
                             seen.changes = changes_seen(other.lines(), document.lines(), &seen);
@@ -70,12 +77,7 @@ impl Runtime {
         let part = place.as_ref().map_or(0..document.lines().len(), |place| place.rows.clone());
         let lines = &document.lines()[part.clone()];
         let total = lines.len();
-        let looks = self.documents.looks.iter();
-        let looks = looks.filter(|(it, look)| {
-            it.window == window_id && it.widget == widget && look.sheet == sheet
-        });
-        let (first, end) =
-            if total <= WHOLE { (0, total) } else { range_of(looks.map(|(_, look)| look), total) };
+        let (first, end) = self.lines_shown((window_id, widget, sheet), total);
         let row = place.map(|place| {
             let (line, row) = Table::of(document.lines(), &place).start_of_row(first);
             (line, document.table_shape(&place, row))
@@ -99,6 +101,7 @@ impl Runtime {
             table,
             kinds,
             changes: Vec::new(),
+            word: None,
             lines: lines[first..end].to_vec(),
             colors,
             results,
@@ -106,6 +109,22 @@ impl Runtime {
             version: document.version,
             problem: document.problem.clone(),
         }
+    }
+
+    /// The lines out of `total` that a widget needs.
+    pub(super) fn lines_shown(
+        &self,
+        (window_id, widget, sheet): (&str, &str, &str),
+        total: usize,
+    ) -> (usize, usize) {
+        if total <= WHOLE {
+            return (0, total);
+        }
+        let looks = self.documents.looks.iter();
+        let looks = looks.filter(|(it, look)| {
+            it.window == window_id && it.widget == widget && look.sheet == sheet
+        });
+        range_of(looks.map(|(_, look)| look), total)
     }
 
     /// Tells every window that has a document open that something about it is new.
@@ -226,6 +245,13 @@ impl Runtime {
                         document.about_selected(&sheet, selection)["cells"].clone(),
                     );
                     fields.insert("results".into(), document.results_by_name(&sheet, MOST_RESULTS));
+                }
+                let language = fields.get("spelling").cloned();
+                let language = language.and_then(|it| serde_json::from_value(it).ok());
+                if let Some(language) = language {
+                    let mut wrong = self.wrong_words(document, language);
+                    wrong.truncate(MOST_WRONG);
+                    fields.insert("spelled_wrong".into(), json!(wrong));
                 }
                 if !selected.is_empty() {
                     fields.insert(

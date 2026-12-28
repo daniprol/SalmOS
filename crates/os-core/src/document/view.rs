@@ -7,6 +7,7 @@ use super::looks::CellMark;
 use super::results::Results;
 use super::{Line, LineKind, Mark};
 use crate::picture::PictureInText;
+use crate::spelling::WordHere;
 
 /// How a document looks in its widget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -105,6 +106,9 @@ pub struct Seen {
     /// Only for [`DocumentLook::Table`]. Then `lines` begin with a whole row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table: Option<TableShape>,
+    /// The word where the person is, when it is spelled wrong or one of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word: Option<WordHere>,
     /// How many lines the whole document has.
     pub total: usize,
     /// Grows with every change.

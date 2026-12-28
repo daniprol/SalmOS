@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
 use crate::document::{DocumentLook, Seen, Selection};
+use crate::language::Language;
 use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{AgentStatus, Desktop, WindowSign};
@@ -400,6 +401,10 @@ pub enum UiNode {
         /// Another version of it, which is open too. What is different shows between the lines.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         against: String,
+        /// The language of the text. Then words that are spelled wrong are marked, and a right click has suggestions.
+        /// Not for tables.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spelling: Option<Language>,
         /// Only the OS sets it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<Box<Seen>>,

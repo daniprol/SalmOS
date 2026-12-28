@@ -44,7 +44,17 @@ impl Theme {
 }
 
 impl Ui<'_> {
-    /// A thin line below letters: a link, or something wrong.
+    /// Dots below letters: something is wrong with them. A line can be a style of the text.
+    pub fn dots_under_letters(&mut self, r: Rect, ink: Rgba) {
+        let size = self.c.hair(2.0);
+        let count = (r.w / (2.0 * size)).ceil() as usize;
+        for index in 0..count {
+            let x = r.x + index as f32 * 2.0 * size;
+            self.c.rect(rect(x, r.bottom() - 3.0, size, size), ink);
+        }
+    }
+
+    /// A thin line below letters, such as those of a link.
     pub fn under_letters(&mut self, r: Rect, ink: Rgba) {
         let h = self.c.hair(self.t.line_w());
         self.c.rect(rect(r.x, r.bottom() - 3.0, r.w, h), ink);

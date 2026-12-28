@@ -17,6 +17,7 @@ use crate::runtime::schedule::{Schedule, changes_schedule};
 use crate::runtime::shortcuts::KeyChange;
 use crate::runtime::sizes::SizeChange;
 use crate::services::{Links, arguments_in_words};
+use crate::spelling::{Spelling, dictionary_question};
 
 /// How many things that the agent has read are in a question by name.
 const MAX_NAMED: usize = 12;
@@ -29,6 +30,7 @@ pub(super) struct Chosen<'a> {
     pub settings: &'a Settings,
     pub display: &'a Display,
     pub circle: &'a Circle,
+    pub spelling: &'a Spelling,
 }
 
 impl Question {
@@ -285,6 +287,7 @@ impl Question {
                 let site = site_in(&self.request.command).unwrap_or_default();
                 (tr_with("get data from {site}", &[("site", &site)]), address.clone())
             }
+            command @ Command::Dictionary { .. } => dictionary_question(command, chosen.spelling),
             Command::ReadUpdate { app } => {
                 (tr("look for a new version of an app").into(), app.clone())
             }
@@ -449,6 +452,7 @@ mod tests {
                 &desk.os.windows,
                 &desk.os.schedule,
                 &Chosen {
+                    spelling: &Spelling::default(),
                     shortcuts: &desk.os.shortcuts(),
                     settings: &desk.os.settings,
                     display: &desk.os.display,

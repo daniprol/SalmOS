@@ -8,7 +8,7 @@ use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, EventStore,
     Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError,
-    PackageReader, People, PictureReader, Printer, Provider, Secrets, Services, Settings,
+    PackageReader, People, PictureReader, Printer, Provider, Secrets, Services, Settings, Speller,
     ThemeShelf,
 };
 
@@ -32,6 +32,7 @@ use crate::people::Post;
 use crate::registry::Registry;
 use crate::search::Search;
 use crate::services::Links;
+use crate::spelling::Spelling;
 use crate::wasm::Programs;
 
 /// Makes an app from its id and its Lua code.
@@ -75,6 +76,8 @@ pub struct RuntimeConfig {
     pub printer: Option<Printer>,
     /// The files that open as documents although they are no text.
     pub formats: Vec<FileFormat>,
+    /// Knows how words are spelled.
+    pub speller: Option<Speller>,
     /// Keeps the keys that the person enters.
     pub secrets: Option<Secrets>,
     /// Reaches the outside services that the person connects.
@@ -120,6 +123,7 @@ impl RuntimeConfig {
             calculator: None,
             printer: None,
             formats: Vec::new(),
+            speller: None,
             secrets: None,
             services: None,
             mail: None,
@@ -179,6 +183,7 @@ impl Runtime {
             calculator: config.calculator,
             printer: config.printer,
             formats: config.formats,
+            spelling: Spelling::new(config.speller),
             secrets: config.secrets,
             links: Links::new(config.services),
             mail: config.mail,
@@ -242,6 +247,7 @@ impl Runtime {
         };
         runtime.store.keep_events(KEPT_EVENTS)?;
         runtime.load_settings()?;
+        runtime.load_own_words()?;
         runtime.load_devices()?;
         runtime.load_schedule()?;
         runtime.load_marks()?;

@@ -231,6 +231,7 @@ impl Runtime {
     /// What the person has to decide, oldest first.
     pub(crate) fn question_views(&self) -> Vec<UiNode> {
         let chosen = Chosen {
+            spelling: &self.spelling,
             shortcuts: &self.shortcuts(),
             settings: &self.settings,
             display: &self.display,
