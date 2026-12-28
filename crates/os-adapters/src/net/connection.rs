@@ -10,8 +10,9 @@ use tokio::sync::oneshot;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
+use super::hub::{Access, Fetch, Hub, Update};
 use super::pairing;
-use super::server::{Access, Fetch, Hub, Update};
+use super::presence::{add_device, add_guest, announce, remove_device, remove_guest};
 use super::wire::{self, Caller, Ended, Receiver, Sender};
 
 /// A new client must say HELLO within this time.
@@ -71,10 +72,8 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
         }
         Ok(Hello::Access(wanted_name, access)) => {
             let is_device = access.role == Role::Owner;
-            let name = match is_device {
-                true => arrive(hub, wanted_name),
-                false => join(hub, &wanted_name),
-            };
+            let name =
+                if is_device { add_device(hub, wanted_name) } else { add_guest(hub, &wanted_name) };
             let updates = hub.updates.subscribe();
             let mut connection = Connection {
                 hub,
@@ -88,9 +87,9 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
             };
             let goodbye = connection.run().await;
             if is_device {
-                depart(hub, &name)
+                remove_device(hub, &name)
             } else {
-                leave(hub, &name)
+                remove_guest(hub, &name)
             }
             goodbye
         }
@@ -213,10 +212,10 @@ impl Connection<'_> {
 
     async fn forward(&mut self, update: Result<Update, RecvError>) -> Result<(), Goodbye> {
         match update {
-            Ok(Update::Access) => match self.check_access()? {
-                true => self.send_everything().await,
-                false => Ok(()),
-            },
+            Ok(Update::Access) => {
+                let is_another_part = self.check_access()?;
+                if is_another_part { self.send_everything().await } else { Ok(()) }
+            }
             Ok(Update::Patch { part, version, text })
                 if part == self.access.part() && self.version < Some(version) =>
             {
@@ -302,49 +301,6 @@ fn has_window(desktop: &Desktop, id: &str) -> bool {
 /// The name that somebody gave, or `guest`.
 pub(super) fn guest_name(wanted: &str) -> String {
     clean_name(wanted).unwrap_or_else(|| "guest".into())
-}
-
-/// Adds a person. When the name is taken they get a number, so nobody can act as another.
-fn join(hub: &Hub, wanted_name: &str) -> String {
-    let mut people = hub.people();
-    let mut name = wanted_name.to_string();
-    let mut number = 2;
-    while people.contains_key(&name) {
-        name = format!("{wanted_name} {number}");
-        number += 1;
-    }
-    people.insert(name.clone(), None);
-    drop(people);
-    hub.wake.call();
-    name
-}
-
-fn leave(hub: &Hub, name: &str) {
-    hub.people().remove(name);
-    announce(hub, name, None);
-}
-
-/// Another computer of the person is here. It keeps its name, also while an older connection of it has not
-/// ended yet.
-fn arrive(hub: &Hub, name: String) -> String {
-    hub.devices().push(name.clone());
-    hub.wake.call();
-    name
-}
-
-fn depart(hub: &Hub, name: &str) {
-    let mut devices = hub.devices();
-    if let Some(index) = devices.iter().position(|it| it == name) {
-        devices.remove(index);
-    }
-    drop(devices);
-    hub.wake.call();
-}
-
-/// Tells the host and the other clients where somebody is looking now.
-fn announce(hub: &Hub, name: &str, window_id: Option<String>) {
-    hub.broadcast(Update::Presence { name: name.into(), window_id });
-    hub.wake.call();
 }
 
 fn to_text(packet: &NetPacket) -> Result<Utf8Bytes, Goodbye> {
