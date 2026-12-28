@@ -16,6 +16,8 @@
 --     `Group("Size", { ... })`. The first list in each definition below gives the order.
 --   * `id` is the name of the message that the widget sends. `delete:3` sends `delete` with
 --     `msg.arg == "3"`.
+--   * `tone` says what something means: "good", "warning" or "bad". Each theme has a color for it, and
+--     there are no other colors. Leave it out for everything else.
 --   * Positions count from 1, as always in Lua: `selected_index` here and `index` in messages.
 --     `m.items[msg.index]` just works. Leave `selected_index` out when nothing is selected.
 --
@@ -192,6 +194,7 @@ end
 local text, number, flag, fields = check.text, check.number, check.flag, check.fields
 local widget, widgets = check.widget, check.widgets
 local one_of, list_of = check.one_of, check.list_of
+local tone, day = one_of { "neutral", "good", "warning", "bad" }, check.day
 local texts, whole, size, position = list_of(text), check.whole(), check.whole(0), check.whole(1)
 
 local icons = {
@@ -241,26 +244,36 @@ define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
 define_widget("Flow", "flow", {}, {}, { children = widgets }) -- wraps, like words on a page
 define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },
-  { ratio = number },
+  { ratio = number, id = text }, -- the person can drag the line. With an `id` it sends the new ratio
+  -- as `msg.value`, to keep it in the model
   function(pane) pane.ratio = pane.ratio or 0.5 end)
 define_widget("Grid", "grid", { "cols" }, { cols = position },
-  { gap = size, children = widgets }) -- equal cells that fill the width
+  { gap = size, least = size, children = widgets }) -- equal cells that fill the width. With `least`, such
+-- as 160, there are fewer than `cols` columns where the cells would be narrower than that
 define_widget("Group", "group", { "label" }, { label = text }, { children = widgets })
 define_widget("Scroll", "scroll", { "id" }, { id = text },
   { follow = flag, children = widgets }) -- `follow = true` starts at the end, for logs
 define_widget("Tabs", "tabs", { "id" }, { id = text, labels = texts },
-  { selected_index = position, children = widgets })
+  { selected_index = position, closable = flag, children = widgets }) -- with `closable` each tab has a
+-- cross, and `msg.close` is the position of the one to close. Then there is no `msg.index`
 
 -- Content
 define_widget("Text", "text", { "content", "style" }, { content = text },
-  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" },
-    align = one_of { "left", "right" } })
+  { style = one_of { "normal", "heading", "strong", "dim", "mono", "error", "badge" },
+    align = one_of { "left", "right" }, tone = tone })
 define_widget("Icon", "icon", { "id", "name", "label" }, { id = text, name = one_of(icons) },
   { label = text })
-define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number }, {})
-define_widget("Chart", "chart", { "kind", "values" },
-  { kind = one_of { "line", "bars" }, values = list_of(number) },
-  { labels = texts, max = number, limit = number }) -- `limit` is a dashed line, such as a budget
+define_widget("Progress", "progress", { "value", "max" }, { value = number, max = number },
+  { tone = tone })
+define_widget("Chart", "chart", { "kind", "values" }, { kind = one_of { "line", "bars" } },
+  { values = list_of(number), labels = texts, max = number, limit = number, tone = tone, h = size, id = text,
+    series = list_of(check.record({ label = text, values = list_of(number) }, { tone = tone })) },
+  function(chart)
+    if not chart.values and not chart.series then error("Chart needs the field `values` or `series`", 0) end
+    chart.values = chart.values or {}
+  end) -- `series` are several rows of numbers with a name, instead of `values`. The pointer shows the numbers.
+-- `limit` is a dashed line, such as a budget, and `h` the height. With an `id`, a click on a bar or a point
+-- sends `msg.index`, and `msg.series` says in which of the series
 define_widget("Diff", "diff", {}, { lines = check.list }, {}) -- what a text was and what
 -- it becomes, in a `Scroll`. A line is `{ kind = "added", text = "a", number = 3 }`, or the kind
 -- "same", "removed", "skipped" (the text says how many) or "file" (the text is the path)
@@ -278,9 +291,9 @@ define_widget("Link", "link", { "id", "label", "style" }, { id = text, label = t
   { style = one_of { "normal", "heading", "strong", "dim", "mono", "error" } }) -- words to click, in a Flow
 define_widget("Button", "button", { "id", "label" }, { id = text },
   { label = text, kind = one_of { "normal", "primary", "ghost", "fix", "plain", "accent",
-      "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag },
+      "quiet" }, ghost = flag, disabled = flag, icon = one_of(icons), tip = text, active = flag, tone = tone },
   -- "primary" is for the most important button, "plain" has no frame, and "quiet" shows only
-  -- while the pointer is on its row. "ghost" is a suggestion of the agent, and "fix" its offer to repair
+  -- while the pointer is on its row. `tone = "bad"` is for what can't be taken back. "ghost" is a suggestion of the agent, and "fix" its offer to repair
   function(button) -- `ghost = true` is short for `kind = "ghost"`
     if button.ghost then button.kind = "ghost" end
     button.ghost = nil
@@ -309,22 +322,28 @@ define_widget("Radio", "radio", { "id", "options" }, { id = text, options = text
   { selected_index = position })
 define_widget("Select", "select", { "id", "options" }, { id = text, options = texts },
   { selected_index = position })
+define_widget("DateInput", "date_input", { "id", "value" }, { id = text },
+  { value = day, placeholder = text, min = day, max = day }) -- a field for a day, with a calendar that
+-- opens. The day is a text such as "2027-03-01", or "" for none, and comes as `msg.value`
 define_widget("Menu", "menu", { "id", "label", "items" },
   { id = text, label = text, items = texts },
   { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
-  { icons = list_of(one_of(icons)), notes = texts, depths = list_of(size), selected_index = position,
+  { icons = list_of(one_of(icons)), notes = texts, depths = list_of(size), tones = list_of(tone), selected_index = position,
     selected = list_of(position), drops = list_of(position) }) -- `notes` are short texts at the right,
 -- one for each item, such as how many messages are new. `depths` move items to the right, one number from 0
--- for each, such as the files in an open folder.
+-- for each, such as the files in an open folder. `tones` color the notes, or the items when there are none,
+-- with "neutral" for those without a color.
 -- With `selected`, also when it is empty, people can select several rows, and `msg.selected` has all of
 -- them. `msg.index` is the row of the click, and nil for a click beside the rows. They can also drag the
 -- selected rows onto those in `drops` of the same or another List or Table. Then that one sends
 -- `msg.index` and `msg.dropped`, the id of the widget that they come from
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
-  { icons = list_of(one_of(icons)), selected_index = position,
-    selected = list_of(position), drops = list_of(position) }) -- like those of a List
+  { icons = list_of(one_of(icons)), tones = list_of(tone), tone_column = position, selected_index = position,
+    selected = list_of(position), drops = list_of(position) }) -- like those of a List. `tones` has one for each
+-- row, and `tone_column` is the column that shows it as a colored label, such as "Paid". Without it the whole
+-- row has the color
 -- Lines with a sign for how far each one is: the steps of an agent, or a plan. `detail` is short
 -- and at the right, such as "12 s". `depth` puts a line below another one. `follow = true` shows the end
 define_widget("Steps", "steps", { "id", "items" },
@@ -497,4 +516,4 @@ local function check_commands(commands)
   return result
 end
 
-return check_view, check_commands
+return check_view, check_commands, tone

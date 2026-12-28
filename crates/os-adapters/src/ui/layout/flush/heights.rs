@@ -12,7 +12,8 @@ use crate::ui::layout::size::{
 use crate::ui::layout::text_area::Lettering;
 use crate::ui::rect::px;
 
-/// A list beside something else is at the side, and never gets wider than this.
+/// A list beside something else is at the side, and only a person or an app with a reason makes it wider than
+/// this.
 const SIDE_W: f32 = 220.0;
 /// What stands beside a table is left out in a window that is narrower than this.
 const ROOM_FOR_TWO: i32 = 560;
@@ -49,8 +50,13 @@ pub fn strips(children: &[UiNode], is_window: bool) -> Vec<Option<Strip>> {
 }
 
 /// The widths of the two sides of a `SplitPane`, and whether the left one is a list that leads to
-/// what is on the right. The right one is 0 when there is no room for it.
-pub fn sides(width: i32, ratio: f32, left: &UiNode, theme: &Theme) -> (i32, i32, bool) {
+/// what is on the right. The right one is 0 when there is no room for it. `limit` keeps such a list narrow.
+pub fn sides(
+    (width, ratio): (i32, f32),
+    limit: bool,
+    left: &UiNode,
+    theme: &Theme,
+) -> (i32, i32, bool) {
     let has = |wanted: fn(&UiNode) -> bool| wanted(left) || left.children().into_iter().any(wanted);
     if width < ROOM_FOR_TWO && has(|node| matches!(node, UiNode::Table { .. })) {
         return (width, 0, false);
@@ -58,7 +64,7 @@ pub fn sides(width: i32, ratio: f32, left: &UiNode, theme: &Theme) -> (i32, i32,
     let ratio = if ratio.is_finite() { ratio.clamp(0.0, 1.0) } else { 0.5 };
     let left_w = px(width as f32 * ratio);
     let is_side = has(|node| matches!(node, UiNode::List { .. } | UiNode::Steps { .. }));
-    let left_w = if is_side { left_w.min(px(theme.text_size(SIDE_W))) } else { left_w };
+    let left_w = if is_side && limit { left_w.min(px(theme.text_size(SIDE_W))) } else { left_w };
     (left_w, (width - left_w).max(0), is_side)
 }
 
@@ -73,8 +79,8 @@ pub fn page_natural_height(node: &UiNode, width: i32, at_side: bool, theme: &The
             let heights = children.iter().map(|it| page_natural_height(it, width, at_side, theme));
             heights.sum::<i32>() + gaps
         }
-        UiNode::SplitPane { ratio, left, right } => {
-            let (left_w, right_w, is_side) = sides(width, *ratio, left, theme);
+        UiNode::SplitPane { id, ratio, left, right } => {
+            let (left_w, right_w, is_side) = sides((width, *ratio), id.is_empty(), left, theme);
             let left_h = page_natural_height(left, left_w, is_side, theme);
             left_h.max(page_natural_height(right, right_w, false, theme))
         }
@@ -155,8 +161,8 @@ pub fn page_least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
             let gaps = (children.len() as i32 - 1).max(0) * column_gap(*gap, theme);
             children.iter().map(|child| page_least_height(child, width, theme)).sum::<i32>() + gaps
         }
-        UiNode::SplitPane { ratio, left, right } => {
-            let (left_w, right_w, _) = sides(width, *ratio, left, theme);
+        UiNode::SplitPane { id, ratio, left, right } => {
+            let (left_w, right_w, _) = sides((width, *ratio), id.is_empty(), left, theme);
             page_least_height(left, left_w, theme).max(page_least_height(right, right_w, theme))
         }
         _ => page_natural_height(node, width, false, theme).min(LEAST),

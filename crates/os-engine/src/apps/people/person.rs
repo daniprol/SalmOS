@@ -142,6 +142,7 @@ impl Model {
             labels: vec![tr("So far").into(), tr("What your agent answers").into()],
             selected_index: self.tab,
             children: vec![spaced(18, page)],
+            closable: false,
         });
         vec![spaced(18, parts)]
     }

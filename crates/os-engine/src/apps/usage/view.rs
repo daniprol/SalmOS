@@ -1,8 +1,8 @@
 //! What the Usage window shows. Pure functions of the report.
 
 use os_core::{
-    ButtonKind, ChartKind, IconName, Period, SystemInfo, TextAlign, TextStyle, UiNode, Used, tr,
-    tr_with,
+    ButtonKind, ChartKind, IconName, Period, SystemInfo, TextAlign, TextStyle, Tone, UiNode, Used,
+    tr, tr_with,
 };
 
 use crate::apps::widgets::{button, dim, page, row, scroll, section, spaced, text};
@@ -25,7 +25,7 @@ pub fn window(
         spent(tr("Today"), &report.today, budget.daily_usd),
         spent(tr("This month"), &report.month, budget.monthly_usd),
     ];
-    parts.push(UiNode::Grid { cols: 2, gap: Some(32), children: limits });
+    parts.push(UiNode::Grid { cols: 2, gap: Some(32), children: limits, least: None });
     parts.extend(details(system, period, is_month, chosen));
 
     let selected = chosen.filter(|id| period.windows.iter().any(|(window, _)| window == id));
@@ -43,7 +43,12 @@ pub fn window(
     let toolbar = limits_button_row(vec![
         UiNode::icon_button("pause", icon, tip, can_pause),
         UiNode::icon_button("stop", IconName::Stop, &stop, selected.is_some()),
-        UiNode::Text { content: String::new(), style: TextStyle::Normal, align: TextAlign::Right },
+        UiNode::Text {
+            content: String::new(),
+            style: TextStyle::Normal,
+            align: TextAlign::Right,
+            tone: Tone::Neutral,
+        },
         UiNode::Select {
             id: "period".into(),
             options: vec![tr("Today").into(), tr("This month").into()],
@@ -60,6 +65,7 @@ fn limits_button_row(mut children: Vec<UiNode>) -> UiNode {
             content: String::new(),
             style: TextStyle::Normal,
             align: TextAlign::Right,
+            tone: Tone::Neutral,
         });
     }
     children.push(UiNode::icon_button("limits", IconName::Gear, tr("Models and limits"), true));
@@ -123,8 +129,12 @@ fn spent(name: &str, period: &Period, limit: f64) -> UiNode {
     } else {
         tr("no limit").into()
     };
-    let limit_words =
-        UiNode::Text { content: limit_words, style: TextStyle::Dim, align: TextAlign::Right };
+    let limit_words = UiNode::Text {
+        content: limit_words,
+        style: TextStyle::Dim,
+        align: TextAlign::Right,
+        tone: Tone::Neutral,
+    };
     let amount = match money(&period.total) {
         unknown if unknown == "?" => tr("Price unknown").into(),
         amount => amount,
@@ -132,7 +142,7 @@ fn spent(name: &str, period: &Period, limit: f64) -> UiNode {
     let mut parts = vec![row(vec![dim(name), limit_words]), text(amount, TextStyle::Heading)];
     if limit > 0.0 {
         let value = period.total.cost_usd.min(limit) as f32;
-        parts.push(UiNode::Progress { value, max: limit as f32 });
+        parts.push(UiNode::Progress { value, max: limit as f32, tone: Tone::Neutral });
     }
     spaced(6, parts)
 }
@@ -155,6 +165,10 @@ fn details(
         labels: (0..period.parts.len()).map(label).collect(),
         max: None,
         limit: None,
+        id: String::new(),
+        series: Vec::new(),
+        tone: Tone::Neutral,
+        h: None,
     };
     let title =
         if is_month { tr("Spent each day this month") } else { tr("Spent each hour today") };
@@ -181,6 +195,8 @@ fn details(
         rows: period.windows.iter().map(window_row).collect(),
         icons: period.windows.iter().map(|(id, _)| name_of(system, id).0).collect(),
         selected_index: period.windows.iter().position(|(id, _)| Some(id.as_str()) == chosen),
+        tones: Vec::new(),
+        tone_column: None,
     };
     let model_row = |(name, used): &(String, Used)| {
         let [half, most, nearly_all] = used.latency_ms.map(seconds);
@@ -196,6 +212,8 @@ fn details(
         rows: period.models.iter().map(model_row).collect(),
         icons: Vec::new(),
         selected_index: None,
+        tones: Vec::new(),
+        tone_column: None,
     };
     let mut parts = Vec::new();
     // A server of one's own never costs anything.
@@ -203,7 +221,7 @@ fn details(
         parts.push(section(title, vec![chart]));
     }
     parts.extend([
-        UiNode::Grid { cols: 4, gap: Some(32), children: numbers },
+        UiNode::Grid { cols: 4, gap: Some(32), children: numbers, least: None },
         section(tr("By window"), vec![windows]),
         section(tr("By model"), vec![models]),
     ]);

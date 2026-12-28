@@ -92,7 +92,7 @@ fn widgets_without_enough_width_to_be_useful_are_named() {
         button(&"And another ".repeat(3)),
     ]);
     let found = of(json!([crowded]));
-    assert_says(&found, &["the text \"Description\" is so narrow that a word breaks"]);
+    assert_says(&found, &["the text \"Description\" is so narrow that a word or number breaks"]);
     assert_says(&found, &["the input \"amount\" has almost no width"]);
 
     let split = json!({ "type": "split_pane", "ratio": 0.05, "left": list(1), "right": text("a") });
@@ -100,6 +100,23 @@ fn widgets_without_enough_width_to_be_useful_are_named() {
         &of(json!([split])),
         &["the left side of a SplitPane has almost no width", "ratio"],
     );
+}
+
+#[test]
+fn a_number_stays_on_one_line() {
+    let cards = |value: &str| {
+        let card = json!({ "type": "group", "label": "", "children": [
+            { "type": "text", "content": value, "style": "heading" }] });
+        of(json!([{ "type": "grid", "cols": 5, "children": vec![card; 5] }]))
+    };
+    // Each theme with another width of a cell has a sentence.
+    let found = cards("12 480 €");
+    assert!(!found.is_empty());
+    for sentence in found {
+        assert!(sentence.contains("the text \"12 480 €\""), "{sentence}");
+        assert!(sentence.contains("so narrow that"), "{sentence}");
+    }
+    assert_eq!(cards("7"), Vec::<String>::new());
 }
 
 #[test]

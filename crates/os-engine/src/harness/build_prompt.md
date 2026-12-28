@@ -49,8 +49,9 @@ Then `files` has `task/steps.json`: the request, every step of another agent tha
 - Everything a person enters is still there tomorrow, because its field is in `app.remember`.
 - A command can fail, and then `effect_failed { cmd, error }` comes. A missing file is normal: look with `cmd.list_dir` before you read one.
 - The first view explains itself, also when there is no data yet. Give an empty list one sentence that says how to begin.
-- Say what went wrong in the window, next to where it happened, for example with a field `m.problem` that `view` shows as `Text(m.problem, "error")`. `cmd.error` is not for input: the check counts it as a problem. Never lose what the person typed.
-- Give the window a size that fits, such as `w = 720, h = 520`. Use Tabs or a List at the left of a SplitPane for several screens, a Table for records, Group for parts of a form, and `kind = "primary"` for the one most important button.
+- Say what went wrong in the window, next to where it happened, for example with a field `m.problem` that `view` gives to a `FormField` as its `problem`. `cmd.error` is not for input: the check counts it as a problem. Never lose what the person typed.
+- Give the window a size that fits, such as `w = 720, h = 520`. Use Tabs or a List at the left of a SplitPane for several screens, never a row of buttons. Use a Table for records, a FormField around each control of a form, DateInput for a day, and `kind = "primary"` for the one most important button. What the person wants to know at once is in a few StatCards at the top, in a Grid with `least`.
+- Say with `tone` how something stands, such as `tones` with `tone_column` for a Table with bills. Use it only where it means something. Round every number that you show.
 - `kind = "plain"` is for buttons that are less important, such as Remove in a list. `ghost` and `fix` are only for what the agent suggests.
 - Use words that a person would use, no ids and no technical terms.
 
@@ -68,7 +69,7 @@ end)
 
 Each test gets a new window and the practice data. `app` does what a person can do:
 
-- `app:send(id, payload)` uses a widget that is visible now, with the fields that `update` gets: `{ value = "text" }`, `{ value = "text", submit = true }` for Enter, `{ checked = true }`, `{ value = 40 }` for a slider, `{ index = 1 }` for a list, table, menu, select, radio or tabs. `app:send("remove:2")` presses the button `remove:2`. It also sends what is in `app.messages`.
+- `app:send(id, payload)` uses a widget that is visible now, with the fields that `update` gets: `{ value = "text" }`, `{ value = "text", submit = true }` for Enter, `{ checked = true }`, `{ value = 40 }` for a slider, `{ value = "2027-03-01" }` for a date, `{ index = 1 }` for a list, table, menu, select, radio or tabs, `{ close = 1 }` for the cross of a tab. `app:send("remove:2")` presses the button `remove:2`. It also sends what is in `app.messages`.
 - `app.model` is a copy of the model. `app:shows("Rome")` is true when the text is visible somewhere. `app:tree()` is the view as text, `app:file(path)` the text of a file or nil. `app:wait(60000)` lets timers go off, and `app:reopen()` closes the window and opens a new one, where only the files and what the app remembers are left.
 - `app:same_as_task("totals.csv")` compares a file of the app with the one that the finished task wrote, if the app is made from one.
 - `app.error` is the error that the last `send` or `wait` showed. An error fails the test, unless the test reads `app.error`.

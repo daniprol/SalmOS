@@ -123,7 +123,7 @@ fn an_app_with_several_files_passes() {
     let about = report.about.unwrap();
     assert_eq!((about.title.as_str(), about.icon), ("Trips", IconName::Globe));
     assert_eq!(about.may.capabilities, [Capability::FsRead, Capability::FsWrite]);
-    assert!(widgets::shows(&about.view, "Oslo"), "the samples are there");
+    assert!(shown::shows(&about.view, "Oslo"), "the samples are there");
 }
 
 #[test]
@@ -264,6 +264,26 @@ fn a_button_that_looks_like_a_suggestion_is_a_problem() {
         function view(m) return Window('Small', { Button { id = 'go', label = 'Go', kind = 'ghost' } }) end";
     let files = small("", view, "test('nothing', function(app) end)");
     assert!(problem(&files).contains("the button `go` looks like a suggestion of the agent"));
+}
+
+#[test]
+fn buttons_that_stand_for_tabs_are_a_problem() {
+    let view = "function init() return { page = 'trips' } end
+        function update(m, msg) if msg.type == 'page' then m.page = msg.arg end return m end
+        function view(m)
+          local bar = {}
+          for _, name in ipairs { 'trips', 'costs' } do
+            table.insert(bar, Button { id = 'page:' .. name, label = name, active = m.page == name })
+          end
+          return Window('Small', { Row(bar), Text((1 / 3) .. ' nights') })
+        end";
+    let report = checked(&small("", view, "test('nothing', function(app) end)"));
+    let expected = [
+        "When the app opens: the text \"0.33333333333333 nights\" shows `0.33333333333333`. Round it",
+        "Pressing `page:costs` in the first view: one of the buttons `page:trips`, `page:costs` is always",
+    ];
+    assert_eq!(report.problems.len(), 2, "{:?}", report.problems);
+    report.problems.iter().zip(expected).for_each(|(it, expected)| assert_starts(it, expected));
 }
 
 #[test]

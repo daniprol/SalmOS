@@ -71,6 +71,8 @@ pub struct Theme {
     pub desk_text: Rgba,
     pub desk_shadow: Rgba,
     pub warn: Rgba,
+    /// What is good, what needs a look soon, and what is wrong.
+    pub tones: Tones,
     pub term: Terminal,
     // choices
     pub caption: Caption,
@@ -157,6 +159,11 @@ fn none() -> Skin {
     Skin::default()
 }
 
+/// The color for texts and charts, and a label with this ground and this ink.
+const fn tone(color: u32, ground: u32, ink: u32) -> ToneLook {
+    ToneLook { color: hex(color), ground: hex(ground), ink: hex(ink), line: CLEAR }
+}
+
 /// What every theme starts from. Each theme then says what is its own.
 fn base() -> Theme {
     let ink = hex(0x18181b);
@@ -200,6 +207,11 @@ fn base() -> Theme {
         desk_text: ink,
         desk_shadow: CLEAR,
         warn: hex(0xf59e0b),
+        tones: Tones {
+            good: tone(0x15803d, 0xdcfce7, 0x14532d),
+            warning: tone(0xb45309, 0xfef3c7, 0x78350f),
+            bad: tone(0xb91c1c, 0xfee2e2, 0x7f1d1d),
+        },
         term: Terminal {
             back: hex(0x18181b),
             text: hex(0xf4f4f5),

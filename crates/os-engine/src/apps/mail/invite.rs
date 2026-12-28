@@ -1,7 +1,7 @@
 //! An invitation to a meeting, and the answer to it.
 
 use os_core::mail::{Invite, Reply};
-use os_core::{ButtonKind, Command, MailAction, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, Command, MailAction, TextStyle, Tone, UiNode, tr, tr_with};
 
 use super::list::name_of;
 use super::model::{Model, Notice, mail};
@@ -41,6 +41,7 @@ impl Model {
                 icon: None,
                 tip: tr("Sends your answer to the organizer").into(),
                 active: invite.answered == Some(*reply),
+                tone: Tone::Neutral,
             };
             parts.push(row(REPLIES.iter().enumerate().map(answer).collect()));
         }

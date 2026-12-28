@@ -141,6 +141,8 @@ impl Finding {
             icons: self.hits.iter().map(|hit| file_icon(&name(hit), hit.is_dir)).collect(),
             // Enter opens the first one, so it looks chosen.
             selected_index: self.selected.or(Some(0)),
+            tones: Vec::new(),
+            tone_column: None,
         }
     }
 }

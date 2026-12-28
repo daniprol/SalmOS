@@ -2,7 +2,7 @@
 //! which are the OS's own.
 
 use os_core::ui::WINDOW_BUTTON;
-use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
+use os_core::{ButtonKind, Desktop, IconName, TextStyle, Tone, UiNode, tr};
 use os_look::Theme;
 use os_look::theme::Bar;
 use os_look::widgets::{BarBoxes, bar_boxes};
@@ -243,6 +243,7 @@ fn ask_button(desktop: &Desktop, view: &ViewState) -> UiNode {
         icon: Some(IconName::Agent),
         tip: with_keys(tr("Talk with the agent"), "ask", desktop),
         active: view.agent_box.open,
+        tone: Tone::Neutral,
     }
 }
 

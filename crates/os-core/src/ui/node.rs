@@ -1,6 +1,7 @@
 //! Making widgets, and looking around in a tree of them.
 
-use super::{ButtonKind, IconName, MenuItem, TextAlign, TextStyle, UiNode};
+use super::{ButtonKind, IconName, MenuItem, TextAlign, TextStyle, Tone, UiNode};
+
 impl UiNode {
     /// A window as an app returns it. The OS decides its id and place.
     pub fn window(title: &str, children: Vec<UiNode>) -> Self {
@@ -19,7 +20,7 @@ impl UiNode {
     }
 
     pub fn text(content: impl Into<String>, style: TextStyle) -> Self {
-        UiNode::Text { content: content.into(), style, align: TextAlign::Left }
+        UiNode::Text { content: content.into(), style, align: TextAlign::Left, tone: Tone::Neutral }
     }
 
     pub fn button(id: &str, label: &str, kind: ButtonKind) -> Self {
@@ -31,6 +32,7 @@ impl UiNode {
             icon: None,
             tip: String::new(),
             active: false,
+            tone: Tone::Neutral,
         }
     }
 
@@ -44,6 +46,7 @@ impl UiNode {
             icon: Some(icon),
             tip: tip.into(),
             active: false,
+            tone: Tone::Neutral,
         }
     }
 
@@ -150,6 +153,7 @@ impl UiNode {
             | UiNode::Slider { id, .. }
             | UiNode::Radio { id, .. }
             | UiNode::Select { id, .. }
+            | UiNode::DateInput { id, .. }
             | UiNode::Menu { id, .. }
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
@@ -158,7 +162,13 @@ impl UiNode {
             | UiNode::Document { id, .. }
             | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
-            UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),
+            UiNode::BitmapBox { id, .. }
+            | UiNode::SplitPane { id, .. }
+            | UiNode::Chart { id, .. }
+                if !id.is_empty() =>
+            {
+                Some(id)
+            }
             _ => None,
         }
     }
@@ -179,6 +189,7 @@ impl UiNode {
             | UiNode::Slider { id, .. }
             | UiNode::Radio { id, .. }
             | UiNode::Select { id, .. }
+            | UiNode::DateInput { id, .. }
             | UiNode::Menu { id, .. }
             | UiNode::List { id, .. }
             | UiNode::Table { id, .. }
@@ -187,7 +198,13 @@ impl UiNode {
             | UiNode::Document { id, .. }
             | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
-            UiNode::BitmapBox { id, .. } if !id.is_empty() => Some(id),
+            UiNode::BitmapBox { id, .. }
+            | UiNode::SplitPane { id, .. }
+            | UiNode::Chart { id, .. }
+                if !id.is_empty() =>
+            {
+                Some(id)
+            }
             _ => None,
         }
     }

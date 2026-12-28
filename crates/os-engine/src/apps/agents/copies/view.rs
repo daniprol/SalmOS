@@ -89,6 +89,7 @@ impl Copies {
             labels: labels.collect(),
             selected_index: attempts.iter().position(|it| it.id == branch.id).unwrap_or_default(),
             children: self.page(branch, run, true),
+            closable: false,
         };
         scroll(&id, vec![heading, tabs])
     }

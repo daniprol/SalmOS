@@ -14,7 +14,7 @@ pub const RECORD_KEYS: &str = "record_keys:";
 pub enum Interaction {
     /// A button, link or icon was pressed.
     Click,
-    /// The text of an input changed.
+    /// The text of an input changed, or the day of a date field.
     Type(String),
     /// Enter was pressed in a single-line input or a terminal.
     Submit(String),
@@ -25,10 +25,17 @@ pub enum Interaction {
     /// when the person wants none.
     Keys(String),
     Toggle(bool),
-    /// A slider was let go at this value.
+    /// A slider was let go at this value, or the line of a `SplitPane` at this ratio.
     Slide(f64),
     /// An entry of a list, table, menu, select, radio or tabs was chosen.
     Pick(usize),
+    /// The cross on a tab was clicked.
+    Close(usize),
+    /// A bar or a point of a chart was clicked, in this series.
+    Point {
+        index: usize,
+        series: usize,
+    },
     /// An entry of a list or table was double-clicked. In a feed also Enter.
     Open(usize),
     /// Other rows of a list or table with `selected` are chosen now. `index` is the one that was
@@ -73,6 +80,8 @@ impl Interaction {
             Interaction::Toggle(checked) => json!({ "checked": checked }),
             Interaction::Slide(value) => json!({ "value": plain_number(value) }),
             Interaction::Pick(index) => json!({ "index": index }),
+            Interaction::Close(index) => json!({ "close": index }),
+            Interaction::Point { index, series } => json!({ "index": index, "series": series }),
             Interaction::Open(index) => json!({ "index": index, "open": true }),
             Interaction::Choose { index: Some(index), selected } => {
                 json!({ "index": index, "selected": selected })

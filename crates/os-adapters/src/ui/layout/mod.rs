@@ -7,6 +7,8 @@
 //! - [`window`], [`content`]: the title bar and the content of a window.
 //! - [`grid`]: cells of equal size.
 //! - [`feed`]: the rows of a long list, such as a mailbox.
+//! - [`split`]: the two sides of a `SplitPane`, and the line between them.
+//! - [`calendar`]: the days below a date field.
 //! - [`rows`], [`text_area`], [`scroll`], [`slider`], [`popup`]: the clickable parts inside widgets.
 //! - [`terminal`], [`terminal_rows`]: the rows of a terminal, its caret and its Fix button.
 //! - [`chat_log`]: what people say to each other.
@@ -19,6 +21,7 @@
 //! - [`screen`]: the whole desktop.
 
 mod agent_box;
+pub mod calendar;
 mod card;
 pub mod chat_log;
 mod content;
@@ -42,6 +45,7 @@ pub mod scroll;
 mod shortcut_list;
 mod size;
 pub mod slider;
+pub mod split;
 mod switcher;
 mod talk;
 mod taskbar;
@@ -58,6 +62,7 @@ use os_core::UiNode;
 use os_look::Theme;
 
 pub use agent_box::{BoxPart, TalkPart};
+pub use calendar::CalendarPart;
 pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
@@ -76,10 +81,11 @@ pub use screen::{CHANGED_MARK, ScreenLayout, layout_desktop};
 pub use scroll::ScrollArea;
 pub use shortcut_list::{ListRow, ShortcutList};
 pub use size::{
-    bar_height, chart_of, error_padding, group_inside, label_width, line_height, natural_size,
-    row_height, text_font,
+    TabsPart, bar_height, chart_of, date_words, error_padding, group_inside, label_width,
+    line_height, natural_size, numbers_of, row_height, text_font, tone_look,
 };
 pub use slider::SliderPart;
+pub use split::SplitPart;
 pub use switcher::{SwitcherPart, Tile};
 pub use taskbar::{is_window_button, window_of_button, work_area};
 pub use terminal::TerminalPart;
@@ -158,17 +164,18 @@ pub enum Parts {
     Rows(RowsPart),
     Feed(FeedPart),
     Document(DocumentPart),
-    /// One box per tab or radio option.
+    /// One box per radio option.
     Options(Vec<Rect>),
+    Tabs(TabsPart),
+    /// The place for the lines or bars of a chart, without its names and labels.
+    Chart(Rect),
     TextArea(TextArea),
     Terminal(TerminalPart),
     ChatLog(ChatPart),
     Slider(SliderPart),
     Diff(DiffPart),
-    /// The dividing line of a `SplitPane`.
-    Divider(Rect),
-    /// The left part of a `SplitPane` with a list on it, which has a ground of its own.
-    Side(Rect),
+    /// The two sides of a `SplitPane`.
+    Split(SplitPart),
     Strip(Strip),
     /// The paper behind lists and texts that have no box. Its node is what they are in.
     Page,

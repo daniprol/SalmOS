@@ -148,6 +148,31 @@ pub struct Terminal {
     pub ansi: [Rgba; 16],
 }
 
+/// The colors of something that is good or bad.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ToneLook {
+    /// For texts, charts and bars. A text gets it as dark or as light as its page needs.
+    pub color: Rgba,
+    /// A label: its ground, its words, and the line around it.
+    pub ground: Rgba,
+    pub ink: Rgba,
+    pub line: Rgba,
+}
+
+impl ToneLook {
+    /// With a line around its labels.
+    pub const fn lined(self, line: Rgba) -> Self {
+        ToneLook { line, ..self }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Tones {
+    pub good: ToneLook,
+    pub warning: ToneLook,
+    pub bad: ToneLook,
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

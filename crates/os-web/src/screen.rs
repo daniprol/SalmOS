@@ -73,9 +73,10 @@ impl Screen {
         let Display { pixels, suited, .. } = self.display;
         self.show_on(Display::new(pixels, pixels, suited, None));
         self.runtime = start(&folder, &self.themes, scene, self.display.room())?;
+        let today = self.controller.view.today;
         let clock = std::mem::take(&mut self.controller.view.clock);
         self.controller = Controller::default();
-        self.controller.view.clock = clock;
+        (self.controller.view.clock, self.controller.view.today) = (clock, today);
         self.typist = scene.map(|scene| Typist::new(scene, now_ms)).unwrap_or_default();
         (self.shown, self.next_tick_ms) = (None, 0);
         self.look();
@@ -236,7 +237,7 @@ impl Screen {
             return false;
         }
         self.minute = now / 60_000;
-        self.controller.view.clock = wall_clock(now);
+        (self.controller.view.clock, self.controller.view.today) = wall_clock(now);
         true
     }
 }

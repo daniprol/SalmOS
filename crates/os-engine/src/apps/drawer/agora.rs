@@ -117,7 +117,8 @@ impl Agora {
         if has_first && let Some(app) = apps.next() {
             children.push(large_card(app));
         }
-        let cards = UiNode::Grid { cols: 3, gap: None, children: apps.map(card).collect() };
+        let cards =
+            UiNode::Grid { cols: 3, gap: None, children: apps.map(card).collect(), least: None };
         children.push(UiNode::Tabs {
             id: "kind".into(),
             labels: PAGES.map(|(name, ..)| tr(name).into()).to_vec(),
@@ -135,6 +136,7 @@ impl Agora {
                 (Some(apps), None) if apps.is_empty() => vec![dim(self.why_empty())],
                 (Some(_), None) => vec![cards],
             },
+            closable: false,
         });
         scroll("agora", children)
     }

@@ -135,7 +135,7 @@ fn words_are_found_in_all_sheets_and_a_sheet_can_go() {
     say(&mut desk, "find", json!({ "value": "food" }));
     assert!(desk.text("sheets").contains("1 of 2"));
     assert_eq!(start(&mut desk), format!("what{CELL}cost"));
-    desk.click("sheets", "next");
+    desk.click("sheets", "find_next");
     assert!(desk.text("sheets").contains("2 of 2"));
     assert_eq!(start(&mut desk), "about rent and food");
     desk.act("sheets", "remove", Interaction::Pick(2));

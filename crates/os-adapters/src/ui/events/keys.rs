@@ -101,6 +101,11 @@ impl Controller {
         if self.view.switcher.is_some() || self.view.shows_shortcuts {
             return Vec::new();
         }
+        if self.question.is_none()
+            && let Some(messages) = self.text_for_calendar(text, scene)
+        {
+            return messages;
+        }
         if self.question.is_some() || self.view.has_popup() {
             return if is_space {
                 self.key(Key::Enter, Mods::default(), scene)
@@ -187,11 +192,15 @@ impl Controller {
             Does::Pick(index) => {
                 Some(message(scene.desktop, &popup.owner, Interaction::Pick(*index)))
             }
+            Does::Day(day) => self.choose_day(day, popup, scene),
             does => self.do_from_menu(does, scene),
         }
     }
 
     fn popup_key(&mut self, key: Key, scene: Scene) -> Option<Message> {
+        if let Some(done) = self.calendar_key(key, scene) {
+            return done;
+        }
         let Some(popup) = &scene.layout.popup else {
             self.close_popup();
             return None;

@@ -9,8 +9,8 @@
 //! - A whole number is saved without a fraction, so `10 / 2` is shown as `5` and not as `5.0`.
 //!
 //! Lua counts from 1 and the rest of the OS counts from 0. This file is the only place that
-//! converts: `selected_index`, `selected` and `drops` in widgets, `first` in a `Feed`, `show` in a `Document`,
-//! `at` in its steps, `from` and `at` for its words, and `index`, `selected` and `selection` in the payload of messages, or `first` with a
+//! converts: `selected_index`, `selected`, `drops` and `tone_column` in widgets, `first` in a `Feed`, `show` in a `Document`,
+//! `at` in its steps, `from` and `at` for its words, and `index`, `close`, `series`, `selected` and `selection` in the payload of messages, or `first` with a
 //! `count`.
 
 use mlua::serde::SerializeOptions;
@@ -100,6 +100,7 @@ pub fn commands_from_lua(commands: LuaValue) -> Result<Vec<Command>, OsError> {
 fn shift_selections(node: &mut Value, by: i64) {
     let Some(fields) = node.as_object_mut() else { return };
     shift(fields, "selected_index", by);
+    shift(fields, "tone_column", by);
     shift_all(fields, "selected", by);
     shift_all(fields, "drops", by);
     if fields.get("type").is_some_and(|name| name == "feed") {
@@ -118,7 +119,9 @@ fn shift_selections(node: &mut Value, by: i64) {
 
 /// In the payload of a message. A feed that needs rows says which ones with `first` and `count`.
 pub fn shift_positions(payload: &mut Map<String, Value>, by: i64) {
-    shift(payload, "index", by);
+    for name in ["index", "close", "series"] {
+        shift(payload, name, by);
+    }
     shift_all(payload, "selected", by);
     shift_spots(payload, "selection", by);
     for title in payload.get_mut("titles").and_then(Value::as_array_mut).into_iter().flatten() {

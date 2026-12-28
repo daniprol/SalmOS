@@ -11,7 +11,8 @@ pub use feed::with_visible_rows;
 use feed::write_feed;
 use os_core::ui::{ChatLine, StepItem};
 use os_core::{
-    ButtonKind, Desktop, DiffKind, DiffLine, MenuItem, Notice, TextStyle, UiNode, WidgetMenu,
+    ButtonKind, Desktop, DiffKind, DiffLine, MenuItem, Notice, Series, TextStyle, Tone, UiNode,
+    WidgetMenu,
 };
 
 use super::events::find::{keyboard_row, selected_rows};
@@ -210,30 +211,41 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         }
         UiNode::Flow { children } => format!("flow \"{}\"", one_line(&sentence(children)?)),
         UiNode::Link { id, label, .. } => format!("link #{id} {}", quote(label)),
-        UiNode::SplitPane { ratio, .. } => format!("split_pane {ratio}"),
+        UiNode::SplitPane { id, ratio, .. } if id.is_empty() => format!("split_pane {ratio}"),
+        UiNode::SplitPane { id, ratio, .. } => format!("split_pane #{id} {ratio}"),
         UiNode::Group { label, .. } => format!("group {}", quote(label)),
         UiNode::Scroll { id, .. } => format!("scroll #{id}"),
         UiNode::Tabs { id, labels, selected_index, .. } => {
             format!("tabs #{id} {}", choices(labels, *selected_index))
         }
-        UiNode::Text { content, style, .. } => match style {
-            TextStyle::Error => format!("error {}", quote(content)),
-            TextStyle::Heading => format!("heading {}", quote(content)),
-            _ => format!("text {}", quote(content)),
-        },
+        UiNode::Text { content, style, tone, .. } => {
+            let kind = match style {
+                TextStyle::Error => "error",
+                TextStyle::Heading => "heading",
+                TextStyle::Badge => "badge",
+                _ => "text",
+            };
+            format!("{kind} {}{}", quote(content), meaning(*tone))
+        }
         UiNode::Icon { id, name, label } => {
             let menu = icon_menu(id, desktop);
             format!("icon #{id} {} {}{menu}", quote(label), icon_name(*name))
         }
-        UiNode::Progress { value, max } => format!("progress {value}/{max}"),
-        UiNode::Chart { values, labels, limit, .. } => {
+        UiNode::Progress { value, max, tone } => {
+            format!("progress {value}/{max}{}", meaning(*tone))
+        }
+        UiNode::Chart { id, values, series, labels, limit, .. } => {
+            let id = if id.is_empty() { String::new() } else { format!("#{id} ") };
             let limit = limit.map(|limit| format!(" limit={limit}")).unwrap_or_default();
-            format!("chart {}{limit}", numbers(values, labels))
+            let row = |it: &Series| format!("{} {}", quote(&it.label), numbers(&it.values, labels));
+            let rows: Vec<_> = series.iter().map(row).collect();
+            let numbers = if rows.is_empty() { numbers(values, labels) } else { rows.join(", ") };
+            format!("chart {id}{numbers}{limit}")
         }
         UiNode::Diff { lines } => format!("diff {}", lines_changed(lines)),
         UiNode::Separator => "separator".into(),
         UiNode::BitmapBox { w, h, .. } => format!("bitmap {w}x{h}"),
-        UiNode::Button { id, label, kind, disabled, icon, tip, active } => {
+        UiNode::Button { id, label, kind, disabled, icon, tip, active, tone } => {
             let kind = match kind {
                 ButtonKind::Normal => "",
                 ButtonKind::Primary => " primary",
@@ -247,7 +259,8 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             let icon = icon.map(|icon| format!(" {}", icon_name(icon))).unwrap_or_default();
             let active = if *active { " active" } else { "" };
             let disabled = if *disabled { " disabled" } else { "" };
-            format!("button #{id} {}{icon}{kind}{active}{disabled}", quote(label))
+            let tone = meaning(*tone);
+            format!("button #{id} {}{icon}{kind}{tone}{active}{disabled}", quote(label))
         }
         UiNode::Input { id, value, placeholder, .. } => {
             let hint = if value.is_empty() && !placeholder.is_empty() {
@@ -268,6 +281,11 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         }
         UiNode::Select { id, options, selected_index } => {
             format!("select #{id} {}", choices(options, *selected_index))
+        }
+        UiNode::DateInput { id, value, min, max, .. } => {
+            let from = min.as_ref().map(|min| format!(" from {min}")).unwrap_or_default();
+            let to = max.as_ref().map(|max| format!(" to {max}")).unwrap_or_default();
+            format!("date_input #{id} {}{from}{to}", quote(value))
         }
         UiNode::Menu { id, label, items, .. } => {
             format!("menu #{id} {} [{}]", quote(label), one_line(&items.join(" | ")))
@@ -310,6 +328,16 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
         }
     };
     Some(line)
+}
+
+/// Such as ` bad`, for what a person sees as a color.
+fn meaning(tone: Tone) -> &'static str {
+    match tone {
+        Tone::Neutral => "",
+        Tone::Good => " good",
+        Tone::Warning => " warning",
+        Tone::Bad => " bad",
+    }
 }
 
 /// `[Small | *Medium | Large]`

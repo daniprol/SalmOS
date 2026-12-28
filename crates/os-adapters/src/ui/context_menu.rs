@@ -42,6 +42,10 @@ pub enum Does {
     Nothing,
     /// Of a usual menu.
     Pick(usize),
+    /// A day of a calendar, or an empty one to choose none.
+    Day(String),
+    /// So many months further. The calendar stays open.
+    Month(i64),
     /// The app hears of it by this id.
     App(String),
     /// The same for the window of a title, also when the menu is about an icon in a dock.

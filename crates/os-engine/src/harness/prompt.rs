@@ -16,6 +16,7 @@ const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and 
     What needs their permission waits until they are back, so do all you can without it. Leave what \
     you made where they find it, and say in `reply` how it went.\n";
 const DSL: &str = include_str!("../lua/dsl.lua");
+const PARTS: &str = include_str!("../lua/parts.lua");
 
 /// What the large model has to know: how to work, the messages, how to patch, and the widgets.
 pub fn system_prompt() -> String {
@@ -46,17 +47,19 @@ pub fn program_prompt() -> String {
     )
 }
 
-/// The introduction and the definitions of `dsl.lua`, straight from the file, so that the model
-/// never learns a widget that doesn't exist.
+/// The introduction and the definitions of `dsl.lua` and what `parts.lua` says about its parts, straight from
+/// the files, so that the model never learns a widget that doesn't exist.
 fn widget_language() -> String {
     let introduction: Vec<&str> = DSL.lines().take_while(|line| line.starts_with("--")).collect();
+    let parts: Vec<&str> = PARTS.lines().take_while(|line| *line != "--").collect();
     let definitions: Vec<&str> = DSL
         .lines()
         .skip_while(|line| !line.starts_with("-- Definitions"))
         .take_while(|line| !line.starts_with("-- The OS calls"))
         .filter(|line| !line.starts_with("-----"))
         .collect();
-    format!("{}\n\n{}", introduction.join("\n"), definitions.join("\n").trim_end())
+    let definitions = definitions.join("\n");
+    format!("{}\n\n{}\n\n{}", introduction.join("\n"), definitions.trim_end(), parts.join("\n"))
 }
 
 /// A request as one message to the model. All data is JSON on a single line, so nothing in a

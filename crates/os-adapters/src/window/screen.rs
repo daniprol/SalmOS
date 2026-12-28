@@ -231,7 +231,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             return false;
         }
         self.minute = minute;
-        self.controller.view.clock = (self.options.clock)();
+        (self.controller.view.clock, self.controller.view.today) = (self.options.clock)();
         true
     }
 
@@ -419,6 +419,7 @@ fn cursor_for(hit: Option<Hit>) -> CursorIcon {
     match hit {
         Some(Hit::Input { .. } | Hit::Terminal { .. }) => CursorIcon::Text,
         Some(Hit::ResizeCorner { .. }) => CursorIcon::NwseResize,
+        Some(Hit::Line { .. }) => CursorIcon::EwResize,
         _ => CursorIcon::Default,
     }
 }

@@ -18,7 +18,7 @@ never closes one.
 | Go to a line | ++ctrl+g++ |
 | Make a file or a folder | The two buttons at the left of the toolbar. It goes into the folder that is selected |
 | Rename or delete something | ++f2++ and ++delete++ in the tree. What you delete goes to the [bin](files.md#the-bin) |
-| Close a file | The cross beside the tabs, or ++alt+w++ |
+| Close a file | The cross on its tab, or ++alt+w++ |
 | Work on one project | Right click on its folder, **Show only this folder** |
 
 - **Small letters find both.** `milk` finds `Milk` too. With a capital letter, only exactly these words are found.

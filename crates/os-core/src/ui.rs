@@ -32,8 +32,8 @@ pub use menu::{ASK_VIEW, MenuItem, TITLE_MENU, WidgetMenu};
 pub use notice::Notice;
 pub use steps::{Stage, StepItem};
 pub use style::{
-    ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, TerminalLine, TextAlign,
-    TextStyle,
+    ButtonKind, ChartKind, FeedRow, IconName, LineStyle, PictureFit, Series, TerminalLine,
+    TextAlign, TextStyle, Tone,
 };
 
 /// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
@@ -86,6 +86,10 @@ pub enum UiNode {
         children: Vec<UiNode>,
     },
     SplitPane {
+        /// The person can drag the line between both sides. With an id the app hears about it, when it is let
+        /// go: [`Interaction::Slide`] with the new ratio.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        id: String,
         /// The share of the width that `left` gets, from 0.0 to 1.0.
         ratio: f32,
         left: Box<UiNode>,
@@ -94,6 +98,9 @@ pub enum UiNode {
     /// Equal cells, filled row by row.
     Grid {
         cols: u16,
+        /// The least width of a cell. In a narrow window there are fewer columns then.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        least: Option<u16>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         gap: Option<u16>,
         #[serde(default)]
@@ -118,6 +125,9 @@ pub enum UiNode {
         labels: Vec<String>,
         #[serde(default)]
         selected_index: usize,
+        /// With a cross on each tab, that sends [`Interaction::Close`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        closable: bool,
         /// The content of the selected page only.
         #[serde(default)]
         children: Vec<UiNode>,
@@ -130,6 +140,8 @@ pub enum UiNode {
         style: TextStyle,
         #[serde(default)]
         align: TextAlign,
+        #[serde(default, skip_serializing_if = "Tone::is_neutral")]
+        tone: Tone,
     },
     Icon {
         id: String,
@@ -140,11 +152,23 @@ pub enum UiNode {
     Progress {
         value: f32,
         max: f32,
+        #[serde(default, skip_serializing_if = "Tone::is_neutral")]
+        tone: Tone,
     },
-    /// A small chart, as wide as its place. Zero is at the bottom.
+    /// A small chart, as wide as its place. Zero is at the bottom. The pointer shows the numbers.
     Chart {
+        /// With an id, a click on a bar or a point sends [`Interaction::Point`].
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        id: String,
         kind: ChartKind,
+        /// The numbers, when there is one series.
+        #[serde(default)]
         values: Vec<f64>,
+        /// Several rows of numbers in the same chart, instead of `values`. Their names are above it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        series: Vec<Series>,
+        #[serde(default, skip_serializing_if = "Tone::is_neutral")]
+        tone: Tone,
         /// Below the chart, spread over its width: one for each bar, or a few for a line.
         #[serde(default)]
         labels: Vec<String>,
@@ -154,6 +178,9 @@ pub enum UiNode {
         /// A dashed line at this value, such as a budget.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         limit: Option<f64>,
+        /// The height of the drawing, when the usual one doesn't fit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        h: Option<u16>,
     },
     /// Old and new lines, side by side where there is room. As high as its content, so it belongs
     /// in a `Scroll`.
@@ -210,6 +237,9 @@ pub enum UiNode {
         /// Drawn as switched on.
         #[serde(default)]
         active: bool,
+        /// `Bad` is for what can't be taken back.
+        #[serde(default, skip_serializing_if = "Tone::is_neutral")]
+        tone: Tone,
     },
     Input {
         id: String,
@@ -303,6 +333,22 @@ pub enum UiNode {
         #[serde(default)]
         selected_index: usize,
     },
+    /// A field for a day, with a calendar that opens below it. It sends the day as [`Interaction::Type`], or an
+    /// empty text.
+    DateInput {
+        id: String,
+        /// Such as `2027-03-01`, or empty.
+        #[serde(default)]
+        value: String,
+        /// Shown while there is no day.
+        #[serde(default)]
+        placeholder: String,
+        /// The first and the last day that can be chosen.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<String>,
+    },
     Menu {
         id: String,
         label: String,
@@ -325,6 +371,10 @@ pub enum UiNode {
         /// How far each item is below another one, such as a file in a folder. One per item, or none at all.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         depths: Vec<u8>,
+        /// What each item means, such as `Bad` for a bill that is late. Its note has the color then, when it has
+        /// one. One per item, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tones: Vec<Tone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
         /// See `Table`.
@@ -341,6 +391,12 @@ pub enum UiNode {
         /// One per row, or none at all.
         #[serde(default)]
         icons: Vec<IconName>,
+        /// What each row means, such as `Bad` for a bill that is late. One per row, or none at all.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tones: Vec<Tone>,
+        /// The index of the column that has the color of the row's tone, as a label. Without it the whole row has it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tone_column: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         selected_index: Option<usize>,
         /// All selected rows. With this, even when it is empty, a person can select several rows, and

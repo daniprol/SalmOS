@@ -37,6 +37,21 @@ pub fn theme() -> Theme {
         desk_text: w,
         wall: Wall::Black,
         warn: y,
+        tones: Tones {
+            good: ToneLook {
+                color: hex(0x00ff66),
+                ground: k,
+                ink: hex(0x00ff66),
+                line: hex(0x00ff66),
+            },
+            warning: ToneLook { color: y, ground: k, ink: y, line: y },
+            bad: ToneLook {
+                color: hex(0xff8a8a),
+                ground: k,
+                ink: hex(0xff8a8a),
+                line: hex(0xff8a8a),
+            },
+        },
         term: Terminal { back: k, text: w, prompt: y, error: y, dim: w, ansi: ansi::CONTRAST },
         icons: Icons::Contrast,
         focus: Focus::Ring { gap: 2., width: 3., color: c },

@@ -93,6 +93,7 @@ impl HeadlessRenderer {
                     }
                 }
                 Parts::Options(options) => *options.get(n)?,
+                Parts::Tabs(part) => *part.tabs.get(n)?,
                 _ => return None,
             };
             let rect = rect.intersect(shown.clip);

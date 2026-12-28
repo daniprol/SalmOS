@@ -44,7 +44,7 @@ pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
                 children.iter().zip(sizes).map(|(child, size)| least_height(child, size.w, theme));
             least.max().unwrap_or(0)
         }
-        UiNode::SplitPane { ratio, left, right } => {
+        UiNode::SplitPane { ratio, left, right, .. } => {
             let (left_w, right_w) = split_widths(width, *ratio, theme);
             least_height(left, left_w, theme).max(least_height(right, right_w, theme))
         }

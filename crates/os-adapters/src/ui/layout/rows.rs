@@ -142,7 +142,7 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
 
     let edge = side.min(has_box);
     let header = Rect::new(field.x + edge, header_y, field.w - edge * 2, header_h);
-    let UiNode::Table { headers, rows: cells, icons, .. } = node else {
+    let UiNode::Table { headers, rows: cells, icons, tones, tone_column, .. } = node else {
         let has_icons = matches!(node, UiNode::List { icons, .. } if !icons.is_empty());
         let picture_w = if has_icons { picture_width(theme) } else { 0 };
         let notes_w = notes_width(node, theme).min(view.w / 2);
@@ -152,7 +152,8 @@ fn rows_in(frame: Frame, node: &UiNode, offset: i32, theme: &Theme) -> RowsPart 
         }
         return RowsPart { view, header, columns, last_is_right: notes_w > 0, rows, scroll };
     };
-    let columns = columns(headers, cells, !icons.is_empty(), view, theme);
+    let labels = tone_column.filter(|_| !tones.is_empty());
+    let columns = columns(headers, cells, (!icons.is_empty(), labels), view, theme);
     let last_is_right = columns.len() > 1 && has_numbers(cells, columns.len() - 1);
     RowsPart { view, header, columns, last_is_right, rows, scroll }
 }
@@ -164,11 +165,17 @@ fn picture_width(theme: &Theme) -> i32 {
 
 /// The width of the notes at the right end of the rows of a list. 0 when there are none.
 fn notes_width(node: &UiNode, theme: &Theme) -> i32 {
-    let UiNode::List { notes, .. } = node else { return 0 };
-    match notes.iter().map(|note| text_width(theme.body, note)).max() {
+    let UiNode::List { notes, tones, .. } = node else { return 0 };
+    let around = if tones.is_empty() { 0 } else { label_margin(theme) };
+    match notes.iter().map(|note| text_width(theme.body, note) + around).max() {
         None | Some(0) => 0,
         Some(widest) => widest + CELL_MARGIN * 2,
     }
+}
+
+/// The box of a label around its words.
+fn label_margin(theme: &Theme) -> i32 {
+    px(theme.label_w(""))
 }
 
 /// True when every cell of a column that is not empty is a number, also with its unit: `4 KB`.
@@ -186,7 +193,7 @@ fn has_numbers(rows: &[Vec<String>], column: usize) -> bool {
 fn columns(
     headers: &[String],
     rows: &[Vec<String>],
-    has_icons: bool,
+    (has_icons, labels): (bool, Option<usize>),
     view: Rect,
     theme: &Theme,
 ) -> Vec<(i32, i32)> {
@@ -196,6 +203,9 @@ fn columns(
         for (width, text) in widths.iter_mut().zip(row) {
             *width = (*width).max(text_width(theme.body, text) + CELL_MARGIN * 2);
         }
+    }
+    if let Some(width) = labels.and_then(|column| widths.get_mut(column)) {
+        *width += label_margin(theme);
     }
     let picture_w = if has_icons { picture_width(theme) } else { 0 };
     let room = view.w - picture_w;

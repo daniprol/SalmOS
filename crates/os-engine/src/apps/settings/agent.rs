@@ -182,7 +182,7 @@ fn models(drafts: &Drafts, now: &AgentSettings, provider: &Provider) -> Vec<UiNo
         field(tr("For your requests"), "large_model", drafts, &large, tr("Such as qwen3")),
         field(tr("For suggestions"), "small_model", drafts, &small, tr("The same one")),
     ];
-    let mut parts = vec![UiNode::Grid { cols: 2, gap: Some(16), children }];
+    let mut parts = vec![UiNode::Grid { cols: 2, gap: Some(16), children, least: None }];
     if !provider.models.is_empty() {
         parts.push(dim(tr_with(
             "You can write {models}.",
@@ -240,7 +240,7 @@ fn limits(drafts: &Drafts, budget: &Budget) -> UiNode {
     section(
         tr("Limits"),
         vec![
-            UiNode::Grid { cols: 3, gap: Some(16), children },
+            UiNode::Grid { cols: 3, gap: Some(16), children, least: None },
             checkbox(
                 "os.setting:budget.save",
                 tr("Use the small model for background work after 80 % of a limit"),

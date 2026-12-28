@@ -4,6 +4,7 @@ use os_core::{Desktop, IconName, UiNode};
 use os_look::Theme;
 use os_look::widgets::{MENU_RULE, MenuRow};
 
+use super::calendar::{CalendarPart, calendar_of};
 use super::{Placed, ScreenLayout};
 use crate::ui::context_menu::{About, ContextMenu, Does, Entry, entries};
 use crate::ui::rect::{Rect, px};
@@ -23,6 +24,8 @@ pub struct Popup {
     pub highlighted: Option<usize>,
     /// It is from a right click.
     pub is_context: bool,
+    /// Its items are the days of a month.
+    pub calendar: Option<CalendarPart>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +51,9 @@ impl PopupItem {
 
 /// The popup of `owner`: below it, or above it when there is no room, as at the taskbar.
 pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -> Option<Popup> {
+    if let Some(calendar) = calendar_of(owner, view, theme, screen) {
+        return Some(calendar);
+    }
     let (labels, icons, min_w, selected) = match &*owner.node {
         UiNode::Menu { items, icons, .. } => (items, icons.as_slice(), 0, None),
         UiNode::Select { options, selected_index, .. } => {
@@ -65,18 +71,24 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
     let rows = Heights::new(&entries, theme, screen.h);
     let (w, h) = (width_of(&entries, theme), rows.all);
     let w = w.max(min_w);
-    let x = owner.rect.x.min(screen.w - w - EDGE).max(1);
-    let gap = if theme.is_classic() { 0 } else { 4 };
-    let (below, above) = (owner.rect.bottom() + gap, owner.rect.y - gap - h);
-    let y = if below + h + EDGE > screen.h && above > 0 { above } else { below };
-    let y = y.min(screen.h - h - EDGE).max(1);
+    let (x, y) = beside(owner.rect, (w, h), theme, screen);
     Some(Popup {
         owner: WidgetKey::new(owner.window, owner.id().unwrap_or_default()),
         rect: Rect::new(x, y, w, h),
         items: rows_of(entries, Rect::new(x, y, w, h), &rows),
         highlighted: view.popup_item.or(selected),
         is_context: false,
+        calendar: None,
     })
+}
+
+/// The corner of something that opens below its widget, or above it when there is no room.
+pub fn beside(owner: Rect, (w, h): (i32, i32), theme: &Theme, screen: Rect) -> (i32, i32) {
+    let x = owner.x.min(screen.w - w - EDGE).max(1);
+    let gap = if theme.is_classic() { 0 } else { 4 };
+    let (below, above) = (owner.bottom() + gap, owner.y - gap - h);
+    let y = if below + h + EDGE > screen.h && above > 0 { above } else { below };
+    (x, y.min(screen.h - h - EDGE).max(1))
 }
 
 /// The menu after a right click, with its corner at the mouse. Where there is no room, it opens to the
@@ -111,7 +123,7 @@ pub fn context_popup(
         About::Widget(key) | About::Place(key) => key.clone(),
         About::Window { id, .. } => WidgetKey::new(id, ""),
     };
-    Some(Popup { owner, rect, items, highlighted, is_context: true })
+    Some(Popup { owner, rect, items, highlighted, is_context: true, calendar: None })
 }
 
 /// How high a menu is, and its rows.

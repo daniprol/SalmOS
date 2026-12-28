@@ -26,6 +26,21 @@ free canvas would be a picture again.
 **Price:** a new kind of widget needs a change in SalmOS itself. We began with ten and added only what a real app needed, such as
 the terminal, the chat log and the chart.
 
+### Parts of apps are built in, and never copied
+
+Number cards, form fields, badges, and find and replace come with SalmOS. An app uses them by name, and an agent can change how the app uses one, but not
+the part itself. A combination of widgets is written in Lua, and only what needs its own drawing or dragging in Rust.
+
+**Why:** in a test, a small model wrote the same app nine times: with widgets only, with built-in parts, and with parts that it copied into the app.
+With widgets only, there were three different calendars, and numbers that broke over two lines. Built-in and copied parts both gave apps that looked alike and tidy,
+but copying took about twice as long, added a hundred lines to each app, and the model changed none of them. A copy would also never get better
+together with SalmOS.
+
+**Said no to:** a place to share single parts, where every app brings code of somebody else, and parts in WebAssembly, which would be a widget
+that no agent can read.
+
+**Price:** who wants a part that SalmOS doesn't have builds it from widgets, or asks for it. We add one when at least two apps need it.
+
 ### Our own drawing, on the processor
 
 SalmOS lays out and paints its widgets itself, with [`vello_cpu`](https://crates.io/crates/vello_cpu) for the shapes and letters.

@@ -4,6 +4,7 @@
 //! - [`hooks`]: Lua patches for the built-in Rust apps.
 //! - [`console`]: a line of Lua in the terminal.
 //! - `dsl.lua`: the widgets and commands that Lua code can use; `check.lua` explains mistakes.
+//! - `parts.lua`: parts that are made of these widgets, such as `StatCard`.
 //! - `script`: a sandbox with an app's code loaded, shared by these three.
 //! - `sandbox`: the locked-down Lua state and its limits, which `meter` counts.
 //! - `pin`: the line at the top of a shared app that limits what it may do.
@@ -13,7 +14,7 @@
 use std::fs;
 use std::path::Path;
 
-use os_core::{App, AppInfo, OsError, Plan};
+use os_core::{App, AppInfo, Date, OsError, Plan};
 use serde_json::{Value, json};
 
 use crate::wasm::look;
@@ -44,9 +45,12 @@ pub fn local_time(at_ms: u64) -> Result<String, OsError> {
     sandbox::Sandbox::new()?.run("clock", format, at_ms / 1000)
 }
 
-/// What the clock on the wall shows, such as `19:30`.
-pub fn wall_clock(at_ms: u64) -> String {
-    local_time(at_ms).ok().and_then(|time| Some(time.split(' ').nth(2)?.into())).unwrap_or_default()
+/// What the clock and the calendar on the wall show, such as `19:30` and the day.
+pub fn wall_clock(at_ms: u64) -> (String, Option<Date>) {
+    let time = local_time(at_ms).unwrap_or_default();
+    let mut parts = time.split(' ').skip(1);
+    let today = parts.next().and_then(Date::read);
+    (parts.next().unwrap_or_default().to_string(), today)
 }
 
 /// The same as `local_time` for many moments at once, such as `2026-12-25 19:30`.
@@ -175,6 +179,8 @@ mod dsl_tests;
 mod limit_tests;
 #[cfg(test)]
 mod notes_tests;
+#[cfg(test)]
+mod parts_tests;
 
 #[cfg(test)]
 mod tests {

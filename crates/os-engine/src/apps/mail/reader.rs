@@ -1,7 +1,9 @@
 //! The conversation that the person reads: the latest letter open, the older ones as one line each.
 
 use os_core::mail::{Letter, LetterWarning, Person, plain_text};
-use os_core::{ButtonKind, Command, IconName, MailAction, Message, TextStyle, UiNode, tr, tr_with};
+use os_core::{
+    ButtonKind, Command, IconName, MailAction, Message, TextStyle, Tone, UiNode, tr, tr_with,
+};
 
 use super::letter::{Shown, view_parts};
 use super::list::{name_of, subject};
@@ -91,6 +93,7 @@ impl Model {
                     icon: Some(file_icon(&file.name, false)),
                     tip: tr("Save it in Downloads and open it").into(),
                     active: false,
+                    tone: Tone::Neutral,
                 },
                 dim(size_in_words(file.size)),
                 UiNode::icon_button(

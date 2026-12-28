@@ -1,7 +1,7 @@
 //! What the page for connecting an account looks like.
 
 use os_core::mail::{MailSecurity, MailServer, MailSignIn, mail_key};
-use os_core::{ButtonKind, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, TextStyle, Tone, UiNode, tr, tr_with};
 
 use super::model::Model;
 use super::setup::{Form, MICROSOFT_PAGE, SECURITIES};
@@ -48,6 +48,7 @@ impl Model {
             icon: None,
             tip: String::new(),
             active: false,
+            tone: Tone::Neutral,
         }];
         if !self.accounts.is_empty() {
             buttons.push(button("cancel", tr("Cancel"), true));

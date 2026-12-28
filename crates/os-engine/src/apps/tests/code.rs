@@ -69,8 +69,10 @@ fn folders_open_in_the_tree_and_files_in_tabs() {
     assert!(desk.text("code").contains(r#""look":"table""#), "a CSV file is a table");
     desk.act("code", "tab", Interaction::Pick(0));
     assert!(desk.text("code").contains("buy(milk);"));
-    desk.click("code", "close_tab");
+    desk.act("code", "tab", Interaction::Close(0));
     assert_eq!(tabs(&desk), json!(["shop/list.csv"]));
+    // Delete is about the picked file, so it must be the one that shows now.
+    assert_eq!(desk.model("code")["picked"], "shop/list.csv");
     click(&mut desk, "shop");
     assert_eq!(desk.items("code", "tree"), ["shop", "a.txt"]);
 }
@@ -89,40 +91,40 @@ fn what_is_typed_is_saved_without_a_button() {
 fn words_are_found_one_after_the_other() {
     let mut desk = code_with_main();
     say(&mut desk, "find", json!({}));
-    desk.write("code", "words:1", "milk");
+    desk.write("code", "find_words:1", "milk");
     let found = |desk: &Desk| {
         let model = desk.model("code");
-        (model["found"]["index"].clone(), model["show"]["from"]["line"].clone())
+        (model["find"]["index"].clone(), model["show"]["from"]["line"].clone())
     };
     assert!(desk.text("code").contains("1 of 2"));
     // More letters stay at the same place.
     assert_eq!(found(&desk), (json!(1), json!(2)));
-    desk.act("code", "words:1", Interaction::Submit("milk".into()));
+    desk.act("code", "find_words:1", Interaction::Submit("milk".into()));
     assert_eq!(found(&desk), (json!(2), json!(3)));
-    desk.click("code", "next");
+    desk.click("code", "find_next");
     assert_eq!(found(&desk), (json!(1), json!(2)), "after the last one comes the first");
-    desk.click("code", "previous");
+    desk.click("code", "find_previous");
     assert_eq!(found(&desk), (json!(2), json!(3)));
-    desk.write("code", "words:1", "Milk");
+    desk.write("code", "find_words:1", "Milk");
     assert!(desk.text("code").contains("Nothing found"));
-    desk.click("code", "cancel");
-    assert!(desk.window("code").find("words:1").is_none());
+    desk.click("code", "find_close");
+    assert!(desk.window("code").find("find_words:1").is_none());
 }
 
 #[test]
 fn words_are_replaced_and_one_undo_takes_all_of_them_back() {
     let mut desk = code_with_main();
     say(&mut desk, "replace", json!({}));
-    desk.write("code", "words:1", "milk");
-    desk.write("code", "with", "bread");
+    desk.write("code", "find_words:1", "milk");
+    desk.write("code", "find_with", "bread");
     select(&mut desk, 1, 8, 12);
     desk.click("code", "replace_one");
     let once = MAIN.replacen("milk", "bread", 1);
     assert_eq!(desk.file("shop/main.rs").unwrap(), once);
     assert!(desk.text("code").contains("1 of 1"));
 
-    desk.write("code", "words:1", "u");
-    desk.write("code", "with", "uu");
+    desk.write("code", "find_words:1", "u");
+    desk.write("code", "find_with", "uu");
     desk.click("code", "replace_all");
     assert_eq!(desk.file("shop/main.rs").unwrap(), once.replace('u', "uu"));
     desk.os("os.undo", json!({}));
@@ -213,11 +215,17 @@ fn a_closed_file_is_held_no_more_and_nothing_that_was_typed_is_lost() {
     click(&mut desk, "list.csv");
     desk.act("code", "tab", Interaction::Pick(0));
     replace_line(&mut desk, 1, "    let milk = 1;", "    let milk = 2;");
-    desk.click("code", "close_tab");
+    desk.act("code", "tab", Interaction::Close(0));
     assert!(desk.file("shop/main.rs").unwrap().contains("milk = 2"));
     assert_eq!(tabs(&desk), json!(["shop/list.csv"]));
 
     assert_eq!(held(&desk), json!([["code", "shop/list.csv"]]));
+
+    // The cross of a tab that doesn't show leaves the other one as it is.
+    click(&mut desk, "main.rs");
+    desk.act("code", "tab", Interaction::Close(0));
+    assert_eq!(tabs(&desk), json!(["shop/main.rs"]));
+    assert!(desk.text("code").contains("let milk = 2;"));
 }
 
 /// The documents that the OS holds, and for which windows.
@@ -230,10 +238,10 @@ fn a_file_is_held_as_long_as_another_tab_is_compared_with_it() {
     let mut desk = code_with_main();
     say(&mut desk, "open_file", json!({ "path": "a.txt", "against": "shop/main.rs" }));
     desk.act("code", "tab", Interaction::Pick(0));
-    desk.click("code", "close_tab");
+    desk.act("code", "tab", Interaction::Close(0));
     assert_eq!(tabs(&desk), json!(["a.txt"]));
     assert_eq!(held(&desk), json!([["code", "a.txt"], ["code", "shop/main.rs"]]));
-    desk.click("code", "close_tab");
+    desk.act("code", "tab", Interaction::Close(0));
     assert_eq!(held(&desk), json!([]));
 }
 
@@ -244,7 +252,7 @@ fn a_closed_file_that_can_not_be_saved_stays() {
     // Where the folder was is a file now, so there is no place for it.
     std::fs::remove_dir_all(desk.home.join("shop")).unwrap();
     std::fs::write(desk.home.join("shop"), "").unwrap();
-    desk.click("code", "close_tab");
+    desk.act("code", "tab", Interaction::Close(0));
     assert_eq!(held(&desk), json!([["code", "shop/main.rs"]]));
     assert!(desk.text("code").contains(r#""style":"error""#), "and the window says so");
 

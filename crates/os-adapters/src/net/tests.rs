@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use os_core::{
-    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, Scope, TextAlign, TextStyle,
+    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, Scope, TextAlign, TextStyle, Tone,
     Transport, UiNode, Welcome,
 };
 use serde_json::json;
@@ -36,8 +36,12 @@ fn accesses() -> Vec<Access> {
 const BOTH: [&str; 2] = ["127.0.0.1:0", "quic://127.0.0.1:0"];
 
 fn desktop(text: &str) -> Desktop {
-    let content =
-        UiNode::Text { content: text.into(), style: TextStyle::Normal, align: TextAlign::Left };
+    let content = UiNode::Text {
+        content: text.into(),
+        style: TextStyle::Normal,
+        align: TextAlign::Left,
+        tone: Tone::Neutral,
+    };
     let window = UiNode::Window {
         menus: Vec::new(),
         id: "notes".into(),
@@ -48,7 +52,7 @@ fn desktop(text: &str) -> Desktop {
         h: 200,
         modal: false,
         flush: false,
-        children: vec![content, UiNode::Progress { value: 0.1, max: 1.0 }],
+        children: vec![content, UiNode::Progress { value: 0.1, max: 1.0, tone: Tone::Neutral }],
     };
     Desktop { theme: "win95".into(), windows: vec![window], ..Desktop::default() }
 }

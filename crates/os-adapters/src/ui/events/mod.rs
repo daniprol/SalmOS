@@ -29,6 +29,8 @@
 //! - [`document`]: the mouse and the keys in a document.
 //! - [`staying`]: a feed that changes while the person reads it.
 //! - [`sliding`]: the mouse and the keys on a slider.
+//! - [`dividing`]: the line between two sides of a window.
+//! - [`calendar`]: the days below a date field.
 //! - [`typing`]: keys for inputs and the agent box, and the text that is not in the desktop yet.
 //! - [`terminal`]: what only a terminal does.
 //! - [`chat_log`]: what only a conversation does.
@@ -43,11 +45,13 @@
 
 mod answering;
 mod asking;
+mod calendar;
 mod carrying;
 mod chat_log;
 mod choosing;
 mod context;
 mod copying;
+mod dividing;
 mod document;
 mod feed;
 pub(in crate::ui) mod find;
@@ -278,7 +282,8 @@ impl Controller {
             Input::MouseUp { x, y } => self.mouse_up(x, y, scene),
             Input::RightClick { x, y } => self.right_click(x, y, scene),
             Input::MouseLeave => {
-                self.view.hovered = None;
+                (self.view.hovered, self.view.hovered_line) = (None, None);
+                (self.view.hovered_cross, self.view.chart) = (None, None);
                 self.rest = None;
                 self.view.near.clear();
                 Vec::new()
@@ -332,7 +337,8 @@ impl Controller {
 
     fn close_popup(&mut self) {
         self.view.open = None;
-        self.view.popup_item = None;
+        (self.view.popup_item, self.view.day) = (None, None);
+        self.view.typed_day.clear();
         self.view.context = None;
     }
 }

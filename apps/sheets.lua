@@ -43,11 +43,7 @@ function init()
     bars = 0,       -- counts up, so that the line for a name gets the keyboard
     name = nil,     -- the name of a new table, while the person types it
     renames = nil,  -- the new name of the sheet, while the person types it
-    bar = nil,      -- "find" or "replace", while the line for it is open
-    words = "",     -- to find, and what replaces them
-    with = "",
-    found = nil,    -- { total, index, selection }, how many cells have the words
-    starts = nil,   -- what was selected before the first letter to find
+    find = {},      -- what `FindBar` finds in the cells
     show = nil,     -- the cell to go to
   }
 end
@@ -55,6 +51,11 @@ end
 on = {}
 
 function update(m, msg)
+  local commands = update_find(m.find, msg, m.path, selection(m))
+  if commands then
+    if msg.type == "document_found" and msg.selection then go_to(m, msg) end
+    return m, commands
+  end
   local does = on[msg.type]
   return m, does and does(m, msg) or {}
 end
@@ -105,7 +106,8 @@ function on.open_file(m, msg) return open(m, msg.path) end
 function open(m, path)
   local old = m.path
   m.path, m.about, m.chart, m.name, m.sheet, m.renames = path, nil, nil, nil, 1, nil
-  m.bar, m.found, m.show, m.no_charts, m.slides = nil, nil, nil, nil, nil
+  m.show, m.no_charts, m.slides = nil, nil, nil
+  update_find(m.find, { type = "find_close" }, path)
   local commands = { cmd.open_document(path) }
   if old ~= "" and old ~= path then table.insert(commands, cmd.close_document(old)) end
   return commands
@@ -440,7 +442,7 @@ function on.cells(m, msg)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Finding words in cells, and putting others in their place
+-- Where the person is, and going to what `FindBar` found
 ---------------------------------------------------------------------------------------------------
 
 function is_same(a, b)
@@ -449,97 +451,17 @@ function is_same(a, b)
     and a.to.line == b.to.line and a.to.letter == b.to.letter
 end
 
-function on.find(m, msg)
-  open_bar(m, "find")
-  if msg.value then
-    m.words = msg.value
-    return find(m, m.starts)
-  end
-end
-
-function on.replace(m) open_bar(m, "replace") end
-
-function open_bar(m, does)
-  m.bars, m.bar, m.found, m.starts = m.bars + 1, does, nil, selection(m)
-end
-
-function on.close_bar(m) m.bar, m.found = nil, nil end
-
 function selection(m)
   local start = { line = 1, letter = 1 }
   return m.show or m.about and m.about.selection or { from = start, to = start }
 end
 
-function on.words(m, msg)
-  m.words = msg.value
-  -- With each letter it looks again from where the person was.
-  return find(m, msg.submit and selection(m) or m.starts)
-end
-
-function on.next(m) return find(m, selection(m)) end
-function on.previous(m) return find(m, selection(m), true) end
-
-function find(m, from, back)
-  m.found = nil
-  if m.path == "" or m.words == "" then return end
-  return { cmd.find_in_document(m.path, m.words, from, back) }
-end
-
-function on.document_found(m, msg)
-  if msg.path ~= m.path or msg.words ~= m.words then return end
-  m.found = { total = msg.total, index = msg.index, selection = msg.selection }
-  if not msg.selection then return end
-  m.show = msg.selection
+-- What a formula shows can be found too, but only what is typed in a cell can be replaced.
+function go_to(m, found)
+  m.show = found.selection
   for i, sheet in ipairs(m.about and m.about.sheets or {}) do
-    if sheet.name == msg.sheet then m.sheet = i end
+    if sheet.name == found.sheet then m.sheet = i end
   end
-end
-
-function on.with(m, msg)
-  m.with = msg.value
-  if msg.submit then return on.replace_one(m) end
-end
-
--- What a formula shows can be found, but only what is typed in a cell can be replaced.
-function on.replace_one(m)
-  local at = selection(m)
-  if not m.found or not is_same(m.found.selection, at) then return on.next(m) end
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with, at = at } },
-    cmd.find_in_document(m.path, m.words, at),
-  }
-end
-
-function on.replace_all(m)
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
-    cmd.find_in_document(m.path, m.words, selection(m)),
-  }
-end
-
-function find_bar(m)
-  if not m.bar then return nil end
-  local none = not m.found or m.found.total == 0
-  local count = ""
-  if m.words ~= "" and m.found then
-    count = none and tr("Nothing found")
-      or tr("{number} of {total}", { number = m.found.index, total = m.found.total })
-  end
-  return Column {
-    gap = 4,
-    Row {
-      Input { id = "words:" .. m.bars, value = m.words, placeholder = tr("Find"), select_all = true },
-      Text(count, "dim"),
-      Button { id = "previous", icon = "up", tip = tr("Previous"), disabled = none },
-      Button { id = "next", label = tr("Next"), disabled = none },
-      Button { id = "close_bar", icon = "close", tip = tr("Close") },
-    },
-    m.bar == "replace" and Row {
-      Input { id = "with", value = m.with, placeholder = tr("Replace with"), select_all = true },
-      Button { id = "replace_one", label = tr("Replace"), disabled = none or not can_change(m) },
-      Button { id = "replace_all", label = tr("Replace all"), disabled = none or not can_change(m) },
-    },
-  }
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -622,12 +544,12 @@ end
 function view(m)
   if m.path == "" then return start(m) end
   local document = Document { id = "table", path = m.path, look = "table", sheet = sheet_name(m),
-    show = m.show, find = m.bar and m.words or nil }
+    show = m.show, find = m.find.marks }
   local names, numbers = tabs(m)
   return Window(m.path:match("[^/]*$"), {
     w = 900, h = 560, flush = true,
     toolbar(m),
-    find_bar(m),
+    FindBar { find = m.find, read_only = not can_change(m) },
     m.renames and rename_line(m) or formula_line(m),
     #names > 1 and Tabs { id = "sheets", labels = names, selected_index = place_of(numbers, m.sheet) },
     (m.chart or shows_charts(m)) and SplitPane { ratio = 0.62, document, charts(m) } or document,
@@ -840,10 +762,10 @@ function menus(m)
   for _, item in ipairs {
     { label = "-" },
     { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f" },
-    { id = "next", label = tr("Next"), keys = "f3", disabled = m.words == "" },
-    { id = "previous", label = tr("Previous"), keys = "shift+f3", disabled = m.words == "" },
+    { id = "find_next", label = tr("Next"), keys = "f3", disabled = not m.find.words },
+    { id = "find_previous", label = tr("Previous"), keys = "shift+f3", disabled = not m.find.words },
     { id = "replace", label = tr("Replace…"), keys = "ctrl+h", disabled = not has },
-    m.bar and { id = "close_bar", label = tr("Cancel"), keys = "escape" } or nil,
+    m.find.does and { id = "find_close", label = tr("Cancel"), keys = "escape" } or nil,
   } do table.insert(for_table, item) end
   if m.about and m.about.charts then
     table.insert(for_table, { id = "file_charts", icon = "chart",

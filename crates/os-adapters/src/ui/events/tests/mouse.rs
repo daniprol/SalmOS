@@ -143,7 +143,7 @@ fn checkboxes_and_tabs_say_what_was_chosen() {
     let mut person = notes_and_files();
     assert_sent(&person.clicks("notes", "pinned"), &[r#"notes pinned {"checked":false}"#]);
     let tab = person.look_at(&key("notes", "tabs"), |placed| match &placed.parts {
-        Parts::Options(tabs) => tabs[1],
+        Parts::Tabs(part) => part.tabs[1],
         _ => panic!("no tabs"),
     });
     assert_sent(&person.clicks_at(tab.x + 3, tab.y + 5), &[r#"notes tabs {"index":1}"#]);

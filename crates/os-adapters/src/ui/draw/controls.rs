@@ -1,6 +1,6 @@
 //! Buttons, icons and the other small things that a person clicks.
 
-use os_core::{ButtonKind, IconName, UiNode, tr};
+use os_core::{ButtonKind, IconName, Tone, UiNode, tr};
 use os_look::canvas::rect;
 use os_look::skin::{BLACK, Fill};
 use os_look::theme::{Family, State};
@@ -10,12 +10,13 @@ use super::Painter;
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::key_caps::keys_on_button;
 use crate::ui::layout::preview::preview_parts;
-use crate::ui::layout::{Placed, SliderPart, Surface};
+use crate::ui::layout::{Placed, SliderPart, Surface, chart_of, date_words, tone_look};
 use crate::ui::rect::Rect;
 
 impl Painter<'_> {
     pub(super) fn button(&mut self, placed: &Placed) {
-        let UiNode::Button { id, label, kind, disabled, icon, active, .. } = &*placed.node else {
+        let UiNode::Button { id, label, kind, disabled, icon, active, tone, .. } = &*placed.node
+        else {
             return;
         };
         if let Some(keys) = keys_on_button(&placed.node) {
@@ -28,6 +29,8 @@ impl Painter<'_> {
         let rect = placed.rect.into();
         let state = self.state(placed, *disabled, *active);
         let icon = icon.map(sign);
+        // What is off says so, and nothing else.
+        let tone = tone_look(*tone, theme).filter(|_| !disabled);
         let look = match kind {
             ButtonKind::Normal => Kind::Normal,
             ButtonKind::Primary => Kind::Primary,
@@ -51,7 +54,10 @@ impl Painter<'_> {
             {
                 self.ui.key_cap(rect, label, look, state);
             }
-            _ => self.ui.button(rect, label, icon, look, state),
+            _ => match tone {
+                Some(tone) => self.ui.toned_button(rect, label, icon, (look, state), &tone),
+                None => self.ui.button(rect, label, icon, look, state),
+            },
         }
         if self.is_focused(placed) {
             self.ui.focus(rect, radius);
@@ -127,6 +133,29 @@ impl Painter<'_> {
         if self.is_focused(placed) && !self.is_open(placed) {
             self.ui.focus(placed.rect.into(), self.ui.theme.button.normal.radius[0]);
         }
+    }
+
+    pub(super) fn date_field(&mut self, placed: &Placed, value: &str, placeholder: &str) {
+        let is_open = self.is_open(placed) || self.is_focused(placed);
+        let typed = &self.view.typed_day;
+        if self.is_open(placed) && !typed.is_empty() {
+            return self.ui.typed_date(placed.rect.into(), typed);
+        }
+        let words = if value.is_empty() { placeholder.into() } else { date_words(value) };
+        self.ui.date_field(placed.rect.into(), &words, value.is_empty(), is_open);
+    }
+
+    pub(super) fn progress(&mut self, placed: &Placed, share: f32, tone: Tone) {
+        match tone_look(tone, self.ui.theme) {
+            Some(look) => self.ui.toned_progress(placed.rect.into(), share, &look),
+            None => self.ui.progress(placed.rect.into(), share),
+        }
+    }
+
+    pub(super) fn chart(&mut self, placed: &Placed) {
+        let Some(chart) = chart_of(&placed.node, self.ui.theme) else { return };
+        let spot = self.view.chart.filter(|spot| spot.chart == placed.rect);
+        self.ui.chart(placed.rect.into(), &chart, spot.map(|spot| spot.index));
     }
 
     /// A menu of an app, in the row below its title.

@@ -65,6 +65,7 @@ impl People {
             icons: Vec::new(),
             notes: Vec::new(),
             selected_index,
+            tones: Vec::new(),
         };
         if let UiNode::List { items, icons, notes, .. } = &mut list {
             for (_, row) in places {

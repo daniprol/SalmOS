@@ -45,6 +45,16 @@ pub fn theme() -> Theme {
         agent: hex(0x800080),
         desk_text: WHITE,
         wall: Wall::Plain,
+        tones: Tones {
+            good: ToneLook { color: hex(0x006000), ground: hex(0x008000), ink: WHITE, line: BLACK },
+            warning: ToneLook {
+                color: hex(0x6a4a00),
+                ground: hex(0xffff00),
+                ink: BLACK,
+                line: BLACK,
+            },
+            bad: ToneLook { color: hex(0xa00000), ground: hex(0xc00000), ink: WHITE, line: BLACK },
+        },
         term: Terminal {
             back: BLACK,
             text: g,

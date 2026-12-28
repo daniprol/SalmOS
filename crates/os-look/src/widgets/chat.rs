@@ -1,6 +1,7 @@
 //! The colors of a conversation.
 
 use super::*;
+use crate::theme::readable::readable_on;
 
 /// The names of people. Each theme makes them as dark or as light as its page needs.
 const NAMES: [Rgba; 8] = [
@@ -13,8 +14,6 @@ const NAMES: [Rgba; 8] = [
     hex(0xb91c1c),
     hex(0x854d0e),
 ];
-/// The least contrast with the page (the WCAG AA level).
-const LEAST: f32 = 4.5;
 
 impl Theme {
     /// The color of a person's name. Any number is right.
@@ -31,9 +30,7 @@ impl Theme {
 
     /// The same color, or as much closer to the one of texts as it needs.
     pub(super) fn readable(&self, color: Rgba) -> Rgba {
-        let paper = self.paper();
-        let steps = (0..=10).map(|step| color.mix(self.text, step as f32 / 10.0));
-        steps.into_iter().find(|ink| contrast(*ink, paper) >= LEAST).unwrap_or(self.text)
+        readable_on(color, self.text, &[self.paper()])
     }
 }
 
@@ -49,6 +46,7 @@ impl Ui<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::readable::LEAST;
 
     #[test]
     fn every_name_can_be_read_in_every_theme() {

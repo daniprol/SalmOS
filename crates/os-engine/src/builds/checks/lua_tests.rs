@@ -11,9 +11,9 @@ use os_core::OsError;
 use super::handle::Handle;
 use super::problems::{Fits, Problems, short};
 use super::running::Running;
+use super::shown::outline;
 use super::stage::{Stage, set_clock};
 use super::vocabulary::{Notebook, install};
-use super::widgets::outline;
 use crate::builds::code::TESTS;
 use crate::lua::sandbox::Sandbox;
 

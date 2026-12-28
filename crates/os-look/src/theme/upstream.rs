@@ -42,6 +42,11 @@ pub fn theme() -> Theme {
         agent: hex(0xbe3c20),
         desk_text: ink,
         warn: hex(0xd97706),
+        tones: Tones {
+            good: tone(0x1f7a4d, 0xdcf1e3, 0x14532f),
+            warning: tone(0xa85b08, 0xfdeecb, 0x5f3d06),
+            bad: tone(0xb42318, 0xfde0dc, 0x7a1610),
+        },
         term: Terminal {
             back: hex(0x0f3230),
             text: hex(0xe5f3ef),

@@ -1,7 +1,7 @@
 //! A file or folder in the table, what its name says about it, and the paths of the workspace as
 //! Files, the Viewer and the Terminal write them.
 
-use os_core::{IconName, Message, to_translate, tr};
+use os_core::{Date, IconName, Message};
 use serde::{Deserialize, Serialize};
 
 use crate::apps::file_kinds::{file_icon, is_office_file, is_text, is_viewable};
@@ -10,20 +10,6 @@ use crate::apps::file_kinds::{file_icon, is_office_file, is_text, is_viewable};
 pub const ROOT: &str = ".";
 /// The OS does not read larger files.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
-const MONTHS: [&str; 12] = [
-    to_translate("Jan"),
-    to_translate("Feb"),
-    to_translate("Mar"),
-    to_translate("Apr"),
-    to_translate("May"),
-    to_translate("Jun"),
-    to_translate("Jul"),
-    to_translate("Aug"),
-    to_translate("Sep"),
-    to_translate("Oct"),
-    to_translate("Nov"),
-    to_translate("Dec"),
-];
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -60,11 +46,8 @@ impl Entry {
 
 /// `2026-12-25 19:30` becomes `25 Dec 2026, 19:30`.
 pub fn day_text(time: &str) -> String {
-    let parts: Vec<&str> = time.split([' ', '-']).collect();
-    let [year, month, day, time] = parts[..] else { return String::new() };
-    let month = month.parse::<usize>().ok().and_then(|month| MONTHS.get(month.checked_sub(1)?));
-    let day = day.trim_start_matches('0');
-    month.map_or(String::new(), |month| format!("{day} {} {year}, {time}", tr(month)))
+    let day = time.split_once(' ').and_then(|(day, time)| Some((Date::read(day)?, time)));
+    day.map_or(String::new(), |(day, time)| format!("{}, {time}", day.short_name()))
 }
 
 pub fn size_text(size: u64) -> String {

@@ -40,6 +40,11 @@ pub fn theme() -> Theme {
         desk_text: ink,
         wall: Wall::Speed,
         warn: red,
+        tones: Tones {
+            good: ToneLook { color: hex(0x2f6f4f), ground: paper, ink, line: ink },
+            warning: ToneLook { color: hex(0x8a5a00), ground: hex(0xe2e2e2), ink, line: ink },
+            bad: ToneLook { color: red, ground: red, ink: WHITE, line: ink },
+        },
         term: Terminal {
             back: ink,
             text: WHITE,

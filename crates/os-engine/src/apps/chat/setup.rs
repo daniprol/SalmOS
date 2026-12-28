@@ -43,6 +43,7 @@ impl Model {
                 notes,
                 icons: Vec::new(),
                 selected_index: Some(form.choice),
+                tones: Vec::new(),
             });
         }
         if form.is_own() {

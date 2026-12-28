@@ -29,6 +29,10 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
 
 - **View state stays local.** Hover, focus, scroll, caret and open menus belong to the renderer (`view_state.rs`). They are not in the tree and never
   go over the network. The same goes for what a person types in the agent box and what it finds.
+- **What a person drags stays local too.** The line of a `SplitPane` moves without a message (`events/dividing.rs`), and so do the months of a calendar. An app
+  hears only what it asked for, and once: the share when the line is let go, or the chosen day.
+- **A tone is a meaning, not a color.** Each theme has three `tones`. `Ui::tone_ink` makes one as dark or as light as its ground needs, so a text in it can
+  always be read. The tests check every theme.
 - **The OS draws what people must be able to trust.** The question before something dangerous, the signs below a title, the agent box and the
   mark of an agent at work are not widgets that an app can return. `Permission` is a widget, but SalmOS refuses it from an app.
 - **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the scale in percent. Only

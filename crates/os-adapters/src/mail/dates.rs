@@ -1,5 +1,7 @@
 //! Days of the calendar, as IMAP and a search write them, in milliseconds since 1970. All in UTC.
 
+use os_core::Date;
+
 const DAY: i64 = 24 * 60 * 60 * 1000;
 const MONTHS: [&str; 12] =
     ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,7 +15,7 @@ pub fn read_day(text: &str) -> Option<u64> {
         None => Some(1),
     };
     let (month, day) = (part(12)?, part(31)?);
-    u64::try_from(days_since_1970(year, month, day) * DAY).ok()
+    u64::try_from(Date::of(year, month, day).0 * DAY).ok()
 }
 
 /// Reads `17-Jul-1996 02:44:25 -0700`.
@@ -32,40 +34,18 @@ pub fn read_imap_time(text: &str) -> Option<u64> {
         return None;
     }
     let minutes = hour * 60 + minute - zone;
-    let ms = days_since_1970(year, month, day) * DAY + (minutes * 60 + second) * 1000;
+    let ms = Date::of(year, month, day).0 * DAY + (minutes * 60 + second) * 1000;
     u64::try_from(ms).ok()
 }
 
 /// Writes `17-Jul-1996 09:44:25 +0000`.
 pub fn write_imap_time(ms: u64) -> String {
     let ms = i64::try_from(ms).unwrap_or(0);
-    let (year, month, day) = day_of(ms.div_euclid(DAY));
+    let (year, month, day) = Date(ms.div_euclid(DAY)).parts();
     let seconds = ms.rem_euclid(DAY) / 1000;
     let (hour, minute, second) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     let month = MONTHS[(month - 1).rem_euclid(12) as usize];
     format!("{day:02}-{month}-{year:04} {hour:02}:{minute:02}:{second:02} +0000")
-}
-
-/// See <https://howardhinnant.github.io/date_algorithms.html>.
-fn days_since_1970(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let year = year.rem_euclid(400);
-    let month = (month + 9) % 12;
-    let day = (153 * month + 2) / 5 + day - 1;
-    era * 146_097 + year * 365 + year / 4 - year / 100 + day - 719_468
-}
-
-fn day_of(days: i64) -> (i64, i64, i64) {
-    let days = days + 719_468;
-    let era = days.div_euclid(146_097);
-    let day = days.rem_euclid(146_097);
-    let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365;
-    let day = day - (365 * year + year / 4 - year / 100);
-    let month = (5 * day + 2) / 153;
-    let day = day - (153 * month + 2) / 5 + 1;
-    let month = if month < 10 { month + 3 } else { month - 9 };
-    (year + era * 400 + i64::from(month <= 2), month, day)
 }
 
 #[cfg(test)]

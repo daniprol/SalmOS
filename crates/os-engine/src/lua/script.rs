@@ -22,8 +22,9 @@ impl Script {
         let sandbox = Sandbox::new()?;
         let constructor = sandbox.lua().create_function(constructor).map_err(readable)?;
         let check: LuaValue = sandbox.run("check.lua", include_str!("check.lua"), constructor)?;
-        let (check_view, check_commands) =
-            sandbox.run("dsl.lua", include_str!("dsl.lua"), check)?;
+        let (check_view, check_commands, tone): (Function, Function, LuaValue) =
+            sandbox.run("dsl.lua", include_str!("dsl.lua"), &check)?;
+        sandbox.run::<()>("parts.lua", include_str!("parts.lua"), (check, tone))?;
         sandbox.run::<()>(name, source, ())?;
         for (number, patch) in (1..).zip(patches) {
             sandbox.run::<()>(&format!("patch {number}"), patch, ())?;

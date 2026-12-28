@@ -33,6 +33,7 @@ impl Painter<'_> {
         }
         self.ui.inside(part.below_title().into());
         self.boxes(content);
+        self.moving_line(content);
         if let Some(area) = &part.scroll {
             self.scrollbar(area);
         }

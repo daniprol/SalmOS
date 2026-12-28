@@ -1,17 +1,22 @@
 //! What is drawn above everything else.
 
-use os_core::UiNode;
+use os_core::{Date, UiNode};
 use os_look::skin::hex;
-use os_look::widgets::MenuRow;
+use os_look::theme::State;
+use os_look::widgets::{DayLook, Kind, MenuRow};
 
 use super::Painter;
+use crate::ui::context_menu::Does;
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{Placed, Popup};
+use crate::ui::layout::{CalendarPart, Placed, Popup};
 
 impl Painter<'_> {
     /// The items of an open menu or select, or of the menu after a right click.
     pub(super) fn popup(&mut self, popup: &Popup) {
         self.ui.menu(popup.rect.into());
+        if let Some(calendar) = &popup.calendar {
+            return self.calendar(popup, calendar);
+        }
         let has_icons = popup.items.iter().any(|item| item.icon.is_some());
         // What a right click offers are things to do, and no apps.
         let picture = if popup.is_context { sign } else { app_picture };
@@ -30,6 +35,51 @@ impl Painter<'_> {
                     off: !item.can_choose(),
                 };
                 self.ui.menu_row(item.rect.into(), &row);
+            }
+        }
+    }
+
+    /// The days of a month, and the buttons around them.
+    fn calendar(&mut self, popup: &Popup, calendar: &CalendarPart) {
+        let (month, place) = &calendar.month;
+        self.ui.calendar_words((*place).into(), month, true);
+        for (name, place) in &calendar.weekdays {
+            self.ui.calendar_words((*place).into(), name, false);
+        }
+        for (index, item) in popup.items.iter().enumerate() {
+            let on = popup.highlighted == Some(index);
+            let rect = item.rect.into();
+            match &item.does {
+                Does::Day(day) if item.label.parse::<u8>().is_ok() => {
+                    let day = Date::read(day);
+                    let look = DayLook {
+                        is_chosen: day.is_some() && day == calendar.chosen,
+                        on,
+                        is_today: day.is_some() && day == calendar.today,
+                        is_beside: day.is_some_and(|day| day.first_of_month() != calendar.first),
+                        off: false,
+                    };
+                    self.ui.calendar_day(rect, &item.label, look);
+                }
+                Does::Day(_) => {
+                    let state = if on { State::Hover } else { State::Normal };
+                    self.ui.button(rect, &item.label, None, Kind::Plain, state);
+                }
+                // One of the buttons for other months.
+                _ if item.label.is_empty() => {
+                    let state = match (item.can_choose(), on) {
+                        (false, _) => State::Off,
+                        (_, true) => State::Hover,
+                        _ => State::Normal,
+                    };
+                    let icons =
+                        ["chevrons-left", "chevron-left", "chevron-right", "chevrons-right"];
+                    self.ui.tool(rect, icons[index.min(3)], state);
+                }
+                _ => {
+                    let look = DayLook { off: true, ..DayLook::default() };
+                    self.ui.calendar_day(rect, &item.label, look);
+                }
             }
         }
     }

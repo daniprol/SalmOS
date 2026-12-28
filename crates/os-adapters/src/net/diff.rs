@@ -239,6 +239,7 @@ mod tests {
                 items,
                 icons: Vec::new(),
                 selected_index: Some(0),
+                tones: Vec::new(),
             };
             let window = UiNode::Window {
                 menus: Vec::new(),

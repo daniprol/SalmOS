@@ -1,7 +1,7 @@
 //! The window: the tools above, the folders at the left, and beside them the list, a letter, or a page.
 
 use os_core::mail::{MailPlace, MailState};
-use os_core::{ButtonKind, Command, IconName, Message, TextStyle, UiNode, tr, tr_with};
+use os_core::{ButtonKind, Command, IconName, Message, TextStyle, Tone, UiNode, tr, tr_with};
 use serde_json::json;
 
 use super::model::{Model, Page, TimeFor};
@@ -70,6 +70,7 @@ impl Model {
             icon: Some(IconName::Pencil),
             tip: tr("Write a letter (C)").into(),
             active: false,
+            tone: Tone::Neutral,
         };
         let search_id = format!("search:{}", self.search_number);
         let mut parts =
@@ -242,6 +243,8 @@ fn view_keys() -> UiNode {
         selected_index: None,
         selected: None,
         drops: Vec::new(),
+        tones: Vec::new(),
+        tone_column: None,
     };
     let title = text(tr("Keys in the list of letters"), TextStyle::Heading);
     column(vec![

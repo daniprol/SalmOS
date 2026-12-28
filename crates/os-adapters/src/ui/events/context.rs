@@ -178,7 +178,7 @@ impl Controller {
             _ => None,
         };
         match does {
-            Does::Nothing | Does::Pick(_) => None,
+            Does::Nothing | Does::Pick(_) | Does::Day(_) | Does::Month(_) => None,
             Does::App(id) => Some(message_of_item(&key.window, id)),
             Does::Title(item) => match &about {
                 About::Window { id, .. } => {

@@ -86,7 +86,7 @@ impl Sharing {
             let publish = button("publish", tr("Publish…"), !self.with_data);
             ways.push(way(IconName::Store, tr("Agora"), about, publish));
         }
-        parts.push(UiNode::Grid { cols: 2, gap: None, children: ways });
+        parts.push(UiNode::Grid { cols: 2, gap: None, children: ways, least: None });
         scroll("sharing", parts)
     }
 

@@ -5,7 +5,7 @@
 -- shows, and where in it.
 --
 -- `update` looks for a function in `on` with the name of the message. To change what one of them does, a
--- live patch replaces it, such as `function on.find(m) ... end`.
+-- live patch replaces it, such as `function on.tab(m, msg) ... end`.
 
 app = {
   id = "code",
@@ -38,11 +38,9 @@ function init()
     against = {},    -- the older version of a file, by path, when it shows what is different
     change = nil,    -- { total, index } of the change that shows
     show = nil,      -- where to go in the file: { from, to }
-    bar = nil,       -- the line above the file: { does = "find" }, { does = "line" } and so on
+    bar = nil,       -- the line above the file: { does = "line" }, { does = "rename" } and so on
     bars = 0,        -- counts them, so that each one gets the keyboard
-    words = "",      -- to find in the file, and what replaces them
-    with = "",
-    found = nil,     -- { total, index, selection }
+    find = {},       -- what `FindBar` finds in the file
     search = "",     -- to find in all files
     searches = 0,    -- counts up, so that an old timer can be told apart
     hits = nil,      -- the places in all files, while there is something to find
@@ -53,6 +51,11 @@ end
 on = {}
 
 function update(m, msg)
+  local commands = update_find(m.find, msg, m.path, selection(m))
+  if commands then
+    after_find(m, msg, #commands > 0)
+    return m, commands
+  end
   local does = on[msg.type]
   return m, does and does(m, msg) or {}
 end
@@ -177,7 +180,7 @@ function open(m, path, line)
     local is_table = path:lower():match("%.csv$") or path:lower():match("%.tsv$")
     if is_table and not m.against[path] then m.looks[path] = "table" end
   end
-  m.path, m.found, m.change = path, nil, nil
+  m.path, m.change = path, nil
   m.picked = is_in_copy(path) and "" or path
   m.show = line and { from = { line = line, letter = 1 }, to = { line = line, letter = 1 } }
   return { m.against[path] and cmd.open_document(m.against[path]), cmd.open_document(path) }
@@ -201,15 +204,21 @@ function is_same(a, b)
 end
 
 function on.tab(m, msg)
+  if msg.close then return close(m, msg.close) end
   if m.tabs[msg.index] then return open(m, m.tabs[msg.index]) end
 end
 
-function on.close_tab(m)
-  local at = position_of(m.tabs, m.path)
-  if not at then return end
-  local commands = forget(m, m.path)
+function on.close_tab(m) return close(m, position_of(m.tabs, m.path)) end
+
+function close(m, at)
+  local path = m.tabs[at]
+  if not path then return end
+  local commands = forget(m, path)
   table.remove(m.tabs, at)
-  m.path, m.show, m.found, m.change = m.tabs[at] or m.tabs[at - 1] or "", nil, nil, nil
+  if path ~= m.path then return commands end
+  m.path, m.show, m.change = m.tabs[at] or m.tabs[at - 1] or "", nil, nil
+  -- Rename and delete are about the picked file, so it must be one that the person sees.
+  if m.picked == path then m.picked = is_in_copy(m.path) and "" or m.path end
   return commands
 end
 
@@ -263,18 +272,14 @@ function on.look(m)
 end
 
 ---------------------------------------------------------------------------------------------------
--- The line above the file: find, replace, go to a line, and names for files
+-- The line above the file: find and replace (`FindBar`), go to a line, and names for files
 ---------------------------------------------------------------------------------------------------
 
-function on.find(m, msg)
-  start(m, "find")
-  if msg.value then m.words = msg.value end
-  return find(m)
-end
-
-function on.replace(m)
-  start(m, "replace")
-  return find(m)
+function after_find(m, msg, looks)
+  if m.find.does then m.bar = nil end
+  -- A table counts columns, and not letters.
+  if looks and m.looks[m.path] == "table" then m.looks[m.path] = nil end
+  if msg.type == "document_found" and msg.selection then m.show = msg.selection end
 end
 
 function on.go_to_line(m) start(m, "line") end
@@ -288,22 +293,12 @@ function on.rename(m)
 end
 
 function start(m, does)
+  update_find(m.find, { type = "find_close" }, m.path)
   m.bars = m.bars + 1
   m.bar = { does = does, value = "" }
 end
 
-function on.cancel(m) m.bar, m.found = nil, nil end
-
-function on.words(m, msg)
-  m.words = msg.value
-  if msg.submit then return on.next(m) end
-  -- The next place can be the same one, now that there are more letters.
-  local from = selection(m).from
-  return find(m, { from = from, to = from })
-end
-
-function on.next(m) return find(m, selection(m)) end
-function on.previous(m) return find(m, selection(m), true) end
+function on.cancel(m) m.bar = nil end
 
 function selection(m)
   local about = m.about[m.path]
@@ -311,47 +306,12 @@ function selection(m)
   return m.show or about and about.selection or { from = start, to = start }
 end
 
-function find(m, from, back)
-  m.found = nil
-  if m.path == "" or m.words == "" then return end
-  -- A table counts columns, and not letters.
-  if m.looks[m.path] == "table" then m.looks[m.path] = nil end
-  return { cmd.find_in_document(m.path, m.words, from or selection(m), back) }
-end
-
+-- The next change, or the one before it.
 function on.document_found(m, msg)
-  if msg.against then
-    if msg.path ~= m.path then return end
-    m.change = { total = msg.total, index = msg.index }
-    -- Nothing is selected, so that the colors of the change show.
-    m.show = msg.selection and { from = msg.selection.from, to = msg.selection.from }
-    return
-  end
-  if msg.path ~= m.path or msg.words ~= m.words then return end
-  m.found = { total = msg.total, index = msg.index, selection = msg.selection }
-  if msg.selection then m.show = msg.selection end
-end
-
-function on.with(m, msg)
-  m.with = msg.value
-  if msg.submit then return on.replace_one(m) end
-end
-
-function on.replace_one(m)
-  local at = m.found and m.found.selection
-  if not at or not is_same(at, selection(m)) then return on.next(m) end
-  local after = { line = at.from.line, letter = at.from.letter + utf8.len(m.with) }
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with, at = at } },
-    cmd.find_in_document(m.path, m.words, { from = after, to = after }),
-  }
-end
-
-function on.replace_all(m)
-  return {
-    cmd.edit_document { path = m.path, replace = { words = m.words, with = m.with } },
-    cmd.find_in_document(m.path, m.words),
-  }
+  if not msg.against or msg.path ~= m.path then return end
+  m.change = { total = msg.total, index = msg.index }
+  -- Nothing is selected, so that the colors of the change show.
+  m.show = msg.selection and { from = msg.selection.from, to = msg.selection.from }
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -549,38 +509,18 @@ function page(m)
   for i, path in ipairs(m.tabs) do names[i] = label_of(path) end
   return Column {
     gap = 0,
-    Row {
-      Tabs { id = "tab", labels = names, selected_index = position_of(m.tabs, m.path) },
-      Button { id = "close_tab", icon = "close", tip = tr("Close this file"), kind = "plain" },
-    },
+    Tabs { id = "tab", labels = names, selected_index = position_of(m.tabs, m.path), closable = true },
+    FindBar { find = m.find },
     bar(m),
     m.against[m.path] and changes(m),
     Document { id = "text", path = m.path, look = m.looks[m.path] or "code", show = m.show, against = m.against[m.path],
-      find = m.bar and (m.bar.does == "find" or m.bar.does == "replace") and m.words or m.search },
+      find = m.find.marks or m.search },
   }
 end
 
 function bar(m)
   if not m.bar then return nil end
   local does = m.bar.does
-  if does == "find" or does == "replace" then
-    local none = not m.found or m.found.total == 0
-    return Column {
-      gap = 4,
-      Row {
-        Input { id = "words:" .. m.bars, value = m.words, placeholder = tr("Find"), select_all = true },
-        Text(count_text(m), "dim"),
-        Button { id = "previous", icon = "up", tip = tr("Previous"), disabled = none },
-        Button { id = "next", label = tr("Next"), disabled = none },
-        Button { id = "cancel", icon = "close", tip = tr("Close") },
-      },
-      does == "replace" and Row {
-        Input { id = "with", value = m.with, placeholder = tr("Replace with"), select_all = true },
-        Button { id = "replace_one", label = tr("Replace"), disabled = none },
-        Button { id = "replace_all", label = tr("Replace all"), disabled = none },
-      },
-    }
-  end
   local hints = {
     line = tr("Go to line"), new_file = tr("Name of the new file"),
     new_folder = tr("Name of the new folder"), rename = tr("New name"),
@@ -613,12 +553,6 @@ function changes(m)
   }
 end
 
-function count_text(m)
-  if m.words == "" or not m.found then return "" end
-  if m.found.total == 0 then return tr("Nothing found") end
-  return tr("{number} of {total}", { number = m.found.index, total = m.found.total })
-end
-
 function status(m)
   local about = m.about[m.path]
   if m.path == "" or not about then return m.root == "" and tr("The whole workspace") or m.root end
@@ -647,11 +581,11 @@ function menus(m)
   local has_file, has_picked = m.path ~= "", m.picked ~= ""
   local in_file = {
     { id = "find", label = tr("Find…"), icon = "search", keys = "ctrl+f", disabled = not has_file },
-    { id = "next", label = tr("Next"), keys = "f3", disabled = not has_file },
-    { id = "previous", label = tr("Previous"), keys = "shift+f3", disabled = not has_file },
+    { id = "find_next", label = tr("Next"), keys = "f3", disabled = not has_file },
+    { id = "find_previous", label = tr("Previous"), keys = "shift+f3", disabled = not has_file },
     { id = "replace", label = tr("Replace…"), keys = "ctrl+h", disabled = not has_file },
     { id = "go_to_line", label = tr("Go to line…"), keys = "ctrl+g", disabled = not has_file },
-    m.bar and { id = "cancel", label = tr("Cancel"), keys = "escape" },
+    (m.bar or m.find.does) and { id = m.bar and "cancel" or "find_close", label = tr("Cancel"), keys = "escape" },
   }
   local for_tabs = {
     { id = "close_tab", label = tr("Close this file"), icon = "close", keys = "alt+w",

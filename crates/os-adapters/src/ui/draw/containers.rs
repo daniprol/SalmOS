@@ -6,7 +6,7 @@ use os_look::skin::Skin;
 
 use super::Painter;
 use crate::ui::font::Font;
-use crate::ui::layout::{Parts, Placed, ScrollArea, Surface};
+use crate::ui::layout::{Parts, Placed, ScrollArea, SplitPart, Surface, TabsPart};
 use crate::ui::rect::Rect;
 
 /// The space beside the text at the bottom of a window, and its font.
@@ -15,19 +15,33 @@ pub fn status_letters(theme: &Theme) -> (i32, Font) {
 }
 
 impl Painter<'_> {
-    pub(super) fn split_pane(&mut self, placed: &Placed, parts: &Parts) {
-        match parts {
-            Parts::Side(side) => self.ui.side((*side).into()),
-            Parts::Divider(line) => {
-                self.ui.stand(line.x as f32, placed.rect.y as f32, placed.rect.h as f32);
+    pub(super) fn split_pane(&mut self, placed: &Placed, part: &SplitPart) {
+        match part.side {
+            Some(side) => self.ui.side(side.into()),
+            None => {
+                self.ui.stand(part.line.x as f32, placed.rect.y as f32, placed.rect.h as f32);
             }
-            _ => {}
         }
     }
 
-    pub(super) fn tabs(&mut self, placed: &Placed, boxes: &[Rect], labels: &[String], on: usize) {
-        let boxes: Vec<_> = boxes.iter().map(|tab| (*tab).into()).collect();
-        self.ui.tabs(placed.rect.into(), &boxes, labels, on);
+    /// The line between two sides that the mouse can take now, or has taken. It is on top of both.
+    pub(super) fn moving_line(&mut self, boxes: &[Placed]) {
+        let Some(key) = &self.view.hovered_line else { return };
+        for placed in boxes {
+            let Parts::Split(part) = &placed.parts else { continue };
+            if key.is(placed.window, &part.name) {
+                let line = part.line;
+                let grip = Rect::new(line.x - 1, line.y, 3, line.h).intersect(placed.clip);
+                self.ui.canvas.rect(grip.into(), self.ui.theme.accent);
+            }
+        }
+    }
+
+    pub(super) fn tabs(&mut self, placed: &Placed, part: &TabsPart, labels: &[String], on: usize) {
+        let boxes: Vec<_> = part.tabs.iter().map(|tab| (*tab).into()).collect();
+        let pointed = self.view.hovered_cross.filter(|_| self.is_hovered(placed));
+        let crosses = (!part.crosses.is_empty()).then_some(pointed);
+        self.ui.tabs(placed.rect.into(), &boxes, labels, on, crosses);
         if self.is_focused(placed)
             && let Some(tab) = boxes.get(on)
         {

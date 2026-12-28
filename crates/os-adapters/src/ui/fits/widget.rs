@@ -1,6 +1,6 @@
 //! What is wrong with one widget, from its box and its text.
 
-use os_core::{ButtonKind, PictureFit, TextAlign, UiNode};
+use os_core::{ButtonKind, PictureFit, TextAlign, TextStyle, UiNode};
 use os_look::Theme;
 
 use super::{Fault, Finding, Spot, Why};
@@ -29,6 +29,9 @@ const LEAST_INPUT: i32 = 40;
 const SMALLER_HEADER: i32 = 4;
 /// Longer words are addresses or codes, and those break anywhere.
 const LONGEST_WORD: usize = 24;
+/// A number with a unit is not longer than this, and its unit not longer than this.
+const LONGEST_FIGURE: usize = 18;
+const MOST_UNIT: usize = 3;
 /// Longer texts are only quoted in part.
 const QUOTED: usize = 40;
 
@@ -37,7 +40,8 @@ pub fn find_in_widget(placed: &Placed, spot: Spot, theme: &Theme, found: &mut Ve
     let node = &*placed.node;
     let mut add = |who: String, fault: Fault, why: Why| found.push(Finding { who, fault, why });
     match (node, &placed.parts) {
-        (UiNode::Tabs { labels, .. }, Parts::Options(tabs)) => {
+        (UiNode::Tabs { labels, .. }, Parts::Tabs(part)) => {
+            let tabs = &part.tabs;
             let needs = tabs.last().map_or(0, |tab| tab.right() - placed.rect.x);
             let why = Why::Tabs { needs, has: placed.rect.w };
             for (label, tab) in labels.iter().zip(tabs) {
@@ -116,7 +120,7 @@ fn why_of(fault: Fault, wide: Why, spot: Spot) -> Why {
 /// widget.
 fn ink(placed: &Placed, theme: &Theme) -> Rect {
     let rect = placed.rect;
-    let (UiNode::Text { content, style, align }, Parts::Lines(lines)) =
+    let (UiNode::Text { content, style, align, .. }, Parts::Lines(lines)) =
         (&*placed.node, &placed.parts)
     else {
         return rect;
@@ -147,9 +151,18 @@ fn fault_of_size(placed: &Placed, theme: &Theme) -> Option<Fault> {
             short(label_width(label, icon.is_some(), theme) > w - BEFORE_LABEL)
         }
         (UiNode::Checkbox { label, .. }, _) => short(px(theme.check_w(label)) > w),
+        (UiNode::DateInput { .. }, _) => {
+            short(w + SLACK < natural_size(&placed.node, i32::MAX, theme).w)
+        }
+        (UiNode::Text { content, style: TextStyle::Badge, .. }, _) => {
+            short(px(theme.label_w(content)) > w + SLACK)
+        }
         (UiNode::Select { options, selected_index, .. }, _) => {
             let chosen = options.get(*selected_index)?;
             short(px(theme.select_w(chosen)) - SPARE_IN_SELECT > w)
+        }
+        (UiNode::Text { content, .. }, Parts::Lines(lines)) if is_figure(content) => {
+            (lines.len() > 1).then_some(Fault::Broken)
         }
         (UiNode::Text { content, .. }, Parts::Lines(lines)) => {
             let breaks = lines.windows(2).filter(|two| two[0].end == two[1].start);
@@ -170,6 +183,16 @@ fn fault_of_size(placed: &Placed, theme: &Theme) -> Option<Fault> {
         | (UiNode::ChatLog { .. }, _) => thin(w < THIN),
         _ => None,
     }
+}
+
+/// A number with its unit, such as `1 240 €`, which belongs on one line.
+fn is_figure(text: &str) -> bool {
+    let digits = text.chars().filter(char::is_ascii_digit).count();
+    let letters = text.chars().filter(|letter| letter.is_alphabetic()).count();
+    digits > 0
+        && letters <= MOST_UNIT
+        && !text.contains('\n')
+        && text.chars().count() <= LONGEST_FIGURE
 }
 
 /// The word around a byte of a text.
@@ -218,6 +241,7 @@ fn name(node: &UiNode) -> String {
         UiNode::Input { .. } => ("input", id),
         UiNode::Slider { .. } => ("slider", id),
         UiNode::Select { .. } => ("select", id),
+        UiNode::DateInput { .. } => ("date field", id),
         UiNode::Radio { .. } => ("radio", id),
         UiNode::List { .. } => ("list", id),
         UiNode::ChatLog { .. } => ("conversation", id),

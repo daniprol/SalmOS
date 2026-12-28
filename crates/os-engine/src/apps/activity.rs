@@ -7,7 +7,7 @@ use std::fmt::Display;
 
 use os_core::{
     App, AppState, Capability, ChartKind, Command, IconName, Message, OsError, Reading, Share,
-    SystemInfo, TextStyle, UiNode, Work, WorkItem, WorkKind, tr, tr_with,
+    SystemInfo, TextStyle, Tone, UiNode, Work, WorkItem, WorkKind, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -111,6 +111,7 @@ impl Activity {
             cols: 3,
             gap,
             children: vec![self.processor(), self.memory(), self.disk()],
+            least: None,
         };
         let running = match self.work.items.len() {
             0 => tr("Nothing is running").into(),
@@ -228,7 +229,17 @@ fn meter(name: &str, now: Option<String>, more: Option<String>, values: Vec<f64>
     let mut children = column(vec![
         row(vec![dim(name), note(more.unwrap_or_default())]),
         text(now.unwrap_or_else(|| "…".into()), TextStyle::Heading),
-        UiNode::Chart { kind: ChartKind::Line, values, labels, max: Some(100.0), limit: None },
+        UiNode::Chart {
+            kind: ChartKind::Line,
+            values,
+            labels,
+            max: Some(100.0),
+            limit: None,
+            id: String::new(),
+            series: Vec::new(),
+            tone: Tone::Neutral,
+            h: None,
+        },
     ]);
     if let UiNode::Column { gap, .. } = &mut children {
         *gap = Some(6);

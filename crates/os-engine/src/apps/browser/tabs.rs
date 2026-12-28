@@ -85,6 +85,7 @@ impl Model {
             labels: self.tabs.iter().enumerate().map(label).collect(),
             selected_index: self.tab,
             children: Vec::new(),
+            closable: false,
         };
         let close = UiNode::icon_button("close_tab", IconName::Close, tr("Close this tab"), true);
         (count > 1).then(|| row(vec![tabs, close]))

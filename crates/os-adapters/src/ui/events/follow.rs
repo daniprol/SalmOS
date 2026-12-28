@@ -62,10 +62,10 @@ impl Controller {
         if self.device == desktop.device {
             return;
         }
-        let ViewState { full_screen, clock, agent_box, .. } = std::mem::take(&mut self.view);
+        let ViewState { full_screen, clock, today, agent_box, .. } = std::mem::take(&mut self.view);
         let agent_box = BoxState { can_search: agent_box.can_search, ..BoxState::default() };
         *self = Controller {
-            view: ViewState { full_screen, clock, agent_box, ..ViewState::default() },
+            view: ViewState { full_screen, clock, today, agent_box, ..ViewState::default() },
             device: desktop.device.clone(),
             mouse: self.mouse,
             clipboard: std::mem::take(&mut self.clipboard),
@@ -173,6 +173,7 @@ impl Controller {
                 || self.minimized.contains_key(id)
         };
         view.scroll.retain(|key, _| question == Some(&key.window) || is_open(&key.window));
+        view.panes.retain(|key, _| is_open(&key.window));
         view.feeds.retain(|key, _| is_open(&key.window));
         view.documents.retain(|key, _| is_open(&key.window));
         self.seen_feeds.retain(|key, _| view.feeds.contains_key(key));
