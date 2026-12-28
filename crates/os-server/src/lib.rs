@@ -96,7 +96,7 @@ pub fn server(outside: Outside) -> Router {
         .route("/api/apps", get(apps::find).post(apps::publish))
         .route("/api/apps/got", post(apps::got))
         .route("/api/checks", get(checks::list).post(checks::change))
-        .route("/api/people", get(people::find))
+        .route("/api/people", get(people::find).post(people::leave))
         .route("/api/people/{handle}", put(people::keep))
         .route("/api/github", post(github::step))
         .route("/api/box", post(letters::send))

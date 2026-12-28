@@ -13,6 +13,8 @@ pub struct Model {
     draft: Option<Card>,
     /// The draft is on its way to the server. It stays here in case somebody else has the name.
     is_sent: bool,
+    /// Asks whether the card should really go.
+    deletes: bool,
     /// The address that the person types, while they choose another server.
     server: Option<String>,
 }
@@ -32,6 +34,11 @@ impl Model {
             "me_no_server" => {
                 self.server = None;
                 return vec![change_setting("online.server", json!(""))];
+            }
+            "me_delete" => self.deletes = !self.deletes,
+            "me_delete_yes" => {
+                (self.deletes, self.draft) = (false, None);
+                return vec![send("os.delete_card", json!({}))];
             }
             "me_change" => (self.draft, self.is_sent) = (Some(draft()), false),
             "me_cancel" => self.draft = None,
@@ -55,8 +62,15 @@ impl Model {
                 vec![self.choose_server(system)]
             }
             Some(me) if self.draft.as_ref().is_none_or(|it| self.is_sent && is_same(it, me)) => {
-                let change = button("me_change", tr("Change…"), true);
-                vec![card(me, system.circle.github.as_deref(), vec![change])]
+                let buttons = vec![
+                    button("me_change", tr("Change…"), true),
+                    button("me_delete", tr("Delete my card"), true),
+                ];
+                let mut parts = vec![card(me, system.circle.github.as_deref(), buttons)];
+                if self.deletes {
+                    parts.push(ask_to_delete());
+                }
+                parts
             }
             me => vec![self.form(me.as_ref())],
         };
@@ -126,6 +140,16 @@ impl Model {
             vec![dim(tr("Everybody can find and see it.")), spaced(8, fields)],
         )
     }
+}
+
+fn ask_to_delete() -> UiNode {
+    let why = tr(
+        "Nobody finds you then, what others send doesn't reach you, and somebody else can take your @name. \
+ Whom you know stays on this computer.",
+    );
+    let yes = button("me_delete_yes", tr("card|Delete it"), true);
+    let no = UiNode::button("me_delete", tr("card|Keep it"), ButtonKind::Primary);
+    section(tr("Delete your card?"), vec![dim(why), row(vec![yes, no])])
 }
 
 /// Whether the server has what the person typed.

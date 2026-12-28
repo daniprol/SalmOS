@@ -154,6 +154,7 @@ timer can't send them.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.introduce` | `handle`, `name?`, `about?` | Puts your card on the server, or changes it |
+| `os.delete_card` | | Deletes your card on the server, and what waits there for you |
 | `os.find_person` | `value` | Looks for a handle, such as `@marta` |
 | `os.add_person` | `person` | Adds whoever was found or waits, or asks them again |
 | `os.refuse_person`, `os.remove_person` | `person` | Says no to somebody who waits, or forgets a contact. They hear nothing of it |

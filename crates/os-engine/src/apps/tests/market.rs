@@ -89,6 +89,7 @@ fn server(asked: Asked) -> Online {
             })
         }),
         keep_card: Arc::new(move |_| Err(refuse())),
+        delete_card: Arc::new(|_| Ok(())),
         send: Arc::new(move |_| Err(refuse())),
         receive: Arc::new(move || Err(refuse())),
     }

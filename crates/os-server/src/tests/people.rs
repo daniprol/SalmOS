@@ -1,10 +1,16 @@
 //! Handles, and the search for people.
 
+use os_core::online::Leave;
+
 use super::*;
 
 impl World {
     fn keep(&self, person: &Person, card: &Card) -> (u16, String) {
         self.problem("PUT", &format!("/api/people/{}", card.handle), person.sign(card))
+    }
+
+    fn leave(&self, wish: Value) -> (u16, String) {
+        self.problem("POST", "/api/people", wish)
     }
 
     fn owner(&self, handle: &str) -> Option<Value> {
@@ -105,4 +111,28 @@ fn people_are_found_by_name_handle_and_account() {
     for words in ["", "words=", "words=a", "words=+a+"] {
         assert_eq!(world.problem("GET", &format!("/api/people?{words}"), Value::Null).0, 400);
     }
+}
+
+#[test]
+fn a_person_deletes_their_own_card() {
+    let world = World::new();
+    let (ana, bob) = (Person::new(1), Person::new(2));
+    world.keep(&ana, &ana.card("ana"));
+    world.keep(&bob, &bob.card("bob"));
+    let wish = |at_ms| Leave { leaves: "ana".into(), at_ms };
+    assert_eq!(world.leave(bob.sign(wish(NOW))).0, 200, "it does not say whose card that is");
+    assert!(world.owner("ana").is_some(), "only the key of Ana can delete it");
+    let mut changed = bob.sign(wish(NOW));
+    changed["key"] = json!(ana.key());
+    assert_eq!(world.leave(changed).0, 401);
+    assert_eq!(world.leave(ana.sign(wish(NOW - 6 * 60 * 1000))).0, 400);
+    assert_eq!(world.leave(ana.sign(ana.card("ana"))).0, 400, "everybody can see a card");
+    assert!(world.owner("ana").is_some());
+
+    for _again in 0..2 {
+        assert_eq!(world.leave(ana.sign(wish(NOW))).0, 200);
+        assert_eq!(world.owner("ana"), None);
+    }
+    assert!(world.owner("bob").is_some());
+    assert_eq!(world.keep(&bob, &bob.card("ana")).0, 200, "the handle is free");
 }

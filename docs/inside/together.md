@@ -92,5 +92,7 @@ the actor there, from the connection.
   so nobody has to tell the server which app they look at. A listing has the fingerprint of the files that the server read, and publishing never waits for a check.
 - **An old SalmOS sees only what it can read.** `Search::folders` says that the program knows addresses with a folder or a version.
   Without it, the server leaves those apps out.
+- **Only the key that made a card can delete it.** The wish has a field that nothing else has which people sign. Cards are public, so
+  otherwise somebody could send a card that they found as a wish to delete it.
 - **An account on GitHub is what the server says, and nobody else.** `os-server/src/github.rs` asks GitHub, without a secret and without rights. It is never in a card or a
   letter, where people write what they want: `Circle.accounts` has it by the key of the person. Publishing needs one, and talking to others doesn't.

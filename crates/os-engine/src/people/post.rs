@@ -49,6 +49,8 @@ pub enum PeopleNews {
     },
     /// The person's own card is on the server.
     Kept(Result<Card, OsError>),
+    /// It is not there any more.
+    Deleted(Result<(), OsError>),
 }
 
 impl Runtime {
@@ -158,17 +160,24 @@ impl Runtime {
             PeopleNews::Found { words, result } => self.found_people_online(words, result),
             PeopleNews::Checked { key, result } => self.checked(&key, result),
             PeopleNews::GitHub { step, result } => self.github_answered(step, result),
-            PeopleNews::Kept(Ok(card)) => {
-                let online = &mut self.settings.online;
-                (online.handle, online.name) = (card.handle.clone(), card.name.clone());
-                let saved = self.save_settings();
-                self.circle.me = Some(card);
-                self.save_people();
-                if let Err(error) = saved {
-                    self.show_error(PEOPLE_ID, error.to_string());
-                }
+            PeopleNews::Kept(Ok(card)) => self.remember_card(Some(card)),
+            PeopleNews::Deleted(Ok(())) => self.remember_card(None),
+            PeopleNews::Kept(Err(error)) | PeopleNews::Deleted(Err(error)) => {
+                self.show_error(PEOPLE_ID, error.to_string());
             }
-            PeopleNews::Kept(Err(error)) => self.show_error(PEOPLE_ID, error.to_string()),
+        }
+    }
+
+    /// Writes down which card of the person the server has now.
+    fn remember_card(&mut self, card: Option<Card>) {
+        let Card { handle, name, .. } = card.clone().unwrap_or_default();
+        let online = &mut self.settings.online;
+        (online.handle, online.name) = (handle, name);
+        let saved = self.save_settings();
+        self.circle.me = card;
+        self.save_people();
+        if let Err(error) = saved {
+            self.show_error(PEOPLE_ID, error.to_string());
         }
     }
 

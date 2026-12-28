@@ -14,6 +14,7 @@
 //! | `POST /api/checks` | [`Signed`] with a [`CheckWish`] | Nothing. Only the maker of SalmOS may do it |
 //! | `GET /api/people?words=ana` | | `Vec<Found>`, the best first |
 //! | `PUT /api/people/<handle>` | [`Signed`] with a [`Card`] | Nothing. The first key gets the handle |
+//! | `POST /api/people` | [`Signed`] with a [`Leave`] | Nothing. The card and the letters that wait are gone |
 //! | `POST /api/github` | [`Signed`] with a [`GitHubWish`] | [`GitHubState`] |
 //! | `POST /api/box` | [`Signed`] with an [`Envelope`] | Nothing |
 //! | `POST /api/box/open` | [`Signed`] with an [`OpenBox`] | `Vec<Signed>` with an [`Envelope`] each, oldest first |
@@ -98,6 +99,15 @@ pub enum MarketAction {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Publish {
     pub repo: String,
+    pub at_ms: u64,
+}
+
+/// Somebody takes their own card away.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Leave {
+    /// Their handle. Nothing else that people sign has a field with this name, so nobody can send a card that they
+    /// found as a wish to delete it.
+    pub leaves: String,
     pub at_ms: u64,
 }
 
@@ -254,6 +264,8 @@ pub struct Online {
     pub find_people: Call<String, Vec<Person>>,
     /// Puts the person's own card there, and returns it with their keys.
     pub keep_card: Call<Card, Card>,
+    /// Takes the card with this handle away again.
+    pub delete_card: Call<String, ()>,
     /// [`GitHubStep::Begin`] also opens the page of GitHub in the web browser of this computer.
     pub github: Call<GitHubStep, GitHubState>,
     /// Sends a text.
