@@ -15,27 +15,10 @@ impl Runtime {
         self.version += 1;
         // Nothing of the person has changed there.
         let is_on_copy = self.is_on_copy(&request);
-        let result = result.and_then(|mut outcome| {
-            let change = outcome.change.take();
-            if let Some(change) = &change {
-                self.mark_changed_files(&request, change);
-            }
-            if let Some(change) = change.filter(|_| !is_on_copy) {
-                if let ChangeKind::FileRenamed { path, new_path } = &change {
-                    self.move_icons(path, new_path)?;
-                }
-                if let Some(path) = outcome.made_folder.take() {
-                    self.record_file_change(&request, ChangeKind::PathMade { path, kept: None })?;
-                }
-                self.record_file_change(&request, change)?;
-            }
-            // No window shows what the agent's commands print, so the person finds it in History.
-            if request.ticket.is_some() && matches!(request.command, Command::RunShell { .. }) {
-                let output = brief(&outcome.payload);
-                self.log(Message::new(Actor::System, &request.window_id, "os.result", output))?;
-            }
-            Ok(outcome)
-        });
+        let result = match result {
+            Ok(outcome) => self.record_outcome(&request, outcome),
+            Err(error) => Err(error),
+        };
         match result {
             Ok(outcome) => {
                 self.mark_reader(&request, &outcome.payload);
@@ -62,6 +45,37 @@ impl Runtime {
                 }
             }
         }
+    }
+
+    /// Marks the files that a command changed, and records the change in the history. A copy has
+    /// no history: nothing of the person changed there.
+    fn record_outcome(
+        &mut self,
+        request: &Request,
+        mut outcome: Outcome,
+    ) -> Result<Outcome, OsError> {
+        let is_on_copy = self.is_on_copy(request);
+        let change = outcome.change.take();
+        if let Some(change) = &change {
+            self.mark_changed_files(request, change);
+        }
+        if let Some(change) = change
+            && !is_on_copy
+        {
+            if let ChangeKind::FileRenamed { path, new_path } = &change {
+                self.move_icons(path, new_path)?;
+            }
+            if let Some(path) = outcome.made_folder.take() {
+                self.record_file_change(request, ChangeKind::PathMade { path, kept: None })?;
+            }
+            self.record_file_change(request, change)?;
+        }
+        // No window shows what the agent's commands print, so the person finds it in History.
+        if request.ticket.is_some() && matches!(request.command, Command::RunShell { .. }) {
+            let output = brief(&outcome.payload);
+            self.log(Message::new(Actor::System, &request.window_id, "os.result", output))?;
+        }
+        Ok(outcome)
     }
 
     /// Whether the app says itself that a website gave nothing. An app with many websites always has one
@@ -103,32 +117,7 @@ impl Runtime {
     /// Takes in what a background job brought back.
     pub(crate) fn finish_job(&mut self, job: JobResult) {
         match job {
-            JobResult::Command { mut request, result } => {
-                let mut running = self.running.iter();
-                if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
-                    self.running.swap_remove(index);
-                }
-                let result = result.and_then(|outcome| self.put_picture(&request, outcome));
-                self.mark_answer(&request, &result);
-                let touched = self.program_ended(&request);
-                // Before some of it is left out of the history: the files are there all the same.
-                if let Ok(Outcome { change: Some(change), .. }) = &result {
-                    self.mark_changed_files(&request, change);
-                }
-                self.branch_work_ended(&mut request, &result);
-                // The person went back while it ran. A new step would end what they can redo.
-                let is_slow = is_slow_change(&request.command);
-                let is_too_late = self.history.keeps_future() && !is_slow;
-                self.copying -= usize::from(is_slow && request.actor.is_owner());
-                let result = result.map(|mut outcome| {
-                    let change = outcome.change.filter(|_| !is_too_late);
-                    outcome.change = change.and_then(|it| copies::without(it, &touched));
-                    outcome
-                });
-                let has_news = result.as_ref().is_ok_and(|outcome| !outcome.msg_type.is_empty());
-                self.hand_is_free(&request, has_news);
-                self.finish(*request, result);
-            }
+            JobResult::Command { request, result } => self.finish_command_job(*request, result),
             JobResult::Output { request, latest } => self.show_output(&request, &latest),
             JobResult::Answer { task_id, window_id, answer, usage } => {
                 self.note_costs(&window_id, Some(&task_id), usage);
@@ -158,17 +147,7 @@ impl Runtime {
             JobResult::SignedIn { service, number, result } => {
                 self.signed_in(&service, number, result);
             }
-            JobResult::News { app, mut payload } => {
-                if let Some(fields) = payload.as_object_mut() {
-                    fields.entry("at_ms").or_insert_with(|| json!((self.clock)()));
-                }
-                let windows = self.windows.iter().filter(|window| window.app_id == app);
-                let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
-                for id in ids {
-                    let news = Message::new(Actor::System, id, NEWS, payload.clone());
-                    self.enqueue(news, Origin::PartOf(None));
-                }
-            }
+            JobResult::News { app, payload } => self.spread_news(app, payload),
             JobResult::People(news) => self.take_people_news(news),
             JobResult::Versions(found) => {
                 if let Err(error) = self.keep_versions(found) {
@@ -187,6 +166,47 @@ impl Runtime {
                 self.show_results(&path, version, result);
             }
             JobResult::Lines { number, lines } => self.take_lines(number, lines),
+        }
+    }
+
+    /// A command that ran on a background thread is done.
+    fn finish_command_job(&mut self, mut request: Request, result: Result<Outcome, OsError>) {
+        let mut running = self.running.iter();
+        if let Some(index) = running.position(|seq| request.belongs_to(*seq)) {
+            self.running.swap_remove(index);
+        }
+        let result = result.and_then(|outcome| self.put_picture(&request, outcome));
+        self.mark_answer(&request, &result);
+        let touched = self.program_ended(&request);
+        // Before some of it is left out of the history: the files are there all the same.
+        if let Ok(Outcome { change: Some(change), .. }) = &result {
+            self.mark_changed_files(&request, change);
+        }
+        self.branch_work_ended(&mut request, &result);
+        // The person went back while it ran. A new step would end what they can redo.
+        let is_slow = is_slow_change(&request.command);
+        let is_too_late = self.history.keeps_future() && !is_slow;
+        self.copying -= usize::from(is_slow && request.actor.is_owner());
+        let result = result.map(|mut outcome| {
+            let change = outcome.change.filter(|_| !is_too_late);
+            outcome.change = change.and_then(|it| copies::without(it, &touched));
+            outcome
+        });
+        let has_news = result.as_ref().is_ok_and(|outcome| !outcome.msg_type.is_empty());
+        self.hand_is_free(&request, has_news);
+        self.finish(request, result);
+    }
+
+    /// News for an app, such as a new mail, goes to each of its windows.
+    fn spread_news(&mut self, app: &str, mut payload: Value) {
+        if let Some(fields) = payload.as_object_mut() {
+            fields.entry("at_ms").or_insert_with(|| json!((self.clock)()));
+        }
+        let windows = self.windows.iter().filter(|window| window.app_id == app);
+        let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
+        for id in ids {
+            let news = Message::new(Actor::System, id, NEWS, payload.clone());
+            self.enqueue(news, Origin::PartOf(None));
         }
     }
 

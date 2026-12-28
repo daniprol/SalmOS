@@ -89,11 +89,13 @@ impl Runtime {
         self.learn(&id, read);
         result.output = shorten_output(&result.output);
         let failed = !result.ok;
-        let is_open = self.harness.task(&id).is_some_and(|task| {
+        // The task may be gone, because somebody stopped it while the tool ran.
+        let task = self.harness.task(&id);
+        let is_open = task.is_some();
+        if let Some(task) = task {
             task.history.push((call.clone(), result.clone()));
             task.waiting_for = Wait::Nothing;
-            true
-        });
+        }
         // The agent has read it now, and no history does.
         if self.has_private_reason(&call, &result) {
             result.output = json!(tr(REASON_NOT_KEPT));

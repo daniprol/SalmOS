@@ -12,6 +12,7 @@
 | `os-engine/src/history/revert.rs` | What can be taken back while later changes stay |
 | `os-engine/src/effects/copies.rs` | Copies of the files that a shell command changes |
 | `os-engine/src/effects/workspace.rs` | The files of the person, and the bin |
+| `os-engine/src/effects/workspace/paths.rs` | How a path becomes a full path, so that nothing leaves the folder |
 | `os-engine/src/desktop/session.rs` | Saves the desktop and brings it back |
 | `os-adapters/src/store_sqlite.rs` | The database. `os-core/src/memory_store.rs` is the same in memory, for tests |
 

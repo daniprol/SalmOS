@@ -42,33 +42,34 @@ pub(crate) fn is_work_of(runs: &[String], change: &Change) -> bool {
 }
 
 /// What some runs changed and nobody took back yet, newest first.
-pub(crate) fn deeds<'a>(
-    changes: &'a [Change],
-    runs: &'a [String],
-) -> impl Iterator<Item = Deed<'a>> {
+pub(crate) fn deeds<'a>(changes: &'a [Change], runs: &[String]) -> Vec<Deed<'a>> {
+    let mut deeds = Vec::new();
+    // The places of the changes that somebody took back already.
     let mut taken_back = HashSet::new();
     // What stays, and so must not be lost.
     let mut later: Vec<&Change> = Vec::new();
-    changes.iter().enumerate().rev().filter_map(move |(index, change)| {
+    for (index, change) in changes.iter().enumerate().rev() {
         if let ChangeKind::Reverted { ago, .. } = change.kind {
             taken_back.extend(index.checked_sub(ago));
-            return None;
+            continue;
         }
         if taken_back.contains(&index) || happened_by_itself(change) {
-            return None;
+            continue;
         }
         if !is_work_of(runs, change) {
             later.push(change);
-            return None;
+            continue;
         }
         let in_general = has_no_copy(&change.kind).then_some(Obstacle::NoCopy);
         let obstacle =
             in_general.or_else(|| later.iter().find_map(|later| in_the_way(change, later)));
+        // What can't be taken back stays too.
         if obstacle.is_some() {
             later.push(change);
         }
-        Some(Deed { index, change, obstacle })
-    })
+        deeds.push(Deed { index, change, obstacle });
+    }
+    deeds
 }
 
 /// Whether going back over all these changes takes back nothing but what the runs did.

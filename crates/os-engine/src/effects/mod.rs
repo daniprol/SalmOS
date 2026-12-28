@@ -9,6 +9,7 @@ mod chat;
 mod computing;
 pub(crate) mod confine;
 pub(crate) mod copies;
+mod execute;
 pub(crate) mod files;
 mod limits;
 #[cfg(test)]
@@ -32,21 +33,16 @@ mod touch;
 mod web;
 mod workspace;
 
-use os_core::{Actor, Capability, Change, Command, OsError};
-use serde_json::json;
+use os_core::{Actor, Capability, Command, OsError};
 
 use crate::branches::BRANCH_READ;
 use crate::builds::staging::BUILD_READ;
-use crate::compare::compare_changes;
 use crate::documents::{DOCUMENT, DOCUMENT_OUTLINE};
 use crate::drawer::updates::UPDATE_READ;
-use crate::history::revert::is_work_of;
 use crate::history::{HISTORY_CHANGED, in_the_past};
-use crate::jobs::JobResult;
 use crate::permissions::{Attempt, Verdict, changes_file, check};
 use crate::question::refusal;
 use crate::runtime::Runtime;
-use crate::search::files as search_files;
 use crate::services::ANSWERED;
 
 pub(crate) use chat::{CHAT_SAID, Chats, OPENED};
@@ -171,7 +167,9 @@ impl Runtime {
             access: self.access(&request),
         };
         let verdict = check(&attempt);
-        let is_reason = check(&Attempt { has_foreign: false, ..attempt }) == Verdict::Allow;
+        // Without what the agent read from others, would it have been allowed?
+        let asks_only_for_foreign =
+            check(&Attempt { has_foreign: false, ..attempt }) == Verdict::Allow;
         match verdict {
             // The answer to a question is a decision of its own, so nothing is asked in vain.
             Verdict::Allow | Verdict::Ask if self.would_end_future(&request) => {
@@ -201,7 +199,7 @@ impl Runtime {
                 .and_then(|()| self.check_service(&request.command))
                 .and_then(|()| self.chats.check(&request.command))
             {
-                Ok(()) => self.ask_person(request, foreign, is_reason),
+                Ok(()) => self.ask_person(request, foreign, asks_only_for_foreign),
                 Err(error) => self.finish(request, Err(error)),
             },
             Verdict::Deny(reason) => self.finish(request, Err(OsError::Denied(reason))),
@@ -253,195 +251,5 @@ impl Runtime {
     /// history while the person reads the question about it.
     pub(crate) fn is_guest_in_the_past(&self, request: &Request) -> bool {
         matches!(request.actor, Actor::Remote(_)) && self.would_end_future(request)
-    }
-
-    /// Runs a request that is allowed.
-    pub(crate) fn execute(&mut self, request: Request) {
-        // A file must not have less than the screen shows, whoever looks at it now.
-        if looks_at_files(&request.command) {
-            self.save_all_documents();
-        }
-        let result = match &request.command {
-            Command::RunShell { .. } => return self.run_shell(request),
-            Command::Browse { action, .. } => {
-                let action = action.clone();
-                return self.browse(request, action);
-            }
-            Command::Fetch { address } => {
-                let address = address.clone();
-                return self.fetch(request, address);
-            }
-            Command::ReadPackage { address } => {
-                let address = address.clone();
-                return self.read_package(request, address);
-            }
-            Command::Market { action } => {
-                let action = action.clone();
-                return self.use_market(request, action);
-            }
-            Command::ReadUpdate { app } => {
-                let app = app.clone();
-                return self.read_update(request, &app);
-            }
-            Command::Mail { action } => {
-                let action = action.clone();
-                return self.use_mail(request, action);
-            }
-            Command::OpenPicture { path, page } => {
-                let (path, page) = (path.clone(), *page);
-                return self.open_picture(request, path, page);
-            }
-            Command::Compute { files, input } => {
-                let (files, input) = (files.clone(), input.clone());
-                return self.compute(request, &files, input);
-            }
-            Command::Dictionary { language, get } => {
-                let (language, get) = (*language, *get);
-                return self.dictionary(request, language, get);
-            }
-            Command::UseService { .. } => match self.service_work(&request.command) {
-                Ok(work) => return self.run_in_background(request, work),
-                Err(error) => Err(error),
-            },
-            Command::ReadChanges { from, to, run } => {
-                let changes = self.history.part(*from..*to).iter();
-                let changes = (*from..).zip(changes);
-                let family = run.as_ref().map(|run| self.harness.family(run));
-                let is_wanted =
-                    |change: &Change| family.as_ref().is_none_or(|it| is_work_of(it, change));
-                let changes = changes.filter(|(_, change)| is_wanted(change));
-                let changes = changes.map(|(index, change)| (index, change.clone())).collect();
-                let changes = self.with_whole_texts(changes);
-                let changes = self.without_private(&request, changes);
-                let lines = compare_changes(&changes, &self.workspace);
-                Ok(Outcome {
-                    msg_type: CHANGES_READ,
-                    payload: json!({ "from": from, "to": to, "lines": lines }),
-                    ..Outcome::default()
-                })
-            }
-            Command::CopyPath { .. } => {
-                let (workspace, command) = (self.workspace.clone(), request.command.clone());
-                return self
-                    .copy_in_background(request, move || files::carry_out(&workspace, &command));
-            }
-            Command::ExportDocument { .. } => match self.export(&request) {
-                Ok(work) => return self.copy_in_background(request, work),
-                Err(error) => Err(error),
-            },
-            Command::InsertPicture { .. } => match self.picture_to_insert(&request) {
-                Ok(work) => return self.copy_in_background(request, work),
-                Err(error) => Err(error),
-            },
-            Command::FindFiles { path, words, every_line } => {
-                let (path, words, every_line) = (path.clone(), words.clone(), *every_line);
-                match self.workspace.folder(&path) {
-                    Ok(()) => {
-                        let root = self.workspace.root().to_path_buf();
-                        return self.run_in_background(request, move || {
-                            Ok(Outcome {
-                                msg_type: "files_found",
-                                payload: search_files::answer(&root, &path, &words, every_line),
-                                ..Outcome::default()
-                            })
-                        });
-                    }
-                    Err(error) => Err(error),
-                }
-            }
-            Command::Send { .. }
-            | Command::Schedule { .. }
-            | Command::AskAgent { .. }
-            | Command::Notify { .. }
-            | Command::OpenPath { .. }
-            | Command::ReportError { .. } => self.pass_on(&request),
-            Command::OpenDocument { .. }
-            | Command::CloseDocument { .. }
-            | Command::EditDocument { .. }
-            | Command::FindInDocument { .. }
-            | Command::OutlineDocument { .. }
-            | Command::ReadCells { .. } => self.use_document(&request),
-            Command::ReadFile { path, lines } if self.has_format(path) => {
-                match self.read_as_text(&request, path, *lines) {
-                    Ok(work) => return self.run_in_background(request, work),
-                    Err(error) => Err(error),
-                }
-            }
-            Command::WriteFile { path, content } if self.has_format(path) => {
-                self.make_document(&request, path, content)
-            }
-            Command::ListDir { .. }
-            | Command::ReadFile { .. }
-            | Command::WriteFile { .. }
-            | Command::DeletePath { .. }
-            | Command::RenamePath { .. }
-            | Command::MakeFolder { .. }
-            | Command::ListBin
-            | Command::RestorePath { .. }
-            | Command::EmptyBin { .. } => {
-                let workspace = self.workspace_of(&request);
-                workspace.and_then(|workspace| files::carry_out(workspace, &request.command))
-            }
-            Command::Chat { action } => {
-                let action = action.clone();
-                self.chat(&request, action)
-            }
-            Command::AskPeople { people, question } => {
-                let (people, question) = (people.clone(), question.clone());
-                return self.ask_people(request, &people, &question);
-            }
-            Command::AnswerPerson { talk, text, sources } => {
-                self.answer_person(&talk.clone(), &text.clone(), sources.clone())
-            }
-            Command::Copy { text } => {
-                self.to_copy = Some(text.clone());
-                Ok(Outcome::default())
-            }
-            Command::ReadBuild { build } => self.read_build(build),
-            Command::ReadBranch { .. } | Command::KeepBranch { .. } => {
-                match self.branch_work(&request.command) {
-                    Ok(work) => {
-                        self.copying += usize::from(is_slow_change(&request.command));
-                        return self.run_in_background(request, work);
-                    }
-                    Err(error) => Err(error),
-                }
-            }
-            Command::ReadTheme { source } => Ok(Outcome {
-                msg_type: THEME_READ,
-                payload: self.read_theme(source),
-                ..Outcome::default()
-            }),
-        };
-        self.finish(request, result);
-    }
-
-    /// The same as [`Runtime::run_in_background`] for work that makes files. Undo waits for it.
-    fn copy_in_background(
-        &mut self,
-        request: Request,
-        work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,
-    ) {
-        if request.actor.is_owner() {
-            // It is something new, although the history gets it only at the end.
-            if let Err(error) = self.history.end_future(self.store.as_mut()) {
-                return self.finish(request, Err(error));
-            }
-            self.copying += 1;
-        }
-        self.run_in_background(request, work);
-    }
-
-    /// Does slow work for a request on a thread of its own. `finish_job` gets the result.
-    pub(crate) fn run_in_background(
-        &mut self,
-        request: Request,
-        work: impl FnOnce() -> Result<Outcome, OsError> + Send + 'static,
-    ) {
-        self.running.extend(request.step.as_ref().map(|step| step.seq));
-        self.jobs.spawn(work, move |result| {
-            let result = result.unwrap_or_else(|crash| Err(OsError::Invalid(crash)));
-            JobResult::Command { request: Box::new(request), result }
-        });
     }
 }
