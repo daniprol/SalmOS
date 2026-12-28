@@ -16,7 +16,9 @@ const MAX_LABEL: usize = 60;
 
 /// What the person has to enter, or everything again when they want to change it. `None` when there is nothing.
 pub fn fields(info: &ServiceInfo, system: &SystemInfo, changes: bool) -> Option<UiNode> {
-    let place = system.agent_setup.as_ref().map_or("", |setup| &setup.keys_go_to);
+    // Without an agent of its own, SalmOS doesn't say where the keys are.
+    let place = system.agent_setup.as_ref().map(|setup| setup.keys_go_to.as_str());
+    let place = place.filter(|place| !place.is_empty()).unwrap_or(tr("a safe place"));
     match &info.service.sign_in {
         SignIn::Added(added) => {
             let open: Vec<_> = added.values.iter().filter(|it| changes || !it.is_there).collect();
