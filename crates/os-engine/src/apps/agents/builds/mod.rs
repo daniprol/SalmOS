@@ -6,6 +6,7 @@
 
 mod code;
 mod code_view;
+mod details;
 mod view;
 
 pub use view::{ALL_STEPS, THE_TASK};
