@@ -41,13 +41,36 @@ impl Ui<'_> {
     /// `is_hint`: nothing is chosen, and the words say what is missing.
     pub fn date_field(&mut self, r: Rect, words: &str, is_hint: bool, open: bool) {
         let t = self.theme;
+        let room = self.empty_date_field(r, open);
+        let ink = if is_hint { t.dim } else { t.text };
+        self.canvas.label_cut(room, words, t.body, ink, 0.);
+    }
+
+    /// What the person types, with the caret behind it. Of long words the end shows.
+    pub fn typed_date(&mut self, r: Rect, words: &str) {
+        let t = self.theme;
+        let room = self.empty_date_field(r, true);
+        let mut end = words;
+        while self.canvas.measure(end, t.body) > room.w - 2. {
+            let mut letters = end.chars();
+            if letters.next().is_none() {
+                break;
+            }
+            end = letters.as_str();
+        }
+        let words_end = self.canvas.label(room, end, t.body, t.text, 0.);
+        let line_h = t.body.size * 1.3;
+        self.caret(rect(words_end + 1., r.y + (r.h - line_h) / 2., 1., line_h));
+    }
+
+    /// The box and its picture. Gives the room for the words.
+    fn empty_date_field(&mut self, r: Rect, open: bool) -> Rect {
+        let t = self.theme;
         self.field(r, open);
         let size = t.small_icon();
         let x = r.right() - t.field_pad - size;
-        let ink = if is_hint { t.dim } else { t.text };
-        let room = rect(r.x + t.field_pad, r.y, (x - r.x - t.field_pad - 4.).max(0.), r.h);
-        self.canvas.label_cut(room, words, t.body, ink, 0.);
         self.icon("calendar-days", rect(x, r.y, size, r.h), t.dim);
+        rect(r.x + t.field_pad, r.y, (x - r.x - t.field_pad - 4.).max(0.), r.h)
     }
 
     /// The month, or the name of a day of the week above its column.

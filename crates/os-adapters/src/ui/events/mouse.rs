@@ -123,15 +123,16 @@ impl Controller {
         if !is_in_box && (mods.alt || self.view.agent_box.is_pointing) {
             return self.point_at_widget(&hit, scene);
         }
+        let mut messages = Vec::new();
         if self.view.has_popup() {
             if scene.layout.popup.as_ref().is_some_and(|popup| popup.rect.contains(x, y)) {
                 self.hold(Grab::Menu { just_opened: false });
                 return Vec::new();
             }
             let open = self.view.open.clone();
-            self.close_popup();
+            messages.extend(self.finish_typed_day(scene));
             if open.is_some_and(|open| hit == Some(Hit::Opener(open))) {
-                return Vec::new();
+                return messages;
             }
         }
         let is_ask = matches!(&hit, Some(Hit::Button(key)) if key.window == DESKTOP);
@@ -140,9 +141,9 @@ impl Controller {
         }
         let Some(hit) = hit else {
             self.view.focus = None;
-            return Vec::new();
+            return messages;
         };
-        let mut messages = bring_to_front(&hit, scene);
+        messages.extend(bring_to_front(&hit, scene));
         if let Hit::FeedRow { key, index, spot } = hit {
             messages.extend(self.press_on_feed(key, (index, spot), is_double, mods, scene));
             return messages;

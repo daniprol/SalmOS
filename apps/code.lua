@@ -217,6 +217,8 @@ function close(m, at)
   table.remove(m.tabs, at)
   if path ~= m.path then return commands end
   m.path, m.show, m.change = m.tabs[at] or m.tabs[at - 1] or "", nil, nil
+  -- Rename and delete are about the picked file, so it must be one that the person sees.
+  if m.picked == path then m.picked = is_in_copy(m.path) and "" or m.path end
   return commands
 end
 

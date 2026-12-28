@@ -75,6 +75,41 @@ impl Date {
         (is_real && year > 0).then_some(date)
     }
 
+    /// Reads what a person types, such as `24/12/1990`, `24 Dec` or `2027-03-01`. The day comes
+    /// before the month, unless that can't be. What is missing comes from `near`. A year needs all
+    /// four digits, so that half of one isn't taken for another.
+    pub fn typed(words: &str, near: Date) -> Option<Date> {
+        let parts = words.split(|letter: char| !letter.is_alphanumeric());
+        // Leaves out short words, such as in `24 de diciembre`.
+        let is_word = |part: &&str| !part.bytes().all(|byte| byte.is_ascii_digit());
+        let (names, numbers): (Vec<_>, Vec<_>) =
+            parts.filter(|part| !part.is_empty()).partition(is_word);
+        let name = names.into_iter().find(|name| name.chars().count() > 2);
+        let month = match name {
+            Some(name) => Some(month_called(name)?),
+            None => None,
+        };
+        let (this_year, this_month, _) = near.parts();
+        let this_year = format!("{this_year:04}");
+        let is_year = |part: &str| part.len() == 4;
+        let (year, month, day) = match (month, &numbers[..]) {
+            (Some(month), &[day]) => (this_year.as_str(), month, day),
+            (Some(month), &[year, day]) if is_year(year) => (year, month, day),
+            (Some(month), &[day, year]) => (year, month, day),
+            (None, &[day]) => (this_year.as_str(), this_month, day),
+            (None, &[day, month]) => (this_year.as_str(), month.parse().ok()?, day),
+            (None, &[year, month, day]) if is_year(year) => (year, month.parse().ok()?, day),
+            (None, &[day, month, year]) => (year, month.parse().ok()?, day),
+            _ => return None,
+        };
+        if !is_year(year) {
+            return None;
+        }
+        let day = day.parse::<i64>().ok()?;
+        let (month, day) = if month > 12 { (day, month) } else { (month, day) };
+        Date::read(&format!("{year}-{month:02}-{day:02}"))
+    }
+
     /// The year, the month and the day, both from 1.
     pub fn parts(self) -> (i64, i64, i64) {
         let days = self.0 + 719_468;
@@ -122,6 +157,18 @@ impl Date {
     }
 }
 
+/// The month whose name begins like this, in the language of the person or in English.
+fn month_called(start: &str) -> Option<i64> {
+    let start = start.to_lowercase();
+    let is_it = |name: &str| name.to_lowercase().starts_with(&start);
+    let names = |at: usize| [tr(MONTHS[at]), tr(SHORT_MONTHS[at]), SHORT_MONTHS[at]];
+    let is_month = |at: &usize| {
+        let english = MONTHS[*at].trim_start_matches("month|");
+        names(*at).into_iter().any(is_it) || is_it(english)
+    };
+    (0..12).find(is_month).map(|at| at as i64 + 1)
+}
+
 /// The names of the days above a calendar, from Monday on, with two letters each.
 pub fn weekday_names() -> [String; 7] {
     WEEKDAYS.map(|name| tr(name).chars().take(2).collect())
@@ -151,6 +198,24 @@ mod tests {
         for days in (-600_000..2_900_000).step_by(997) {
             assert_eq!(Date::read(&Date(days).to_string()), Some(Date(days)));
         }
+    }
+
+    #[test]
+    fn a_day_is_read_as_people_type_it() {
+        let typed = |words| Date::typed(words, date("2026-12-28")).map(|day| day.to_string());
+        for words in ["24/12/1990", "24.12.1990", "12/24/1990", "24 Dec 1990", "1990-12-24"] {
+            assert_eq!(typed(words).as_deref(), Some("1990-12-24"), "{words}");
+        }
+        for words in ["December 24, 1990", "24 de december de 1990", " 24  decem 1990 "] {
+            assert_eq!(typed(words).as_deref(), Some("1990-12-24"), "{words}");
+        }
+        assert_eq!(typed("3/4").as_deref(), Some("2026-04-03"));
+        assert_eq!(typed("5").as_deref(), Some("2026-12-05"));
+        assert_eq!(typed("1 may").as_deref(), Some("2026-05-01"));
+        for words in ["", "/", "24/12/90", "24/12/199", "31/2", "13/13", "0", "24 foo", "1/2/3/4"] {
+            assert_eq!(typed(words), None, "{words}");
+        }
+        assert_eq!(typed("99999999999999999999/1"), None);
     }
 
     #[test]

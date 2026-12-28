@@ -59,7 +59,20 @@ impl Range {
 pub fn day_of(field: &UiNode, view: &ViewState) -> Date {
     let UiNode::DateInput { value, .. } = field else { return SOME_DAY };
     let start = || Date::read(value).or(view.today).unwrap_or(SOME_DAY);
-    Range::of(field).nearest(view.day.unwrap_or_else(start))
+    let typed = typed_day(field, view);
+    typed.unwrap_or_else(|| Range::of(field).nearest(view.day.unwrap_or_else(start)))
+}
+
+/// The day that the person has typed. `None` while it is no whole day, or none that the field takes.
+pub fn typed_day(field: &UiNode, view: &ViewState) -> Option<Date> {
+    let UiNode::DateInput { value, .. } = field else { return None };
+    let near = Date::read(value).or(view.today).unwrap_or(SOME_DAY);
+    let range = Range::of(field);
+    // In December "10 Feb" is a day of the next year where the field takes no past days.
+    [0, 1, 12, -1, -12].into_iter().find_map(|months| {
+        let day = Date::typed(&view.typed_day, near.plus_months(months));
+        day.filter(|day| range.has(*day))
+    })
 }
 
 /// `None` for a widget that is no date field.
@@ -112,6 +125,7 @@ pub fn calendar_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect
         let does = if range.has(day) { Does::Day(day.to_string()) } else { Does::Nothing };
         items.push(item(day.parts().2.to_string(), does, place));
     }
+    let is_half_typed = !view.typed_day.is_empty() && typed_day(&owner.node, view).is_none();
     let highlighted = items.iter().position(|item| item.does == Does::Day(day.to_string()));
     let foot = Rect::new(left, rect.bottom() - pad - foot_h, w - pad * 2, foot_h);
     let words = |label: &'static str, does: Does, at_end: bool| {
@@ -132,7 +146,7 @@ pub fn calendar_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect
         owner: WidgetKey::new(owner.window, owner.id().unwrap_or_default()),
         rect,
         items,
-        highlighted: view.popup_item.or(highlighted),
+        highlighted: view.popup_item.or(highlighted.filter(|_| !is_half_typed)),
         is_context: false,
         calendar: Some(CalendarPart {
             month: (first.month_name(), Rect::new(left + cell * 2, top, cell * 3, cell)),

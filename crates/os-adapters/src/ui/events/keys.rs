@@ -101,6 +101,11 @@ impl Controller {
         if self.view.switcher.is_some() || self.view.shows_shortcuts {
             return Vec::new();
         }
+        if self.question.is_none()
+            && let Some(messages) = self.text_for_calendar(text, scene)
+        {
+            return messages;
+        }
         if self.question.is_some() || self.view.has_popup() {
             return if is_space {
                 self.key(Key::Enter, Mods::default(), scene)

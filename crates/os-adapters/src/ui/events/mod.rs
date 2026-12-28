@@ -338,6 +338,7 @@ impl Controller {
     fn close_popup(&mut self) {
         self.view.open = None;
         (self.view.popup_item, self.view.day) = (None, None);
+        self.view.typed_day.clear();
         self.view.context = None;
     }
 }

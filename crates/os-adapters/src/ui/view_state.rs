@@ -131,6 +131,8 @@ pub struct ViewState {
     pub popup_item: Option<usize>,
     /// The day that the keyboard is on in the open calendar. At first that is the chosen one.
     pub day: Option<Date>,
+    /// What the person types into the date field with the open calendar.
+    pub typed_day: String,
     /// The menu after a right click.
     pub context: Option<ContextMenu>,
     /// The lines between two sides that the person moved.

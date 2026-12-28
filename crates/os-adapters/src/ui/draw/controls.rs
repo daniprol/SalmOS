@@ -137,6 +137,10 @@ impl Painter<'_> {
 
     pub(super) fn date_field(&mut self, placed: &Placed, value: &str, placeholder: &str) {
         let is_open = self.is_open(placed) || self.is_focused(placed);
+        let typed = &self.view.typed_day;
+        if self.is_open(placed) && !typed.is_empty() {
+            return self.ui.typed_date(placed.rect.into(), typed);
+        }
         let words = if value.is_empty() { placeholder.into() } else { date_words(value) };
         self.ui.date_field(placed.rect.into(), &words, value.is_empty(), is_open);
     }

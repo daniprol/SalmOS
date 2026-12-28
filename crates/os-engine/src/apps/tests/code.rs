@@ -71,6 +71,8 @@ fn folders_open_in_the_tree_and_files_in_tabs() {
     assert!(desk.text("code").contains("buy(milk);"));
     desk.act("code", "tab", Interaction::Close(0));
     assert_eq!(tabs(&desk), json!(["shop/list.csv"]));
+    // Delete is about the picked file, so it must be the one that shows now.
+    assert_eq!(desk.model("code")["picked"], "shop/list.csv");
     click(&mut desk, "shop");
     assert_eq!(desk.items("code", "tree"), ["shop", "a.txt"]);
 }

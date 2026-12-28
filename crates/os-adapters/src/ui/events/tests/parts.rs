@@ -102,6 +102,46 @@ fn a_calendar_stays_between_the_first_and_the_last_day() {
     assert!(!can(&mut person, Does::Month(1)) && can(&mut person, Does::Month(-1)));
 }
 
+#[test]
+fn a_day_can_be_typed() {
+    let mut person = date_field("2027-01-15");
+    person.clicks("trip", "start");
+    assert_sent(&person.types("9 feb"), &[]);
+    assert_eq!(person.month(), "February 2027");
+    assert_sent(&person.presses(Key::Enter), &[r#"trip start {"value":"2027-02-09"}"#]);
+    assert_eq!((person.month(), &*person.view().typed_day), (String::new(), ""));
+    // The first letter opens the calendar. Tab goes on and keeps the day.
+    person.types("3/4/2027");
+    assert_eq!(person.month(), "April 2027");
+    assert_sent(&person.presses(Key::Tab), &[r#"trip start {"value":"2027-04-03"}"#]);
+    // A click elsewhere keeps it too, and still does what it is for.
+    let mut person = trip(json!([
+        { "type": "button", "id": "save", "label": "Save" },
+        { "type": "date_input", "id": "start", "value": "" }
+    ]));
+    person.clicks("trip", "start");
+    person.types("1.3.2027");
+    let messages = person.clicks("trip", "save");
+    assert_sent(&messages, &[r#"trip start {"value":"2027-03-01"}"#, "trip save {}"]);
+}
+
+#[test]
+fn only_a_day_that_the_field_takes_can_be_typed() {
+    let mut person = date_field("");
+    person.clicks("trip", "start");
+    // Before the first day, so Enter waits for a better one. Escape forgets it.
+    person.types("24/12/1990");
+    assert_sent(&person.presses(Key::Enter), &[]);
+    assert_eq!(person.month(), "December 2026");
+    person.presses(Key::Backspace);
+    assert_eq!(person.view().typed_day, "24/12/199");
+    assert_sent(&person.presses(Key::Escape), &[]);
+    assert_eq!(person.view().typed_day, "");
+    // "10 feb" was over in 2026 before the first day of this field.
+    person.types("10 feb");
+    assert_sent(&person.presses(Key::Enter), &[r#"trip start {"value":"2027-02-10"}"#]);
+}
+
 fn two_sides(id: &str) -> Person {
     trip(json!([{
         "type": "split_pane", "id": id, "ratio": 0.5,
