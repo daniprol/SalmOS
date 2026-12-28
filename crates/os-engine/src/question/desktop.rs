@@ -58,6 +58,7 @@ impl Question {
                 let name = payload["package"]["name"].as_str().unwrap_or_default();
                 (tr("put an app in the drawer").into(), name.into())
             }
+            "os.review_app" => (tr("review the code of an app").into(), String::new()),
             "os.look_for_updates" => (tr("look for a new version of an app").into(), String::new()),
             "os.tag_app" | "os.limit_app" | "os.update_app" | "os.skip_update"
             | "os.export_app" | "os.remove_app" => {

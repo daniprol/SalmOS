@@ -112,6 +112,19 @@ A branch goes on, and a tag or a commit stays. Two folders are two apps, and two
 
 **Price:** a commit in the middle of another branch doesn't work, and neither do names with spaces or accents.
 
+### A mark for exact files, and no word such as safe
+
+[Checked by SalmOS](../apps/drawer.md#checked-by-salmos) belongs to the hash of the files. A [review by your agent](../apps/drawer.md#a-review-by-your-agent) says what it found and
+where, without a verdict. Neither gives an app a right.
+
+**Why:** a mark for an app would go on to its next version, which nobody has seen. And whoever reads "safe" stops looking at what
+the app may do, which is the part that SalmOS can enforce.
+
+**Said no to:** a check before an app can be published, because one person can't look at everything, and waiting helps nobody. Sharing the
+reviews of agents, because then somebody could send in good ones for their own app.
+
+**Price:** most apps have no mark, and each new version loses it.
+
 ### Nothing updates itself
 
 SalmOS looks once a day if your saved apps have a new version, and shows what is different. You take it or you don't. The same goes for

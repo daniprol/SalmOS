@@ -39,6 +39,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_desktop(msg_type) => {
             actor.is_owner()
         }
+        // Their model reads the code, and that costs something.
+        "os.review_app" => actor.is_owner(),
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
         "os.copy_files" | "os.copy_lines" => actor.is_owner(),

@@ -31,7 +31,7 @@
   {% else if let Some(best) = best %}
     {% if !categories.is_empty() %}{% include "categories.html" %}{% endif %}
     <a class="best" href="{{ best.link }}" style="--tint: {{ best.color }}; --ink: {{ best.ink }}">
-      <span><small>{{ best.used }}</small><strong>{{ best.name }}</strong><span>{{ best.about }}</span></span>
+      <span><small>{{ best.used }}{% if best.is_checked %}<em class="checked" title="Checked by SalmOS"><svg aria-hidden="true"><use href="/static/icons.svg#check"/></svg>Checked</em>{% endif %}</small><strong>{{ best.name }}</strong><span>{{ best.about }}</span></span>
       <span class="stone" aria-hidden="true"><svg><use href="/static/icons.svg#{{ best.icon }}"/></svg></span>
     </a>
     {% if !top.is_empty() %}<ol class="list numbers second">{% for card in top %}{% include "row.html" %}{% endfor %}</ol>{% endif %}

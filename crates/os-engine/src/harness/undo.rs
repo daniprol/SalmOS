@@ -19,6 +19,7 @@ use crate::documents::tracing::{turned, way_back};
 use crate::effects::changed_paths;
 use crate::history::revert::{Obstacle, are_all_by, deeds, in_the_way, is_work_of, without};
 use crate::history::{Author, took_back_label};
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 /// How many names are in a sentence.
@@ -118,11 +119,12 @@ impl Runtime {
             .map(|deed| (from + deed.index, deed.change.clone(), deed.obstacle))
             .collect();
         let sent = self.sent_by(runs);
-        // An agent that builds an app changes nothing that is in the history.
+        // An agent that builds or reviews an app changes nothing that is in the history.
         let others_work = |run: &Run| {
             run.outcome.is_open()
                 && !runs.contains(&run.id)
                 && build_of(&run.conversation).is_none()
+                && review_of(&run.conversation).is_none()
         };
         let can_go_back = found.iter().any(|(_, _, obstacle)| obstacle.is_none())
             && !self.harness.runs.iter().any(others_work);

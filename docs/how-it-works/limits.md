@@ -20,6 +20,7 @@
 | **Keep a very long history** | About the latest 1,000 changes and 2,000 events |
 | **Hide the history** | It isn't encrypted on the disk |
 | **Know your contacts on all your computers** | People that you know are on one of them |
+| **Review a compiled app** | Your agent reads [the code of apps in Lua](../apps/drawer.md#a-review-by-your-agent). Nobody can read a program |
 | **Publish the apps of an organization** | A repository in Agora has to belong to the account that publishes it |
 | **Show missing languages** | It speaks seven. The [documentation](../index.md) and the command line are in English |
 
@@ -35,6 +36,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
+- **Reviews of apps** by your agent. They were tried with two apps, and one of these tried to fool the reader.
 - **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.
 - **Cloud Status with a real account** of Cloudflare.
 - **Publishing an app** from a real repository. [Agora](../apps/drawer.md#agora) is still empty.
@@ -52,7 +54,7 @@ These are not forgotten. [The decisions](decisions.md) have the reasons.
 - A free canvas for apps.
 - Merging two living desktops into one.
 - Updates that install themselves.
-- Stars and reviews for apps.
+- Stars and reviews of people for apps.
 - Accounts with a password.
 
 ## What could come

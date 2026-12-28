@@ -5,10 +5,10 @@
 //! data that an app asks for later, in the same way.
 
 mod fetch;
-mod github;
+pub(crate) mod github;
 mod link;
 #[cfg(test)]
-mod website;
+pub(crate) mod website;
 
 pub use fetch::fetch;
 pub use github::packed;

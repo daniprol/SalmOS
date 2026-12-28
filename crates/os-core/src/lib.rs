@@ -46,6 +46,7 @@ pub mod app;
 pub mod branch;
 pub mod build;
 pub mod chat;
+pub mod checks;
 pub mod circle;
 pub mod diff;
 pub mod display;
@@ -67,6 +68,7 @@ pub mod picture;
 pub mod ports;
 pub mod program;
 pub mod remote;
+pub mod review;
 pub mod run;
 pub mod schedule;
 pub mod service;
@@ -89,6 +91,7 @@ pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
 };
+pub use checks::{Check, CheckWish};
 pub use circle::{Answer, Circle, GitHubSignIn, Group, Lookup, Talk, TalkKind};
 pub use diff::{DiffKind, DiffLine};
 pub use display::{Display, Sizes};
@@ -119,6 +122,7 @@ pub use picture::{OpenedPicture, Picture, PictureInText, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, Computer, Job, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
 pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome, clean_name};
+pub use review::{Odd, Review, ReviewState};
 pub use run::{Conversation, Outcome, PlanItem, Run, RunStep, StepKind, StepState};
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use service::{OAuth, Service, ServiceInfo, ServiceTool, Services, SignIn};

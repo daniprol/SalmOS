@@ -21,7 +21,7 @@ use crate::builds::Projects;
 use crate::desktop::{BAR_ID, Windows};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
-use crate::drawer::{Memory, Shelf};
+use crate::drawer::{Checks, Memory, Shelf};
 use crate::effects::{Chats, Hands, Workspace, confine};
 use crate::harness::Harness;
 use crate::history::History;
@@ -30,6 +30,7 @@ use crate::lua::load;
 use crate::origin::Marks;
 use crate::people::Post;
 use crate::registry::Registry;
+use crate::reviews::Reviews;
 use crate::search::Search;
 use crate::services::Links;
 use crate::spelling::Spelling;
@@ -179,6 +180,8 @@ impl Runtime {
             package_reader: config.package_reader,
             fetcher: config.fetcher,
             updates: Updates::default(),
+            checks: Checks::default(),
+            reviews: Reviews::default(),
             pictures: config.pictures,
             calculator: config.calculator,
             printer: config.printer,
@@ -254,6 +257,8 @@ impl Runtime {
         runtime.load_marks()?;
         runtime.load_kept_changes()?;
         runtime.load_updates()?;
+        runtime.load_checks()?;
+        runtime.load_reviews()?;
         runtime.load_opened()?;
         runtime.load_opened_documents()?;
         runtime.load_pause()?;

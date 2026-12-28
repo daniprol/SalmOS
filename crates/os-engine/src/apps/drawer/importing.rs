@@ -15,6 +15,7 @@ use crate::desktop::{PackedSpace, count_files, may_of_all, programs_in};
 use crate::drawer::{limited, read};
 use crate::lua::load;
 use crate::lua::pin::pin;
+use crate::reviews::code_id;
 use crate::wasm::look;
 use crate::wasm::packages::program_in;
 
@@ -52,6 +53,8 @@ pub struct Candidate {
     /// Empty for a compiled app.
     pub code: String,
     pub is_compiled: bool,
+    /// Which code it is, see [`os_core::Review::code`]. Empty when nobody can read it.
+    pub code_id: String,
     pub icon: IconName,
     #[serde(skip)]
     pub package: Package,
@@ -81,6 +84,7 @@ pub fn is_answer(msg_type: &str) -> bool {
             | "package_read"
             | "package_given"
             | "theme_read"
+            | "app_checked"
             | "effect_failed"
     )
 }
@@ -304,7 +308,11 @@ impl Candidate {
             )
             .into()),
         };
-        Candidate { code, is_compiled, icon, package, source, about }
+        let code_id = match &about {
+            Ok(About::App(_, may)) => code_id(&code, may),
+            _ => String::new(),
+        };
+        Candidate { code, is_compiled, code_id, icon, package, source, about }
     }
 }
 

@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use os_core::{AppInfo, IconName, Installed, May, OsError, PackageSource, SavedApp};
 
 use crate::lua::pin::{is_pinned, pin, unpin};
+use crate::reviews::code_id;
 use crate::runtime::AppFromSource;
 use crate::wasm::Programs;
 use crate::wasm::programs::MakeApp;
@@ -151,6 +152,7 @@ impl Shelf {
         };
         let may = app.map(|app| May::of(app.as_ref())).unwrap_or_default();
         let asks = self.asks(id, code, &may, installed.as_ref());
+        let code = code_id(code, &asks);
         self.apps.retain(|(known, _)| known.info.id != id);
         self.apps.push((
             SavedApp {
@@ -160,6 +162,7 @@ impl Shelf {
                 asks,
                 agreed,
                 installed,
+                code,
                 update: String::new(),
                 holds: String::new(),
                 foreign: Vec::new(),

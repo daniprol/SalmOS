@@ -43,6 +43,7 @@ impl Runtime {
                 OsError::Web(tr("this SalmOS can't open links. Import a file instead").into());
             return self.finish(request, Err(error));
         };
+        self.look_for_checks();
         self.run_in_background(request, move || {
             let (package, source) = read(&address)?;
             let payload = json!({ "address": address, "package": package, "source": source });

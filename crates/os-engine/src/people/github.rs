@@ -37,6 +37,13 @@ impl Runtime {
         }
     }
 
+    /// The person may have signed in at another computer, or may do more by now.
+    pub(crate) fn look_at_account(&mut self) {
+        if self.circle.github.is_some() && self.circle.sign_in == GitHubSignIn::None {
+            self.ask_github(GitHubStep::Look);
+        }
+    }
+
     fn ask_github(&mut self, step: GitHubStep) {
         self.post.github_ms = None;
         let Some(ask) = self.online.as_ref().map(|online| online.github.clone()) else { return };
@@ -53,7 +60,7 @@ impl Runtime {
     ) {
         self.version += 1;
         let is_open = self.circle.sign_in != GitHubSignIn::None;
-        let login = match result {
+        let (login, can_check) = match result {
             Ok(GitHubState::Waits { code, address, pause_ms }) => {
                 // Not after the person cancelled it.
                 if is_open {
@@ -66,8 +73,10 @@ impl Runtime {
                 }
                 return;
             }
-            Ok(GitHubState::Known { login }) => Some(limited(&login, MAX_NAME)),
-            Ok(GitHubState::Nobody) => None,
+            Ok(GitHubState::Known { login, can_check }) => {
+                (Some(limited(&login, MAX_NAME)), can_check)
+            }
+            Ok(GitHubState::Nobody) => (None, false),
             Err(error) => {
                 // A look by the way is nothing that the person waits for.
                 if is_open || step == GitHubStep::Forget {
@@ -77,8 +86,8 @@ impl Runtime {
             }
         };
         self.circle.sign_in = GitHubSignIn::None;
-        if self.circle.github != login {
-            self.circle.github = login;
+        if self.circle.github != login || self.circle.can_check != can_check {
+            (self.circle.github, self.circle.can_check) = (login, can_check);
             self.save_people();
         }
     }

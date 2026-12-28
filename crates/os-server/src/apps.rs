@@ -12,7 +12,7 @@ use os_core::{Listing, Package, PackageKind};
 use serde_json::{Value, json};
 
 use crate::github::account_of;
-use crate::repository::latest;
+use crate::repository::{Latest, latest};
 use crate::signed::content;
 use crate::{Answer, Outside, Refusal, column, is_fresh, nothing, read};
 
@@ -43,10 +43,21 @@ pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Lis
         json!(i32::from(search.folders)),
     ];
     let rows = if search.newest {
-        outside.sql(concat!(include_str!("find.sql"), " order by at_ms desc limit 90"), values)
+        outside.sql(
+            concat!(
+                include_str!("listed.sql"),
+                include_str!("find.sql"),
+                " order by at_ms desc limit 90"
+            ),
+            values,
+        )
     } else {
         outside.sql(
-            concat!(include_str!("find.sql"), " order by used desc, at_ms desc limit 90"),
+            concat!(
+                include_str!("listed.sql"),
+                include_str!("find.sql"),
+                " order by used desc, at_ms desc limit 90"
+            ),
             values,
         )
     };
@@ -54,15 +65,17 @@ pub(crate) async fn search(outside: &Outside, search: &Search) -> Result<Vec<Lis
 }
 
 pub(crate) async fn one(outside: &Outside, address: &Address) -> Result<Option<Listing>, Refusal> {
-    let find = "select listing, used from apps where blocked = 0 and repo = ?1";
+    let find = concat!(include_str!("listed.sql"), " and repo = ?1");
     let rows = outside.sql(find, vec![json!(address.id())]).await?;
     Ok(rows.first().and_then(listing))
 }
 
 /// Everything from one account on GitHub, the best first.
 pub(crate) async fn by_owner(outside: &Outside, owner: &str) -> Result<Vec<Listing>, Refusal> {
-    let find = "select listing, used from apps where blocked = 0 and instr(repo, ?1) = 1 \
-        order by used desc, at_ms desc limit 90";
+    let find = concat!(
+        include_str!("listed.sql"),
+        " and instr(repo, ?1) = 1 order by used desc, at_ms desc limit 90"
+    );
     let rows = outside.sql(find, vec![json!(format!("{}/", owner.to_lowercase()))]).await?;
     Ok(rows.iter().filter_map(listing).collect())
 }
@@ -81,7 +94,7 @@ pub async fn publish(
     if known.is_some_and(|row| row["blocked"] == 1) {
         return Err(Refusal::new(StatusCode::FORBIDDEN, "this app was taken out of Agora"));
     }
-    let (Moment { commit, is_fixed }, package) = latest_or_take_out(&outside, &address).await?;
+    let Latest { moment, package, fingerprint } = latest_or_take_out(&outside, &address).await?;
     check(&package)?;
     let before: Option<Listing> = known.and_then(listing);
     let at_ms = match &before {
@@ -91,9 +104,12 @@ pub async fn publish(
     };
     let used = before.map_or(0, |before| before.used);
     let repo = address.to_string();
-    let listing = Listing { repo, package, commit, is_fixed, at_ms, used };
+    let Moment { commit, is_fixed } = moment;
+    let checked_ms = None;
+    let listing = Listing { repo, package, commit, is_fixed, at_ms, used, fingerprint, checked_ms };
     store_listing(&outside, &id, &listing).await?;
-    Ok(Json(listing))
+    // These files may have been checked before they came to Agora.
+    Ok(Json(one(&outside, &address).await?.unwrap_or(listing)))
 }
 
 /// The repository that somebody asks to publish, when they may: the message is new, and they are its owner on
@@ -122,12 +138,9 @@ async fn check_publisher(outside: &Outside, signed: &Signed) -> Result<Address, 
 
 /// The newest version of the app in its repository. When there is none, or it doesn't want to be in the list, it
 /// is taken out of Agora, and the answer says why.
-async fn latest_or_take_out(
-    outside: &Outside,
-    address: &Address,
-) -> Result<(Moment, Package), Refusal> {
+async fn latest_or_take_out(outside: &Outside, address: &Address) -> Result<Latest, Refusal> {
     match latest(outside, address).await? {
-        Some((_, package)) if package.tags.iter().any(|tag| tag == UNLISTED) => {
+        Some(Latest { package, .. }) if package.tags.iter().any(|tag| tag == UNLISTED) => {
             take_out(outside, &address.id()).await?;
             Err(Refusal::new(StatusCode::GONE, "it has the tag `unlisted`, so it is not in Agora"))
         }
@@ -206,7 +219,8 @@ fn check(package: &Package) -> Result<(), Refusal> {
 
 fn listing(row: &Value) -> Option<Listing> {
     let listing: Listing = column(row, "listing")?;
-    Some(Listing { used: row["used"].as_u64().unwrap_or_default(), ..listing })
+    let used = row["used"].as_u64().unwrap_or_default();
+    Some(Listing { used, checked_ms: row["checked_ms"].as_u64(), ..listing })
 }
 
 /// Everything that a search can find, in one text. A tag stands between two `#`, so that it can be asked for

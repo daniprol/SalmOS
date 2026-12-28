@@ -26,6 +26,7 @@ use super::seen_rows::SeenRows;
 use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::people::answer_of;
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 const NO_BRAIN: &str =
@@ -93,7 +94,8 @@ impl Runtime {
         }
         let is_build = build_of(&prompt.window_id).is_some();
         let is_answer = answer_of(&prompt.window_id).is_some();
-        if prompt.window_id != DESKTOP_ID && !is_build && !is_answer {
+        let is_review = review_of(&prompt.window_id).is_some();
+        if prompt.window_id != DESKTOP_ID && !is_build && !is_answer && !is_review {
             self.windows.find_mut(&prompt.window_id)?;
         }
         // An app that asks again and again must not fill the queue.
@@ -109,8 +111,8 @@ impl Runtime {
             return Ok(id);
         }
         // The person who asks for something new gives up what they could still redo. Nobody else can do
-        // that for them, such as a guest. A build changes nothing that is in the history.
-        if prompt.by_person && !is_build {
+        // that for them, such as a guest. A build or a review changes nothing that is in the history.
+        if prompt.by_person && !is_build && !is_review {
             self.history.go_on();
         }
         self.add_task(&id, prompt);

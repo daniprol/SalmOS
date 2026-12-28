@@ -84,17 +84,23 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 
 ## Agents with fewer tools
 
-Two kinds of runs use the same machine with less in their hands:
+Three kinds of runs use the same machine with less in their hands:
 
 | Run | Has | Doesn't have |
 | :-- | :-- | :-- |
 | The agent of a build (`builds/agent.rs`) | The files of the build, `check_app`, `plan`, `reply` | Windows, the person's files, commands, helpers |
+| The agent that reviews an app (`reviews/`) | `list` and `read` for the code of this app, and `reply` in a fixed form | Everything else. The app doesn't run |
 | The agent that answers somebody else's (`people/answering.rs`) | `list` and `read`, in the folders chosen for this contact, and `reply` | Everything else. It can't tell what it never saw |
+
+**A review is advice and nothing else reads it.** The code is the words of a stranger, and can talk to the model. So no rule asks what a review said,
+and the run has nothing that could do harm. What can be known without a model, the OS does itself: `reviews/files.rs` checks that every new line was
+read, and `reviews/answer.rs` takes the quoted lines out of the code and says which lines were too long to read. A `Review` belongs to a hash of
+the code and of what the app wants to do, so other code has none.
 
 ## What the model learns
 
 `system_prompt.md` is the text that teaches a model SalmOS. The list of widgets and commands in it comes from `lua/dsl.lua`, so a new widget is
-known at once. There are more texts for builds, for programs, for the small model, and for the agent that answers others. The headless command
+known at once. There are more texts for builds, for programs, for the small model, for the agent that reviews an app, and for the agent that answers others. The headless command
 `instructions` prints what a model gets.
 
 Texts for models stay in English, whatever the language of the person. The line `LANGUAGE` says in which one to answer.

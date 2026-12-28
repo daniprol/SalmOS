@@ -2,20 +2,23 @@
 
 use std::sync::Mutex;
 
-use os_core::{GitHubState, GitHubStep, Listing, Online, PackageSource, PackedFile, Search};
+use os_core::{
+    Check, CheckWish, GitHubState, GitHubStep, Listing, Online, PackageSource, PackedFile, Search,
+};
 
 use super::*;
 use crate::harness::{MockBrain, agent};
+use crate::wasm::programs::name_of;
 use crate::wasm::tests::{counter, in_package};
 
-const TRIPS: &str = "app = { title = 'Trips', icon = 'globe', capabilities = {} }
+pub(super) const TRIPS: &str = "app = { title = 'Trips', icon = 'globe', capabilities = {} }
 function update(m) end
 function view(m) return Window('Trips', { Text('Lisbon') }) end";
 
 /// What the server was asked.
-type Asked = Arc<Mutex<Vec<String>>>;
+pub(super) type Asked = Arc<Mutex<Vec<String>>>;
 
-fn trips(code: &str) -> Package {
+pub(super) fn trips(code: &str) -> Package {
     Package {
         id: "trips".into(),
         name: "Trips".into(),
@@ -29,6 +32,8 @@ fn trips(code: &str) -> Package {
 }
 
 fn server(asked: Asked) -> Online {
+    let marks = Arc::new(Mutex::new(Vec::new()));
+    let known = marks.clone();
     let refuse = || OsError::Invalid("not here".into());
     let has_begun = Mutex::new(false);
     let note = move |line: String| asked.lock().unwrap().push(line);
@@ -40,6 +45,7 @@ fn server(asked: Asked) -> Online {
         is_fixed: false,
         at_ms: 1,
         used: 12,
+        ..Listing::default()
     };
     Online {
         find_apps: Arc::new(move |search: Search| {
@@ -57,6 +63,16 @@ fn server(asked: Asked) -> Online {
             got(format!("got {repo}"));
             Ok(())
         }),
+        checks: Arc::new(move |()| Ok(known.lock().unwrap().clone())),
+        check: Arc::new(move |wish: CheckWish| {
+            let CheckWish { repo: app, fingerprint, version, is_checked, .. } = wish;
+            let mut marks = marks.lock().unwrap();
+            marks.retain(|it: &Check| it.fingerprint != fingerprint);
+            if is_checked {
+                marks.push(Check { app, fingerprint, version, at_ms: 1_766_000_000_000 });
+            }
+            Ok(())
+        }),
         find_people: Arc::new(move |_| Err(refuse())),
         // The person types the code at once, so the first look finds the account.
         github: Arc::new(move |step| {
@@ -68,7 +84,7 @@ fn server(asked: Asked) -> Online {
                     address: "https://github.com/login/device".into(),
                     pause_ms: 0,
                 },
-                (_, true) => GitHubState::Known { login: "Ana".into() },
+                (_, true) => GitHubState::Known { login: "Ana".into(), can_check: true },
                 _ => GitHubState::Nobody,
             })
         }),
@@ -79,25 +95,30 @@ fn server(asked: Asked) -> Online {
 }
 
 /// A desktop with a marketplace, and what is in every repository.
-fn market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
-    let (mut desk, asked) = desk_with_market(repository);
+pub(super) fn market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
+    market_with(repository, MockBrain::new(Vec::new()))
+}
+
+pub(super) fn market_with(repository: Arc<Mutex<Package>>, brain: MockBrain) -> (Desk, Asked) {
+    let (mut desk, asked) = desk_with_market(repository, brain);
     let server = json!({ "key": "online.server", "value": "https://apps.example" });
     desk.os("os.setting", server);
     (desk, asked)
 }
 
-fn desk_with_market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
+fn desk_with_market(repository: Arc<Mutex<Package>>, brain: MockBrain) -> (Desk, Asked) {
     let asked = Asked::default();
     let online = server(asked.clone());
     let desk = desk_from(&[], |config| {
-        config.brain = Some(Box::new(MockBrain::new(Vec::new())));
+        config.brain = Some(Box::new(brain));
         config.online =
             Some(Box::new(move |settings| (!settings.server.is_empty()).then(|| online.clone())));
         config.package_reader = Some(Arc::new(move |address| {
             let is_fixed = address.ends_with("@v1");
             let (repo, commit) = (address.into(), "c1".into());
-            let source = PackageSource::Repo { repo, commit, is_fixed };
             let package = repository.lock().unwrap().clone();
+            let fingerprint = name_of(json!(package).to_string().as_bytes());
+            let source = PackageSource::Repo { repo, commit, is_fixed, fingerprint };
             if package.name.is_empty() {
                 return Err(OsError::Invalid("no package".into()));
             }
@@ -107,7 +128,7 @@ fn desk_with_market(repository: Arc<Mutex<Package>>) -> (Desk, Asked) {
     (desk, asked)
 }
 
-fn settle(desk: &mut Desk) {
+pub(super) fn settle(desk: &mut Desk) {
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
 }
 
@@ -349,7 +370,8 @@ fn an_agent_publishes_nothing_by_itself() {
 
 #[test]
 fn the_public_server_is_there_from_the_start_and_can_be_left() {
-    let (mut desk, _) = desk_with_market(Arc::new(Mutex::new(trips(TRIPS))));
+    let (mut desk, _) =
+        desk_with_market(Arc::new(Mutex::new(trips(TRIPS))), MockBrain::new(Vec::new()));
     assert_eq!(desk.os.system_info().settings.online.server, os_core::OnlineSettings::SERVER);
     desk.open("people");
     desk.click("people", "me_other_server");

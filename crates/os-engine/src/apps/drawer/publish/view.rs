@@ -110,8 +110,7 @@ impl Publish {
         };
         let repo = self.address().map(|it| it.to_string());
         let repo = repo.unwrap_or_else(|| tr("your-name/repository/folder").into());
-        let listing =
-            Listing { repo, package, commit: String::new(), is_fixed: false, at_ms: 0, used: 0 };
+        let listing = Listing { repo, package, ..Listing::default() };
         vec![
             dim(tr("How others will see it")),
             card(&listing),

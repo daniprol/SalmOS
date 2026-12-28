@@ -44,6 +44,7 @@ impl TestDesk {
             repo: "ana/weather".into(),
             commit: "01".into(),
             is_fixed: false,
+            fingerprint: String::new(),
         };
         let payload = json!({ "package": package, "source": source });
         self.person("desktop", "os.import_app", payload);

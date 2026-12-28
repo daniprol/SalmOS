@@ -121,6 +121,10 @@ header .get { margin-left: .5rem; padding: 0 1.3rem; border-radius: 1rem; backgr
 .words b { display: block; font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; }
 .words span { display: block; font-size: 1.05rem; line-height: 1.38; overflow-wrap: anywhere; }
 .list small { font-size: 1rem; white-space: nowrap; }
+/* It only says something when it is there: an app without it looks as usual. */
+.checked { display: inline-flex; align-items: center; gap: .3em; margin-left: .7rem; font-size: 1rem; font-style: normal; font-weight: 500; letter-spacing: 0; vertical-align: middle; }
+.checked svg { flex: none; width: 1.1em; height: 1.1em; }
+.app .checked { margin: 1rem 0 0; font-size: 1.15rem; }
 .numbers { counter-reset: place; }
 .numbers.second { counter-reset: place 1; }
 .numbers a::before { counter-increment: place; content: counter(place); width: 1.1em; font-size: 1.55rem; font-weight: 600; letter-spacing: -.04em; }

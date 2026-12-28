@@ -107,7 +107,7 @@ impl Drawer {
             None => parts.push(row(vec![button("look", tr("Look at what is new"), true)])),
             Some((_, None)) => parts.push(dim(tr("Reading the new version…"))),
             Some((update, Some(found))) => {
-                parts.extend(found.as_update(app, &self.system.services));
+                parts.extend(found.as_update(app, self));
                 if !update.lines.is_empty() {
                     let lines = UiNode::Diff { lines: update.lines.clone() };
                     parts.push(titled(tr("What changed in the code"), vec![lines]));
@@ -124,7 +124,7 @@ impl Drawer {
 
 impl Candidate {
     /// Everything about it but the code. What it wants comes first, so that nobody misses it.
-    fn as_update(&self, app: &SavedApp, services: &[ServiceInfo]) -> Vec<UiNode> {
+    fn as_update(&self, app: &SavedApp, drawer: &Drawer) -> Vec<UiNode> {
         let may = match &self.about {
             Ok(About::App(_, may)) => may,
             Ok(About::Theme(..) | About::Space { .. }) => {
@@ -132,12 +132,13 @@ impl Candidate {
             }
             Err(problem) => return vec![text(visible(problem), TextStyle::Error)],
         };
-        let more = more_than_before(may, &app.asks, services);
+        let more = more_than_before(may, &app.asks, &drawer.system.services);
         let take = if more.is_empty() { tr("Update") } else { tr("Update and allow this") };
-        let mut parts = vec![row(vec![
+        let mut parts: Vec<UiNode> = drawer.about_mark(&self.source).into_iter().collect();
+        parts.push(row(vec![
             UiNode::button("update", take, ButtonKind::Primary),
             button("skip", tr("Skip this version"), true),
-        ])];
+        ]));
         if !more.is_empty() {
             // Not a table: it would cut off the end of a long name of a website.
             let things = more.into_iter().map(|(line, until_now)| {
@@ -163,6 +164,7 @@ impl Candidate {
             parts.push(titled(tr("What the author says"), vec![news]));
         }
         parts.push(dim(tr("Its data stay. Undo brings the old version back.")));
+        parts.extend(drawer.about_review(&self.into()));
         parts
     }
 }

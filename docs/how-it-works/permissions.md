@@ -117,6 +117,9 @@ and the same questions as for "everybody else". Before it is in your drawer, you
 may do, and it never gets more than that. For an agent, the texts in such an app are
 [not from you](../agents/modes.md). An agent can't put anything in your drawer, change what is there, or import an app.
 
+The mark [Checked by SalmOS](../apps/drawer.md#checked-by-salmos) and a [review by your agent](../apps/drawer.md#a-review-by-your-agent) help you to
+decide if you want an app. They change none of these rules.
+
 ## Closing windows
 
 An agent can close only the apps that it made. You and your guests can close every window, and undo

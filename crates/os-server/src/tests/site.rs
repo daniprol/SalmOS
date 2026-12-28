@@ -3,7 +3,7 @@
 use super::*;
 
 impl World {
-    fn page(&self, path: &str) -> (u16, String) {
+    pub(super) fn page(&self, path: &str) -> (u16, String) {
         let request = Request::builder().uri(path).body(Body::empty()).unwrap();
         let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         runtime.block_on(async {

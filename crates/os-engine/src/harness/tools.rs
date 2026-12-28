@@ -11,6 +11,7 @@ use crate::desktop::DESKTOP_ID;
 use crate::history::Author;
 use crate::people::answer_of;
 use crate::permissions::may_send;
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
@@ -63,6 +64,9 @@ impl Runtime {
                 ToolAnswer::Later(ticket) => return Ok(Ran::Later(ticket)),
                 ToolAnswer::Usual => {}
             }
+        }
+        if let Some(review) = review_of(window_id) {
+            return self.run_review_tool(review, call).map(Ran::Now);
         }
         self.check_on_copy(id, call)?;
         match call.clone() {

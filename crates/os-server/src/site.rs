@@ -104,6 +104,8 @@ struct App {
     repo: String,
     version: String,
     changed: String,
+    /// How long ago SalmOS checked this version.
+    checked: Option<String>,
     /// The page of its code on GitHub.
     code: String,
     picture: Option<String>,
@@ -215,6 +217,7 @@ async fn app(
         about,
         version: package.version.clone(),
         changed: ago(found.at_ms, outside.now()),
+        checked: found.checked_ms.map(|at_ms| ago(at_ms, outside.now())),
         code: address.page(&found.commit),
         // Files in one folder would all have the same picture.
         picture: (!address.is_file()).then_some(picture),

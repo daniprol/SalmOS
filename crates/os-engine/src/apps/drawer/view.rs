@@ -26,7 +26,7 @@ impl Drawer {
 
     fn page(&self) -> UiNode {
         if let Some(importing) = &self.model.importing {
-            return importing.view(&self.system.services, self.replaced());
+            return importing.view(self);
         }
         if let Some(publishing) = &self.model.publishing {
             return publishing.view(&self.system.circle);
@@ -97,11 +97,11 @@ impl Drawer {
     }
 
     fn status(&self) -> String {
-        if let Some(importing) = &self.model.importing {
-            return importing.status().into();
-        }
         if !self.model.news.is_empty() {
             return self.model.news.clone();
+        }
+        if let Some(importing) = &self.model.importing {
+            return importing.status().into();
         }
         if let Some(publishing) = &self.model.publishing {
             return publishing.status();

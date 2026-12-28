@@ -34,6 +34,15 @@ Its [address](../apps/packages.md#addresses) can have a folder and a version. Ea
 version, so publishing `ana/apps/trips@v2` replaces `ana/apps/trips@v1`. A wrong branch or tag is an error, and
 changes nothing.
 
+### Checked by SalmOS
+
+Some versions have the mark [Checked by SalmOS](../apps/drawer.md#checked-by-salmos). One account on GitHub can give it and take it
+back: the number `CHECKER` in `crates/os-server/src/checks.rs`. For a server of your own, write the number of your account there, which
+is the `id` at `https://api.github.com/users/<name>`.
+
+When you are signed in with that account, the page of every app from a repository has the button **Mark as checked**, also when the app
+isn't in Agora. The server keeps a hash of its two files and the date, and gives the whole list to everybody who asks.
+
 ### How the website shows it
 
 The website has a page for each app, such as `/agora/ana/apps/trips`, and one for each author, such as `/agora/ana`. The addresses from before the
@@ -103,7 +112,7 @@ Without them, it does nothing.
 
 ### Change the tables
 
-Add a file such as `0002_colors.sql` in `crates/os-server/src/tables`, and its name to `TABLES` in `lib.rs`. Never change a
+Add a file such as `0003_colors.sql` in `crates/os-server/src/tables`, and its name to `TABLES` in `lib.rs`. Never change a
 file that is there, because servers have run it. The tables change shortly before the program does, so add things, and take
 something away only when no server uses it any more.
 

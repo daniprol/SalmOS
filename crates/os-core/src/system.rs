@@ -7,12 +7,14 @@ use serde::{Deserialize, Serialize};
 use crate::activity::{Reading, Work};
 use crate::branch::Branch;
 use crate::build::Build;
+use crate::checks::Check;
 use crate::circle::Circle;
 use crate::display::Display;
 use crate::event::{Actor, EventRecord};
 use crate::foreign::Source;
 use crate::language::Language;
 use crate::package::{Installed, May};
+use crate::review::Review;
 use crate::run::Run;
 use crate::schedule::ScheduledTask;
 use crate::service::ServiceInfo;
@@ -37,6 +39,12 @@ pub struct SystemInfo {
     pub apps: Vec<AppInfo>,
     /// The apps in the drawer.
     pub saved_apps: Vec<SavedApp>,
+    /// Every app that SalmOS checked. `None` as long as the server didn't say it.
+    #[serde(default)]
+    pub checks: Option<Vec<Check>>,
+    /// What the person's agent found in the code of apps.
+    #[serde(default)]
+    pub reviews: Vec<Review>,
     /// The apps that agents make or made, the latest first.
     #[serde(default)]
     pub builds: Vec<Build>,
@@ -153,6 +161,9 @@ pub struct SavedApp {
     /// Set when it came as a package.
     #[serde(default)]
     pub installed: Option<Installed>,
+    /// Which code it is, see [`Review::code`]. Empty for a compiled app, which nobody can read.
+    #[serde(default)]
+    pub code: String,
     /// The version that it could be updated to. Empty when there is none, or the person skipped it.
     #[serde(default)]
     pub update: String,

@@ -17,6 +17,7 @@ use crate::jobs::JobResult;
 use crate::lua::local_time;
 use crate::people::answer_of;
 use crate::question::refusal;
+use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 /// What a brain does while it answers. It can say something many times a second, so the OS only
@@ -61,7 +62,9 @@ impl Runtime {
         let look = self.look_at(&window_id)?;
         let copied = self.copied_text().filter(|_| with_copied).map(String::from);
         self.learn_from_others(id);
-        let is_apart = build_of(&window_id).is_some() || answer_of(&window_id).is_some();
+        let is_apart = build_of(&window_id).is_some()
+            || answer_of(&window_id).is_some()
+            || review_of(&window_id).is_some();
         let mut foreign = self.foreign_in(&window_id);
         foreign.extend(copied.as_deref().map(Source::clipboard));
         self.learn(id, foreign);
@@ -82,7 +85,7 @@ impl Runtime {
             ui_tree: look.widgets,
             messages: look.messages,
             fields: look.fields,
-            // Neither a build nor an answer for somebody else gets to them.
+            // Neither a build nor a review nor an answer for somebody else gets to them.
             services: if is_apart { Vec::new() } else { self.tools_in_words() },
             people: if is_apart { Vec::new() } else { self.people_in_words() },
             earlier: self.earlier_runs(id),

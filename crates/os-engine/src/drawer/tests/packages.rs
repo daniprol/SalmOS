@@ -15,7 +15,12 @@ fn trips() -> Package {
 }
 
 fn repo() -> PackageSource {
-    PackageSource::Repo { repo: "ana/trips".into(), commit: "0123".into(), is_fixed: false }
+    PackageSource::Repo {
+        repo: "ana/trips".into(),
+        commit: "0123".into(),
+        is_fixed: false,
+        fingerprint: String::new(),
+    }
 }
 
 fn install(desk: &mut TestDesk, package: &Package) {
@@ -97,8 +102,12 @@ fn an_app_from_a_friend_gets_its_updates_after_getting_it_from_its_repository() 
     let source = |desk: &mut TestDesk| desk.info().saved_apps.remove(0).installed.unwrap().source;
     assert_eq!(source(&mut desk), repo());
     // Neither another place nor the same one a second time.
-    let other =
-        PackageSource::Repo { repo: "eve/trips".into(), commit: "0123".into(), is_fixed: false };
+    let other = PackageSource::Repo {
+        repo: "eve/trips".into(),
+        commit: "0123".into(),
+        is_fixed: false,
+        fingerprint: String::new(),
+    };
     for again in [friend, other, repo()] {
         desk.refuses(Actor::Human, "os.import_app", get(&again));
     }
@@ -114,7 +123,12 @@ fn package(name: &str, version: &str) -> Package {
 }
 
 fn at(repo: &str, commit: &str, is_fixed: bool) -> PackageSource {
-    PackageSource::Repo { repo: repo.into(), commit: commit.into(), is_fixed }
+    PackageSource::Repo {
+        repo: repo.into(),
+        commit: commit.into(),
+        is_fixed,
+        fingerprint: String::new(),
+    }
 }
 
 fn get(desk: &mut TestDesk, package: &Package, source: &PackageSource) {

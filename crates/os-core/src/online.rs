@@ -10,6 +10,8 @@
 //! | `GET /api/apps?words=trip` | [`Search`], in the address | `Vec<Listing>`, the best first |
 //! | `POST /api/apps` | [`Signed`] with a [`Publish`] | [`Listing`]. The server reads `salmos.json` from the repository itself |
 //! | `POST /api/apps/got` | [`Got`] | Nothing |
+//! | `GET /api/checks` | | `Vec<Check>`, the newest first |
+//! | `POST /api/checks` | [`Signed`] with a [`CheckWish`] | Nothing. Only the maker of SalmOS may do it |
 //! | `GET /api/people?words=ana` | | `Vec<Found>`, the best first |
 //! | `PUT /api/people/<handle>` | [`Signed`] with a [`Card`] | Nothing. The first key gets the handle |
 //! | `POST /api/github` | [`Signed`] with a [`GitHubWish`] | [`GitHubState`] |
@@ -22,6 +24,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::checks::{Check, CheckWish};
 use crate::error::OsError;
 use crate::package::{Package, PackageKind};
 use crate::people::{Card, Person};
@@ -34,7 +37,7 @@ pub const KEPT_DAYS: u64 = 14;
 pub const MAX_BODY: usize = 1024 * 1024;
 
 /// An app in Agora, the marketplace. The code stays in the repository.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Listing {
     /// Its [`crate::package::Address`], such as `ana/trips` or `ana/apps/trips@beta`.
     pub repo: String,
@@ -50,6 +53,12 @@ pub struct Listing {
     /// How many people got it.
     #[serde(default)]
     pub used: u64,
+    /// Of the files that the server saw, see [`crate::checks::fingerprint`].
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fingerprint: String,
+    /// When SalmOS checked exactly these files. `None` when nobody did, as with most apps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_ms: Option<u64>,
 }
 
 /// What to look for in Agora. Empty fields leave nothing out.
@@ -78,6 +87,9 @@ pub enum MarketAction {
     Publish { repo: String },
     /// Says that the person got an app. Nothing comes back.
     Got { repo: String },
+    /// Gives an app the mark "Checked by SalmOS", or takes it back.
+    /// `=> app_checked { app }`, or with `problem`
+    Check { wish: CheckWish },
 }
 
 /// Puts an app into Agora, or tells it about a new version. Only the owner of the repository on GitHub may do it.
@@ -116,7 +128,12 @@ pub enum GitHubState {
     /// Until the person types the code at this address. Nobody looks again before `pause_ms` went by.
     Waits { code: String, address: String, pause_ms: u64 },
     /// GitHub says that this is their account.
-    Known { login: String },
+    Known {
+        login: String,
+        /// They may mark apps as checked, see [`crate::checks`].
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        can_check: bool,
+    },
 }
 
 /// The beginning of every address at GitHub.
@@ -229,6 +246,10 @@ pub struct Online {
     pub publish: Call<String, Listing>,
     /// Says that the person got the app from this address.
     pub got: Call<String, ()>,
+    /// Every app that SalmOS checked. It asks for all of them, so that the server never learns which app somebody
+    /// looks at.
+    pub checks: Call<(), Vec<Check>>,
+    pub check: Call<CheckWish, ()>,
     /// Takes words that are in the name, the handle or the account on GitHub. The best is the first.
     pub find_people: Call<String, Vec<Person>>,
     /// Puts the person's own card there, and returns it with their keys.

@@ -66,13 +66,13 @@ impl World {
         self.github.says("authorization_pending");
         assert_eq!(self.github(person, GitHubStep::Begin).0, 200);
         self.github.typed(id, login);
-        let known = GitHubState::Known { login: login.into() };
+        let known = GitHubState::Known { login: login.into(), can_check: id == 99 };
         assert_eq!(self.github(person, GitHubStep::Look), (200, known));
     }
 
     fn login(&self, person: &Person) -> Option<String> {
         match self.github(person, GitHubStep::Look).1 {
-            GitHubState::Known { login } => Some(login),
+            GitHubState::Known { login, .. } => Some(login),
             _ => None,
         }
     }

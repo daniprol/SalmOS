@@ -8,6 +8,7 @@ use os_core::{
 };
 use serde::Serialize;
 
+use super::checked::CHECKED;
 use crate::apps::widgets::{button, column, dim, row, scroll, shorten, spaced, split, text};
 use crate::question::visible;
 
@@ -52,6 +53,11 @@ impl Agora {
     /// Everything. Asks the server, unless the answer is there already.
     pub fn open(&mut self) -> Vec<Command> {
         if self.apps.is_some() && self.words.is_empty() { Vec::new() } else { self.find("") }
+    }
+
+    /// Asks the server once more for what it said last.
+    pub fn reload(&mut self) -> Vec<Command> {
+        if self.apps.is_some() { self.look() } else { Vec::new() }
     }
 
     /// Looks for apps with these words on all pages.
@@ -181,8 +187,9 @@ fn group(children: Vec<UiNode>) -> UiNode {
     UiNode::Group { label: String::new(), children }
 }
 
-/// Such as `Travel · 12 use it`.
+/// Such as `Checked by SalmOS · Travel · 12 use it`.
 fn note(app: &Listing) -> String {
+    let checked = app.checked_ms.map(|_| tr(CHECKED).to_string());
     let used = match app.used {
         0 => tr("new").to_string(),
         1 => tr("1 uses it").into(),
@@ -193,7 +200,7 @@ fn note(app: &Listing) -> String {
             Some((name, _)) => tr(name).to_string(),
             None => line(tag),
         });
-    tag.into_iter().chain([used]).collect::<Vec<_>>().join(" · ")
+    checked.into_iter().chain(tag).chain([used]).collect::<Vec<_>>().join(" · ")
 }
 
 fn owner(app: &Listing) -> &str {

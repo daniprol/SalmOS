@@ -117,6 +117,8 @@ pub struct Card {
     pub ink: &'static str,
     /// How many people use it, in words.
     pub used: String,
+    /// SalmOS checked exactly this version.
+    pub is_checked: bool,
 }
 
 impl Card {
@@ -134,6 +136,7 @@ impl Card {
             icon: app.package.icon.map_or_else(|| usual.into(), icon_name),
             color,
             ink,
+            is_checked: app.checked_ms.is_some(),
             used: match app.used {
                 0 => "New".into(),
                 1 => "1 uses it".into(),

@@ -7,6 +7,7 @@
   <div>
     <p class="trail"><a href="/agora">All apps</a>{% for tag in tags %}<a href="{{ tag.link }}">{{ tag.name }}</a>{% endfor %}</p>
     <h1>{{ app.name }}</h1>
+    {% if app.is_checked %}<em class="checked" title="Checked by SalmOS"><svg aria-hidden="true"><use href="/static/icons.svg#check"/></svg>Checked</em>{% endif %}
     <p class="lead">{{ app.about }}</p>
     <div class="get-it">
       <p>Open the App drawer in SalmOS and paste this:</p>
@@ -30,7 +31,8 @@
     <dl>
       <div><dt>Made by</dt><dd><a href="/agora/{{ app.owner }}">{{ app.owner }}</a></dd></div>
       <div><dt>People</dt><dd>{{ app.used }}</dd></div>
-      <div><dt>Version</dt><dd>{{ version }}, {{ changed }}</dd></div>{% if let Some(updates) = updates %}
+      <div><dt>Version</dt><dd>{{ version }}, {{ changed }}</dd></div>
+      <div><dt>Checked by SalmOS</dt><dd>{% if let Some(checked) = checked %}Exactly this code, {{ checked }}{% else %}Not checked, like most apps{% endif %}</dd></div>{% if let Some(updates) = updates %}
       <div><dt>Updates</dt><dd>{{ updates }}</dd></div>{% endif %}
       <div><dt>Code</dt><dd><a href="{{ code }}">Read it on GitHub</a></dd></div>
     </dl>

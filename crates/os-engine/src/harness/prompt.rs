@@ -9,6 +9,7 @@ pub use super::schemas::tool_schemas;
 use super::inspect::brief;
 use crate::builds::build_of;
 use crate::people::answer_of;
+use crate::reviews::review_of;
 
 /// For a request that nobody typed just now.
 const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and may not be there now. \
@@ -33,7 +34,13 @@ pub fn program_prompt() -> String {
         "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Suggestions\n\n{}\n{}",
         system_prompt(),
         tool_schemas(),
-        concat!(include_str!("build_prompt.md"), "\n", include_str!("answer_prompt.md")),
+        concat!(
+            include_str!("build_prompt.md"),
+            "\n",
+            include_str!("answer_prompt.md"),
+            "\n",
+            include_str!("review_prompt.md")
+        ),
         bouncer_prompt(),
         include_str!("program_prompt.md"),
     )
@@ -107,6 +114,9 @@ pub fn render_request(request: &AgentRequest) -> String {
     }
     if answer_of(&request.window_id).is_some() {
         text = format!("{}\n{text}", include_str!("answer_prompt.md"));
+    }
+    if review_of(&request.window_id).is_some() {
+        text = format!("{}\n{text}", include_str!("review_prompt.md"));
     }
     if request.background {
         text.push_str(BACKGROUND);
