@@ -7,9 +7,10 @@
 
 | File | What it does |
 | :-- | :-- |
-| `os-core/src/app.rs` | The trait `App`, which every app implements |
+| `os-core/src/app.rs` | The trait `App`, which every app implements, and `Capability` |
+| `os-core/src/system.rs` | `SystemInfo`: what system apps such as the taskbar see of the OS |
 | `os-core/src/ui.rs` | `UiNode`, the widgets |
-| `os-core/src/event.rs` | `Message`, `Actor`, `Command`, `Capability` |
+| `os-core/src/event.rs` | `Message`, `Actor`, `Command` |
 | `os-engine/src/runtime.rs` | The loop. `Runtime::dispatch` is the way in, `Runtime::tick` brings timers and results |
 | `os-engine/src/desktop/mod.rs` | The windows, and a table of all `os.` messages |
 | `os-engine/src/effects/mod.rs` | Carries out commands, now or in the background |

@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::OsError;
+use crate::foreign::Source;
 use crate::language::{tr, tr_with};
-use crate::mode::Source;
 use crate::run::Outcome;
 
 /// The longest request that a person can still read in a permission question.

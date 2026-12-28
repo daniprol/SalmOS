@@ -52,7 +52,7 @@ A question is shown by the OS (`question.rs`). It says in one sentence who wants
 
 ## Foreign words
 
-`origin.rs` remembers where content came from. A web page, a letter, the answer of a service, the output of `curl` and the words of a guest are
+`origin.rs` remembers where content came from, as an `os_core::Source` (`os-core/src/foreign.rs`). A web page, a letter, the answer of a service, the output of `curl` and the words of a guest are
 foreign. A mark goes along with the content: from a page to the agent that read it, to the file that it writes, to the next agent that reads this
 file. The marks last over a restart.
 
