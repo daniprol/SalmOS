@@ -2,7 +2,7 @@
 //! comes first there, and every window that an agent works on has a sign.
 
 use os_core::ui::Stage;
-use os_core::{Desktop, Outcome, Run, StepKind, tr, tr_with};
+use os_core::{Desktop, Outcome, Run, RunStep, StepKind, tr, tr_with};
 
 use super::agent_box::trial_of;
 use super::card::is_waiting;
@@ -34,28 +34,7 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
     let agent = &desktop.agent;
     let (stage, mut line) = match (&agent.paused, working(desktop, about)) {
         (Some(reason), _) => (Stage::Paused, reason.clone()),
-        (None, Some(working)) => {
-            let place = place_of(working, desktop);
-            let line = match working.steps.as_slice() {
-                [] if working.conversation == DESKTOP => tr("Working").into(),
-                [] => tr_with("Working on {place}", &[("place", &place)]),
-                [.., step] => {
-                    let line = match working.steps.as_slice() {
-                        // While it thinks, what it did before says more.
-                        [.., before, _] if step.kind == StepKind::Think => {
-                            tr_with("{step}, thinking", &[("step", &before.label)])
-                        }
-                        _ => step.label.clone(),
-                    };
-                    if working.conversation == about { line } else { format!("{place}: {line}") }
-                }
-            };
-            let line = match working.branch {
-                Some(_) => tr_with("On a copy: {step}", &[("step", &line)]),
-                None => line,
-            };
-            (Stage::Working, line)
-        }
+        (None, Some(working)) => (Stage::Working, working_line(working, desktop, about)),
         (None, None) => return None,
     };
     let others = at_work(desktop).count().saturating_sub(1);
@@ -71,6 +50,35 @@ pub fn work_line(desktop: &Desktop, about: &str) -> Option<(Stage, String)> {
         line += &tr_with(", {waiting} waiting", &[("waiting", &waiting)]);
     }
     Some((stage, line))
+}
+
+/// What the agent does for a request: its last step, after the place when that is not what the
+/// box is about.
+fn working_line(run: &Run, desktop: &Desktop, about: &str) -> String {
+    let place = place_of(run, desktop);
+    let line = match run.steps.as_slice() {
+        [] if run.conversation == DESKTOP => tr("Working").into(),
+        [] => tr_with("Working on {place}", &[("place", &place)]),
+        steps => {
+            let step = last_step(steps);
+            if run.conversation == about { step } else { format!("{place}: {step}") }
+        }
+    };
+    match run.branch {
+        Some(_) => tr_with("On a copy: {step}", &[("step", &line)]),
+        None => line,
+    }
+}
+
+/// What the last step says. While the agent thinks, what it did before says more.
+fn last_step(steps: &[RunStep]) -> String {
+    match steps {
+        [.., before, last] if last.kind == StepKind::Think => {
+            tr_with("{step}, thinking", &[("step", &before.label)])
+        }
+        [.., last] => last.label.clone(),
+        [] => String::new(),
+    }
 }
 
 /// What a request is about, such as the title of the window.
