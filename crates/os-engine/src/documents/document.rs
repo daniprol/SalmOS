@@ -121,20 +121,17 @@ impl Document {
         let mut others = self.since(seen.unwrap_or(self.version), by);
         let mut done: Vec<Step> = Vec::new();
         for step in steps {
+            // The step moves past what others did, which its author had not seen.
             let step = others.iter().fold(step.clone(), |step, it| step.after(it).unwrap_or(step));
-            let placed = self.place(step, seen.is_some());
-            if let Err(error) = placed.and_then(|step| {
-                step.apply(&mut self.lines)?;
-                done.push(step);
-                Ok(())
-            }) {
-                for step in done.iter().rev() {
-                    step.turned().apply(&mut self.lines)?;
+            match self.place_and_apply(step, seen.is_some()) {
+                Ok(step) => {
+                    others = others.iter().filter_map(|other| other.after(&step)).collect();
+                    done.push(step);
                 }
-                return Err(error);
-            }
-            if let Some(step) = done.last() {
-                others = others.iter().filter_map(|other| other.after(step)).collect();
+                Err(error) => {
+                    self.roll_back(&done)?;
+                    return Err(error);
+                }
             }
         }
         for step in &done {
@@ -143,19 +140,38 @@ impl Document {
         Ok(done)
     }
 
+    /// Finds where one step goes now, and changes the lines with it.
+    fn place_and_apply(&mut self, step: Step, can_merge: bool) -> Result<Step, OsError> {
+        let step = self.place(step, can_merge)?;
+        step.apply(&mut self.lines)?;
+        Ok(step)
+    }
+
+    /// Takes back the steps that were done, the last one first.
+    fn roll_back(&mut self, done: &[Step]) -> Result<(), OsError> {
+        for step in done.iter().rev() {
+            step.turned().apply(&mut self.lines)?;
+        }
+        Ok(())
+    }
+
+    /// The remembered steps since a version, with who did them.
+    fn done_since(&self, version: u64) -> impl Iterator<Item = &(Actor, Step)> {
+        let missed = usize::try_from(self.version.saturating_sub(version)).unwrap_or(usize::MAX);
+        let from = self.steps.len().saturating_sub(missed);
+        self.steps.range(from..)
+    }
+
     /// What others did since a version. Whoever typed two letters has seen the first one, although the
     /// screen doesn't show it yet.
     fn since(&self, version: u64, by: &Actor) -> Vec<Step> {
-        let missed = usize::try_from(self.version.saturating_sub(version)).unwrap_or(usize::MAX);
-        let from = self.steps.len().saturating_sub(missed);
-        self.steps.range(from..).filter(|(who, _)| who != by).map(|(_, it)| it.clone()).collect()
+        let by_others = self.done_since(version).filter(|(who, _)| who != by);
+        by_others.map(|(_, step)| step.clone()).collect()
     }
 
     /// What everybody did since a version.
     pub(super) fn steps_since(&self, version: u64) -> Vec<Step> {
-        let missed = usize::try_from(self.version.saturating_sub(version)).unwrap_or(usize::MAX);
-        let from = self.steps.len().saturating_sub(missed);
-        self.steps.range(from..).map(|(_, step)| step.clone()).collect()
+        self.done_since(version).map(|(_, step)| step.clone()).collect()
     }
 
     /// Where a line was that is now at `start`, for `by`, who saw `version` and knows what they did themselves.
