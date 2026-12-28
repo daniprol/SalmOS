@@ -90,6 +90,7 @@ impl Painter<'_> {
                 self.ui.bar_icon(placed.rect.into(), "minimize-2", state);
             }
             MODE => self.mode_button(placed),
+            // The rows below the mode, such as `box.mode:auto` and `box.copy:3`.
             id if id == BOX_UNDO_YOLO || id.starts_with(MODE) || id.starts_with(COPY) => {
                 self.mode_row(placed)
             }

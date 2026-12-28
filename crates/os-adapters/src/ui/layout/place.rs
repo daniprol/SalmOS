@@ -10,7 +10,7 @@ use super::document::DocumentPart;
 use super::feed::FeedPart;
 use super::fit::{fitted_heights, heights, row_sizes, split_gap, split_widths, total};
 use super::flow::{Fragment, flow, is_words};
-use super::flush::{page_top, text_margin};
+use super::flush::{page_margin, page_top};
 use super::rows::{list_edge, radio_boxes, rows_in_box};
 use super::scroll::ScrollArea;
 use super::size::{
@@ -282,7 +282,7 @@ impl<'a, 'v> Placer<'a, 'v> {
             let edge = if on_page { 0 } else { list_edge(theme).min(2) };
             (edge, (edge, edge))
         } else if on_page {
-            (0, (text_margin(theme), page_top(theme)))
+            (0, (page_margin(theme), page_top(theme)))
         } else {
             let edge = list_edge(theme).min(2);
             (edge, (edge + px(theme.field_pad), edge + 6))

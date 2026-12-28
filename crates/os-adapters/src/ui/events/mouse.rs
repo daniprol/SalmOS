@@ -1,16 +1,15 @@
 //! Clicks and drags: on widgets, menus, windows and text.
 
-use os_core::{Block, Interaction, Message, Spot, UiNode};
+use os_core::{Block, Message, Spot, UiNode};
 use serde_json::json;
 
 use super::scrolling::area_of;
-use super::typing::caret_at_end;
 use super::windows::drag_window;
-use super::{Controller, Mods, Scene, find, message, os_message};
-use crate::ui::hit::{DocumentSide, Hit, hit, hover, quiet_at};
+use super::{Controller, Mods, Scene, find, os_message};
+use crate::ui::hit::{Hit, hit, hover, quiet_at};
 use crate::ui::layout::Parts;
 use crate::ui::rect::Rect;
-use crate::ui::view_state::{BOX_INPUT, Caret, DESKTOP, WidgetKey};
+use crate::ui::view_state::{DESKTOP, WidgetKey};
 
 const DOUBLE_CLICK_MS: u64 = 400;
 /// The mouse has to move this far before a click becomes a drag.
@@ -20,7 +19,7 @@ const DRAG_START: i32 = 3;
 pub struct Press {
     at: (i32, i32),
     /// The mouse moved far enough to be dragging something.
-    moved: bool,
+    pub(super) moved: bool,
     pub grab: Grab,
 }
 
@@ -137,220 +136,73 @@ impl Controller {
         messages
     }
 
-    fn press_on(&mut self, hit: Hit, is_double: bool, mods: Mods, scene: Scene) -> Option<Message> {
-        match hit {
-            Hit::Icon(key) if key.window.is_empty() && !is_in_dock(&key, scene) => {
-                self.view.focus = Some(key.clone());
-                if is_double {
-                    // From now on the keyboard is for what opens. Delete would remove the icon.
-                    self.view.focus = None;
-                    return Some(message(scene.desktop, &key, Interaction::Click));
-                }
-                self.hold(Grab::Icon(key));
-            }
-            Hit::Button(key) | Hit::Icon(key) | Hit::Checkbox { key, .. } => {
-                // The box keeps the keyboard, and so does the window behind the taskbar.
-                if key.window != DESKTOP && !key.window.is_empty() {
-                    self.view.focus = Some(key.clone());
-                }
-                self.view.pressed = Some(key.clone());
-                self.hold(Grab::Widget(key));
-            }
-            Hit::Opener(key) => {
-                if matches!(find::node(scene.desktop, &key), Some(UiNode::Select { .. })) {
-                    self.view.focus = Some(key.clone());
-                }
-                self.view.open = Some(key);
-                self.hold(Grab::Menu { just_opened: true });
-            }
-            Hit::Item { key, index } => {
-                self.view.focus = Some(key.clone());
-                if let Some(messages) = self.press_on_row(&key, index, is_double, mods, scene) {
-                    return messages.into_iter().next();
-                }
-                let node = find::node(scene.desktop, &key);
-                let can_open = matches!(
-                    node,
-                    Some(UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. })
-                );
-                // In a tree one click opens, and the second one of a fast pair must not close it again.
-                let is_tree =
-                    matches!(node, Some(UiNode::List { depths, .. }) if !depths.is_empty());
-                let interaction = if is_double != is_tree && can_open {
-                    Interaction::Open(index)
-                } else {
-                    Interaction::Pick(index)
-                };
-                return Some(message(scene.desktop, &key, interaction));
-            }
-            Hit::BesideRows(key) => {
-                self.view.focus = Some(key.clone());
-                if !mods.ctrl && !mods.shift {
-                    return self.choose_rows(&key, None, Vec::new(), scene);
-                }
-            }
-            // What a question is about can be read and scrolled.
-            Hit::Input { key, .. } if key.window == DESKTOP && key.widget != BOX_INPUT => {}
-            Hit::Input { key, position } => {
-                self.press_in_text(key, position, is_double, mods, scene);
-            }
-            Hit::Terminal { key, at } => self.press_in_terminal(key, at, is_double, mods, scene),
-            Hit::ChatLog { key, at } => self.press_in_chat_log(key, at, is_double, mods, scene),
-            Hit::Document { key, side: DocumentSide::Edge(column), .. } if is_double => {
-                return self.forget_width(&key, column, scene);
-            }
-            Hit::Document { key, at, side } => {
-                self.press_in_document(key, (at, side), is_double, mods, scene);
-            }
-            Hit::Picture { key, at } => return Some(self.press_on_picture(key, at, is_double)),
-            Hit::Slider(key) => {
-                self.view.focus = Some(key.clone());
-                self.slide_to_mouse(&key, scene);
-                self.hold(Grab::Slider(key));
-            }
-            Hit::ScrollBar { key, part } => self.press_scroll_bar(key, part, scene),
-            Hit::TitleButton { .. } => self.hold(Grab::TitleButton(hit)),
-            Hit::TitleBar { window } if is_double => {
-                return Some(os_message(&window, "os.zoom", json!({})));
-            }
-            Hit::TitleBar { window } => self.grab_window(window, false, scene),
-            Hit::ResizeCorner { window } => self.grab_window(window, true, scene),
-            Hit::Window { window } => {
-                self.view.focus.take_if(|focus| focus.window != window);
-            }
-            Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Tile(_) | Hit::Blocked => {}
-            Hit::FeedRow { .. } => {}
-        }
-        None
-    }
-
     pub(super) fn mouse_move(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
         self.mouse = (x, y);
-        let grabbed = self.press.as_mut().map(|press| {
-            let distance = (x - press.at.0).abs().max((y - press.at.1).abs());
-            press.moved |= distance >= DRAG_START;
-            (press.grab.clone(), press.at, press.moved)
-        });
-        match grabbed {
-            None if self.view.agent_box.is_pointing => {
-                self.hover(scene);
+        let Some(press) = &mut self.press else {
+            self.hover(scene);
+            if self.view.agent_box.is_pointing {
                 self.point_with_mouse(scene);
             }
-            None | Some((Grab::Menu { .. }, ..)) => self.hover(scene),
-            Some((Grab::Row { key, index, .. }, _, true)) => self.carry_rows(&key, index, scene),
-            Some((Grab::Icon(key), at, true)) => self.carry_icon(&key, at, scene),
-            Some((Grab::Widget(key), at, true)) if is_in_dock(&key, scene) => {
+            return Vec::new();
+        };
+        let distance = (x - press.at.0).abs().max((y - press.at.1).abs());
+        press.moved |= distance >= DRAG_START;
+        // Copies, because following the mouse changes the controller.
+        let (grab, at, moved) = (press.grab.clone(), press.at, press.moved);
+        match grab {
+            Grab::Menu { .. } => self.hover(scene),
+            Grab::Row { key, index, .. } if moved => self.carry_rows(&key, index, scene),
+            Grab::Icon(key) if moved => self.carry_icon(&key, at, scene),
+            Grab::Widget(key) if moved && is_in_dock(&key, scene) => {
                 self.view.pressed = None;
                 self.carry_icon(&key, at, scene);
             }
-            Some((Grab::Widget(key), ..)) => {
+            Grab::Widget(key) => {
                 let hit = hit(scene.layout, x, y);
                 let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
                 self.view.pressed = is_over.then_some(key);
             }
-            Some((Grab::Window { id, from, resize }, at, true)) => {
+            Grab::Window { id, from, resize } if moved => {
                 let moved = drag_window(from, (x - at.0, y - at.1), resize, scene);
                 self.dropped = None;
                 self.view.dragging = Some((id, moved));
             }
-            Some((Grab::Thumb { key, offset }, ..)) => {
+            Grab::Thumb { key, offset } => {
                 if let Some(area) = area_of(scene, &key) {
                     self.scroll_to(key, area.offset_for_thumb(y - offset), scene);
                 }
             }
-            Some((Grab::Slider(key), ..)) => self.slide_to_mouse(&key, scene),
-            Some((Grab::Picture(key), _, true)) => {
+            Grab::Slider(key) => self.slide_to_mouse(&key, scene),
+            Grab::Picture(key) if moved => {
                 return self.drag_on_picture(&key, scene).into_iter().collect();
             }
-            Some((Grab::Document(key), _, true)) => self.drag_in_document(&key, (x, y), scene),
-            Some((Grab::ColumnEdge { key, column, offset }, _, true)) => {
+            Grab::Document(key) if moved => self.drag_in_document(&key, (x, y), scene),
+            Grab::ColumnEdge { key, column, offset } if moved => {
                 self.drag_edge(&key, column, x + offset);
             }
-            Some((Grab::Handle { key, from }, _, true)) => self.drag_handle(&key, from, scene),
-            Some((Grab::ChatLog(key), _, true)) => {
+            Grab::Handle { key, from } if moved => self.drag_handle(&key, from, scene),
+            Grab::ChatLog(key) if moved => {
                 let part = super::chat_log::part_of(scene, &key);
                 if let (Some(part), Some(selected)) = (part, &mut self.view.selected) {
                     selected.to = part.position_at(x, y);
                 }
             }
-            Some((Grab::Text(key), _, true)) => {
-                let placed = find::placed(scene.layout, &key);
-                match placed.map(|placed| &placed.parts) {
-                    Some(Parts::TextArea(area)) => {
-                        self.view.caret.position = area.position_at(x, y);
-                        self.view.caret.scrolled_away = false;
-                    }
-                    Some(Parts::Terminal(part)) => self.select_up_to(part, part.position_at(x, y)),
-                    _ => {}
-                }
-            }
-            Some(_) => {}
+            Grab::Text(key) if moved => self.drag_in_text(&key, x, y, scene),
+            _ => {}
         }
         Vec::new()
     }
 
-    pub(super) fn mouse_up(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
-        self.mouse = (x, y);
-        self.view.pressed = None;
-        let Some(press) = self.press.take() else { return Vec::new() };
-        if press.moved {
-            // A click after a drag is a first one.
-            self.last_click = None;
-        }
-        if let Some(carried) = self.view.carried.take()
-            && !self.is_still_a_click(&carried, scene)
-        {
-            return self.drop_carried(carried, scene).into_iter().collect();
-        }
-        let hit = hit(scene.layout, x, y);
-        let message = match press.grab {
-            Grab::Row { key, index, collapses: true } if !press.moved => {
-                self.choose_rows(&key, Some(index), vec![index], scene)
+    /// Selects up to the mouse in an input or a terminal.
+    fn drag_in_text(&mut self, key: &WidgetKey, x: i32, y: i32, scene: Scene) {
+        let placed = find::placed(scene.layout, key);
+        match placed.map(|placed| &placed.parts) {
+            Some(Parts::TextArea(area)) => {
+                self.view.caret.position = area.position_at(x, y);
+                self.view.caret.scrolled_away = false;
             }
-            Grab::Widget(key) => {
-                let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
-                is_over.then(|| self.activate(&key, scene)).flatten()
-            }
-            Grab::TitleButton(button) if hit.as_ref() == Some(&button) => {
-                self.press_title_button(button, scene.now_ms)
-            }
-            Grab::Answer(answer) if hit == Some(Hit::Answer(answer)) => self.answer(answer, scene),
-            Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
-            Grab::Slider(key) => {
-                self.slide_to_mouse(&key, scene);
-                self.let_slider_go(&key, scene)
-            }
-            Grab::Handle { key, from } => self.drop_handle(&key, from, scene),
-            Grab::ColumnEdge { key, column, .. } if press.moved => {
-                self.drop_edge(&key, column, scene)
-            }
-            Grab::Picture(key) => self.release_picture(&key, scene),
-            Grab::ChatLog(key) if !press.moved => self.click_in_chat_log(&key, scene),
-            Grab::Menu { just_opened } => {
-                // A popup can open right under the mouse. That is not a choice yet.
-                if just_opened && !press.moved {
-                    return Vec::new();
-                }
-                self.release_on_menu(hit, scene)
-            }
-            _ => None,
-        };
-        message.into_iter().collect()
-    }
-
-    fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
-        match hit {
-            Some(Hit::PopupItem { index, .. }) => {
-                let chosen = self.choose(scene.layout.popup.as_ref()?, index, scene);
-                self.close_popup();
-                chosen
-            }
-            // On the menu itself or on a dividing line.
-            Some(Hit::Opener(_) | Hit::Blocked) => None,
-            _ => {
-                self.close_popup();
-                None
-            }
+            Some(Parts::Terminal(part)) => self.select_up_to(part, part.position_at(x, y)),
+            _ => {}
         }
     }
 
@@ -393,31 +245,6 @@ impl Controller {
         }
         self.view.agent_box.is_pointing = false;
         hit.as_ref().map(|hit| bring_to_front(hit, scene)).unwrap_or_default()
-    }
-
-    fn press_in_text(
-        &mut self,
-        key: WidgetKey,
-        position: usize,
-        is_double: bool,
-        mods: Mods,
-        scene: Scene,
-    ) {
-        let extends = mods.shift && self.view.focus.as_ref() == Some(&key);
-        let anchor = if extends { self.view.caret.anchor } else { position };
-        let is_offered = std::mem::take(&mut self.offers_all)
-            && self.view.caret == Caret { anchor: 0, ..caret_at_end() };
-        let is_first = self.view.focus.as_ref() != Some(&key) || is_offered;
-        self.view.focus = Some(key.clone());
-        if is_first && find::selects_all(scene.desktop, &key) {
-            self.view.caret = Caret { anchor: 0, ..caret_at_end() };
-            return;
-        }
-        self.view.caret = Caret { position, anchor, scrolled_away: false };
-        if is_double {
-            self.select_word(scene);
-        }
-        self.hold(Grab::Text(key));
     }
 
     fn hover(&mut self, scene: Scene) {

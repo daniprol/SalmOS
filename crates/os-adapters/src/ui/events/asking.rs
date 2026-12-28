@@ -9,7 +9,8 @@ use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, LEAVE_FULL_SCREEN,
     MAKE_APP, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP,
-    SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of, conversation_id, shown,
+    SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of, conversation_id,
+    number_of, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -277,11 +278,11 @@ impl Controller {
             }
             LOOK_AT_COPY | KEEP_COPY | DISCARD_COPY => return self.press_copy(button, scene),
             other if other.starts_with(COPY) => return self.press_copy(other, scene),
+            // The mode button itself, and its rows such as `box.mode:auto`.
             other if other.starts_with(MODE) => return self.press_mode(other, scene),
             BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),
             other => {
-                let index = other.strip_prefix(FOUND)?.strip_prefix(':')?.parse().ok()?;
-                return self.open_found(index);
+                return self.open_found(number_of(FOUND, other)?);
             }
         }
         None

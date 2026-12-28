@@ -4,11 +4,11 @@ use os_core::{ButtonKind, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 
 use super::diff::DiffPart;
-use super::place::{Inside, Placer};
+use super::place::Inside;
 use super::size::{line_height, natural_size, text_lines};
 use super::text_area::{Lettering, editor_text_width};
 use super::window::WindowPart;
-use super::{Parts, Placed, Surface, owned};
+use super::{Parts, Placed, Surface, add_own, place_own};
 use crate::ui::card::yes_and_no;
 use crate::ui::rect::{Rect, centered, px};
 use crate::ui::view_state::ViewState;
@@ -130,14 +130,11 @@ pub fn permission<'a>(
         (*window_id, *modal) = (id.clone(), true);
     }
     let corner = (frame.content.x, frame.content.y);
-    let mut frame_placer = Placer::new(theme, view);
-    frame_placer.add(&window, rect, Inside { clip: screen, ..inside }, Parts::Window(frame));
-    let mut placed: Vec<_> = frame_placer.placed.into_iter().map(|it| owned(it, id)).collect();
+    let frame_inside = Inside { clip: screen, ..inside };
+    let mut placed = vec![add_own(&window, rect, frame_inside, Parts::Window(frame))];
     for (node, rect) in parts {
-        let mut placer = Placer::new(theme, view);
         let moved = Rect { x: rect.x + corner.0, y: rect.y + corner.1, ..rect };
-        placer.place(&node, moved, inside);
-        placed.extend(placer.placed.into_iter().map(|it| owned(it, id)));
+        placed.extend(place_own(&node, moved, inside, theme, view));
     }
     placed
 }

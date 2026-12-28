@@ -6,7 +6,7 @@ use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::{as_copied, lines_of, text_of};
 use os_xlsx::{Place, translate};
 
-use super::sheet::Cells;
+use super::cells::Cells;
 use super::typeable;
 use crate::ui::events::Controller;
 

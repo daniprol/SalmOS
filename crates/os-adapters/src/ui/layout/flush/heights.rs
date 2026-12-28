@@ -7,8 +7,7 @@ use crate::ui::layout::Strip;
 use crate::ui::layout::fit::fitted;
 use crate::ui::layout::rows::page_rows_height;
 use crate::ui::layout::size::{
-    PLAIN_MARGIN, gap_or_default, is_tall, line_height, natural_size, text_lines,
-    text_margin as text_edge,
+    PLAIN_MARGIN, error_padding, gap_or_default, is_tall, line_height, natural_size, text_lines,
 };
 use crate::ui::layout::text_area::Lettering;
 use crate::ui::rect::px;
@@ -20,7 +19,7 @@ const ROOM_FOR_TWO: i32 = 560;
 /// The least height of a list, a log or an editor.
 const LEAST: i32 = 72;
 /// Between the edge and a text.
-pub fn text_margin(theme: &Theme) -> i32 {
+pub fn page_margin(theme: &Theme) -> i32 {
     px(theme.page_pad())
 }
 
@@ -33,8 +32,8 @@ pub fn page_top(theme: &Theme) -> i32 {
 pub fn edge_of(node: Option<&UiNode>, is_tools: bool, theme: &Theme) -> i32 {
     match node {
         _ if is_tools => px(theme.toolbar_pad()),
-        Some(UiNode::Button { kind: ButtonKind::Plain, .. }) => text_margin(theme) - PLAIN_MARGIN,
-        _ => text_margin(theme),
+        Some(UiNode::Button { kind: ButtonKind::Plain, .. }) => page_margin(theme) - PLAIN_MARGIN,
+        _ => page_margin(theme),
     }
 }
 
@@ -64,20 +63,20 @@ pub fn sides(width: i32, ratio: f32, left: &UiNode, theme: &Theme) -> (i32, i32,
 }
 
 /// The height that a widget wants in a window from edge to edge.
-pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -> i32 {
-    let margin = text_margin(theme);
+pub fn page_natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -> i32 {
+    let margin = page_margin(theme);
     let text_w = width - margin * 2;
     match node {
         UiNode::Row { .. } => natural_size(node, text_w, theme).h + px(theme.gap),
         UiNode::Column { gap, children } => {
             let gaps = (children.len() as i32 - 1).max(0) * column_gap(*gap, theme);
-            let heights = children.iter().map(|it| natural_height(it, width, at_side, theme));
+            let heights = children.iter().map(|it| page_natural_height(it, width, at_side, theme));
             heights.sum::<i32>() + gaps
         }
         UiNode::SplitPane { ratio, left, right } => {
             let (left_w, right_w, is_side) = sides(width, *ratio, left, theme);
-            let left_h = natural_height(left, left_w, is_side, theme);
-            left_h.max(natural_height(right, right_w, false, theme))
+            let left_h = page_natural_height(left, left_w, is_side, theme);
+            left_h.max(page_natural_height(right, right_w, false, theme))
         }
         UiNode::Separator => 1,
         UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. } => {
@@ -89,7 +88,7 @@ pub fn natural_height(node: &UiNode, width: i32, at_side: bool, theme: &Theme) -
         UiNode::Input { plain: true, style, .. } => title_height(theme, *style),
         UiNode::Text { style, content, .. } => {
             let lines = text_lines(theme, content, *style, text_w).len() as i32;
-            let inside = lines * line_height(theme, *style) + text_edge(*style).1 * 2;
+            let inside = lines * line_height(theme, *style) + error_padding(*style).1 * 2;
             above_text(theme, *style) + inside + px(theme.gap / 2.0)
         }
         UiNode::Scroll { .. }
@@ -112,16 +111,17 @@ fn title_height(theme: &Theme, style: TextStyle) -> i32 {
 }
 
 pub fn page_look(theme: &Theme, style: TextStyle) -> Lettering {
-    Lettering::plain(theme, style, (text_margin(theme), px(theme.gap / 2.0)))
+    Lettering::plain(theme, style, (page_margin(theme), px(theme.gap / 2.0)))
 }
 
 /// The natural heights of the parts of a window.
-pub fn natural_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
+pub fn page_natural_heights(children: &[UiNode], width: i32, theme: &Theme) -> Vec<i32> {
     let strips = strips(children, true);
     let heights = children.iter().enumerate().map(|(index, child)| match strips[index] {
         Some(strip) => strip_height(strip, theme),
         None => {
-            natural_height(child, width, false, theme) + above_first(child, index, &strips, theme)
+            page_natural_height(child, width, false, theme)
+                + above_first(child, index, &strips, theme)
         }
     });
     heights.collect()
@@ -148,18 +148,18 @@ fn strip_height(strip: Strip, theme: &Theme) -> i32 {
 }
 
 /// The height that is left of a widget when space is short.
-pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
+pub fn page_least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
     match node {
-        _ if !is_tall(node) => natural_height(node, width, false, theme),
+        _ if !is_tall(node) => page_natural_height(node, width, false, theme),
         UiNode::Column { gap, children } => {
             let gaps = (children.len() as i32 - 1).max(0) * column_gap(*gap, theme);
-            children.iter().map(|child| least_height(child, width, theme)).sum::<i32>() + gaps
+            children.iter().map(|child| page_least_height(child, width, theme)).sum::<i32>() + gaps
         }
         UiNode::SplitPane { ratio, left, right } => {
             let (left_w, right_w, _) = sides(width, *ratio, left, theme);
-            least_height(left, left_w, theme).max(least_height(right, right_w, theme))
+            page_least_height(left, left_w, theme).max(page_least_height(right, right_w, theme))
         }
-        _ => natural_height(node, width, false, theme).min(LEAST),
+        _ => page_natural_height(node, width, false, theme).min(LEAST),
     }
 }
 
@@ -170,6 +170,6 @@ pub fn column_gap(gap: Option<u16>, theme: &Theme) -> i32 {
 
 /// The heights of the parts of a window in a space of `available` pixels.
 pub fn page_heights(children: &[UiNode], width: i32, available: i32, theme: &Theme) -> Vec<i32> {
-    let heights = natural_heights(children, width, theme);
-    fitted(children, heights, available, 0, |child| least_height(child, width, theme))
+    let heights = page_natural_heights(children, width, theme);
+    fitted(children, heights, available, 0, |child| page_least_height(child, width, theme))
 }

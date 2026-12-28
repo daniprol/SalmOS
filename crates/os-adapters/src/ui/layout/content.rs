@@ -32,7 +32,7 @@ pub fn window_height(window: &UiNode, width: i32, theme: &Theme) -> i32 {
     let error_h = error_height(content.error, inside.w, theme);
     let content_w = inside.w - pad * 2;
     let content_h = if *flush {
-        flush::natural_heights(content.children, content_w, theme).iter().sum()
+        flush::page_natural_heights(content.children, content_w, theme).iter().sum()
     } else {
         total(&heights(content.children, content_w, theme), gap)
     };
@@ -105,7 +105,7 @@ impl<'a> Placer<'a, '_> {
 fn scrolled_heights(children: &[UiNode], width: i32, flush: bool, theme: &Theme) -> Vec<i32> {
     const TALLEST: i32 = 320;
     let (natural, least): (_, fn(&UiNode, i32, &Theme) -> i32) = if flush {
-        (flush::natural_heights(children, width, theme), flush::least_height)
+        (flush::page_natural_heights(children, width, theme), flush::page_least_height)
     } else {
         (heights(children, width, theme), least_height)
     };

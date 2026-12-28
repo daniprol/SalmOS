@@ -354,12 +354,16 @@ impl Painter<'_> {
 
     fn state(&self, placed: &Placed, disabled: bool, active: bool) -> State {
         let is_pressed = placed.id().is_some_and(|id| self.view.is_pressed(placed.window, id));
-        match () {
-            _ if disabled => State::Off,
-            _ if is_pressed => State::Down,
-            _ if active => State::On,
-            _ if self.is_hovered(placed) => State::Hover,
-            _ => State::Normal,
+        if disabled {
+            State::Off
+        } else if is_pressed {
+            State::Down
+        } else if active {
+            State::On
+        } else if self.is_hovered(placed) {
+            State::Hover
+        } else {
+            State::Normal
         }
     }
 

@@ -1,14 +1,15 @@
 //! The bar at the edge of the screen: the app `os_bar`, and at its end the Ask button and the clock,
 //! which are the OS's own.
 
+use os_core::ui::WINDOW_BUTTON;
 use os_core::{ButtonKind, Desktop, IconName, TextStyle, UiNode, tr};
 use os_look::Theme;
 use os_look::theme::Bar;
-use os_look::widgets::bar_boxes;
+use os_look::widgets::{BarBoxes, bar_boxes};
 
 use super::place::{Inside, Placer};
 use super::size::natural_size;
-use super::{Parts, Placed, Surface, owned};
+use super::{Parts, Placed, Surface, add_own};
 use crate::ui::agent_box::{ASK, LEAVE_FULL_SCREEN};
 use crate::ui::card::is_asked;
 use crate::ui::font::text_width;
@@ -33,33 +34,64 @@ pub fn taskbar<'a>(
     let boxes = bar_boxes(theme, screen.w as f32, screen.h as f32);
     let (rect, inner) = (Rect::from(boxes.bar), Rect::from(boxes.inner));
     let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
+    let is_wide = screen.w >= NARROW;
     let mut placer = Placer::new(theme, view);
-    let nothing = UiNode::Row { gap: None, children: Vec::new() };
     let mut placed = match &desktop.bar {
         Some(bar) => {
             placer.add(bar, rect, inside, Parts::MenuBar);
             std::mem::take(&mut placer.placed)
         }
         None => {
-            let mut empty = Placer::new(theme, view);
-            empty.add(&nothing, rect, inside, Parts::MenuBar);
-            empty.placed.into_iter().map(|bar| owned(bar, "")).collect()
+            let nothing = UiNode::Row { gap: None, children: Vec::new() };
+            vec![add_own(&nothing, rect, inside, Parts::MenuBar)]
         }
     };
-    let is_wide = screen.w >= NARROW;
-
     // The OS's own part comes first, so that nothing in the row can push it away.
+    let own = place_own_part(desktop, theme, view, &boxes, inside, is_wide);
+    placed.extend(own.placed);
+
+    let children = desktop.bar.iter().flat_map(UiNode::children);
+    let (windows, others): (Vec<_>, Vec<_>) = children.partition(|child| is_window_button(child));
+    let (left, others) = place_start_and_choice(&mut placer, &others, inner, inside, is_wide);
+    let tool_side = px(theme.bar_tool(boxes.inner));
+    let right = place_right_items(&mut placer, others, inner, left, own.start, tool_side, inside);
+    let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
+    if theme.bar_style != Bar::Dock {
+        let row = Rect::from(theme.task_box(row.into()));
+        place_windows(&mut placer, &windows, row, inside);
+    } else if let Some(front) = windows.iter().find(|it| is_active(it)) {
+        // In themes with a dock the windows are there. Only the name of the front one is here.
+        let node = UiNode::text(label_of(front), TextStyle::Normal);
+        placed.push(add_own(&node, row, inside, Parts::Front));
+    }
+    placed.extend(placer.placed);
+    placed
+}
+
+/// The clock, the Ask button and the button that leaves full screen, from the right end of the bar.
+struct OwnPart<'a> {
+    placed: Vec<Placed<'a>>,
+    /// Where this part starts, and so the rest of the bar ends.
+    start: i32,
+}
+
+fn place_own_part<'a>(
+    desktop: &Desktop,
+    theme: &Theme,
+    view: &ViewState,
+    boxes: &BarBoxes,
+    inside: Inside<'a>,
+    is_wide: bool,
+) -> OwnPart<'a> {
+    let inner = Rect::from(boxes.inner);
+    let inside = Inside { window: DESKTOP, ..inside };
+    let mut placed = Vec::new();
     let mut right = inner.right();
-    let mut own = |node: &UiNode, rect: Rect, parts: Parts| {
-        let mut placer = Placer::new(theme, view);
-        placer.add(node, rect, Inside { window: DESKTOP, ..inside }, parts);
-        placed.extend(placer.placed.into_iter().map(|it| owned(it, DESKTOP)));
-    };
     if is_wide && !view.clock.is_empty() {
         let clock = UiNode::text(view.clock.clone(), TextStyle::Normal);
         let w = px(theme.clock_w(&view.clock));
         right -= w;
-        own(&clock, Rect::new(right, inner.y, w, inner.h), Parts::Clock);
+        placed.push(add_own(&clock, Rect::new(right, inner.y, w, inner.h), inside, Parts::Clock));
         right -= 6;
     }
     let ask = ask_button(desktop, view);
@@ -67,45 +99,70 @@ pub fn taskbar<'a>(
     let ask_w = px(theme.ask_w(label_of(&ask), &key));
     let ask_h = px(theme.ask_h(boxes.inner));
     right -= ask_w;
-    own(&ask, Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h), Parts::Ask(key));
+    let rect = Rect::new(right, inner.y + centered(inner.h, ask_h), ask_w, ask_h);
+    placed.push(add_own(&ask, rect, inside, Parts::Ask(key)));
     right -= 8;
     if view.full_screen {
         let side = px(theme.bar_tool(boxes.inner));
         right -= side;
         let rect = Rect::new(right, inner.y + centered(inner.h, side), side, side);
-        own(&leave_button(desktop), rect, Parts::None);
+        placed.push(add_own(&leave_button(desktop), rect, inside, Parts::None));
     }
+    OwnPart { placed, start: right }
+}
 
-    let children = desktop.bar.iter().flat_map(UiNode::children);
-    let (windows, others): (Vec<_>, Vec<_>) = children.partition(|child| is_window_button(child));
-    let (first, others) = match others.split_first() {
-        Some((menu @ UiNode::Menu { .. }, rest)) => (Some(*menu), rest),
-        _ => (None, &others[..]),
-    };
+/// The menu at the start of the bar, and a choice beside it, such as that of the workspaces. Returns
+/// where the rest of the bar starts, and what is left to place.
+fn place_start_and_choice<'a, 'o>(
+    placer: &mut Placer<'a, '_>,
+    others: &'o [&'a UiNode],
+    inner: Rect,
+    inside: Inside<'a>,
+    is_wide: bool,
+) -> (i32, &'o [&'a UiNode]) {
+    let theme = placer.theme;
     let mut left = inner.x;
-    if let Some(menu) = first {
-        let label = if is_wide { label_of(menu) } else { "" };
-        let w = px(theme.start_w(label));
-        placer.add(menu, Rect::new(left, inner.y, w, inner.h), inside, Parts::Start);
-        left += w + px(theme.start_gap());
-    }
-    // A choice stands beside the menu, such as that of the workspaces.
-    let (choice, others) = match others.split_first() {
-        Some((choice @ UiNode::Select { .. }, rest)) => (Some(*choice), rest),
-        _ => (None, others),
+    let others = match others.split_first() {
+        Some((menu @ UiNode::Menu { .. }, rest)) => {
+            let label = if is_wide { label_of(menu) } else { "" };
+            let w = px(theme.start_w(label));
+            placer.add(menu, Rect::new(left, inner.y, w, inner.h), inside, Parts::Start);
+            left += w + px(theme.start_gap());
+            rest
+        }
+        _ => others,
     };
-    if let Some(choice) = choice {
-        let size = natural_size(choice, inner.w / 4, theme);
-        let h = size.h.min(inner.h);
-        let rect = Rect::new(left, inner.y + centered(inner.h, h), size.w, h);
-        placer.place(choice, rect, Inside { surface: Surface::Face, ..inside });
-        left += size.w + px(theme.start_gap());
-    }
+    let others = match others.split_first() {
+        Some((choice @ UiNode::Select { .. }, rest)) => {
+            let size = natural_size(choice, inner.w / 4, theme);
+            let h = size.h.min(inner.h);
+            let rect = Rect::new(left, inner.y + centered(inner.h, h), size.w, h);
+            placer.place(choice, rect, Inside { surface: Surface::Face, ..inside });
+            left += size.w + px(theme.start_gap());
+            rest
+        }
+        _ => others,
+    };
+    (left, others)
+}
+
+/// The other widgets of the bar, from the right, between `left` and `right`. Returns where the last
+/// of them starts.
+fn place_right_items<'a>(
+    placer: &mut Placer<'a, '_>,
+    others: &[&'a UiNode],
+    inner: Rect,
+    left: i32,
+    right: i32,
+    tool_side: i32,
+    inside: Inside<'a>,
+) -> i32 {
+    let theme = placer.theme;
+    let mut right = right;
     for child in others.iter().rev() {
         let is_tool = matches!(child, UiNode::Button { label, .. } if label.is_empty());
-        let side = px(theme.bar_tool(boxes.inner));
         let (w, h) = match child {
-            _ if is_tool => (side, side),
+            _ if is_tool => (tool_side, tool_side),
             UiNode::Text { content, .. } => (text_width(theme.body, content) + 1, px(theme.line_h)),
             _ => {
                 let size = natural_size(child, inner.w / 4, theme);
@@ -120,19 +177,7 @@ pub fn taskbar<'a>(
         placer.place(child, Rect::new(right, inner.y + centered(inner.h, h), w, h), inside);
         right -= if is_tool { 0 } else { 8 };
     }
-    let row = Rect::new(left, inner.y, right - 8 - left, inner.h);
-    if theme.bar_style != Bar::Dock {
-        let row = Rect::from(theme.task_box(row.into()));
-        place_windows(&mut placer, &windows, row, inside);
-    } else if let Some(front) = windows.iter().find(|it| is_active(it)) {
-        // In themes with a dock the windows are there. Only the name of the front one is here.
-        let mut name = Placer::new(theme, view);
-        let node = UiNode::text(label_of(front), TextStyle::Normal);
-        name.add(&node, row, inside, Parts::Front);
-        placed.extend(name.placed.into_iter().map(|it| owned(it, "")));
-    }
-    placed.extend(placer.placed);
-    placed
+    right
 }
 
 /// The windows share the row. They get narrower when there are many.
@@ -175,7 +220,7 @@ pub fn is_window_button(node: &UiNode) -> bool {
 /// The id of the window that a button of the bar is for.
 pub fn window_of_button(node: &UiNode) -> Option<&str> {
     match node {
-        UiNode::Button { id, .. } => id.strip_prefix("window:"),
+        UiNode::Button { id, .. } => id.strip_prefix(WINDOW_BUTTON),
         _ => None,
     }
 }

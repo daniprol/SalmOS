@@ -23,7 +23,7 @@ use self::look::{LineLook, page_width};
 pub(in crate::ui) use self::paper::Paper;
 pub use self::row::DocumentRow;
 pub use self::sheet::{CELL_MARGIN, CellText, HANDLE, LEAST_W, Sheet, column_count, line_count};
-use super::flush::{page_top, text_margin};
+use super::flush::{page_margin, page_top};
 use super::rows::list_edge;
 use super::scroll::ScrollArea;
 use crate::ui::font::text_width;
@@ -121,29 +121,7 @@ impl DocumentPart {
         let bar = ScrollArea::bar_at_edge(field, edge.min(2), theme);
         let room = Rect { w: (bar.x - inside.x).max(0), ..inside };
         let row_h = LineLook::of(LineKind::Plain, look, theme).row_h;
-        let (numbers, text, wrap_w, pad) = match look {
-            DocumentLook::Code => {
-                let digits = total.max(100).to_string();
-                let w = text_width(theme.mono, &digits) + px(AROUND_NUMBER * 2.0);
-                let numbers = Rect { w: w.min(room.w / 3), ..room };
-                let text = Rect::new(numbers.right(), room.y, room.w - numbers.w, room.h);
-                (numbers, text, None, px(theme.gap / 2.0))
-            }
-            DocumentLook::Page => {
-                let beside = text_margin(theme).max(px(theme.space(BESIDE_PAGE)));
-                let w = page_width(room.w - beside * 2, theme).max(0);
-                let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
-                (Rect { w: 0, ..room }, text, Some(w), page_top(theme) + row_h)
-            }
-            DocumentLook::Table => {
-                let digits = total.max(100).to_string();
-                let w = text_width(theme.small, &digits) + px(AROUND_NUMBER);
-                let numbers = Rect { w: w.min(room.w / 3), ..room };
-                let below = Rect { y: room.y + row_h, h: (room.h - row_h).max(0), ..numbers };
-                let cells = Rect { x: numbers.right(), w: room.w - numbers.w, ..below };
-                (below, cells, None, 0)
-            }
-        };
+        let Areas { numbers, text, wrap_w, pad } = areas(look, room, total, row_h, theme);
         let written = state.is_focused.then_some(view.selection.to.line);
         let paper = Paper {
             seen,
@@ -156,20 +134,8 @@ impl DocumentPart {
             is_print: false,
             most_h: PICTURE_H,
         };
-        let mut place = DocumentPlace::default();
+        let (mut place, is_at_end) = start_place(&paper, view, text);
         let (mut rows, mut gone) = (Vec::new(), Vec::new());
-        let mut is_at_end = true;
-        if total > 0 && text.h > 0 {
-            let end = paper.ending_with(total - 1, text.h, 0);
-            place = paper.settled(view.place);
-            if view.shows_caret {
-                place = paper.showing(place, view.selection.to, text.h, view.is_jump);
-            }
-            is_at_end = (place.line, place.above) >= (end.line, end.above);
-            if is_at_end {
-                (place.line, place.above) = (end.line, end.above);
-            }
-        }
         let mut sheet = None;
         if look == DocumentLook::Table {
             let heads = Rect { y: text.y - row_h, h: row_h, ..text };
@@ -274,4 +240,60 @@ impl DocumentPart {
     pub fn page(&self) -> usize {
         (self.view.h / self.row_h - 1).max(1) as usize
     }
+}
+
+/// Where the numbers of the lines and the text go in a document.
+struct Areas {
+    /// No width on a page.
+    numbers: Rect,
+    text: Rect,
+    /// How wide the lines of a page are. The others don't wrap.
+    wrap_w: Option<i32>,
+    /// The space above the first line and below the last.
+    pad: i32,
+}
+
+fn areas(look: DocumentLook, room: Rect, total: usize, row_h: i32, theme: &Theme) -> Areas {
+    match look {
+        DocumentLook::Code => {
+            let digits = total.max(100).to_string();
+            let w = text_width(theme.mono, &digits) + px(AROUND_NUMBER * 2.0);
+            let numbers = Rect { w: w.min(room.w / 3), ..room };
+            let text = Rect::new(numbers.right(), room.y, room.w - numbers.w, room.h);
+            Areas { numbers, text, wrap_w: None, pad: px(theme.gap / 2.0) }
+        }
+        DocumentLook::Page => {
+            let beside = page_margin(theme).max(px(theme.space(BESIDE_PAGE)));
+            let w = page_width(room.w - beside * 2, theme).max(0);
+            let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
+            let numbers = Rect { w: 0, ..room };
+            Areas { numbers, text, wrap_w: Some(w), pad: page_top(theme) + row_h }
+        }
+        DocumentLook::Table => {
+            let digits = total.max(100).to_string();
+            let w = text_width(theme.small, &digits) + px(AROUND_NUMBER);
+            let numbers = Rect { w: w.min(room.w / 3), ..room };
+            let below = Rect { y: room.y + row_h, h: (room.h - row_h).max(0), ..numbers };
+            let cells = Rect { x: numbers.right(), w: room.w - numbers.w, ..below };
+            Areas { numbers: below, text: cells, wrap_w: None, pad: 0 }
+        }
+    }
+}
+
+/// Where a document starts to show: where it was scrolled to, moved to show the caret, and never
+/// past the end. Also whether its end shows.
+fn start_place(paper: &Paper, view: DocumentView, text: Rect) -> (DocumentPlace, bool) {
+    if paper.total == 0 || text.h <= 0 {
+        return (DocumentPlace::default(), true);
+    }
+    let end = paper.ending_with(paper.total - 1, text.h, 0);
+    let mut place = paper.settled(view.place);
+    if view.shows_caret {
+        place = paper.showing(place, view.selection.to, text.h, view.is_jump);
+    }
+    let is_at_end = (place.line, place.above) >= (end.line, end.above);
+    if is_at_end {
+        (place.line, place.above) = (end.line, end.above);
+    }
+    (place, is_at_end)
 }

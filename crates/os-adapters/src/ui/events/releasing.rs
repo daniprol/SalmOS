@@ -1,0 +1,74 @@
+//! What letting go of the mouse button does: a click, or the end of a drag.
+
+use os_core::Message;
+
+use super::mouse::Grab;
+use super::{Controller, Scene, find};
+use crate::ui::hit::{Hit, hit};
+
+impl Controller {
+    pub(super) fn mouse_up(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
+        self.mouse = (x, y);
+        self.view.pressed = None;
+        let Some(press) = self.press.take() else { return Vec::new() };
+        if press.moved {
+            // A click after a drag is a first one.
+            self.last_click = None;
+        }
+        if let Some(carried) = self.view.carried.take()
+            && !self.is_still_a_click(&carried, scene)
+        {
+            return self.drop_carried(carried, scene).into_iter().collect();
+        }
+        let hit = hit(scene.layout, x, y);
+        let message = match press.grab {
+            Grab::Row { key, index, collapses: true } if !press.moved => {
+                self.choose_rows(&key, Some(index), vec![index], scene)
+            }
+            Grab::Widget(key) => {
+                let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
+                is_over.then(|| self.activate(&key, scene)).flatten()
+            }
+            Grab::TitleButton(button) if hit.as_ref() == Some(&button) => {
+                self.press_title_button(button, scene.now_ms)
+            }
+            Grab::Answer(answer) if hit == Some(Hit::Answer(answer)) => self.answer(answer, scene),
+            Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
+            Grab::Slider(key) => {
+                self.slide_to_mouse(&key, scene);
+                self.let_slider_go(&key, scene)
+            }
+            Grab::Handle { key, from } => self.drop_handle(&key, from, scene),
+            Grab::ColumnEdge { key, column, .. } if press.moved => {
+                self.drop_edge(&key, column, scene)
+            }
+            Grab::Picture(key) => self.release_picture(&key, scene),
+            Grab::ChatLog(key) if !press.moved => self.click_in_chat_log(&key, scene),
+            Grab::Menu { just_opened } => {
+                // A popup can open right under the mouse. That is not a choice yet.
+                if just_opened && !press.moved {
+                    return Vec::new();
+                }
+                self.release_on_menu(hit, scene)
+            }
+            _ => None,
+        };
+        message.into_iter().collect()
+    }
+
+    fn release_on_menu(&mut self, hit: Option<Hit>, scene: Scene) -> Option<Message> {
+        match hit {
+            Some(Hit::PopupItem { index, .. }) => {
+                let chosen = self.choose(scene.layout.popup.as_ref()?, index, scene);
+                self.close_popup();
+                chosen
+            }
+            // On the menu itself or on a dividing line.
+            Some(Hit::Opener(_) | Hit::Blocked) => None,
+            _ => {
+                self.close_popup();
+                None
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 //! The taskbar: the SalmOS menu, a button for each window, undo and redo. The Ask button and the
 //! clock at its end are not part of the app, so that no patch can remove or fake them.
 
+use os_core::ui::window_button_id;
 use os_core::{
     App, AppInfo, AppState, ButtonKind, Capability, Command, IconName, Message, OsError, Space,
     SystemInfo, UiNode, WindowInfo, tr, tr_with,
@@ -190,7 +191,7 @@ fn tab(app_id: &str, index: usize) -> Vec<Command> {
 
 fn window_button(window: &WindowInfo) -> UiNode {
     let kind = if window.minimized { ButtonKind::Plain } else { ButtonKind::Normal };
-    let mut button = UiNode::button(&format!("window:{}", window.id), &window.title, kind);
+    let mut button = UiNode::button(&window_button_id(&window.id), &window.title, kind);
     if let UiNode::Button { icon, tip, active, .. } = &mut button {
         *icon = Some(window.icon);
         *tip = window.title.clone();

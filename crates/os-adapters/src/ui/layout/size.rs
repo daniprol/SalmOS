@@ -120,12 +120,12 @@ pub fn line_height(theme: &Theme, style: TextStyle) -> i32 {
 }
 
 /// The words of an error are in a box. The others have nothing around them.
-pub fn text_margin(style: TextStyle) -> (i32, i32) {
+pub fn error_padding(style: TextStyle) -> (i32, i32) {
     if style == TextStyle::Error { ERROR_MARGIN } else { (0, 0) }
 }
 
 pub fn text_lines(theme: &Theme, content: &str, style: TextStyle, width: i32) -> Vec<Range<usize>> {
-    wrap(text_font(theme, style), content, width - text_margin(style).0 * 2)
+    wrap(text_font(theme, style), content, width - error_padding(style).0 * 2)
 }
 
 /// What the look needs to know about a `Chart`. `None` for other widgets.
@@ -169,7 +169,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
     match node {
         UiNode::Text { content, style, .. } => {
             let lines = text_lines(theme, content, *style, width).len() as i32;
-            full_width(lines * line_height(theme, *style) + text_margin(*style).1 * 2)
+            full_width(lines * line_height(theme, *style) + error_padding(*style).1 * 2)
         }
         UiNode::Flow { children } => full_width(flow(children, width, theme).height),
         UiNode::Link { .. } => {
