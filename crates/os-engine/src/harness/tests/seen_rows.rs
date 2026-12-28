@@ -46,6 +46,8 @@ fn an_agent_never_edits_the_text_of_a_table_whose_rows_have_moved() {
         content: content.into(),
         old: old.into(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let steps = vec![vec![edit("Mon,2", "Mon,2,=B2"), edit("Tue,3", "Tue,3,=B3"), reply("Done.")]];
     let first = gated(vec![read("a.csv")], steps);

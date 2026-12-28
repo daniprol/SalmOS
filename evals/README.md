@@ -10,7 +10,7 @@ cargo test -p os-bin --no-default-features --test evals -- --nocapture
 | :-- | :-- |
 | `task.txt` | What the person does, and after the line `check`, what has to be true |
 | `files/` | The files of the person before it starts. They are copied, never changed |
-| `haiku.jsonl` | The answers of a model, one per line. There can be several recordings, each with the name of its model |
+| `haiku.jsonl`, `luna.jsonl` | The answers of a model, one per line. There can be several recordings, each with the name of its model |
 
 ## What the person does
 
@@ -22,7 +22,18 @@ Every line is a [headless command](../docs/reference/headless.md), such as `open
 | `allow-all` | The same, but with **Always** |
 | `round` | After `start`: lets the agent think once, and then the person goes on while it works |
 | `keep` | Keeps the copy, if the agent decided to work on one |
+| `install` | If the agent started a build: waits for it, installs the app and opens it |
+| `gone <text>` | The text is nowhere on the desktop now |
 | `app <folder> [file]` | First keeps the app in this folder beside the tasks. With a file, the app remembers what is in it. See `SALMOS_EVALS` below |
+
+Nobody knows the ids in an app that a model makes. So a line can name a widget by the words that a person reads:
+
+| Words | |
+| :-- | :-- |
+| `click {button Add \| Save}` | The first button in the front window with one of these words, in this order |
+| `type {input amount} 12` | An input by its label, its hint, or the text right before it. `{input}` is the first one |
+| `pick {choice Travel}` | An entry of a list, a menu, tabs, a radio or a select. `{last choice Travel}` looks from the end, and `{choice Travel of All}` in the list that begins with "All" |
+| `toggle {checkbox} \|\| click {button Done}` | The first of both that is there |
 
 ## What has to be true
 

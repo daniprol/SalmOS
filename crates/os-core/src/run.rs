@@ -257,8 +257,11 @@ impl Run {
         let is_request = self.parent.is_none() && !self.conversation.starts_with("build:");
         let read_page = self.foreign.iter().any(|source| matches!(source, Source::Page { .. }));
         let did = count(&[StepKind::File, StepKind::Command, StepKind::Send, StepKind::Agents]) > 0;
+        // It waits for an answer, so the work isn't over.
+        let asks = self.reply.trim_end_matches(['"', '”', '*', ')', ' ', '\n']).ends_with('?');
         self.outcome == Outcome::Done
             && is_request
+            && !asks
             && !read_page
             && count(&[StepKind::Make]) == 0
             && (did || count(&[StepKind::Look]) >= MANY_LOOKS)
@@ -324,6 +327,7 @@ mod tests {
         assert!(!Run { conversation: "build:trips".into(), ..good.clone() }.can_be_app());
         let page = Source::Page { site: "a.example".into() };
         assert!(!Run { foreign: vec![page], ..good }.can_be_app());
+        assert!(!Run { reply: "Should I replace it?".into(), ..run(&[File]) }.can_be_app());
         let failed = vec![step(File, "", StepState::Failed)];
         assert!(!Run { steps: failed, ..run(&[]) }.can_be_app());
     }

@@ -228,8 +228,12 @@ fn an_app_that_cannot_start_loses_nothing() {
 #[test]
 fn a_new_request_to_the_agent_is_a_new_start() {
     let separator = r#"{ "type": "separator" }"#.to_string();
-    let patch =
-        ToolCall::PatchWindow { window_id: "one".into(), lua: separator, new_window: false };
+    let patch = ToolCall::PatchWindow {
+        window_id: "one".into(),
+        lua: separator,
+        new_window: false,
+        old: String::new(),
+    };
     let brain = MockBrain::new(vec![vec![patch]]);
     let store = Box::new(InMemoryEventStore::default());
     let mut desk = TestDesk::with_brain(store, Some(Box::new(brain)));
@@ -256,6 +260,7 @@ fn undo_in_the_agent_box_takes_back_a_whole_new_desk() {
         window_id: "timer".into(),
         lua: agent_app("", "if msg.type == 'go' then m.n = 1 end"),
         new_window: true,
+        old: String::new(),
     };
     let brain = MockBrain::new(vec![vec![
         send("desktop", "os.theme", json!({ "id": "win95" })),

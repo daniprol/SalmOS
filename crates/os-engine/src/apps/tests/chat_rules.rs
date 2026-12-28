@@ -141,7 +141,7 @@ fn what_the_agent_writes_is_stored_on_no_way_to_the_app() {
 #[test]
 fn what_the_agent_read_is_not_kept() {
     let store = SharedStore::default();
-    let look = ToolCall::InspectUi { window_id: Some(CHAT.into()) };
+    let look = ToolCall::InspectUi { window_id: Some(CHAT.into()), code_lines: None };
     let brain = MockBrain::new(vec![vec![look]]);
     let seen = brain.seen();
     let mut talk = talk_with(&store, Some(Box::new(brain)));

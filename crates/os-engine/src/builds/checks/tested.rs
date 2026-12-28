@@ -1,6 +1,6 @@
 //! The app that is tested: Lua, or a WebAssembly program. The rest of the checks makes no difference between them.
 
-use os_core::{App, Command, Message, OsError, UiNode};
+use os_core::{App, AppState, Command, Message, OsError, UiNode};
 
 use super::stage::{Clock, set_clock};
 use crate::lua::LuaApp;
@@ -11,6 +11,12 @@ use crate::wasm::{WasmApp, look};
 #[derive(Clone)]
 pub enum Code {
     Lua(String),
+    /// An app that runs already, with its model and its patches, and maybe one more patch.
+    Changed {
+        source: String,
+        state: AppState,
+        patch: Option<String>,
+    },
     Program(Vec<u8>),
 }
 
@@ -26,6 +32,16 @@ impl Code {
             Code::Lua(source) => {
                 let (app, view) = load_with_view(id, source)?;
                 set_clock(app.sandbox(), clock)?;
+                Ok((Tested::Lua(Box::new(app)), view))
+            }
+            Code::Changed { source, state, patch } => {
+                let (mut app, _) = load_with_view(id, source)?;
+                app.restore(state)?;
+                if let Some(patch) = patch {
+                    app.apply_lua_patch(patch)?;
+                }
+                set_clock(app.sandbox(), clock)?;
+                let view = app.try_view()?;
                 Ok((Tested::Lua(Box::new(app)), view))
             }
             Code::Program(bytes) => {

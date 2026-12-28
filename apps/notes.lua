@@ -141,7 +141,7 @@ end
 
 -- What the person writes is saved after a pause of one second. For the words of an agent or a
 -- guest the OS would ask the person each time, so those wait for the button. After a failure
--- everything does.
+-- everything does. It returns the commands for that, so use it like this: `return m, edited(m, msg)`.
 function edited(m, msg)
   m.changed, m.edits = true, m.edits + 1
   if m.status == FAILED then return {} end

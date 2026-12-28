@@ -1,0 +1,11 @@
+# Take tasks out of a text and put them where they belong
+
+ask desktop Put what I have to do from meeting.txt on my to-do list.
+allow-all
+
+check
+only todo.txt
+file todo.txt has [ ] buy stamps
+file todo.txt has offer
+file todo.txt has room
+file todo.txt lacks Marta

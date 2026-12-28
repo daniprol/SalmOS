@@ -102,6 +102,10 @@ fn person_with_browser(
     (online, card, pages)
 }
 
+fn app_at(repo: &str) -> Publish {
+    Publish { repo: repo.into(), files: Vec::new(), at_ms: 0 }
+}
+
 #[test]
 fn letters_go_from_one_person_to_another() {
     let clock = Arc::new(AtomicU64::new(1_800_000_000_000));
@@ -159,7 +163,7 @@ fn the_marketplace_answers() {
         ..Search::default()
     };
     assert_eq!((ana.find_apps)(search), Ok(Vec::new()));
-    let publish = || (ana.publish)("ana/other".into()).unwrap_err().to_string();
+    let publish = || (ana.publish)(app_at("ana/other")).unwrap_err().to_string();
     assert!(publish().contains("sign in with GitHub first"));
     let waits = (ana.github)(GitHubStep::Begin).unwrap();
     assert!(matches!(waits, GitHubState::Waits { code, .. } if code == "WDJB-MJHT"));
@@ -193,7 +197,7 @@ fn what_the_server_marks_is_what_this_computer_reads() {
     (ana.check)(wish.clone()).unwrap();
     let checks: Vec<Check> = (ana.checks)(()).unwrap();
     assert_eq!(mark_of(&checks, &source), Some(Mark::Checked(&checks[0])));
-    let listing = (ana.publish)("ana/trips".into()).unwrap();
+    let listing = (ana.publish)(app_at("ana/trips")).unwrap();
     assert_eq!(
         (listing.fingerprint, listing.checked_ms),
         (wish.fingerprint, Some(checks[0].at_ms))
@@ -225,7 +229,7 @@ fn a_running_server_does_its_work() {
     (ana.find_apps)(Search::default()).unwrap();
     (ana.got)("nobody/nothing".into()).unwrap();
     (ana.checks)(()).unwrap();
-    let problem = (ana.publish)("nobody/nothing".into()).unwrap_err().to_string();
+    let problem = (ana.publish)(app_at("nobody/nothing")).unwrap_err().to_string();
     assert!(problem.contains("sign in with GitHub first"), "{problem}");
     // The server has to reach GitHub for this one.
     if !os_server::GITHUB_APP.is_empty() {

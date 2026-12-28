@@ -12,6 +12,7 @@
 
 use std::time::{Duration, Instant};
 
+use os_core::agent::with_reply;
 use os_core::{
     AgentRequest, Brain, CallStatus, Idea, IdeasAbout, OsError, Progress, Tier, ToolCall,
     ToolResult, Usage,
@@ -198,6 +199,8 @@ impl Brain for Gateway {
                     known_history: request.history.len(),
                     waiting: ids.zip(calls.iter().cloned()).collect(),
                 });
+                let inputs: Vec<Value> = answer.calls.into_iter().map(|call| call.input).collect();
+                calls = with_reply(calls, &inputs);
             }
             return Ok(calls);
         }

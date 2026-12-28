@@ -58,7 +58,7 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
     let sum = Idea { label: "Summarize".into(), msg_type: "sum".into(), payload: json!({}) };
     assert_eq!(ideas, Ok(vec![sum]));
     let calls = brain.reason(&request(), &mut |_| {}).unwrap();
-    assert_eq!(calls, [ToolCall::InspectUi { window_id: None }]);
+    assert_eq!(calls, [ToolCall::InspectUi { window_id: None, code_lines: None }]);
 
     let writes = writes.0.lock().unwrap();
     let [ideas, flush, architect, _] = writes.as_slice() else { panic!("{writes:?}") };

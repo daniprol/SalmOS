@@ -1,0 +1,11 @@
+# A question about what is on the desktop
+
+open todo
+ask desktop What do I still have to do?
+allow
+
+check
+only
+reply has stamps
+reply has plants
+reply lacks pay the rent

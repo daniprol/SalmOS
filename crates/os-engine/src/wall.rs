@@ -101,6 +101,10 @@ impl App for Walled {
         self.crash.borrow().clone()
     }
 
+    fn code(&self) -> Option<&str> {
+        self.app.code()
+    }
+
     fn state_json(&self) -> Value {
         self.ask(|app| app.state_json())
     }

@@ -40,12 +40,17 @@ impl Drawer {
         let is_there = self.shelf() == Shelf::Agora && self.model.importing.is_none();
         match msg.msg_type.as_str() {
             "publish" if self.has_market() && msg.actor.is_owner() => {
-                let page = match self.selected() {
-                    Some(Item::App(app)) => Some(Publish::new(app)),
+                let page = match (self.shelf(), self.selected()) {
+                    (Shelf::Skills, _) => self.chosen_skill().map(Publish::of_skill),
+                    (_, Some(Item::App(app))) => Some(Publish::new(app)),
                     _ => None,
                 };
                 self.model.publishing = page;
                 Some(vec![send("os.github", json!({ "step": "look" }))])
+            }
+            "skills_in_agora" if self.has_market() => {
+                self.model.shelf = Some(Shelf::Agora);
+                Some(self.model.agora.open_skills())
             }
             "find" if is_there && msg.payload.get("submit").is_some() => {
                 let words = msg.text("value").unwrap_or_default();

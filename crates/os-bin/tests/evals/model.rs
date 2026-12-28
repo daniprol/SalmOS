@@ -1,17 +1,42 @@
-//! Who answers for the agent: a recording, or a program with a live model.
+//! Who answers for the agent: a recording, a program with a live model, or a model over the gateway of SalmOS.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::env;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Arc;
 
-use serde_json::Value;
+use os_adapters::gateway::{Gateway, GatewayConfig, Provider};
+use os_core::{AgentRequest, Brain};
+use os_engine::harness::prompt;
+use serde_json::{Value, json};
 
 pub enum Model {
     /// The answers in order, one per line, without looking at the questions.
     Recorded(VecDeque<Value>),
     Program(Program),
+    Gateway(Box<Live>),
+}
+
+/// A real model that is asked in the same way as on the desktop of a person.
+pub struct Live {
+    config: GatewayConfig,
+    /// One for each request, as in SalmOS.
+    brains: HashMap<String, Gateway>,
+    recording: File,
+    pub spent: Spent,
+}
+
+/// What a live model needed.
+#[derive(Default, Clone, Copy)]
+pub struct Spent {
+    pub seconds: f64,
+    pub input: u64,
+    pub cached: u64,
+    pub output: u64,
+    pub dollars: f64,
 }
 
 /// It gets a question of SalmOS on each line, and answers each with one line.
@@ -45,6 +70,35 @@ impl Model {
         }))
     }
 
+    /// The model that the variables name which `salmos --help` lists for `--brain http`.
+    pub fn gateway(folder: &Path) -> Result<Self, String> {
+        let variable = |name: &str| env::var(name).ok().filter(|value| !value.is_empty());
+        let address = variable("SALMOS_BRAIN_URL").ok_or("SALMOS_BRAIN_URL is missing")?;
+        let key = variable("SALMOS_BRAIN_KEY");
+        let mut config =
+            GatewayConfig::new(Provider::of_address(&address), Arc::new(move || Ok(key.clone())));
+        config.base_url = address;
+        config.architect_model = variable("SALMOS_MODEL").ok_or("SALMOS_MODEL is missing")?;
+        config.architect_effort = variable("SALMOS_EFFORT").unwrap_or_default();
+        config.system_prompt = prompt::system_prompt();
+        config.tools = prompt::tool_schemas();
+        config.render = |request| {
+            prompt::render_request(&AgentRequest { history: Vec::new(), ..request.clone() })
+        };
+        let recording = File::create(folder.join("answers.jsonl"));
+        Ok(Model::Gateway(Box::new(Live {
+            config,
+            brains: HashMap::new(),
+            recording: recording.map_err(|error| error.to_string())?,
+            spent: Spent::default(),
+        })))
+    }
+
+    /// What a live model needed so far.
+    pub fn spent(&self) -> Option<Spent> {
+        if let Model::Gateway(live) = self { Some(live.spent) } else { None }
+    }
+
     /// The answer to a question, with its number.
     pub fn answer(&mut self, question: &Value) -> Result<Value, String> {
         let mut answer = match self {
@@ -52,8 +106,30 @@ impl Model {
                 answers.pop_front().ok_or("the recording has no more answers")?
             }
             Model::Program(program) => program.answer(question)?,
+            Model::Gateway(live) => live.answer(question)?,
         };
         answer["id"] = question["id"].clone();
+        Ok(answer)
+    }
+}
+
+impl Live {
+    fn answer(&mut self, question: &Value) -> Result<Value, String> {
+        let request: AgentRequest = serde_json::from_value(question["request"].clone())
+            .map_err(|error| format!("the question {question}: {error}"))?;
+        let config = &self.config;
+        let brain = self.brains.entry(request.task_id.clone());
+        let brain = brain.or_insert_with(|| Gateway::new(config.clone()));
+        let calls = brain.reason(&request, &mut |_| {});
+        for usage in brain.take_usage() {
+            self.spent.seconds += usage.latency_ms as f64 / 1000.0;
+            self.spent.input += usage.input_tokens;
+            self.spent.cached += usage.cached_tokens;
+            self.spent.output += usage.output_tokens;
+            self.spent.dollars += usage.cost_usd.unwrap_or_default();
+        }
+        let answer = json!({ "tools": calls.map_err(|error| error.to_string())? });
+        writeln!(self.recording, "{answer}").map_err(|error| error.to_string())?;
         Ok(answer)
     }
 }

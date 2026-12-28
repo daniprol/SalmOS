@@ -8,11 +8,12 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::model::Model;
+use crate::model::{Model, Spent};
+use crate::widgets::with_ids;
 
 /// What SalmOS says about the calls after one that failed.
 const SKIPPED: &str = "did not run, because a call before it in the same answer failed";
@@ -55,17 +56,30 @@ pub struct Report {
     pub replies: Vec<String>,
     /// The letters of all questions for the model, without its instructions.
     letters: usize,
+    /// How many seconds the person waited for the agent, with the time of SalmOS itself.
+    waited: f64,
+    /// What a live model needed, without the time of SalmOS itself.
+    pub spent: Option<Spent>,
 }
 
 impl Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Report { rounds, calls, failed, questions, letters, .. } = self;
+        let Report { rounds, calls, failed, questions, letters, waited, .. } = self;
         let (calls, failed, questions) = (calls.len(), failed.len(), questions.len());
         let size = letters / 1000;
         write!(
             f,
-            "{rounds} rounds, {calls} calls, {failed} failed, {questions} questions, {size} kB read"
-        )
+            "{rounds} rounds, {calls} calls, {failed} failed, {questions} questions, {size} kB read, \
+             {waited:.1} s in all"
+        )?;
+        let Some(Spent { seconds, input, cached, output, dollars }) = self.spent else {
+            return Ok(());
+        };
+        write!(
+            f,
+            ", {seconds:.1} s, {input} tokens in ({cached} cached), {output} out, ${dollars:.4}"
+        )?;
+        self.failed.iter().try_for_each(|problem| write!(f, "\n    {problem}"))
     }
 }
 
@@ -74,7 +88,10 @@ impl Salmos {
     pub fn start(files: &Path, folder: &Path, model: Model) -> Result<Self, String> {
         fs::create_dir_all(folder).map_err(|error| error.to_string())?;
         let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_salmos"));
+        // Another build of it, to compare two versions while somebody works on the code.
+        let program = std::env::var("SALMOS_EVAL_PROGRAM");
+        let program = program.unwrap_or_else(|_| env!("CARGO_BIN_EXE_salmos").into());
+        let mut command = Command::new(program);
         command.args(["--headless", "--brain", "stdio", "--allow-permit"]);
         command.arg("--apps").arg(apps).current_dir(folder);
         command.arg("--workspace").arg(files);
@@ -113,12 +130,33 @@ impl Salmos {
 
     /// One line of a task.
     pub fn step(&mut self, line: &str) -> Result<(), String> {
+        let is_person = !line.starts_with("ask ") && !line.starts_with("start ");
+        if is_person && line.contains('{') && !line.contains("{\"") {
+            self.command("json")?;
+            let desktop = serde_json::from_str(&self.output).map_err(|error| error.to_string())?;
+            return self.step(&with_ids(line, &desktop)?);
+        }
         let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let begin = Instant::now();
+        let done = self.do_step(line, word, rest);
+        if ["ask", "allow", "allow-all"].contains(&word) {
+            self.report.waited += begin.elapsed().as_secs_f64();
+        }
+        done
+    }
+
+    fn do_step(&mut self, line: &str, word: &str, rest: &str) -> Result<(), String> {
         match word {
             "allow" => self.answer_questions("permit", rest),
             "allow-all" => self.answer_questions("permit always", rest),
             "round" => self.round(),
             "keep" => self.keep(),
+            "install" => self.install(),
+            "gone" => {
+                self.command("tree")?;
+                let is_there = self.output.to_lowercase().contains(&rest.to_lowercase());
+                if is_there { Err(format!("{rest} is there\n{}", self.output)) } else { Ok(()) }
+            }
             _ => {
                 self.beside = word == "start" || self.beside && line != "wait";
                 self.command(line)
@@ -160,6 +198,18 @@ impl Salmos {
         }
         ["open agents", "click agents copies", "click agents keep", "wait"]
             .iter()
+            .try_for_each(|line| self.command(line))
+    }
+
+    /// Puts the new app into the drawer and opens it, if the agent chose to make it in the background.
+    fn install(&mut self) -> Result<(), String> {
+        if !self.report.calls.iter().any(|call| call["tool"] == "start_build") {
+            return Ok(());
+        }
+        let clicks = ["install", "confirm", "open"].map(|id| format!("click agents {id}"));
+        ["wait", "open agents", "click agents builds"]
+            .into_iter()
+            .chain(clicks.iter().map(String::as_str))
             .try_for_each(|line| self.command(line))
     }
 
@@ -237,6 +287,7 @@ impl Salmos {
         self.command("wait")?;
         writeln!(self.stdin, "quit").map_err(|error| error.to_string())?;
         self.program.wait().map_err(|error| error.to_string())?;
+        self.report.spent = self.model.spent();
         Ok(std::mem::take(&mut self.report))
     }
 }

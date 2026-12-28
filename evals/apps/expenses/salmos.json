@@ -1,0 +1,8 @@
+{
+  "id": "expenses",
+  "name": "Expenses",
+  "version": "1.0",
+  "about": "What you spend, by kind",
+  "kind": "app",
+  "entry": "app.lua"
+}

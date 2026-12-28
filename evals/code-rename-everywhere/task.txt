@@ -6,6 +6,7 @@ open code
 send code open_file {"path": "weather/files.py"}
 ask code Rename the function read_file to load_days in the whole project, also in the README and the tests. Leave the text "read_file: ok" that the report prints as it is.
 allow
+keep
 
 check
 only README.md | main.py | tests/test_weather.py | weather/__init__.py | weather/files.py | weather/report.py

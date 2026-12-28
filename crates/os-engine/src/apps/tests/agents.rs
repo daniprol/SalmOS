@@ -13,6 +13,8 @@ fn a_request_and_its_steps_show_and_can_be_undone() {
         content: "hi".into(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let answers = vec![vec![write, ToolCall::Reply { text: "It is there.".into() }]];
     let mut desk = desk_with(&[], Some(Box::new(MockBrain::new(answers))));

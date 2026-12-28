@@ -1,0 +1,4 @@
+{"tools":[{"content":"","op":"read","path":"meeting.txt","tool":"fs_ops"}]}
+{"tools":[{"msg_type":"os.open","payload":{"app":"todo"},"tool":"send_message","window_id":"desktop"}]}
+{"tools":[{"msg_type":"draft","payload":{"submit":true,"value":"Send the offer to the customer by Thursday"},"tool":"send_message","window_id":"todo"}]}
+{"tools":[{"msg_type":"draft","payload":{"submit":true,"value":"Book a room for the next meeting"},"tool":"send_message","window_id":"todo"},{"text":"Added “Send the offer to the customer by Thursday” and “Book a room for the next meeting” to your to-do list.","tool":"reply"}]}

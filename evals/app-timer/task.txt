@@ -1,0 +1,9 @@
+# An app that goes on by itself
+
+ask desktop Make a countdown timer. I type the minutes, press Start, and it counts down and tells me when the time is over.
+allow
+install
+type {input min} 5
+click {button Start}
+wait 3
+assert 4:5

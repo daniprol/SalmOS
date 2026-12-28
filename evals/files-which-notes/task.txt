@@ -1,0 +1,9 @@
+# Find something in many files
+
+ask desktop Which of my notes say something about the dentist, and when do I have to be there?
+allow
+
+check
+only
+reply has 14 January | January 14 | 14 Jan | Jan 14 | 2027-01-14
+reply lacks garden

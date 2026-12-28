@@ -6,7 +6,7 @@ use os_core::skill::SKILL_FILE;
 use os_core::ui::USE_SKILL;
 use os_core::{
     Actor, ButtonKind, Command, IconName, MenuItem, Message, NearbySkill, PackageSource,
-    SavedSkill, SkillFile, Source, TextStyle, UiNode, WidgetMenu, tr, tr_with,
+    SavedSkill, SkillFile, Source, TextStyle, Tone, UiNode, WidgetMenu, tr, tr_with,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -103,7 +103,13 @@ impl Drawer {
             "trust_skill" if is_person => {
                 self.about_skill("os.trust_skill", json!({ "checked": checked }))
             }
-            "remove_skill" => self.about_skill("os.remove_skill", json!({})),
+            "remove_skill" => {
+                if let Some(title) = self.chosen_skill().map(|skill| skill.title.clone()) {
+                    self.model.news =
+                        tr_with("Removed {title}. Undo brings it back", &[("title", &title)]);
+                }
+                self.about_skill("os.remove_skill", json!({}))
+            }
             "export_skill" => {
                 if let Some(id) = self.chosen_skill().map(|skill| skill.id.clone()) {
                     self.model.news = tr_with(
@@ -163,9 +169,9 @@ impl Drawer {
                 editor(skill, text.as_deref(), problem, *change)
             }
             (Page::Mine, Some(skill)) => {
-                let mut mine = vec![self.skills_head(), self.skill_list(Some(skill))];
+                let mut mine = vec![self.skills_head(), self.skill_list(skill)];
                 mine.extend(self.nearby_rows(true));
-                split(0.44, scroll("mine", mine), about(skill))
+                split(0.44, scroll("mine", mine), about(skill, self.has_market()))
             }
         }
     }
@@ -178,14 +184,16 @@ impl Drawer {
         row(vec![text(tr("Skills"), TextStyle::Heading), add])
     }
 
-    pub fn skill_list(&self, selected: Option<&SavedSkill>) -> UiNode {
+    fn skill_list(&self, selected: &SavedSkill) -> UiNode {
         let skills = self.skills();
-        let index =
-            selected.and_then(|chosen| skills.iter().position(|skill| skill.id == chosen.id));
+        let index = skills.iter().position(|skill| skill.id == selected.id);
         let rows = skills.iter().map(|skill| (IconName::Skill, skill.title.clone()));
         let mut list = icon_list("pick_skill", rows, index);
-        if let UiNode::List { notes, .. } = &mut list {
+        if let UiNode::List { notes, tones, .. } = &mut list {
             *notes = skills.iter().map(|skill| in_short(skill)).collect();
+            let is_broken = |skill: &&SavedSkill| skill.problem.is_some();
+            let tone = |skill| if is_broken(skill) { Tone::Bad } else { Tone::Neutral };
+            *tones = skills.iter().map(tone).collect();
         }
         column(vec![list])
     }
@@ -216,7 +224,7 @@ impl Drawer {
 }
 
 /// Whose it is, or what is wrong with it.
-fn in_short(skill: &SavedSkill) -> String {
+pub fn in_short(skill: &SavedSkill) -> String {
     if skill.problem.is_some() {
         return tr("doesn't work").into();
     }
@@ -257,12 +265,14 @@ fn origin(skill: &SavedSkill) -> String {
 }
 
 /// The selected skill and what can be done with it.
-fn about(skill: &SavedSkill) -> UiNode {
+fn about(skill: &SavedSkill, has_market: bool) -> UiNode {
     let mut parts = vec![head(IconName::Skill, &skill.title, vec![dim(origin(skill))])];
     let mut buttons = Vec::new();
     if skill.problem.is_none() {
         let id = format!("{USE_SKILL}{}", skill.id);
         buttons.push(UiNode::button(&id, tr("Use it"), ButtonKind::Primary));
+    } else {
+        buttons.push(UiNode::button("edit_skill", tr("Repair it"), ButtonKind::Primary));
     }
     if !skill.is_built_in {
         let edit = if skill.source.is_some() {
@@ -270,11 +280,16 @@ fn about(skill: &SavedSkill) -> UiNode {
         } else {
             tr("Edit")
         };
-        buttons.extend([
-            UiNode::icon_button("edit_skill", IconName::Pencil, edit, true),
-            UiNode::icon_button("export_skill", IconName::Share, tr("Share it"), true),
-            UiNode::icon_button("remove_skill", IconName::Trash, tr("Remove"), true),
-        ]);
+        if skill.problem.is_none() {
+            buttons.push(UiNode::icon_button("edit_skill", IconName::Pencil, edit, true));
+        }
+        buttons.push(UiNode::icon_button("export_skill", IconName::Share, tr("Share it"), true));
+        // Whose repository it is, the server finds out.
+        let is_repo = matches!(skill.source, Some(PackageSource::Repo { .. }));
+        if has_market && skill.problem.is_none() && (is_repo || skill.foreign.is_empty()) {
+            buttons.push(UiNode::icon_button("publish", IconName::Store, tr("Publish…"), true));
+        }
+        buttons.push(UiNode::icon_button("remove_skill", IconName::Trash, tr("Remove"), true));
     }
     parts.push(row(buttons));
     if let Some(problem) = &skill.problem {

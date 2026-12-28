@@ -140,6 +140,9 @@ impl Runtime {
                 self.results.extend(result);
                 self.take_report(&build, version, report);
             }
+            JobResult::AppTried { ticket, code, change, tried } => {
+                self.app_tried(ticket, &code, &change, tried);
+            }
             JobResult::BranchMade { branch, ticket, result } => {
                 self.branch_made(&branch, ticket, result);
             }

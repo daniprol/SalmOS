@@ -11,7 +11,8 @@ Press ++ctrl+k++ anywhere, or click on **Ask** in the taskbar. The agent box ope
 
 Write what you want and press ++enter++. While you type, the box also [finds things](../get-started/finding.md).
 When one of them is highlighted, ++ctrl+enter++ asks the agent instead of opening it. The box shows what the request is about: the window in front. The
-agent sees the data and the widgets of this window, as they are now.
+agent sees the data, the widgets and the code of this window, as they are now. It also sees the names of your other windows and of the files in your
+workspace, so that it knows where to look. All this goes to the provider of your model with each request.
 
 - To ask about something else, click on another window while the box is open.
 - To ask about no window, such as "make a timer", click on the ++x++ next to its name, or press

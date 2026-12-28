@@ -54,6 +54,16 @@ pub struct AgentRequest {
     /// What belongs into those that no widget sends, see [`crate::App::message_fields`].
     #[serde(default, skip_serializing_if = "MessageFields::is_empty")]
     pub fields: MessageFields,
+    /// The Lua code of the window: the app first, and then what was changed in it, oldest first. Of a long app
+    /// only which function is where.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub code: Vec<String>,
+    /// The ids of the open windows and of the apps, when the request is about one window.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub desktop: Value,
+    /// What is in the person's folder: the files, and the folders with some of what is in them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
     /// The tools of outside services that are on, one line for each: `github.get_me() Who you are`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub services: Vec<String>,
@@ -90,6 +100,9 @@ pub enum ToolCall {
     InspectUi {
         #[serde(default)]
         window_id: Option<String>,
+        /// These lines of the code of its app, from 1, instead of the rest.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code_lines: Option<[usize; 2]>,
     },
     /// Uses an app the way a person would.
     SendMessage {
@@ -104,6 +117,10 @@ pub enum ToolCall {
         lua: String,
         #[serde(default)]
         new_window: bool,
+        /// A text of the code that was refused last. Then `lua` only takes its place, and the rest of that code
+        /// need not be written again.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        old: String,
     },
     FsOps {
         op: FsOp,
@@ -116,6 +133,12 @@ pub enum ToolCall {
         /// The first and the last line to read, from 1. All of them without it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lines: Option<[usize; 2]>,
+        /// The new path, for [`FsOp::Move`] and [`FsOp::Copy`].
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        to: String,
+        /// What to look for, for [`FsOp::Find`].
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        words: String,
     },
     RunCommand {
         command: String,
@@ -225,6 +248,10 @@ pub enum FsOp {
     /// Replaces a text that is in the file exactly once.
     Edit,
     Delete,
+    Move,
+    Copy,
+    /// Looks for words in the names and texts of all files in a folder and below.
+    Find,
 }
 
 /// What a model does while it answers. Each text is only what is new since the last one.
@@ -243,6 +270,20 @@ pub enum Progress {
 pub struct ToolResult {
     pub ok: bool,
     pub output: Value,
+}
+
+/// The calls of an answer whose `inputs` are the JSON of each. A model can put the words for the person into the
+/// field `reply` of its last call. That is a [`ToolCall::Reply`] after all others, and saves the person the
+/// time of one more answer.
+pub fn with_reply(mut calls: Vec<ToolCall>, inputs: &[Value]) -> Vec<ToolCall> {
+    let words = inputs.iter().rev().find_map(|input| input["reply"].as_str());
+    let words = words.map(str::trim).filter(|words| !words.is_empty());
+    if let Some(words) = words
+        && !calls.iter().any(|call| matches!(call, ToolCall::Reply { .. }))
+    {
+        calls.push(ToolCall::Reply { text: words.into() });
+    }
+    calls
 }
 
 impl ToolResult {

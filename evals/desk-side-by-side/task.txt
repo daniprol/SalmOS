@@ -1,0 +1,11 @@
+# Arrange windows
+
+ask desktop Put my notes and my to-do list next to each other.
+allow
+assert window #notes
+assert window #todo
+
+check
+called has os.snap
+called has left
+called has right

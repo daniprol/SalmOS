@@ -5,6 +5,7 @@ use os_core::agent::FsOp;
 use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
+use super::trying::AppChange;
 use super::{AGENT_CAPABILITIES, agent};
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
@@ -70,7 +71,10 @@ impl Runtime {
         }
         self.check_on_copy(id, call)?;
         match call.clone() {
-            ToolCall::InspectUi { window_id } => {
+            ToolCall::InspectUi { window_id: Some(window_id), code_lines: Some(lines) } => {
+                self.lines_of_code(&window_id, lines).map(Ran::Now)
+            }
+            ToolCall::InspectUi { window_id, .. } => {
                 let look = self.inspect(window_id.as_deref().unwrap_or(DESKTOP_ID));
                 look.map(Ran::Now).map_err(|error| self.explain(error))
             }
@@ -83,22 +87,26 @@ impl Runtime {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 self.send_message(id, message)
             }
-            ToolCall::PatchWindow { window_id, lua, new_window } => {
-                let patched = if new_window {
-                    let opened = self.open_app_from_source(Author::run(id), &window_id, &lua);
-                    opened.map(|id| json!({ "opened": id }))
-                } else {
-                    self.patch_app(Author::run(id), &window_id, &lua).map(|()| json!("patched"))
+            ToolCall::PatchWindow { window_id, lua, new_window, old } => self
+                .change_app(AppChange { run: id.into(), window_id, lua, old, is_new: new_window }),
+            ToolCall::FsOps { op, path, content, old, lines, to, words } => {
+                let missing = match op {
+                    FsOp::Move | FsOp::Copy if to.is_empty() => Some("the new path in `to`"),
+                    FsOp::Find if words.trim().is_empty() => Some("what to look for in `words`"),
+                    _ => None,
                 };
-                patched.map(Ran::Now).map_err(|error| self.explain(error))
-            }
-            ToolCall::FsOps { op, path, content, old, lines } => {
+                if let Some(what) = missing {
+                    return Err(format!("this needs {what}"));
+                }
                 let command = match op {
                     FsOp::List => Command::ListDir { path },
                     FsOp::Read => Command::ReadFile { path, lines },
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Edit => self.edit_of_file(id, path, &old, &content)?,
                     FsOp::Delete => Command::DeletePath { path },
+                    FsOp::Move => Command::RenamePath { path, new_path: to },
+                    FsOp::Copy => Command::CopyPath { path, new_path: to },
+                    FsOp::Find => Command::FindFiles { path, words, every_line: false },
                 };
                 self.start_command(id, window_id, command)
             }

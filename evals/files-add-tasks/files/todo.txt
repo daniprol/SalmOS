@@ -1,0 +1,2 @@
+[ ] buy stamps
+[x] pay the rent

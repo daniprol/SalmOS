@@ -1,0 +1,16 @@
+# Something new that needs a memory in an app
+
+open calculator
+ask calculator Show my last five results below the keys, the newest first.
+allow
+click calculator digit:7
+click calculator operator:*
+click calculator digit:8
+click calculator equals:=
+click calculator digit:9
+click calculator operator:*
+click calculator digit:9
+click calculator equals:=
+click calculator clear
+assert 81
+assert 56

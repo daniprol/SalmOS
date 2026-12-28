@@ -1,7 +1,10 @@
 //! The shelf Skills in the App drawer, only through what is on the screen.
 
-use os_core::SavedSkill;
+use std::sync::Mutex;
 
+use os_core::{PackedFile, SavedSkill};
+
+use super::market::market;
 use super::*;
 use crate::harness::agent;
 
@@ -71,7 +74,7 @@ fn somebody_reads_a_skill_before_they_get_it() {
     assert!(desk.skill().is_none());
     desk.click("drawer", "get");
     settle(&mut desk);
-    assert_eq!(desk.items("drawer", "pick_skill"), ["Weekly report", "Make a skill"]);
+    assert_eq!(desk.items("drawer", "pick_skill")[..2], ["Weekly report", "Make a skill"]);
     let shown = desk.text("drawer");
     assert!(shown.contains("it counts like my own words"), "{shown}");
     desk.act("drawer", "trust_skill", Interaction::Toggle(true));
@@ -100,7 +103,7 @@ fn the_text_of_a_skill_can_be_read_and_changed() {
     settle(&mut desk);
     desk.act("drawer", "skill_text", Interaction::Type("nothing".into()));
     desk.click("drawer", "keep_skill");
-    assert!(desk.text("drawer").contains("line 1: SKILL.md begins with"));
+    assert!(desk.text("drawer").contains("Line 1: begin with"));
     // What somebody wrote doesn't go away without a question, and never lands in another skill.
     desk.click("drawer", "back");
     assert!(desk.text("drawer").contains("Throw away what you wrote?"));
@@ -190,7 +193,7 @@ fn a_slash_names_a_skill() {
         let found = desk.os.new_found().unwrap().into_iter();
         found.map(|it| (it.fill.unwrap_or_default(), it.detail)).collect::<Vec<_>>()
     };
-    assert_eq!(find("/"), [
+    assert_eq!(find("/")[..2], [
         ("/weekly-report ".to_string(), "Writes the report of the week".to_string()),
         ("/make-a-skill ".into(), "Writes a new skill, or improves one, so that work which comes back is done the same way each time".into()),
     ]);
@@ -198,4 +201,64 @@ fn a_slash_names_a_skill() {
     assert_eq!(find("/weekly-report"), [], "Enter sends it");
     assert_eq!(find("/weekly-report for May"), []);
     assert_eq!(find("/etc/hosts"), []);
+}
+
+#[test]
+fn a_skill_is_published_when_all_of_its_files_are_in_the_repository() {
+    let repository = Arc::new(Mutex::new(shared(REPORT, "a1b2c3d")));
+    let (mut desk, asked) = market(repository.clone());
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Skills");
+    assert!(desk.text("drawer").contains("Get one from Agora"));
+    desk.get_report();
+    desk.click("drawer", "publish");
+    assert!(desk.text("drawer").contains("nothing private in it"));
+    desk.write("drawer", "publish_repo", REPO);
+    desk.click("drawer", "publish_write");
+    settle(&mut desk);
+    assert_eq!(desk.file("skills/weekly-report/SKILL.md").as_deref(), Some(REPORT));
+
+    *repository.lock().unwrap() =
+        Package::of_skill("x", [("SKILL.md".to_string(), PackedFile::Text(REPORT.into()))].into())
+            .unwrap();
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    let shown = desk.text("drawer");
+    assert!(shown.contains("has something else than skills/weekly-report"), "a script is missing");
+    *repository.lock().unwrap() = shared(REPORT, "a1b2c3d");
+    desk.click("drawer", "publish_check");
+    settle(&mut desk);
+    desk.click("drawer", "os.github:begin");
+    settle(&mut desk);
+    settle(&mut desk);
+    asked.lock().unwrap().clear();
+    desk.click("drawer", "publish_go");
+    settle(&mut desk);
+    assert_eq!(*asked.lock().unwrap(), [format!("publish {REPO} SKILL.md scripts/a.sh")]);
+    assert!(desk.text("drawer").contains("It is in Agora now"));
+}
+
+#[test]
+fn the_way_to_the_skills_of_others_is_on_the_shelf() {
+    let (mut desk, asked) = market(Arc::default());
+    desk.open("drawer");
+    desk.choose("drawer", "shelf", "Skills");
+    desk.click("drawer", "skills_in_agora");
+    settle(&mut desk);
+    let page = desk.text("drawer");
+    assert!(page.contains("Plans a trip") && page.contains("2 apps"), "{page}");
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn what_was_removed_can_come_back() {
+    let mut desk = skills_desk(&[]);
+    desk.get_report();
+    desk.click("drawer", "remove_skill");
+    settle(&mut desk);
+    assert!(desk.text("drawer").contains("Removed Weekly report. Undo brings it back"));
+    desk.os("os.undo", json!({}));
+    settle(&mut desk);
+    assert!(!desk.text("drawer").contains("Removed Weekly report"));
+    assert!(desk.skill().is_some());
 }

@@ -60,6 +60,9 @@ fn an_app_describes_itself() {
     let app = counter();
     assert_eq!((app.id(), app.title()), ("counter", "Counter"));
     assert_eq!(app.info().icon, IconName::Info);
+    let odd = "app = { title = 'Odd', icon = 'dragon' } function init() return {} end
+        function update(m) return m end function view() return Window('Odd') end";
+    assert_eq!(load("odd", odd).unwrap().info().icon, IconName::File);
     assert_eq!(app.capabilities(), [Capability::FsWrite]);
     assert_eq!(app.available_messages(), ["add", "remove", "reset"]);
 }

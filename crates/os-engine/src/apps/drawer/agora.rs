@@ -9,12 +9,13 @@ use os_core::{
 use serde::Serialize;
 
 use super::checked::CHECKED;
-use crate::apps::widgets::{button, column, dim, row, scroll, shorten, spaced, split, text};
+use crate::apps::widgets::{button, column, count, dim, row, scroll, shorten, spaced, split, text};
 use crate::question::visible;
 
 /// Its name for people, and what the server calls it: a tag, or a kind.
-const PAGES: [(&str, &str, Option<PackageKind>); 7] = [
+const PAGES: [(&str, &str, Option<PackageKind>); 8] = [
     (to_translate("Everything"), "", None),
+    (to_translate("Skills"), "", Some(PackageKind::Skill)),
     (to_translate("Work"), "work", None),
     (to_translate("At home"), "home", None),
     (to_translate("Travel"), "travel", None),
@@ -24,10 +25,10 @@ const PAGES: [(&str, &str, Option<PackageKind>); 7] = [
 ];
 /// Where an app of a person can be: the pages with a tag.
 pub const TAGS: [(&str, &str); 4] = [
-    (PAGES[1].0, PAGES[1].1),
     (PAGES[2].0, PAGES[2].1),
     (PAGES[3].0, PAGES[3].1),
     (PAGES[4].0, PAGES[4].1),
+    (PAGES[5].0, PAGES[5].1),
 ];
 /// With fewer apps than this, none of them stands above the others.
 const ENOUGH_FOR_A_FIRST: usize = 4;
@@ -58,6 +59,13 @@ impl Agora {
     /// Asks the server once more for what it said last.
     pub fn reload(&mut self) -> Vec<Command> {
         if self.apps.is_some() { self.look() } else { Vec::new() }
+    }
+
+    /// The page with the skills.
+    pub fn open_skills(&mut self) -> Vec<Command> {
+        let page = PAGES.iter().position(|(.., kind)| *kind == Some(PackageKind::Skill));
+        (self.words, self.page) = (String::new(), page.unwrap_or_default());
+        self.look()
     }
 
     /// Looks for apps with these words on all pages.
@@ -98,6 +106,7 @@ impl Agora {
             kind,
             newest: self.newest,
             folders: true,
+            skills: true,
         }
     }
 
@@ -150,11 +159,13 @@ impl Agora {
     }
 
     pub fn status(&self) -> String {
-        match self.apps.as_ref().map(Vec::len) {
-            None => String::new(),
-            Some(1) => tr("1 app").into(),
-            Some(count) => tr_with("{count} apps", &[("count", &count)]),
-        }
+        let Some(found) = &self.apps else { return String::new() };
+        let skills = found.iter().filter(|it| it.package.kind == PackageKind::Skill).count();
+        let apps = found.len() - skills;
+        let skills = (skills > 0).then(|| count(skills, tr("1 skill"), tr("{count} skills")));
+        let apps =
+            (apps > 0 || skills.is_none()).then(|| count(apps, tr("1 app"), tr("{count} apps")));
+        apps.into_iter().chain(skills).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -166,7 +177,7 @@ fn large_card(app: &Listing) -> UiNode {
     let title = text(line(&app.package.name), TextStyle::Heading);
     let names = spaced(2, vec![title, dim(by), dim(note(app))]);
     let about = vec![
-        text(line(&app.package.about), TextStyle::Normal),
+        text(line(app.package.short_about()), TextStyle::Normal),
         row(vec![UiNode::button(&look, tr("Look at it"), ButtonKind::Primary)]),
     ];
     group(vec![split(0.5, row(vec![icon, names]), column(about))])
@@ -180,7 +191,7 @@ pub fn card(app: &Listing) -> UiNode {
     let by = tr_with("by {name}", &[("name", &owner(app))]);
     group(vec![
         row(vec![icon, spaced(2, vec![name, dim(by)])]),
-        text(line(&app.package.about), TextStyle::Normal),
+        text(line(app.package.short_about()), TextStyle::Normal),
         dim(note(app)),
     ])
 }
@@ -189,7 +200,7 @@ fn group(children: Vec<UiNode>) -> UiNode {
     UiNode::Group { label: String::new(), children }
 }
 
-/// Such as `Checked by SalmOS · Travel · 12 use it`.
+/// Such as `Checked by SalmOS · Travel · 12 use it`. A skill looks like an app, so its card says what it is.
 fn note(app: &Listing) -> String {
     let checked = app.checked_ms.map(|_| tr(CHECKED).to_string());
     let used = match app.used {
@@ -197,12 +208,13 @@ fn note(app: &Listing) -> String {
         1 => tr("1 uses it").into(),
         count => tr_with("{count} use it", &[("count", &count)]),
     };
+    let kind = (app.package.kind == PackageKind::Skill).then(|| tr("Skill").to_string());
     let tag =
         app.package.tags.first().map(|tag| match TAGS.iter().find(|(_, known)| known == tag) {
             Some((name, _)) => tr(name).to_string(),
             None => line(tag),
         });
-    checked.into_iter().chain(tag).chain([used]).collect::<Vec<_>>().join(" · ")
+    kind.into_iter().chain(checked).chain(tag).chain([used]).collect::<Vec<_>>().join(" · ")
 }
 
 fn owner(app: &Listing) -> &str {
@@ -218,6 +230,7 @@ fn icon(app: &Listing) -> IconName {
     app.package.icon.unwrap_or(match app.package.kind {
         PackageKind::Theme => IconName::Palette,
         PackageKind::Space => IconName::Users,
+        PackageKind::Skill => IconName::Skill,
         _ => IconName::Apps,
     })
 }

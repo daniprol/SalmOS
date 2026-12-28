@@ -2,6 +2,7 @@
 
 use std::sync::Mutex;
 
+use os_core::online::Publish;
 use os_core::{
     Check, CheckWish, GitHubState, GitHubStep, Listing, Online, PackageSource, PackedFile, Search,
 };
@@ -55,9 +56,10 @@ fn server(asked: Asked) -> Online {
             }
             Ok(vec![listing("ana/trips"), listing("ana/apps/trips@v1")])
         }),
-        publish: Arc::new(move |repo: String| {
-            publish(format!("publish {repo}"));
-            Ok(listing(&repo))
+        publish: Arc::new(move |order: Publish| {
+            let files = order.files.join(" ");
+            publish(format!("publish {} {files}", order.repo).trim_end().into());
+            Ok(listing(&order.repo))
         }),
         got: Arc::new(move |repo| {
             got(format!("got {repo}"));
@@ -142,7 +144,7 @@ fn an_app_is_found_looked_at_and_kept() {
     let page = desk.text("drawer");
     assert!(page.contains("by ana") && page.contains("Travel · 12 use it"), "{page}");
 
-    desk.act("drawer", "kind", Interaction::Pick(3));
+    desk.act("drawer", "kind", Interaction::Pick(4));
     settle(&mut desk);
     desk.click("drawer", "look_at:ana/trips");
     settle(&mut desk);

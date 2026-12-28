@@ -17,6 +17,8 @@ fn read(path: &str) -> ToolCall {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 
@@ -37,7 +39,7 @@ impl TestDesk {
     }
 
     /// `because`, `lasting` and `trust` of the first question.
-    fn reasons(&mut self) -> (String, String, String) {
+    pub(super) fn reasons(&mut self) -> (String, String, String) {
         match self.os.desktop().questions.remove(0) {
             UiNode::Permission { because, lasting, trust, .. } => (because, lasting, trust),
             other => panic!("{other:?}"),
@@ -280,7 +282,10 @@ fn everything_since_yolo_began_can_be_taken_back() {
 
 #[test]
 fn a_look_at_the_desktop_leaves_out_what_is_not_from_the_person() {
-    let look = |id: Option<&str>| ToolCall::InspectUi { window_id: id.map(String::from) };
+    let look = |id: Option<&str>| ToolCall::InspectUi {
+        window_id: id.map(String::from),
+        code_lines: None,
+    };
     let (mut desk, seen) = busy_desk(vec![(
         "look",
         vec![

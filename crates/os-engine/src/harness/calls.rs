@@ -168,7 +168,7 @@ impl Runtime {
 /// The window that a call is about.
 fn window_of(call: &ToolCall) -> Option<&str> {
     match call {
-        ToolCall::InspectUi { window_id } => window_id.as_deref(),
+        ToolCall::InspectUi { window_id, .. } => window_id.as_deref(),
         ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
             Some(window_id.as_str())
         }

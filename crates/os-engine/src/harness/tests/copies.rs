@@ -9,7 +9,15 @@ use crate::branches::Branches;
 
 fn delete(path: &str) -> ToolCall {
     let (path, content, old) = (path.into(), String::new(), String::new());
-    ToolCall::FsOps { op: FsOp::Delete, path, content, old, lines: None }
+    ToolCall::FsOps {
+        op: FsOp::Delete,
+        path,
+        content,
+        old,
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+    }
 }
 
 impl TestDesk {
@@ -143,8 +151,15 @@ fn a_conversation_that_is_forgotten_leaves_its_copy() {
 #[test]
 fn a_copy_without_changes_is_gone() {
     let (op, path) = (FsOp::Read, "a.txt".into());
-    let read =
-        ToolCall::FsOps { op, path, content: String::new(), old: String::new(), lines: None };
+    let read = ToolCall::FsOps {
+        op,
+        path,
+        content: String::new(),
+        old: String::new(),
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+    };
     let (mut desk, _) = busy_desk(vec![("look", vec![vec![read, reply("Nothing.")]])]);
     desk.write("a.txt", "a");
     desk.ask_on_copies("look", 1);

@@ -23,6 +23,7 @@ use super::follow::Followed;
 use super::progress::Writing;
 use super::seen::SeenByRun;
 use super::seen_rows::SeenRows;
+use super::trying::AppChange;
 use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
 use crate::people::answer_of;
@@ -58,6 +59,10 @@ pub(crate) struct Task {
     /// nobody knows the title of that window anymore.
     pub(super) did: String,
     pub(super) writing: Writing,
+    /// The change of an app that did not pass, until one does.
+    pub(super) refused: Option<AppChange>,
+    /// How often it was refused only because of its looks.
+    pub(super) misfits: usize,
     pub(super) seen: SeenByRun,
     pub(super) seen_rows: SeenRows,
     /// The web page that it read last.
@@ -138,6 +143,8 @@ impl Runtime {
             did: String::new(),
             writing: Writing::default(),
             seen: SeenByRun::default(),
+            refused: None,
+            misfits: 0,
             seen_rows: SeenRows::default(),
             page: None,
         });

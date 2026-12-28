@@ -4,9 +4,13 @@
 
 use serde_json::Value;
 
-use super::{Listener, Partial, State};
+use super::{Broken, Listener, Partial, State, is_passing};
 
-pub(super) fn add(partial: &mut Partial, event: &Value, listener: &mut Listener) {
+pub(super) fn add(
+    partial: &mut Partial,
+    event: &Value,
+    listener: &mut Listener,
+) -> Result<(), Broken> {
     let piece = event["delta"].as_str().unwrap_or_default();
     // Until the end, `answer` has the names of the calls by their place in the output, and in `done`
     // the items that are complete.
@@ -30,6 +34,12 @@ pub(super) fn add(partial: &mut Partial, event: &Value, listener: &mut Listener)
         Some("response.reasoning_summary_part.added") if event["summary_index"] != 0 => {
             listener.think("\n\n");
         }
+        // Azure says like this that too many tokens were used in this minute, also before the first word.
+        Some("response.failed") if is_passing(&event["response"]["error"]) => {
+            let text = event["response"]["error"]["message"].as_str();
+            let text = text.unwrap_or("it gave no reason").into();
+            return Err(Broken::Server { text, is_passing: true });
+        }
         Some("response.output_item.done") => match &mut partial.answer["done"] {
             Value::Array(items) => items.push(event["item"].clone()),
             none => *none = vec![event["item"].clone()].into(),
@@ -45,4 +55,5 @@ pub(super) fn add(partial: &mut Partial, event: &Value, listener: &mut Listener)
         }
         _ => {}
     }
+    Ok(())
 }

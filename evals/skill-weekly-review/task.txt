@@ -1,0 +1,16 @@
+# A skill of SalmOS: what a person did in a week, from their own files
+
+ask desktop Write my weekly review.
+allow
+
+check
+only reviews/*.md
+file reviews/*.md has offer
+file reviews/*.md has passport
+file reviews/*.md has electricity
+file reviews/*.md has plumber
+file reviews/*.md has heating
+file reviews/*.md has colour | color
+file reviews/*.md has Still open
+file reviews/*.md lacks lentil
+called has use_skill

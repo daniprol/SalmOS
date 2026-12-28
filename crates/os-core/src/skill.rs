@@ -187,6 +187,12 @@ pub fn skill_id(name: &str) -> String {
     id.trim_end_matches('-').into()
 }
 
+/// What a skill does, and the rest of its description. That one mostly says when to use it, which is for the agent.
+pub fn about_parts(about: &str) -> (&str, &str) {
+    let (first, rest) = about.split_once(". ").unwrap_or((about, ""));
+    (first.trim_end_matches('.'), rest.trim())
+}
+
 /// `weekly-report` as people write it.
 pub fn title_of(id: &str) -> String {
     let mut title = id.replace('-', " ");
@@ -214,6 +220,11 @@ mod tests {
         let skill = package("x", &files).unwrap();
         assert_eq!((&skill.id[..], &skill.name[..]), ("pdf-forms", "Pdf forms"));
         assert_eq!((&skill.about[..], skill.has_manifest()), ("Fills forms", false));
+        assert_eq!(
+            about_parts("Fills forms. Use it for a. pdf."),
+            ("Fills forms", "Use it for a. pdf.")
+        );
+        assert_eq!(about_parts("Fills forms."), ("Fills forms", ""));
         let scripts = skill.skill_files().into_iter().filter(|it| it.is_script);
         let scripts: Vec<String> = scripts.map(|it| it.path).collect();
         assert_eq!(scripts, ["run", "scripts/fill.py"]);

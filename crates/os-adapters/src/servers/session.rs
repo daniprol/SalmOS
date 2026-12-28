@@ -110,7 +110,11 @@ impl Session {
                 };
                 let (process, words) = programs::start(&program, &place.workspace)?;
                 let service = listener.serve_with_lifecycle(process, mode).await;
-                (service.map_err(|error| refused(&error, Some(&words)))?, Some(words))
+                let service = match service {
+                    Ok(service) => service,
+                    Err(error) => return Err(refused(&error, Some(words.all().await))),
+                };
+                (service, Some(words))
             }
             Way::Address { url, headers, .. } => {
                 let url = url.filled(&place.keys)?;
@@ -148,7 +152,10 @@ impl Session {
 
     async fn read_tools(&self, server: &Server) -> Result<Vec<ServiceTool>, Trouble> {
         let listed = self.service.peer().list_all_tools().await;
-        let listed = listed.map_err(|error| self.trouble(&error))?;
+        let listed = match listed {
+            Ok(listed) => listed,
+            Err(error) => return Err(self.trouble(&error).await),
+        };
         // An id with other letters could not be told from something else.
         let is_letter = |it: char| it.is_ascii_alphanumeric() || "_-.".contains(it);
         let is_id = |name: &str| (1..=64).contains(&name.len()) && name.chars().all(is_letter);
@@ -193,8 +200,8 @@ impl Session {
         let answer = match timeout(CALL, self.service.peer().call_tool(request)).await {
             Err(_) => Err(Trouble::Unsure(tr("there was no answer for two minutes").into())),
             // The server itself said no.
-            Ok(Err(error @ ServiceError::McpError(_))) => Err(self.trouble(&error)),
-            Ok(Err(error)) => Err(match self.trouble(&error) {
+            Ok(Err(error @ ServiceError::McpError(_))) => Err(self.trouble(&error).await),
+            Ok(Err(error)) => Err(match self.trouble(&error).await {
                 Trouble::Other(why) => Trouble::Unsure(why),
                 trouble => trouble,
             }),
@@ -209,7 +216,7 @@ impl Session {
         Ok(answer)
     }
 
-    fn trouble(&self, error: &ServiceError) -> Trouble {
+    async fn trouble(&self, error: &ServiceError) -> Trouble {
         if let Some(challenge) = error.auth_challenge() {
             return Trouble::SignIn(Some(challenge.into()));
         }
@@ -218,7 +225,7 @@ impl Session {
         }
         Trouble::Other(match (error, &self.words) {
             (ServiceError::McpError(error), _) => error.message.to_string(),
-            (ServiceError::TransportClosed, Some(words)) => programs::ended(words),
+            (ServiceError::TransportClosed, Some(words)) => programs::ended(words.all().await),
             _ => in_words(error),
         })
     }

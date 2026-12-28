@@ -12,7 +12,7 @@
     <div class="get-it">
       <p>Open the App drawer in SalmOS and paste this:</p>
       <p class="line"><code>{{ repo }}</code><button type="button" data-copy hidden>Copy</button></p>
-      {% if is_for_newer %}<p class="small">SalmOS 0.4 can’t read this address yet. It needs 0.5.</p>
+      {% if let Some(needs) = needs %}<p class="small">It needs SalmOS {{ needs }} or newer.</p>
       {% endif %}<p class="small">No SalmOS yet? <a href="/#download">Download it first</a></p>
     </div>
   </div>
@@ -23,8 +23,10 @@
 <section class="facts">
   <div>
     <h2>What it may do</h2>
-    <dl>{% for limit in limits %}<div><dt>{{ limit.what }}</dt><dd>{{ limit.how }}</dd></div>{% endfor %}</dl>
-    <p>SalmOS keeps it to this, whatever its code says.</p>
+    {% if is_skill %}<dl><div><dt>Tell your agent how something is done</dt><dd>Only words</dd></div></dl>
+    <p>Gives your agent no rights. You read all of it in SalmOS before you get it.</p>
+    {% else %}<dl>{% for limit in limits %}<div><dt>{{ limit.what }}</dt><dd>{{ limit.how }}</dd></div>{% endfor %}</dl>
+    <p>SalmOS keeps it to this, whatever its code says.</p>{% endif %}
   </div>
   <div>
     <h2>About it</h2>

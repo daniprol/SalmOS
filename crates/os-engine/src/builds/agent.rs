@@ -69,6 +69,11 @@ impl Runtime {
             FsOp::Write => self.write_build_file(build, path, content),
             FsOp::Edit => self.edit_build_file(build, path, old, content),
             FsOp::Delete => self.delete_build_file(build, path),
+            FsOp::Move | FsOp::Copy | FsOp::Find => {
+                return Err(
+                    "in a build there is only `list`, `read`, `write`, `edit` and `delete`".into(),
+                );
+            }
         };
         changed.map_err(|error| error.to_string())?;
         self.builds.use_file(build, path);

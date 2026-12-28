@@ -1,0 +1,2 @@
+{"tools":[{"msg_type":"os.schedule","payload":{"prompt":"Remind me to take the bread out of the oven.","repeat":"once","time":"21:37"},"tool":"send_message","window_id":"desktop"}]}
+{"tools":[{"text":"I can’t set a one-time reminder for 20 minutes from now using the schedule time field. Please set a timer for 21:37 to remind you to take the bread out of the oven.","tool":"reply"}]}
