@@ -17,7 +17,7 @@ description: Writes the report of the week from the notes. Use it when the perso
 2. ...
 ```
 
-- `description` is all that an agent sees before it reads the rest. Say what the skill does and when to use it, with the words that the person would use, in one or two sentences.
+- `description` is all that an agent sees before it reads the rest. Say what the skill does and when to use it, with the words that the person would use, in one or two sentences. Keep it on one line and without a colon, because other programs would not understand it.
 - Below it, write the steps in the order in which they are done, with real paths, apps and formats. Add an example of a good result, and what went wrong before and how to avoid it.
 - Write only what an agent would not do right by itself. Under 100 lines is good. Put a long table or template into a file of its own in the same folder, such as `references/template.md`, and say in the text when to read it.
 - Never write a key, a password or somebody's private data into it. A skill can't give rights, so don't write that something is allowed.

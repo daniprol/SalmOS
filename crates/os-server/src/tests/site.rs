@@ -30,7 +30,8 @@ impl World {
             let login = repo.split('/').next().unwrap();
             world.sign_in(&person, number.into(), login);
             world.push(repo, 'a', manifest);
-            let publish = os_core::online::Publish { repo: repo.into(), at_ms: NOW };
+            let publish =
+                os_core::online::Publish { repo: repo.into(), files: Vec::new(), at_ms: NOW };
             let (status, answer) = world.ask("POST", "/api/apps", person.sign(publish));
             assert_eq!(status, 200, "{answer}");
         }

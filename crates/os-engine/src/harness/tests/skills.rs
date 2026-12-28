@@ -104,6 +104,11 @@ fn somebody_elses_skill_gives_no_right_and_its_words_count_as_theirs() {
         desk.ask("pad", "write the report");
         desk.wait();
         let asks = desk.question().is_some();
+        if asks {
+            let (because, _, trust) = desk.reasons();
+            assert_eq!(because, "It uses the skill Weekly report by ana, so it asks first.");
+            assert_eq!(trust, "Allow, and trust this skill here");
+        }
         assert_eq!(desk.read("a.txt").unwrap(), if asks { "old" } else { "new" });
         asks
     };

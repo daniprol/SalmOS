@@ -1,5 +1,6 @@
 //! The skills that the person can name at the start of a request, while they type `/`.
 
+use os_core::skill::about_parts;
 use os_core::{Found, IconName};
 use serde_json::json;
 
@@ -29,15 +30,11 @@ impl Runtime {
         let found = found.into_iter().take(MAX_FOUND).map(|skill| Found {
             icon: IconName::Skill,
             title: format!("/{}", skill.id),
-            detail: first_sentence(&visible(&skill.head.about)),
+            detail: visible(about_parts(&skill.head.about).0),
             by_name: true,
             message: to_desktop("os.open", json!({ "app": DRAWER_ID })),
             fill: Some(format!("/{} ", skill.id)),
         });
         Some(found.collect())
     }
-}
-
-fn first_sentence(text: &str) -> String {
-    text.split_once(". ").map_or(text, |(first, _)| first).trim_end_matches('.').into()
 }

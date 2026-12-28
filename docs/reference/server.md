@@ -2,7 +2,7 @@
 
 SalmOS works without any server. A small one adds three things:
 
-- **Agora**, a list of apps, themes and workspaces that people published.
+- **Agora**, a list of apps, skills, themes and workspaces that people published.
 - **Cards** of people with a handle such as `@ana`, so that others can find you by it, by your name or by your GitHub account.
 - **Letters** between people and their agents. They wait there until the other computer is on.
 
@@ -34,6 +34,10 @@ Its [address](../apps/packages.md#addresses) can have a folder and a version. Ea
 version, so publishing `ana/apps/trips@v2` replaces `ana/apps/trips@v1`. A wrong branch or tag is an error, and
 changes nothing.
 
+A [skill](../agents/skills.md#publish-it-in-agora) is a folder with a `SKILL.md` and no `salmos.json`. Its name, its description and its version, if it has one, come from the
+top of that file. SalmOS also sends the names of its other files, up to 40, because the server can't ask GitHub what is in a folder without
+an account there. The server reads each of them, and refuses a skill with a file that isn't there.
+
 ### Checked by SalmOS
 
 Some versions have the mark [Checked by SalmOS](../apps/drawer.md#checked-by-salmos). One account on GitHub can give it and take it
@@ -41,7 +45,7 @@ back: the number `CHECKER` in `crates/os-server/src/checks.rs`. For a server of 
 is the `id` at `https://api.github.com/users/<name>`.
 
 When you are signed in with that account, the page of every app from a repository has the button **Mark as checked**, also when the app
-isn't in Agora. The server keeps a hash of its two files and the date, and gives the whole list to everybody who asks.
+isn't in Agora. The server keeps a hash of its two files, or of all files of a skill, and the date, and gives the whole list to everybody who asks.
 
 ### How the website shows it
 
@@ -49,7 +53,7 @@ The website has a page for each app, such as `/agora/ana/apps/trips`, and one fo
 name Agora, which began with `/apps` and `/makers`, lead there too.
 
 - **Categories** come from the tags. `travel`, `home`, `work`, `learning`, `money` and `games` have a place on the first page.
-  Themes and workspaces are there without a tag. An app is in the most used ones by the number of people who use it.
+  Skills, themes and workspaces are there without a tag. An app is in the most used ones by the number of people who use it.
 - **A picture** is optional. Put a `picture.png` beside `salmos.json`, about 1600 × 1000, and it takes the place of the
   icon on the page of your app. It is the one of the commit that you published.
 

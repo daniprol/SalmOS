@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::error::OsError;
 use crate::foreign::Source;
-use crate::skill::{SKILL_FILE, SkillHead};
+use crate::skill::{SKILL_FILE, SkillHead, about_parts};
 use crate::ui::IconName;
 pub use address::{Address, Moment};
 pub use may::May;
@@ -297,6 +297,11 @@ impl Package {
         Ok(serde_json::to_string_pretty(self)? + "\n")
     }
 
+    /// What it does, for a card.
+    pub fn short_about(&self) -> &str {
+        if self.kind == PackageKind::Skill { about_parts(&self.about).0 } else { &self.about }
+    }
+
     /// Whether it is more than a plain file, see [`Package::of_file`].
     pub fn has_manifest(&self) -> bool {
         !self.version.is_empty()
@@ -336,9 +341,17 @@ pub fn newest(changes: &str) -> String {
 }
 
 /// Whether a path stays in its folder, on every system.
-pub(crate) fn is_inside(path: &str) -> bool {
+pub fn is_inside(path: &str) -> bool {
     let is_name = |part: &str| !part.is_empty() && part != "." && part != "..";
     path.split('/').all(is_name) && !path.contains(['\\', ':', '\0'])
+}
+
+/// The path of a file as a part of a web address, where a space and most other letters are written as numbers.
+pub fn in_web_address(path: &str) -> String {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"/-_.~".contains(&byte);
+    let one =
+        |byte: u8| if plain(byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") };
+    path.bytes().map(one).collect()
 }
 
 #[cfg(test)]

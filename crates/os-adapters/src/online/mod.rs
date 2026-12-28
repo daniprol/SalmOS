@@ -91,7 +91,7 @@ fn online(way: Arc<Way>) -> Online {
     let (github, delete_card) = (way.clone(), way.clone());
     Online {
         find_apps: Arc::new(move |search| find_apps.find_apps(&search)),
-        publish: Arc::new(move |repo| publish.publish(repo)),
+        publish: Arc::new(move |order| publish.publish(order)),
         got: Arc::new(move |repo| got.got(repo)),
         checks: Arc::new(move |()| checks.checks()),
         check: Arc::new(move |wish| check.check(wish)),
@@ -112,7 +112,7 @@ impl Way {
     fn find_apps(&self, search: &Search) -> Result<Vec<Listing>, OsError> {
         let mut address = self.address(&["api", "apps"]);
         // Every field has a simple value, so that JSON says how each is written.
-        let search = Search { folders: true, ..search.clone() };
+        let search = Search { folders: true, skills: true, ..search.clone() };
         if let Value::Object(fields) = serde_json::to_value(search)? {
             let mut query = address.query_pairs_mut();
             for (name, value) in &fields {
@@ -125,9 +125,9 @@ impl Way {
         Ok(apps.into_iter().filter_map(|app| serde_json::from_value(app).ok()).collect())
     }
 
-    fn publish(&self, repo: String) -> Result<Listing, OsError> {
+    fn publish(&self, order: Publish) -> Result<Listing, OsError> {
         let address = self.address(&["api", "apps"]);
-        let order = Publish { repo, at_ms: (self.clock)() };
+        let order = Publish { at_ms: (self.clock)(), ..order };
         self.post(address, &self.identity()?.sign(&order)?, PATIENCE_TO_PUBLISH)
     }
 

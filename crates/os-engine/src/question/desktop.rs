@@ -122,6 +122,7 @@ mod tests {
             settings: &desk.os.settings,
             display: &desk.os.display,
             circle: &desk.os.circle,
+            skills: &desk.os.skill_shelf,
         };
         let os = &desk.os;
         let view = question.view(true, &os.windows, &os.schedule, &chosen, &os.links, "");

@@ -67,7 +67,8 @@ pub fn editor(skill: &SavedSkill, words: Option<&str>, problem: &str, change: Ch
         tr("The description at the top is all that your agent sees before it uses the skill");
     let names = vec![text(title, TextStyle::Heading), dim(hint)];
     let keep = UiNode::button("keep_skill", tr("Save"), ButtonKind::Primary);
-    let mut parts = vec![row(vec![back(), spaced(2, names), keep])];
+    // Without a list around it, nothing keeps the page away from the upper edge.
+    let mut parts = vec![row(Vec::new()), row(vec![back(), spaced(2, names), keep])];
     if change == Change::Leaving {
         let ask = text(tr("Throw away what you wrote?"), TextStyle::Strong);
         parts.push(row(vec![ask, button("throw_away", tr("Throw away"), true)]));
