@@ -149,17 +149,18 @@ impl Session {
         let seconds = msg.payload["seconds"].as_u64().unwrap_or_default();
         if seconds >= LONG_SECONDS {
             let (minutes, seconds) = (seconds / 60, seconds % 60);
-            let minutes = if minutes > 0 { format!("{minutes} min ") } else { String::new() };
-            self.print(
-                &tr_with(
-                    "took {minutes}{seconds} s",
+            let took = if minutes > 0 {
+                tr_with(
+                    "took {minutes} min {seconds} s",
                     &[("minutes", &minutes), ("seconds", &seconds)],
-                ),
-                LineStyle::Dim,
-            );
+                )
+            } else {
+                tr_with("took {seconds} s", &[("seconds", &seconds)])
+            };
+            self.print(&took, LineStyle::Dim);
         }
         if was_stopped {
-            self.print("stopped", LineStyle::Dim);
+            self.print(tr("stopped"), LineStyle::Dim);
             self.end(STOPPED);
             return Vec::new();
         }
