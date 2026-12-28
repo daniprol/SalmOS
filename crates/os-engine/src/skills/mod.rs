@@ -100,8 +100,8 @@ impl Runtime {
     /// Whose words are in what comes from there.
     fn marks_of_skill(&self, source: &PackageSource) -> Vec<Source> {
         match source {
-            // A file in the workspace has marks of its own.
-            PackageSource::File { path } if !folder::is_outside(path) => self.foreign_file(path),
+            // The files in the workspace have marks of their own, and one of them is enough.
+            PackageSource::File { path } if !folder::is_outside(path) => self.foreign_folder(path),
             source => {
                 let mut marks = Vec::new();
                 add_all(&mut marks, self.marks_of_package(source));
@@ -251,6 +251,14 @@ impl Runtime {
 
     /// Carries out [`Command::ReadFolder`] on this computer. Whoever calls it is the person.
     pub(crate) fn read_skill_folder(&mut self, request: Request, words: String) {
+        // The folder is the skill, whichever way they name it, and the marks of all of its files count.
+        let folder = match Path::new(&words).parent() {
+            Some(folder) if words == SKILL_FILE => folder.join(".").to_string_lossy().into_owned(),
+            Some(folder) if Path::new(&words).ends_with(SKILL_FILE) => {
+                folder.to_string_lossy().into_owned()
+            }
+            _ => words.clone(),
+        };
         let place = if folder::is_outside(&words) {
             folder::real_place(&words)
         } else {
@@ -263,7 +271,7 @@ impl Runtime {
         let unpack = self.unpack;
         self.run_in_background(request, move || {
             let package = read_path(&place, unpack)?;
-            let source = PackageSource::File { path: words.clone() };
+            let source = PackageSource::File { path: folder };
             let payload = json!({ "address": words, "package": package, "source": source });
             Ok(Outcome { msg_type: PACKAGE_READ, payload, ..Outcome::default() })
         });

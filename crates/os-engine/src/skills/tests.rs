@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use os_core::skill::SKILL_FILE;
-use os_core::{Actor, Command, Package, PackageSource, SavedSkill};
+use os_core::{Actor, Command, Package, PackageSource, SavedSkill, Source};
 use serde_json::{Value, json};
 
 use crate::harness::agent;
@@ -182,6 +182,25 @@ fn a_person_writes_a_skill_and_shares_it() {
     );
     desk.person("one", "os.add_skill", found);
     assert_eq!((desk.report().source, desk.report().foreign), (None, vec![]));
+}
+
+#[test]
+fn a_skill_that_an_agent_wrote_after_reading_a_page_is_not_the_persons() {
+    let page = Source::Page { site: "a.example".into() };
+    for (written, path) in [("SKILL.md", ""), ("more.md", ""), ("more.md", "/SKILL.md")] {
+        let mut desk = TestDesk::new();
+        desk.open("one");
+        fs::create_dir_all(desk.folder.path().join("home/skills/weekly-report")).unwrap();
+        desk.write("skills/weekly-report/SKILL.md", REPORT);
+        desk.write("skills/weekly-report/more.md", "more");
+        let written = format!("skills/weekly-report/{written}");
+        desk.os.mark_files([written.as_str()], std::slice::from_ref(&page));
+        desk.run("one", Command::ReadFolder { path: format!("skills/weekly-report{path}") });
+        assert!(desk.os.run_until_idle(Duration::from_secs(20)));
+        let (_, found) = desk.result("one");
+        desk.person("one", "os.add_skill", found);
+        assert_eq!(desk.report().foreign, std::slice::from_ref(&page), "{written} {path}");
+    }
 }
 
 #[test]
