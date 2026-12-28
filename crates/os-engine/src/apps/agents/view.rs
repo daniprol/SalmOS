@@ -220,7 +220,7 @@ impl Agents {
 
     /// Such as `On a copy · Notes · 4:10 · 48 k tokens · $0.31 · 3 helpers`, with what the helpers used.
     fn facts(&self, run: &Run) -> String {
-        let helpers: Vec<&Run> = self.helpers(&run.id).collect();
+        let helpers = self.helpers(&run.id);
         let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
         let mut facts: Vec<String> = self.copies.about(run).into_iter().collect();
         facts.push(match run.window_title.as_str() {

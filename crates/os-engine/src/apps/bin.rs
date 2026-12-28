@@ -97,9 +97,9 @@ impl Model {
             "bin_listed" => {
                 let entries = msg.payload["entries"].clone();
                 let new: Vec<Deleted> = serde_json::from_value(entries).unwrap_or_default();
-                let old = self.entries.iter().map(|entry| &*entry.item);
+                let old: Vec<&str> = self.entries.iter().map(|entry| entry.item.as_str()).collect();
                 let is_there = |item: &str| new.iter().any(|entry| entry.item == item);
-                self.selected = kept_or_next(old, &self.selected, is_there);
+                self.selected = kept_or_next(&old, &self.selected, is_there);
                 self.entries = new;
             }
             "pick" => {

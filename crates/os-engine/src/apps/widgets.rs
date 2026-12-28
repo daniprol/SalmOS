@@ -86,19 +86,36 @@ pub fn icon_list(
 
 /// Keeps the selected rows as long as they are there. When all of them are gone, the next one is selected, so
 /// that the keyboard can go on from there.
-pub fn kept_or_next<'a>(
-    old: impl Iterator<Item = &'a str>,
+/// `old` are the rows as they were, and `is_there` says whether a row is there now.
+pub fn kept_or_next(
+    old: &[&str],
     selected: &[String],
     is_there: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let old: Vec<&str> = old.collect();
+    let mut kept = Vec::new();
+    for name in selected {
+        if is_there(name) {
+            kept.push(name.clone());
+        }
+    }
+    if !kept.is_empty() {
+        return kept;
+    }
+    // All of them are gone. The search starts at the last row that was selected.
     let is_selected = |name: &&str| selected.iter().any(|it| it == name);
-    let kept = selected.iter().filter(|name| is_there(name));
-    let kept: Vec<String> = kept.cloned().collect();
-    let last = old.iter().rposition(is_selected);
-    let Some(last) = last.filter(|_| kept.is_empty()) else { return kept };
-    let mut near = old[last..].iter().chain(old[..last].iter().rev());
-    near.find(|name| is_there(name)).map(|name| name.to_string()).into_iter().collect()
+    let Some(last) = old.iter().rposition(is_selected) else { return Vec::new() };
+    // First the rows below it, then those above it, from near to far.
+    for name in &old[last..] {
+        if is_there(name) {
+            return vec![name.to_string()];
+        }
+    }
+    for name in old[..last].iter().rev() {
+        if is_there(name) {
+            return vec![name.to_string()];
+        }
+    }
+    Vec::new()
 }
 
 /// The rows that are selected after a click on a list or table where a person can select several. Agents
@@ -239,6 +256,15 @@ pub fn press_to_ask(system: &SystemInfo) -> String {
 /// `{count}` stands for the number.
 pub fn count(number: usize, one: &str, many: &str) -> String {
     if number == 1 { one.into() } else { fill(many, &[("count", &number)]) }
+}
+
+/// Such as `18:42`, or `12-24 18:42` when it was not on the same day as `latest`. Both times are written
+/// like `2026-12-24 18:42`.
+pub fn short_time<'a>(time: &'a str, latest: &str) -> &'a str {
+    let day = "2026-12-24".len();
+    let is_same_day = time.get(..day) == latest.get(..day);
+    let from = if is_same_day { day + 1 } else { "2026-".len() };
+    time.get(from..).unwrap_or_default()
 }
 
 /// At most `max` characters of a text.

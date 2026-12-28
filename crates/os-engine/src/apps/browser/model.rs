@@ -194,7 +194,9 @@ impl Model {
             self.look = Look::default();
         }
         let mut commands = vec![dismiss_error()];
-        commands.extend((!self.as_widgets && self.trouble.is_none()).then(look));
+        if !self.as_widgets && self.trouble.is_none() {
+            commands.push(look());
+        }
         self.page = Some(page);
         commands
     }

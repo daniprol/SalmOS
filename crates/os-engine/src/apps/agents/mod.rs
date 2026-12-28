@@ -248,17 +248,30 @@ impl Agents {
     /// The newest request first, and the helpers of each below it in the order in which they began.
     /// The number is how deep a run is.
     fn lines(&self) -> Vec<(&Run, u8)> {
-        let known = |id: &String| self.runs.iter().any(|run| run.id == *id);
-        let requests = self.runs.iter().rev().filter(|run| !run.parent.as_ref().is_some_and(known));
-        let with_helpers = requests.flat_map(|request| {
-            let helpers = self.helpers(&request.id).map(|helper| (helper, 1));
-            std::iter::once((request, 0)).chain(helpers)
-        });
-        with_helpers.collect()
+        let mut lines = Vec::new();
+        for request in self.runs.iter().rev() {
+            // A helper stands below the run that started it, as long as that one is in the list.
+            let is_known = |id: &String| self.runs.iter().any(|run| run.id == *id);
+            if request.parent.as_ref().is_some_and(is_known) {
+                continue;
+            }
+            lines.push((request, 0));
+            for helper in self.helpers(&request.id) {
+                lines.push((helper, 1));
+            }
+        }
+        lines
     }
 
-    fn helpers<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a Run> {
-        self.runs.iter().filter(move |run| run.parent.as_deref() == Some(id))
+    /// The runs that this run started, in the order in which they began.
+    fn helpers(&self, id: &str) -> Vec<&Run> {
+        let mut helpers = Vec::new();
+        for run in &self.runs {
+            if run.parent.as_deref() == Some(id) {
+                helpers.push(run);
+            }
+        }
+        helpers
     }
 
     fn is_paused(&self) -> bool {
