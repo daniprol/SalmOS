@@ -209,6 +209,10 @@ impl Question {
                 tr_with("save {path} as {new_path}", &[("path", path), ("new_path", new_path)]),
                 tr("Undo takes it away again.").into(),
             ),
+            Command::InsertPicture { path, picture } => (
+                tr_with("put {picture} into {path}", &[("picture", picture), ("path", path)]),
+                tr("Undo brings the old version back.").into(),
+            ),
             Command::RestorePath { item } => {
                 let what = names_of(std::slice::from_ref(item)).concat();
                 (tr_with("put {path} back from the bin", &[("path", &what)]), String::new())

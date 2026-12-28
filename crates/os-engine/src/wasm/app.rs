@@ -157,6 +157,7 @@ fn is_for_apps(command: &Command) -> bool {
             | Command::MakeFolder { .. }
             | Command::CopyPath { .. }
             | Command::ExportDocument { .. }
+            | Command::InsertPicture { .. }
             | Command::RunShell { .. }
             | Command::AskAgent { .. }
             | Command::Send { .. }

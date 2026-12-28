@@ -63,6 +63,7 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
                 files_changed: true,
                 change: Some(change),
                 made_folder,
+                ..Outcome::default()
             })
         }
         Command::MakeFolder { path } => workspace.make_folder(path).map(|change| Outcome {
@@ -81,6 +82,7 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
                 files_changed: true,
                 change: Some(change),
                 made_folder,
+                ..Outcome::default()
             })
         }
         Command::ListBin => workspace.list_bin().map(|payload| Outcome {
@@ -96,6 +98,7 @@ pub(crate) fn carry_out(workspace: &Workspace, command: &Command) -> Result<Outc
                 files_changed: true,
                 change: Some(change),
                 made_folder,
+                ..Outcome::default()
             })
         }
         // Undo can't take it back, so it is not in the history.

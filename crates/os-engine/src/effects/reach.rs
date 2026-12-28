@@ -58,6 +58,7 @@ impl Workspace {
             | Command::ExportDocument { path, new_path } => {
                 vec![path.clone(), new_path.clone()]
             }
+            Command::InsertPicture { path, picture } => vec![path.clone(), picture.clone()],
             Command::Compute { files, .. } => files.clone(),
             Command::RestorePath { item } => vec![self.place_of(item)],
             _ => Vec::new(),

@@ -219,7 +219,7 @@ impl Runtime {
     /// Another program changed the lines that the person was typing in. Their text stays, and the history
     /// gets a change that leads back to the other one, so nothing is lost.
     fn tell_about_conflict(&mut self, path: &str, step: os_core::Step) {
-        let kind = ChangeKind::Edited { path: path.into(), steps: vec![step] };
+        let kind = ChangeKind::Edited { path: path.into(), steps: vec![step], file: None };
         let label = tr_with("Kept what was typed in {path}", &[("path", &path)]);
         let windows = self.documents.windows_of(path);
         let window_id = windows.first().cloned().unwrap_or_default();

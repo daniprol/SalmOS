@@ -45,6 +45,7 @@ impl Runtime {
                 files_changed: true,
                 change: Some(change),
                 made_folder,
+                ..Outcome::default()
             })
         })
     }

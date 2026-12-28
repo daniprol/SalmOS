@@ -191,7 +191,7 @@ impl Runtime {
                 };
                 (*before, *after) = (state, now);
             }
-            ChangeKind::Edited { path, steps } => {
+            ChangeKind::Edited { path, steps, .. } => {
                 let end = self.history.position();
                 let later = self.history.part((end - ago + 1).min(end)..end);
                 let Some(back) = way_back(path, steps, later) else {

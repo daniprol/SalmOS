@@ -69,6 +69,10 @@ impl Runtime {
                 whole(path);
                 whole(new_path);
             }
+            Command::InsertPicture { path, picture } => {
+                whole(path);
+                whole(picture);
+            }
             Command::RenamePath { path, new_path } => {
                 if !is_moved(path, new_path) {
                     whole(path);

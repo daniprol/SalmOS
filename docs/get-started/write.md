@@ -33,6 +33,7 @@ underlined words, lines at the left, in the middle or at the right, lists with l
 | Begin a new line in the same paragraph | ++shift+enter++ |
 | Make a table | The button with the table, and then how many columns. Cells that you copied in Sheets become a table too |
 | Go through a table | ++tab++. After the last cell it adds a row |
+| Insert a picture | The button with the picture. It lists the pictures of the workspace, and the one that you choose goes where you were writing |
 | Insert or delete rows and columns | Click in the table, and then **Table** at the top, or a right click. A new column is like the one beside it, and the table stays as wide |
 
 **SalmOS changes only the paragraphs that you changed**, and leaves everything else as it is. So comments, headers, footnotes, page sizes and pictures are
@@ -41,10 +42,12 @@ still there afterwards, also when Write doesn't show them. [Why it works like th
 - **When something can't be saved without a loss, it isn't saved.** The line at the bottom says why, and your file stays as it was. Press ++ctrl+z++, or
   change something else, and it tries again.
 - **What you see is the text, not the page as Word prints it.** It has the letters and colors of SalmOS. Headers, footers, comments and text boxes don't show.
-- **Pictures show in the text and in the PDF.** You can move or delete one like a letter. One that words flow around in Word has a row of its own here.
+- **Pictures show in the text and in the PDF.** You can move or delete one like a letter. A new one is as large as it is,
+  and at most as wide as the text. One that words flow around in Word has a row of its own here.
   Drawings in the formats of Windows (WMF, EMF) and groups of pictures are a name, `[Picture]`, and so are a footnote or an equation.
 - **Your changes are not tracked**, even when Word has that switched on for this file. What others have deleted that way doesn't show, and stays.
-- **What doesn't work yet:** columns of a table can't get wider, and in a table with merged cells they can't come or go. Files with a signature or a protection are only for reading.
+- **What doesn't work yet:** a picture can't get larger or smaller here, and a Markdown page shows none. One in a narrow cell of a table
+  fits here and in the PDF, but another program can cut it off or make the column wider. columns of a table can't get wider, and in a table with merged cells they can't come or go. Files with a signature or a protection are only for reading.
 - **When a file doesn't open**, Write says why: it has a password, it is damaged, or it has the format of an Office before 2007 (`.doc`).
 
 ## Spelling

@@ -175,7 +175,7 @@ impl Runtime {
     fn knew_before_edit(&self, id: &str, path: &str, target: &Target) -> bool {
         let mut changes = self.history.part(0..self.history.position()).iter().rev();
         let latest = changes.find(|change| change.run.as_deref() == Some(id));
-        let Some(ChangeKind::Edited { path: edited, steps }) = latest.map(|it| &it.kind) else {
+        let Some(ChangeKind::Edited { path: edited, steps, .. }) = latest.map(|it| &it.kind) else {
             // On a copy, where nobody else works.
             return true;
         };

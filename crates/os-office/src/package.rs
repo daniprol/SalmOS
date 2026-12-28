@@ -19,7 +19,7 @@ pub struct Package<'a> {
     /// Where each part is. The names are as [`plain`] makes them.
     index: HashMap<String, usize>,
     /// The parts that are different now, by plain name. `None` for those that are gone.
-    changed: BTreeMap<String, Option<String>>,
+    changed: BTreeMap<String, Option<Vec<u8>>>,
 }
 
 impl<'a> Package<'a> {
@@ -81,10 +81,10 @@ impl<'a> Package<'a> {
     pub fn read(&mut self, name: &str) -> Result<String, Unreadable> {
         let name = plain(name);
         let missing = || broken(format!("`{name}` is missing"));
-        if let Some(part) = self.changed.get(&name) {
-            return part.clone().ok_or_else(missing);
-        }
-        let mut bytes = self.read_bytes(&name)?;
+        let mut bytes = match self.changed.get(&name) {
+            Some(part) => part.clone().ok_or_else(missing)?,
+            None => self.read_bytes(&name)?,
+        };
         if bytes.starts_with(b"\xef\xbb\xbf") {
             bytes.drain(..3);
         }
@@ -101,7 +101,9 @@ impl<'a> Package<'a> {
         Ok(bytes)
     }
 
-    pub fn write(&mut self, name: &str, part: String) -> Result<(), Unreadable> {
+    /// Puts a part into the file, or another one in its place. It can be a text or not.
+    pub fn write(&mut self, name: &str, part: impl Into<Vec<u8>>) -> Result<(), Unreadable> {
+        let part = part.into();
         if part.len() as u64 > MAX_PART {
             return Err(Unreadable::TooLarge);
         }
@@ -128,14 +130,14 @@ impl<'a> Package<'a> {
                 Some(None) => {}
                 Some(Some(part)) => {
                     writer.start_file(name, options).map_err(broken)?;
-                    writer.write_all(part.as_bytes()).map_err(broken)?;
+                    writer.write_all(part).map_err(broken)?;
                 }
             }
         }
         for (name, part) in &self.changed {
             if let (Some(part), false) = (part, self.index.contains_key(name)) {
                 writer.start_file(name.as_str(), options).map_err(broken)?;
-                writer.write_all(part.as_bytes()).map_err(broken)?;
+                writer.write_all(part).map_err(broken)?;
             }
         }
         Ok(writer.finish().map_err(broken)?.into_inner())

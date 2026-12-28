@@ -19,6 +19,7 @@ use krilla::geom::Point;
 use krilla::metadata::Metadata;
 use krilla::outline::{Outline, OutlineNode};
 use krilla::page::PageSettings;
+use os_core::document::objects::Object;
 use os_core::{LineKind, MarkLook, OsError, Printer, Seen, tr};
 use os_look::Theme;
 use os_look::skin::Rgba;
@@ -117,7 +118,10 @@ fn titles(seen: &Seen, pages: &[Vec<DocumentRow>]) -> Vec<(u8, String, XyzDestin
             let LineKind::Heading(level) = seen.kind(row.line) else { continue };
             let Some(letters) = &row.letters else { continue };
             let place = Point::from_xy(MARGIN, MARGIN + row.rect.y as f32 * POINTS);
-            let text = [seen.number(row.line), letters.text.trim()].join(" ").trim().to_string();
+            // The PDF names a picture in a title by its place, and here it has none.
+            let is_text = |letter: &char| Object::of(*letter).is_none();
+            let words: String = letters.text.chars().filter(is_text).collect();
+            let text = [seen.number(row.line), words.trim()].join(" ").trim().to_string();
             titles.push((level, text, XyzDestination::new(number, place)));
         }
     }

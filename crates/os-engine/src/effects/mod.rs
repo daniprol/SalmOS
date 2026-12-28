@@ -123,8 +123,11 @@ fn looks_at_files(command: &Command) -> bool {
 
 /// Whether it changes the person's files on a background thread. Undo waits for that.
 pub(crate) fn is_slow_change(command: &Command) -> bool {
-    use Command::{CopyPath, ExportDocument, KeepBranch};
-    matches!(command, CopyPath { .. } | ExportDocument { .. } | KeepBranch { .. })
+    use Command::{CopyPath, ExportDocument, InsertPicture, KeepBranch};
+    matches!(
+        command,
+        CopyPath { .. } | ExportDocument { .. } | InsertPicture { .. } | KeepBranch { .. }
+    )
 }
 
 impl Runtime {
@@ -323,6 +326,10 @@ impl Runtime {
                     .copy_in_background(request, move || files::carry_out(&workspace, &command));
             }
             Command::ExportDocument { .. } => match self.export(&request) {
+                Ok(work) => return self.copy_in_background(request, work),
+                Err(error) => Err(error),
+            },
+            Command::InsertPicture { .. } => match self.picture_to_insert(&request) {
                 Ok(work) => return self.copy_in_background(request, work),
                 Err(error) => Err(error),
             },

@@ -16,7 +16,7 @@ fn part(bytes: &[u8], name: &str) -> String {
 
 fn with_part(bytes: &[u8], name: &str, xml: &str) -> Vec<u8> {
     let mut package = Package::open(bytes).unwrap();
-    package.write(name, xml.into()).unwrap();
+    package.write(name, xml).unwrap();
     package.finish().unwrap()
 }
 

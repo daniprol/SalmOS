@@ -168,6 +168,7 @@ pub fn changes_file(command: &Command) -> bool {
         command,
         Command::WriteFile { .. }
             | Command::EditDocument { .. }
+            | Command::InsertPicture { .. }
             | Command::DeletePath { .. }
             | Command::RenamePath { .. }
             | Command::MakeFolder { .. }
@@ -278,7 +279,7 @@ fn usual(attempt: &Attempt) -> Verdict {
         // It goes only where the person got the app from.
         Command::ReadUpdate { .. } if code_was_patched => Verdict::Ask,
         Command::WriteFile { .. } if attempt.overwrites && !trusted => Verdict::Ask,
-        Command::EditDocument { .. } if !trusted => Verdict::Ask,
+        Command::EditDocument { .. } | Command::InsertPicture { .. } if !trusted => Verdict::Ask,
         // Whoever looks for the file under its old name doesn't find it anymore.
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // A task runs when nobody is there, so nobody but the person decides about it.
@@ -494,6 +495,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::EditDocument { .. }
         | Command::RenamePath { .. }
         | Command::MakeFolder { .. }
+        | Command::InsertPicture { .. }
         | Command::CopyPath { .. }
         | Command::ExportDocument { .. } => Some(Capability::FsWrite),
         Command::DeletePath { .. }

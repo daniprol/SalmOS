@@ -155,7 +155,7 @@ fn versions(kind: &ChangeKind, title: &str, workspace: &Workspace) -> Vec<Versio
             vec![of(path.clone(), before.clone().unwrap_or_default(), after.clone())]
         }
         // Usually these are a change of the whole file by now, see `Runtime::with_whole_texts`.
-        ChangeKind::Edited { path, steps } => {
+        ChangeKind::Edited { path, steps, .. } => {
             let texts =
                 steps.iter().map(|Step::Lines { old, new, .. }| (text_of(old), text_of(new)));
             let (before, after): (Vec<String>, Vec<String>) = texts.unzip();
