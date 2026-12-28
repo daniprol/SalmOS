@@ -219,6 +219,8 @@ fn only_the_person_here_changes_the_drawer() {
         "os.import_app",
         "os.try_app",
         "os.remove_app",
+        "os.keep_changes",
+        "os.remove_changes",
     ] {
         assert!(may_send(&Actor::Human, msg_type));
         for actor in [Actor::Remote("dani".into()), Actor::Agent("hint".into()), agent()] {

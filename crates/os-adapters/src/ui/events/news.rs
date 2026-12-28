@@ -9,7 +9,7 @@ use crate::ui::agent_box::{build_of, conversation, conversation_id, making};
 use crate::ui::view_state::Unread;
 
 /// An answer without words goes away by itself.
-const DONE_MS: u64 = 6000;
+pub(super) const DONE_MS: u64 = 6000;
 /// How long the turning sign stays in one place while the agent works.
 const BEAT_MS: u64 = 160;
 

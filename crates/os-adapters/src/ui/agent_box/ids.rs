@@ -6,6 +6,8 @@ pub const LEAVE_FULL_SCREEN: &str = "leave_full_screen";
 pub const CLOSE_ANSWER: &str = "box.close";
 pub const SHOW_CHANGES: &str = "box.changes";
 pub const UNDO: &str = "box.undo";
+/// From now on, the app that the agent changed opens like this.
+pub const KEEP: &str = "box.keep";
 pub const SAVE: &str = "box.save";
 pub const RETRY: &str = "box.retry";
 pub const STOP: &str = "box.stop";

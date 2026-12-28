@@ -165,6 +165,9 @@ impl Runtime {
                 }
                 Ok(())
             }
+            ChangeKind::ChangesKept { app, before, after } => {
+                self.put_kept(app, if back { before } else { after })
+            }
             ChangeKind::Edited { path, steps, file } => {
                 let (path, steps, file) = (path.clone(), std::mem::take(steps), *file);
                 self.touch(&ChangeKind::Edited { path: path.clone(), steps: Vec::new(), file });

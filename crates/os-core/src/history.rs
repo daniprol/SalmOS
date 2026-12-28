@@ -80,6 +80,9 @@ pub enum ChangeKind {
     /// The person saved, tagged, imported or removed an app in the drawer. These are the texts of
     /// its file, or `None` while there is none.
     DrawerChanged { app: String, before: Option<String>, after: Option<String> },
+    /// The person decided which changes of an agent an installed app opens with. These are the patches before and
+    /// after that, and none stands for the original app.
+    ChangesKept { app: String, before: Vec<String>, after: Vec<String> },
     /// The person took back what a run of an agent did, while later changes stayed. Going forward
     /// over it applies `change` backward, and the other way round. `ago` is how many places earlier
     /// in the history that change is.

@@ -63,12 +63,14 @@ pub(super) fn shares_desktop(msg_type: &str) -> bool {
     )
 }
 
-/// What is in the drawer is the person's choice, because it stays there and is easy to open. The same
-/// goes for the themes, which change how a question looks.
+/// What is in the drawer is the person's choice, because it stays there and is easy to open. So is whether an
+/// installed app opens with the changes of an agent. The same goes for the themes, which change how a question looks.
 pub(super) fn changes_drawer(msg_type: &str) -> bool {
     matches!(
         msg_type,
         "os.save_app"
+            | "os.keep_changes"
+            | "os.remove_changes"
             | "os.tag_app"
             | "os.limit_app"
             | "os.update_app"

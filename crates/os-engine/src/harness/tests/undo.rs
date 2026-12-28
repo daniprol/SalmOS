@@ -6,7 +6,7 @@ use super::together::{busy_desk, reply, write};
 use super::*;
 
 /// One more widget for the app `one`.
-const SEPARATOR: &str = r#"{ "type": "separator" }"#;
+pub(super) const SEPARATOR: &str = r#"{ "type": "separator" }"#;
 
 /// An app that goes on by itself as soon as it is open.
 const CLOCK: &str = "app = { title = 'Clock', messages = { 'files_changed', 'go', 'tick' } }
@@ -23,13 +23,13 @@ const CLOCK: &str = "app = { title = 'Clock', messages = { 'files_changed', 'go'
 
 impl TestDesk {
     /// Asks for something and waits for its end. Returns the id of the run.
-    fn done(&mut self, window_id: &str, request: &str) -> String {
+    pub(super) fn done(&mut self, window_id: &str, request: &str) -> String {
         self.ask(window_id, request);
         self.wait();
         self.run_for(request).id
     }
 
-    fn undo_run(&mut self, id: &str) {
+    pub(super) fn undo_run(&mut self, id: &str) {
         self.person("desktop", "os.undo_run", json!({ "arg": id }));
     }
 
@@ -47,7 +47,7 @@ impl TestDesk {
         self.os.app(window_id).unwrap().snapshot().patches.len()
     }
 
-    fn has_count(&mut self) -> bool {
+    pub(super) fn has_count(&mut self) -> bool {
         self.window("pad").find("count").is_some()
     }
 

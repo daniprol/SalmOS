@@ -67,6 +67,8 @@
 //! | `os.dismiss_error` | | Removes the error |
 //! | `os.dismiss_notice` | | Removes what the app of the window told the person. Only the person, see [`Actor::is_owner`] |
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
+//! | `os.keep_changes` | `run?` | From now on, the installed app of the window opens with what agents changed in it. With the id of a run, these are all the apps that it changed |
+//! | `os.remove_changes` | | The installed app of the window is the original again, here and whenever it opens |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
 //! | `os.limit_app` | `app`, `may`: a list of words | Lets a saved app do only this, and never more than it asks for. With `ask_again`, the id of a service, it has to ask again before it reads there |
@@ -112,6 +114,7 @@
 mod arranging;
 mod asking;
 mod cards;
+mod changed;
 mod icons;
 mod notices;
 mod room;
@@ -140,6 +143,7 @@ use crate::runtime::devices::changes_devices;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Cause, Runtime};
 
+pub(crate) use changed::KeptChanges;
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
 pub(crate) use spaces::folder_of;
@@ -266,6 +270,8 @@ impl Runtime {
             }
             "os.theme" => self.use_theme(text(message, "id")?)?,
             "os.save_app" => self.save_app(message)?,
+            "os.keep_changes" => self.keep_changes(message, by)?,
+            "os.remove_changes" => self.remove_changes(id, by)?,
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,
             "os.tag_app" => self.tag_app(message)?,
@@ -398,9 +404,9 @@ impl Runtime {
                 id
             }
             None => {
-                let mut app = match &source {
-                    Some(source) => (self.from_source)(app_id, source)?,
-                    None => self.registry.open(app_id)?,
+                let (mut app, problem) = match &source {
+                    Some(source) => ((self.from_source)(app_id, source)?, None),
+                    None => self.open_installed(app_id)?,
                 };
                 let memory = (!app.remembers().is_empty()).then_some(memory);
                 if let Some(memory) = &memory
@@ -408,12 +414,12 @@ impl Runtime {
                 {
                     recall(app.as_mut(), &data)?;
                 }
-                let is_saved = source.is_some();
+                let was_made_or_changed = source.is_some() || was_patched(app.as_ref());
                 let id = self.open_window(app_id, app, source);
                 let screen = self.screen_of(&message.actor);
                 let window = self.windows.find_mut(&id)?;
-                (window.memory, window.screen) = (memory, screen);
-                if is_saved {
+                (window.memory, window.screen, window.error) = (memory, screen, problem);
+                if was_made_or_changed {
                     self.mark_opened(app_id, &id);
                 }
                 id

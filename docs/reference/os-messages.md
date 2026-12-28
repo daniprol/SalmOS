@@ -52,6 +52,8 @@ Only the person, here or at [another computer of theirs](../devices.md), can sen
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.save_app` | | Keeps the app of the window in the [app drawer](../apps/drawer.md), with all its patches |
+| `os.keep_changes` | `run?` | From now on, the installed app of the window opens with the [changes](../apps/patches.md#keep-a-change) that it has now. With `run`, the id of a request to the agent, these are all apps that it changed |
+| `os.remove_changes` | | The installed app of the window is the original again, here and in each new window |
 | `os.tag_app` | `app`, `tags` | `tags` is a text with commas, such as `time, kitchen` |
 | `os.export_app` | `app`, `with_data?`, `as_folder?` | Writes the app as a [package](../apps/packages.md) to `apps/<app>.salmos` in the workspace. `with_data` puts what it remembers into it. `as_folder` writes the folder `apps/<app>/` for a repository, without data, and can say more about it in `version`, `about`, `news` and `tag` |
 | `os.import_app` | `package`, `source` | Keeps the app of a [package](../apps/packages.md). It never gets more abilities than it has at this moment. Another version of an app from the same [address](../apps/packages.md#addresses) takes its place, unless somebody changed its code. `source` says where it is from, such as `{ "from": "link", "address": "a.example/water.lua", "site": "a.example" }` |

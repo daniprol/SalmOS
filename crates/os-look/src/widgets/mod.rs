@@ -36,7 +36,7 @@ pub use preview::preview;
 pub use sizes::MENU_RULE;
 pub use switcher::switcher_boxes;
 pub use tabs::tab_boxes;
-pub use window::{Act, Title, WindowBoxes, window_boxes};
+pub use window::{Act, Title, WindowBoxes, title_mark, window_boxes};
 
 use vello_cpu::kurbo::{Circle, Shape};
 

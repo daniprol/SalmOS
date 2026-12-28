@@ -33,6 +33,10 @@ pub struct Desktop {
     /// What the person must know about a window, by its id, such as who else uses it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub signs: BTreeMap<String, WindowSign>,
+    /// The windows whose app an agent changed, by their id. They have a mark in the title, and this is what it
+    /// says while the mouse is on it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub changed: BTreeMap<String, String>,
     /// How many new things wait in a window, by its id. Only the windows where something does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub news: BTreeMap<String, usize>,

@@ -3,6 +3,7 @@
 mod answering;
 mod asking;
 mod carrying;
+mod changed;
 mod chat_log;
 mod choosing;
 mod context;
@@ -84,6 +85,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         questions: Vec::new(),
         agent: AgentStatus { connected: true, ..AgentStatus::default() },
         shortcuts: Default::default(),
+        changed: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }

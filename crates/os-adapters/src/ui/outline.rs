@@ -57,6 +57,9 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
                 let _ = writeln!(out, "{indent}  sign \"{}\"", one_line(&sign.text));
                 sign.links.iter().for_each(|link| write_node(out, link, depth + 2, desktop));
             }
+            if let Some(mark) = desktop.changed.get(id) {
+                let _ = writeln!(out, "{indent}  changed \"{}\"", one_line(mark));
+            }
         }
         UiNode::List { items, notes, depths, .. } => {
             let rows = items.iter().enumerate().map(|(index, item)| {

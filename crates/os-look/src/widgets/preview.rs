@@ -29,7 +29,8 @@ pub fn preview(
     let frame =
         if is_small { rect(12., 7., w - 24., h - 14.) } else { rect(26., 16., w - 64., h - 28.) };
     let parts = window_boxes(t, frame, false);
-    ui.window(frame, &parts, Title { text: title, icon: "notes", color: 0, hovered: None });
+    let title = Title { text: title, icon: "notes", color: 0, hovered: None, mark: None };
+    ui.window(frame, &parts, title);
     ui.page(parts.content);
     let inside = parts.content.inset(if is_small { 4. } else { 11. });
     if !is_small {

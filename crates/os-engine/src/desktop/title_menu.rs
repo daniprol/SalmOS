@@ -23,6 +23,7 @@ impl Runtime {
     fn title_items(&self, window: &Window) -> Vec<MenuItem> {
         let mut items = self.screen_items(window);
         items.extend(self.view_items(window));
+        items.extend(self.change_items(window));
         // Without a network there is nobody to share with.
         if self.join.is_some() && !self.is_visit(&window.id) {
             let why_not = self.why_not_shared(window);

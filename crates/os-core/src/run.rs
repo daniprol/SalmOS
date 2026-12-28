@@ -71,6 +71,11 @@ pub struct Run {
     /// Whether `os.undo_run:<id>` can take back something that it or its helpers changed. What
     /// somebody else changed again since then stays.
     pub can_undo: bool,
+    /// Whether it changed an installed app, and `os.keep_changes` with this `run` would keep that for the next
+    /// time that the app opens.
+    pub can_keep: bool,
+    /// The person did that, and nothing has changed since then.
+    pub is_kept: bool,
     /// Where in the history its first and last change of texts, code or data are, for
     /// [`crate::Command::ReadChanges`].
     pub changed: Option<(usize, usize)>,

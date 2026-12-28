@@ -19,11 +19,13 @@ impl Painter<'_> {
         };
         let icon = app_picture(icon);
         let hovered = self.view.hovered_title.as_ref();
+        let mark = content.iter().find(|placed| placed.parts == Parts::TitleMark);
         let title = Title {
             text: title,
             icon,
             color: APPS.iter().position(|app| *app == icon).unwrap_or(title.len()),
             hovered: hovered.filter(|(window, _)| window == frame.window).map(|(_, act)| *act),
+            mark: mark.map(|placed| placed.rect.into()),
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
         if let Some(sign) = &part.sign {

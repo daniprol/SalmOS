@@ -2,7 +2,7 @@
 
 use os_core::{ButtonKind, Desktop, Outcome, Run, UiNode, tr};
 
-use super::{MAKE_APP, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of};
+use super::{KEEP, MAKE_APP, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of};
 use crate::ui::at_work::place_of;
 use crate::ui::card::short;
 use crate::ui::on_copy;
@@ -49,6 +49,19 @@ pub fn growing_answer(run: &Run) -> Option<Answer> {
     })
 }
 
+/// For a run that changed an installed app. After a click on it, it says that the change is kept.
+fn keep_button(run: &Run) -> Option<UiNode> {
+    if !run.can_keep && !run.is_kept {
+        return None;
+    }
+    let label = if run.is_kept { tr("Changes kept") } else { tr("Keep") };
+    let mut button = UiNode::button(KEEP, label, ButtonKind::Normal);
+    if let UiNode::Button { disabled, .. } = &mut button {
+        *disabled = run.is_kept;
+    }
+    Some(button)
+}
+
 /// `None` while the agent still works on it.
 pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Option<Answer> {
     let (text, failed) = match &run.outcome {
@@ -68,6 +81,10 @@ pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Op
     }
     if run.can_undo {
         buttons.push(UiNode::button(UNDO, tr("Undo"), ButtonKind::Normal));
+    }
+    // What stays is up to the person, and not to a guest.
+    if view.agent_box.can_search {
+        buttons.extend(keep_button(run));
     }
     let on_copy = on_copy::line(run, desktop);
     // Only the person at this computer decides about a copy.

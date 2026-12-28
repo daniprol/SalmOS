@@ -254,6 +254,8 @@ impl Painter<'_> {
     fn widget(&mut self, placed: &Placed) {
         match (&*placed.node, &placed.parts) {
             (_, Parts::MenuBar) => self.bar_ground(placed),
+            // It is drawn together with the title.
+            (_, Parts::TitleMark) => {}
             (_, Parts::Page) => self.ui.page(placed.rect.into()),
             (_, Parts::Around) => self.ui.around_picture(placed.rect.into()),
             (UiNode::Row { .. }, Parts::Strip(Strip::Tools)) => self.ui.toolbar(placed.rect.into()),

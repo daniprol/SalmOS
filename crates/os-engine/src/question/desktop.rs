@@ -52,6 +52,8 @@ impl Question {
             "os.new_space" | "os.save_space" | "os.open_space" | "os.go_space"
             | "os.remove_space" => (tr("change your workspaces").into(), String::new()),
             "os.save_app" => (tr("save an app in the drawer").into(), String::new()),
+            "os.keep_changes" => (tr("keep the changes to an app").into(), String::new()),
+            "os.remove_changes" => (tr("remove the changes to an app").into(), String::new()),
             "os.import_app" | "os.try_app" => {
                 let name = payload["package"]["name"].as_str().unwrap_or_default();
                 (tr("put an app in the drawer").into(), name.into())
@@ -135,6 +137,8 @@ mod tests {
             ("os.reset_icons", "The app Test wants to change the icons on the desktop"),
             ("os.new_space", "The app Test wants to change your workspaces"),
             ("os.go_space", "The app Test wants to change your workspaces"),
+            ("os.keep_changes", "The app Test wants to keep the changes to an app"),
+            ("os.remove_changes", "The app Test wants to remove the changes to an app"),
             ("os.undo_run", "The app Test wants to undo what an agent did"),
             ("os.travel", "The app Test wants to go to another moment in the history"),
             ("os.look_for_updates", "The app Test wants to look for a new version of an app"),

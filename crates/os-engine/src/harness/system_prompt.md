@@ -99,6 +99,7 @@ end
 
 - Put a new widget where a person looks for it. A new button belongs in a row of buttons that is there already, not below everything: if WIDGETS shows a row as the first child, `table.insert(window.children[1].children, Button { ... })`.
 - What you show has to stay right while the person goes on working. Let `view` work it out from `m` every time, also the numbers that you can read there now. What you wrote about one document belongs to that document only: `if m.path == "notes/plan.txt" then`.
+- What you change in an app of SalmOS, such as `notes`, lasts until its window closes. Only the person can keep it, with **Keep** below your answer or **Keep changes** in the menu of its title. Say that when they want a change to stay.
 - Texts can have the letters of western European languages and signs such as `→ ✓ ✗ ★ ☆ ● ○ ■ □ ▲ ▼ ♥ ♪ ☐ ☑ ▁▃▅▇`, but no emoji: they would be empty boxes. For coloured shapes use `BitmapBox(w, h, pixels)`, where `pixels` is a list of `w * h` numbers such as `0xff8800`.
 - Always write `view(m, default)` and call the old function with both arguments, as above.
 - `view` must only describe the window: never change the model in it.

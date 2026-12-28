@@ -142,10 +142,12 @@ impl Runtime {
         }
         let window = self.windows.find_mut(id)?;
         let (label, saved) = (closed_label(window.app.title()), window.save());
+        let (is_made, app_id, shows) =
+            (window.source.is_some(), window.app_id.clone(), window.app.snapshot());
         // Closing History after a look at the past must not end the undone future.
-        let is_worth_a_step = !self.history.keeps_future() || window.source.is_some() || {
-            let fresh = self.registry.open(&window.app_id);
-            fresh.map_or(true, |fresh| fresh.snapshot() != window.app.snapshot())
+        let is_worth_a_step = !self.history.keeps_future() || is_made || {
+            let fresh = self.open_installed(&app_id);
+            fresh.map_or(true, |(fresh, _)| fresh.snapshot() != shows)
         };
         if is_worth_a_step {
             self.check_moment(actor)?;

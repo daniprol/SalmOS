@@ -1,7 +1,8 @@
 # Change a running app
 
 A patch is Lua code that runs on top of an app while its window is open. The model stays, so you
-lose nothing. This is how the agent changes apps, and you can do it by hand too.
+lose nothing. This is how the agent changes apps, and you can do it by hand too. When you like a change to an
+app that came with SalmOS, you can [keep it](#keep-a-change).
 
 ## Ask the agent
 
@@ -10,6 +11,31 @@ Open [Water](tutorial.md), press ++ctrl+k++ and write:
 > Add a button that takes one glass away
 
 A model answers with a patch like the one below. If you don't like it, press ++ctrl+z++.
+
+## Keep a change
+
+A small star behind the title of a window says that the agent changed this app. Rest the mouse on it to see for how long:
+until the window closes, or each time that you open the app.
+
+![Notes with a small star behind its title and a new button Sort A-Z. In the agent box below: Done, and the buttons Show changes, Undo and Keep](../images/keep.png){ width="520" }
+
+- To keep a change, press **Keep** beside **Undo** when the agent is done. Or right-click the title of the
+  window later and choose **Keep changes**. From then on, every new window of this app opens with it, also after
+  a restart.
+- To get the original app back, right-click the title and choose **Remove changes**. What you wrote in the
+  window stays.
+
+Both are one step for ++ctrl+z++. **Undo** for the whole request also forgets that you kept its change.
+
+Good to know:
+
+- What you keep is the code and not your data. It stays on this computer, and doesn't go to
+  [your other ones](../devices.md) with your settings.
+- When the agent changes the app once more, only the next **Keep** makes that permanent.
+- After an update of SalmOS, an old change may not fit the app any more. Then the original app opens and says why.
+  Remove the change, or ask the agent for a new one.
+- An app that the agent made for you is kept in the [app drawer](drawer.md) instead, with everything that was
+  changed in it. Changes to the taskbar last anyway, because it never closes. Mail and SalmIRC can't be changed.
 
 ## Write it yourself
 

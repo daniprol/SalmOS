@@ -179,6 +179,8 @@ impl Scope {
             trials: _,
             // They speak to the person here, about who else uses a window.
             signs: _,
+            // It says what the person here can do about it.
+            changed: _,
             news,
             // They call the person here back to a window.
             notices: _,

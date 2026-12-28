@@ -3,6 +3,7 @@
 
 use os_core::{Desktop, IconName, UiNode, WindowSign, to_translate, tr};
 use os_look::Theme;
+use os_look::widgets::title_mark;
 
 use super::agent_box::agent_box;
 use super::content::window_height;
@@ -17,7 +18,7 @@ use super::switcher::{SwitcherPart, switcher};
 use super::taskbar::{taskbar, window_of_button, work_area};
 use super::tooltip::{Tooltip, tooltip_of};
 use super::window::{WindowPart, sign_height, split_content};
-use super::{Placed, Surface};
+use super::{Parts, Placed, Surface, add_own};
 use crate::ui::agent_box::asked_about;
 use crate::ui::at_work::worked_on;
 use crate::ui::card::covering;
@@ -30,6 +31,8 @@ const WINDOW_W: i32 = 480;
 /// Coordinates beyond this are mistakes, and would overflow.
 const FAR: i32 = 20_000;
 const TRIAL: &str = to_translate("Trial with practice files. Yours are out of reach");
+/// The id of the mark in the title of an app that an agent changed, see [`Desktop::changed`].
+pub const CHANGED_MARK: &str = "os.changed";
 /// Between the links of a sign.
 const LINK_GAP: i32 = 14;
 
@@ -109,9 +112,12 @@ pub fn layout_desktop<'a>(
 ) -> ScreenLayout<'a> {
     let screen = Rect::new(0, 0, width.min(FAR), height.min(FAR));
     let area = work_area(theme, screen.w, screen.h);
-    let windows = desktop.windows.iter();
-    let windows =
-        windows.map(|node| window(node, sign_of(node, desktop), theme, view, screen, area));
+    let windows = desktop.windows.iter().map(|node| {
+        let mut boxes = window(node, sign_of(node, desktop), theme, view, screen, area);
+        let mark = boxes.first().and_then(|frame| mark_of(frame, desktop, theme));
+        boxes.extend(mark);
+        boxes
+    });
     let windows: Vec<_> = windows.collect();
     let question = covering(desktop);
     let is_writing = view.is_asking() && question.is_none();
@@ -214,6 +220,19 @@ fn sign_of<'a>(node: &UiNode, desktop: &'a Desktop) -> Option<Sign<'a>> {
     }
     let WindowSign { icon, text, links } = desktop.signs.get(id)?;
     Some(Sign { picture: sign(*icon), text, links })
+}
+
+/// The mark in the title of an app that an agent changed. It is a button that nobody can press, because those have
+/// tips.
+fn mark_of<'a>(frame: &Placed<'a>, desktop: &Desktop, theme: &Theme) -> Option<Placed<'a>> {
+    let tip = desktop.changed.get(frame.window)?;
+    let (UiNode::Window { title, .. }, Parts::Window(part)) = (&*frame.node, &frame.parts) else {
+        return None;
+    };
+    let mark = UiNode::icon_button(CHANGED_MARK, IconName::Agent, tip, false);
+    let place = title_mark(theme, &part.boxes, title).into();
+    let inside = Inside { window: frame.window, clip: part.title_bar, surface: Surface::Face };
+    Some(add_own(&mark, place, inside, Parts::TitleMark))
 }
 
 fn window<'a>(
