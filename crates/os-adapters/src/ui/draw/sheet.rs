@@ -75,6 +75,9 @@ impl Painter<'_> {
                 chosen.h as f32 + line_w,
             );
             self.ui.c.ring(place, [0.0; 4], FRAME, &os_look::skin::Fill::Solid(color));
+            if part.caret.is_some() {
+                self.caret = Some(chosen);
+            }
             if let Some(handle) = part.handle() {
                 self.ui.c.rect(handle.inset(-1).into(), theme.paper());
                 self.ui.c.rect(handle.into(), theme.accent);

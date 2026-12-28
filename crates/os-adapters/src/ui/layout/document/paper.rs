@@ -1,5 +1,7 @@
 //! The lines of a document as rows, and how far up they are. Only the lines around the view are looked at.
 
+use std::rc::Rc;
+
 use os_core::{Align, DocumentLook, Line, LineKind, MarkLook, PictureInText, Seen, Spot};
 use os_look::Theme;
 
@@ -54,7 +56,7 @@ impl Paper<'_> {
             let letters = Letters::plain(text, |looks| look.font_of(looks));
             let rect = Rect::new(view.x, y + row as i32 * look.row_h, view.w, look.row_h);
             let range = 0..letters.text.len();
-            let letters = Some(letters);
+            let letters = Some(Rc::new(letters));
             let font = look.font;
             let words_h = rect.h;
             DocumentRow { line: at, letters, range, rect, words_h, is_last: true, font, cell: None }
@@ -102,7 +104,8 @@ impl Paper<'_> {
             self.picture(letter, rooms.get(cell).copied().unwrap_or(room))
         };
         let letters = line
-            .map(|line| Letters::new(line, colors, signs, |looks| look.font_of(looks), picture_of));
+            .map(|line| Letters::new(line, colors, signs, |looks| look.font_of(looks), picture_of))
+            .map(Rc::new);
         let above = look.above + self.gone_h(index) + if index == 0 { self.pad } else { 0 };
         let below = if index + 1 == self.total { self.pad } else { 0 } + self.gone_below(index);
         if let (LineKind::Row, true, Some(width)) = (kind, self.seen.is_rich, self.wrap_w)

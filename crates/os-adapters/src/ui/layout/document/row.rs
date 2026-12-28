@@ -1,6 +1,7 @@
 //! One row of a document on the screen.
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use super::Letters;
 use super::look::AROUND_PICTURE;
@@ -12,7 +13,8 @@ use crate::ui::rect::{Rect, px};
 pub struct DocumentRow {
     pub line: usize,
     /// `None` for a line that is not here yet, and in a table, which has [`super::Sheet::cells`].
-    pub letters: Option<Letters>,
+    /// All rows of a line share them, because it can be very long.
+    pub letters: Option<Rc<Letters>>,
     /// The part of the letters that is in this row.
     pub range: Range<usize>,
     /// From the left edge of the text to the right one of the view.

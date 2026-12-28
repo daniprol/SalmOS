@@ -109,7 +109,7 @@ impl Painter<'_> {
             }
         }
         if let Some(caret) = part.caret {
-            self.ui.caret(caret.into());
+            self.caret_at(caret);
         }
         self.ui.c.unclip();
         if let Some(scroll) = &part.scroll {

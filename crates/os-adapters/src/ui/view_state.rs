@@ -112,6 +112,8 @@ pub struct ViewState {
     pub pressed: Option<WidgetKey>,
     pub focus: Option<WidgetKey>,
     pub caret: Caret,
+    /// What an input method, such as one for Japanese, has not finished. It is not in the text yet.
+    pub composing: String,
     pub selected: Option<Selected>,
     /// How far each scrolling widget is scrolled, in pixels. Layout limits it to what exists.
     pub scroll: HashMap<WidgetKey, i32>,

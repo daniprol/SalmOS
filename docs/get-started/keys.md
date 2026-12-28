@@ -56,6 +56,11 @@ These have one meaning and stay as they are:
 | ++shift+tab++ | Go to the widget before |
 | ++escape++ | Dismiss the suggestion, close the menu, cancel a dialog, or leave the widget |
 
+## Chinese, Japanese and other input methods
+
+The input method of your computer works in every text. What you have not finished yet shows at the caret with a line below it,
+and becomes part of the text when you choose a word.
+
 ## Change the shortcuts
 
 Open **Settings**, **Shortcuts**, or choose **Keyboard shortcuts** in the SalmOS menu.

@@ -1,5 +1,7 @@
 //! A page of a Word file: tables, numbers, and pasting with looks.
 
+use std::rc::Rc;
+
 use os_core::document::cells::CELL;
 use os_core::document::looks::{CellLook, CellMark, Side};
 use os_core::{Align, LineKind, MarkLook};
@@ -111,4 +113,15 @@ fn lines_are_pasted_with_their_looks_and_cells_as_a_table() {
         _ => panic!("no document"),
     });
     assert_eq!(kinds.iter().filter(|kind| **kind == LineKind::Row).count(), 2, "{kinds:?}");
+}
+
+#[test]
+fn the_rows_of_a_very_long_paragraph_keep_its_letters_once() {
+    let mut ana = page_of(vec!["word ".repeat(2000).as_str().into()]);
+    ana.part(|part| {
+        assert!(part.rows.len() > 1);
+        let first = part.rows[0].letters.as_ref().unwrap();
+        let mut others = part.rows.iter().map(|row| row.letters.as_ref().unwrap());
+        assert!(others.all(|it| Rc::ptr_eq(it, first)), "a copy for each row takes gigabytes");
+    });
 }
