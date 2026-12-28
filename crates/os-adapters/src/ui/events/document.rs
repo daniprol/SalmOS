@@ -12,6 +12,7 @@
 //! - [`telling`]: which lines and which selection the OS has to know.
 //! - [`writing`]: styles and lists on a page.
 
+mod cells;
 mod changes;
 mod editing;
 mod filling;
@@ -26,8 +27,8 @@ mod writing;
 use os_core::{DocumentLook, MarkLook, Message, Seen, Selection, Spot, Step, UiNode};
 use serde_json::json;
 
+use self::cells::Cells;
 use self::editing::{Done, Editing};
-use self::sheet::Cells;
 use super::mouse::Grab;
 use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::hit::DocumentSide;
