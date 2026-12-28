@@ -140,5 +140,5 @@ and `examples/earth` an example. Nobody can patch such an app.
   the outline for agents, the app Showcase, and [the page about widgets](../apps/widgets.md).
 - **A command:** `os-core/src/event.rs`, `lua/dsl.lua`, its rule in `permissions.rs`, its effect in `effects/`, and
   [the page about commands](../apps/commands.md). Think about the rule first. If nobody can say what undo does with it, it has to ask.
-- **An `os.` message:** `desktop/mod.rs` with its table, `may_send` in `permissions.rs`, and
+- **An `os.` message:** `desktop/mod.rs` with its table, `may_send` in `permissions/messages.rs`, and
   [the list](../reference/os-messages.md).

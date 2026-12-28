@@ -9,7 +9,8 @@
 </div>
 
 `check` in `os-engine/src/permissions.rs` decides about every command. It is a pure function: it gets an `Attempt`, which has everything that counts, and
-answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read and tested in one place.
+answers `Allow`, `Ask` or `Deny`. It looks nothing up, so every rule can be read and tested in one place. Who may send an
+`os.` message with their own hands, and which of them only the person decides about, is in `permissions/messages.rs`.
 
 1. The tools of [services](outside.md#services), the [chat](outside.md#chat) and the [agents of other people](together.md#people-and-letters) have rules of
    their own, which are the same in every mode.
