@@ -5,6 +5,7 @@ use os_core::{IconName, MenuItem, UiNode, WidgetMenu, to_translate, tr, tr_with}
 use super::choosing::{Item, Shelf};
 use super::{Drawer, is_address};
 use crate::apps::widgets::{dim, icon_list, input, page, row, split, with_menus};
+use crate::skills::is_place;
 
 const NO_APPS: &str = to_translate("Ask the agent for an app. When you like it, save it here.");
 
@@ -14,10 +15,10 @@ impl Drawer {
             UiNode::icon_button(
                 "import",
                 IconName::Import,
-                tr("Get an app or a theme from a file"),
+                tr("Get an app, a skill or a theme from a file"),
                 true,
             ),
-            input("find", &self.model.words, tr("Find an app, or paste its address or a link")),
+            input("find", &self.model.words, tr("Find an app or a skill, or paste an address")),
         ]);
         let content = split(0.2, self.side(), self.page());
         let window = page(tr("App drawer"), 1000, 600, vec![toolbar, content, dim(self.status())]);
@@ -34,11 +35,14 @@ impl Drawer {
         if self.shelf() == Shelf::Agora {
             return self.model.agora.view();
         }
+        if self.shelf() == Shelf::Skills {
+            return self.skills_view();
+        }
         match (self.selected(), &self.model.sharing) {
             (Some(Item::App(app)), Some(sharing)) => {
                 sharing.view(app, self.has_market(), &self.system.circle)
             }
-            (Some(Item::App(app)), _) if self.shelf() == Shelf::Updates => self.updates(app),
+            (Some(item), _) if self.shelf() == Shelf::Updates => self.updates(&item),
             (Some(item), _) => split(0.46, self.table(&item), self.about(&item)),
             (None, _) => dim(self.why_empty()),
         }
@@ -50,6 +54,7 @@ impl Drawer {
         let chosen = chosen.filter(|_| self.model.importing.is_none());
         let row = |shelf: &Shelf| match shelf {
             Shelf::All => (IconName::Apps, tr("Your apps").into()),
+            Shelf::Skills => (IconName::Feather, tr("Skills").into()),
             Shelf::Updates => (IconName::Reload, tr("Updates").into()),
             Shelf::Agora => (IconName::Store, tr("Agora").into()),
             Shelf::Unsaved => (IconName::Agent, tr("Not saved").into()),
@@ -60,7 +65,7 @@ impl Drawer {
             let count = |shelf: &Shelf| match shelf {
                 Shelf::Unsaved => self.unsaved().count(),
                 Shelf::Updates => self.updatable().count(),
-                Shelf::All | Shelf::Agora | Shelf::Tag(_) => 0,
+                Shelf::All | Shelf::Skills | Shelf::Agora | Shelf::Tag(_) => 0,
             };
             let words = |count: usize| if count == 0 { String::new() } else { count.to_string() };
             *notes = shelves.iter().map(|shelf| words(count(shelf))).collect();
@@ -81,16 +86,18 @@ impl Drawer {
                 MenuItem::new("show", tr("Show"), IconName::Play).keys("enter"),
                 MenuItem::new("save", tr("Save"), IconName::Save),
             ],
-            None => return Vec::new(),
+            Some(Item::Skill(_)) | None => return self.skill_menu().into_iter().collect(),
         };
         vec![WidgetMenu::new("pick", items)]
     }
 
     fn why_empty(&self) -> &'static str {
         match self.shelf() {
-            _ if is_address(&self.model.words) => tr("Press Enter to look at it"),
+            _ if is_address(&self.model.words) || is_place(&self.model.words) => {
+                tr("Press Enter to look at it")
+            }
             _ if !self.model.words.trim().is_empty() => tr("No app has this name"),
-            Shelf::Updates => tr("Every app is up to date"),
+            Shelf::Updates => tr("Everything is up to date"),
             Shelf::Unsaved => tr("Every open app of the agent is saved"),
             _ => tr(NO_APPS),
         }
@@ -108,6 +115,9 @@ impl Drawer {
         }
         if self.shelf() == Shelf::Agora {
             return self.model.agora.status();
+        }
+        if self.shelf() == Shelf::Skills {
+            return self.skills_status();
         }
         if self.model.sharing.is_some() {
             return tr("The app keeps running here as before").into();

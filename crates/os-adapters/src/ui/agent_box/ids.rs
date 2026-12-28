@@ -18,6 +18,7 @@ pub const WORK_STEPS: &str = "box.work_steps";
 pub const SEE_BUILD: &str = "box.build";
 /// Asks what should be different each time, and then an app does the same as the request.
 pub const MAKE_APP: &str = "box.make_app";
+pub const MAKE_SKILL: &str = "box.make_skill";
 /// The chip with that request. A click goes back to the answer.
 pub const MAKING: &str = "box.making";
 pub const RESUME: &str = "box.resume";

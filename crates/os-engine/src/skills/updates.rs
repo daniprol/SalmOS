@@ -65,7 +65,7 @@ impl Runtime {
 }
 
 /// The instructions first, and then each other file below its name.
-fn all_texts(files: &BTreeMap<String, PackedFile>) -> String {
+pub(crate) fn all_texts(files: &BTreeMap<String, PackedFile>) -> String {
     let head = files.get_key_value(SKILL_FILE);
     let others = files.iter().filter(|(path, _)| *path != SKILL_FILE);
     let mut text = String::new();

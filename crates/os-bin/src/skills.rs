@@ -14,7 +14,7 @@ use os_adapters::package::{pack, read as read_address, unpack};
 use os_core::package::Address;
 use os_core::skill::{SKILL_FILE, SkillHead, skill_id, title_of};
 use os_core::{OsError, Package, PackageKind, PackageSource, PackedFile, SavedSkill};
-use os_engine::skills::{SkillShelf, read_path, to_keep};
+use os_engine::skills::{SkillShelf, from_home, read_path, to_keep};
 use os_engine::visible;
 
 use crate::folders::Folders;
@@ -132,7 +132,7 @@ fn read(from: &str) -> Result<(Package, PackageSource), OsError> {
         return Ok((package, source));
     }
     let place = place.canonicalize().map_err(|error| problem(place, &error))?;
-    let path = place.to_string_lossy().into_owned();
+    let path = from_home(&place);
     Ok((read_path(&place, Some(unpack))?, PackageSource::File { path }))
 }
 

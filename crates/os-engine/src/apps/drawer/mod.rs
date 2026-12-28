@@ -8,15 +8,18 @@
 //! - `updates`: new versions of the apps.
 //! - `checked` and `reviewed`: the mark of SalmOS on a version, and what the person's agent found in its code.
 //! - `looked`: two short lists with both of them, and with what an app may do.
+//! - `skills`: what the agent knows how to do. `adding_skills` has the ways to a new one, and `skill_page` its page
+//!   before the person gets it.
 //! - `sharing`: the ways in which an app leaves this computer.
 //! - `market`, `agora` and `publish`: Agora, the marketplace.
 //!
 //! The app only asks. The OS keeps the apps, and tells what is there through `observe`.
 
+mod adding_skills;
 mod agora;
 mod checked;
 mod choosing;
-mod importing;
+pub(crate) mod importing;
 mod looked;
 mod market;
 mod mine;
@@ -24,6 +27,8 @@ mod page;
 mod publish;
 mod reviewed;
 mod sharing;
+mod skill_page;
+mod skills;
 mod updates;
 mod view;
 
@@ -39,11 +44,13 @@ use serde_json::{Value, json};
 use super::widgets::{send, send_to};
 use super::{DRAWER_ID, patches_only};
 use crate::lua::LuaHooks;
+use crate::skills::is_place;
 use agora::Agora;
 use choosing::{Item, Shelf};
 use importing::{Importing, is_answer};
 use publish::Publish;
 use sharing::Sharing;
+use skills::Skills;
 use updates::Updating;
 
 #[derive(Default)]
@@ -77,6 +84,7 @@ struct Model {
     /// The person puts the selected app into Agora.
     publishing: Option<Publish>,
     agora: Agora,
+    skills: Skills,
     /// The new version that the person looks at.
     update: Option<Updating>,
 }
@@ -121,6 +129,13 @@ impl App for Drawer {
             "source",
             "publish",
             "review",
+            "pick_skill",
+            "skill_on",
+            "remove_skill",
+            "export_skill",
+            "skill_file",
+            "add_skill",
+            "skill_folder",
         ];
         self.hooks.messages(&names, &self.view())
     }
@@ -176,7 +191,7 @@ impl Drawer {
         if !is_answer {
             self.model.news.clear();
         }
-        if let Some(commands) = self.use_market(msg) {
+        if let Some(commands) = self.use_market(msg).or_else(|| self.use_skills(msg)) {
             return commands;
         }
         match msg.msg_type.as_str() {
@@ -187,6 +202,9 @@ impl Drawer {
                 self.model.selected = None;
                 if self.shelf() == Shelf::Agora {
                     return self.model.agora.open();
+                }
+                if self.shelf() == Shelf::Skills {
+                    return self.open_skills();
                 }
                 if self.shelf() == Shelf::Updates {
                     let mut commands = vec![send("os.look_for_updates", json!({}))];
@@ -205,6 +223,9 @@ impl Drawer {
                 if msg.payload.get("submit").is_none() {
                     // What is found is on the shelves.
                     self.model.close_pages();
+                } else if is_place(words) && msg.actor.is_owner() {
+                    let folder = std::mem::take(&mut self.model.words);
+                    return self.model.look_at_folder(folder.trim());
                 } else if !is_address(words) {
                     return self.open();
                 } else if msg.actor.is_owner() {
@@ -214,7 +235,7 @@ impl Drawer {
             }
             "pick" => {
                 let item = index.and_then(|index| self.shown().into_iter().nth(index));
-                (self.model.selected, self.model.new_tags) = (item.map(|it| it.id().into()), None);
+                (self.model.selected, self.model.new_tags) = (item.map(|it| it.id()), None);
                 if msg.payload.get("open").is_some() {
                     return self.open();
                 }
@@ -234,7 +255,7 @@ impl Drawer {
                     self.model.new_tags = None;
                     return self.about_app("os.tag_app", json!({ "tags": tags }));
                 }
-                let id = self.selected().map(|item| item.id().to_string());
+                let id = self.selected().map(|item| item.id());
                 self.model.new_tags = id.map(|id| (id, tags));
             }
             "pin" => {

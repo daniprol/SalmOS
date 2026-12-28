@@ -35,10 +35,11 @@ use crate::drawer::part;
 use crate::effects::{Outcome, PACKAGE_READ, Request};
 use crate::origin::add_all;
 use crate::runtime::Runtime;
+pub(crate) use folder::is_outside;
 use folder::nearby;
-pub use folder::{Unpack, read_folder, read_path};
+pub use folder::{Unpack, from_home, read_folder, read_path};
 pub use shelf::{Kept, Note, SkillShelf};
-pub(crate) use updates::{KEY, id_in_key};
+pub(crate) use updates::{KEY, all_texts, id_in_key};
 
 /// Where exported skills go in the workspace, and where an agent writes a new one.
 const EXPORTS: &str = "skills";

@@ -2,12 +2,16 @@
 
 use os_core::{ButtonKind, Desktop, Outcome, Run, UiNode, tr};
 
-use super::{KEEP, MAKE_APP, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of};
+use super::{
+    KEEP, MAKE_APP, MAKE_SKILL, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, STEPS, UNDO, build_of,
+};
 use crate::ui::at_work::place_of;
 use crate::ui::card::short;
 use crate::ui::on_copy;
 use crate::ui::view_state::ViewState;
 
+/// The skill that writes skills, as the start of a request.
+pub const MAKE_A_SKILL: &str = "/make-a-skill";
 /// The steps of a request with more than this are worth a look.
 const MANY_STEPS: usize = 4;
 /// An answer with more lines than this is worth keeping.
@@ -101,6 +105,10 @@ pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Op
     } else if run.can_be_app() && view.agent_box.can_search && on_copy.is_none() {
         // Not on a guest's screen: the app gets copies of the person's files.
         buttons.push(UiNode::button(MAKE_APP, tr("Make an app"), ButtonKind::Normal));
+        // Of a skill it made, it would only make the same one again.
+        if !run.request.starts_with(MAKE_A_SKILL) {
+            buttons.push(UiNode::button(MAKE_SKILL, tr("Make a skill"), ButtonKind::Normal));
+        }
     }
     let save = UiNode::button(SAVE, tr("Save as note"), ButtonKind::Normal);
     let about = (run.conversation != about)

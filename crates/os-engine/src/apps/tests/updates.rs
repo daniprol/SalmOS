@@ -57,7 +57,7 @@ fn settle(desk: &mut Desk) {
 
 impl Desk {
     fn open_updates(&mut self) -> Vec<String> {
-        self.act("drawer", "shelf", Interaction::Pick(1));
+        self.choose("drawer", "shelf", "Updates");
         settle(self);
         let has_some = self.window("drawer").find("pick").is_some();
         if has_some { self.items("drawer", "pick") } else { Vec::new() }
@@ -72,7 +72,7 @@ impl Desk {
 fn an_update_shows_what_is_new_and_keeps_the_data() {
     let (mut desk, published) = desk_with_water();
     assert!(desk.open_updates().is_empty());
-    assert!(desk.text("drawer").contains("Every app is up to date"));
+    assert!(desk.text("drawer").contains("Everything is up to date"));
 
     *published.lock().unwrap() = water("1.1", &["fs_read", "folder:Water"], "cups");
     assert_eq!(desk.open_updates(), ["Water, 1.0 → 1.1"]);
@@ -85,7 +85,7 @@ fn an_update_shows_what_is_new_and_keeps_the_data() {
     desk.click("drawer", "update");
     settle(&mut desk);
     assert!(desk.text("water").contains("1 cups"), "the open window goes on");
-    assert!(desk.text("drawer").contains("Every app is up to date"));
+    assert!(desk.text("drawer").contains("Everything is up to date"));
 
     desk.os("os.undo", json!({}));
     assert!(desk.text("water").contains("1 glasses"));

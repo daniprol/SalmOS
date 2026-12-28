@@ -82,6 +82,9 @@ pub struct SkillFile {
     /// Such as `scripts/chart.py`.
     pub path: String,
     pub bytes: usize,
+    /// How many lines it has. None when it is not a text.
+    #[serde(default)]
+    pub lines: usize,
     /// A computer can run it. The agent asks before that as for any other command.
     #[serde(default)]
     pub is_script: bool,
@@ -138,6 +141,10 @@ impl SkillFile {
         SkillFile {
             path: path.into(),
             bytes: size_of(file),
+            lines: match file {
+                PackedFile::Text(text) => text.lines().count().max(1),
+                PackedFile::Bytes { .. } => 0,
+            },
             is_script: starts_program || is_script(path),
         }
     }

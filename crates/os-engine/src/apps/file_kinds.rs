@@ -2,8 +2,10 @@
 
 use os_core::IconName;
 use os_core::package::ENDING;
+use os_core::skill::SKILL_FILE;
 use serde_json::{Value, json};
 
+use super::drawer::importing::SKILL_ENDING;
 use super::{DRAWER_ID, FILES_ID, VIEWER_ID};
 use crate::documents::has_colors;
 
@@ -53,6 +55,9 @@ pub fn file_icon(name: &str, is_dir: bool) -> IconName {
     if name.ends_with(ENDING) {
         return IconName::Apps;
     }
+    if name.ends_with(SKILL_ENDING) || name == SKILL_FILE {
+        return IconName::Feather;
+    }
     let is_picture = |ending: String| PICTURE_ENDINGS.contains(&ending.as_str());
     if app_for_document(name) == "sheets" {
         return IconName::Table;
@@ -66,7 +71,9 @@ pub fn opens_path(path: &str, is_dir: bool) -> Value {
     let name = path.rsplit('/').next().unwrap_or_default();
     let (app, msg_type) = match name {
         _ if is_dir => (FILES_ID, "show"),
-        name if name.ends_with(ENDING) => (DRAWER_ID, "look_at_file"),
+        name if name.ends_with(ENDING) || name.ends_with(SKILL_ENDING) => {
+            (DRAWER_ID, "look_at_file")
+        }
         name if is_viewable(name) => (VIEWER_ID, "open_file"),
         name if is_document(name) => (app_for_document(name), "open_file"),
         _ => (FILES_ID, "show"),

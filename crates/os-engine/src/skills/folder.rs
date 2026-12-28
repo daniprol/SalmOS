@@ -21,7 +21,7 @@ const MAX_DEPTH: usize = 8;
 const MAX_NEARBY: usize = 100;
 
 /// Whether words mean a place outside of the workspace.
-pub(super) fn is_outside(words: &str) -> bool {
+pub(crate) fn is_outside(words: &str) -> bool {
     words.starts_with(['~', '/', '\\']) || Path::new(words).is_absolute()
 }
 
@@ -34,6 +34,15 @@ pub(super) fn real_place(words: &str) -> Result<PathBuf, OsError> {
         None => PathBuf::from(words),
     };
     if place.exists() { Ok(place) } else { Err(no_skill(&place)) }
+}
+
+/// The other way around: a place as a person would write it, because that is shorter to read.
+pub fn from_home(place: &Path) -> String {
+    let inside = env::home_dir().and_then(|home| place.strip_prefix(home).ok().map(PathBuf::from));
+    inside.map_or_else(
+        || place.to_string_lossy().into_owned(),
+        |inside| Path::new("~").join(inside).to_string_lossy().into_owned(),
+    )
 }
 
 fn no_skill(place: &Path) -> OsError {
@@ -134,7 +143,7 @@ pub(super) fn nearby(places: &[&Path]) -> Vec<NearbySkill> {
             let name = if head.name.is_empty() { folder } else { head.name };
             // The same skill can be there for several programs.
             if !found.iter().any(|known| known.name == name) {
-                let path = entry.path().to_string_lossy().into_owned();
+                let path = from_home(&entry.path());
                 found.push(NearbySkill { path, name, about: head.about });
             }
         }

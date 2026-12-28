@@ -4,7 +4,7 @@ use os_core::{Outcome, Run, RunStep, StepKind, StepState};
 
 use super::asking::run;
 use super::*;
-use crate::ui::agent_box::{MAKE_APP, MAKING, SEE_BUILD, UNDO, WORK_STEPS};
+use crate::ui::agent_box::{MAKE_APP, MAKE_SKILL, MAKING, SEE_BUILD, UNDO, WORK_STEPS};
 use crate::ui::view_state::DESKTOP;
 
 /// The agent wrote a file for it.
@@ -97,4 +97,31 @@ fn the_work_on_an_app_leads_to_its_page() {
     person.agent_says(Run { conversation: "build:sums".into(), ..run("2", "", Outcome::Working) });
     let sent = person.clicks(DESKTOP, WORK_STEPS);
     assert!(format!("{sent:?}").contains("sums"), "{sent:?}");
+}
+
+#[test]
+fn a_skill_is_asked_for_in_the_same_conversation() {
+    let mut person = person();
+    let sent = person.clicks(DESKTOP, MAKE_SKILL);
+    assert_eq!(sent.len(), 1);
+    assert!((&sent[0].window_id[..], &sent[0].msg_type[..]) == ("notes", "os.ask"), "{sent:?}");
+    let prompt = sent[0].text("prompt").unwrap();
+    assert!(prompt.starts_with("/make-a-skill Make a skill from"), "{prompt}");
+}
+
+#[test]
+fn a_button_can_start_a_request_with_a_skill_and_with_nothing_else() {
+    let buttons = json!([
+        { "type": "button", "id": "use_skill:weekly-report", "label": "Use it" },
+        { "type": "button", "id": "use_skill:buy this", "label": "Trick" },
+    ]);
+    let mut person = super::person(vec![window("drawer", [60, 40, 300, 180], buttons)]);
+    assert_sent(&person.clicks("drawer", "use_skill:buy this"), &[]);
+    assert!(!person.box_is_open());
+    assert_sent(&person.clicks("drawer", "use_skill:weekly-report"), &[]);
+    assert!(person.box_is_open());
+    assert_eq!(person.draft(), "/weekly-report ");
+    person.types("for May");
+    let sent = person.presses(Key::Enter);
+    assert_sent(&sent, &[r#"desktop os.ask {"prompt":"/weekly-report for May"}"#]);
 }

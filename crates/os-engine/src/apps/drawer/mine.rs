@@ -22,6 +22,8 @@ impl Drawer {
         let shown = self.shown();
         let from = |item: &Item| match item {
             Item::App(app) => from_whom(app),
+            // They have their own shelf.
+            Item::Skill(_) => String::new(),
             Item::Window(_) => tr("your agent").into(),
         };
         let mark = |item: &Item| match item {
@@ -43,11 +45,13 @@ impl Drawer {
     pub fn about(&self, item: &Item) -> UiNode {
         let lines = match item {
             Item::App(app) => vec![dim(origin(app))],
+            Item::Skill(_) => Vec::new(),
             Item::Window(_) => vec![dim(tr("Gone when you close it"))],
         };
         let mut children = vec![head(item.icon(), item.title(), lines)];
         match item {
             Item::App(app) => children.extend(self.details(app)),
+            Item::Skill(_) => {}
             Item::Window(_) => children.push(row(vec![
                 UiNode::button("save", tr("Save"), ButtonKind::Primary),
                 button("show", tr("Show"), true),

@@ -8,9 +8,9 @@ use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, message_to_window, os_message};
 use crate::ui::agent_box::{
     ACCEPT_SUGGESTION, ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, FOUND, GROW, KEEP, LEAVE_FULL_SCREEN,
-    MAKE_APP, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES, STEPS, STOP,
-    SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of, conversation_id,
-    number_of, shown,
+    MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES,
+    STEPS, STOP, SUGGESTION, UNDO, WIDGET, WINDOW, WORK_STEPS, asked_about, build_of,
+    conversation_id, number_of, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -230,6 +230,7 @@ impl Controller {
                 return Some(show);
             }
             MAKE_APP => self.start_making(answer?),
+            MAKE_SKILL => return Some(self.ask_for_skill(answer?)),
             MAKING => self.view.agent_box.making = None,
             BOX_STOP => {
                 let run = &asking_run(desktop, about)?.id;

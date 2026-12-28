@@ -58,6 +58,9 @@ impl Drawer {
                 Some(commands)
             }
             "get" => {
+                if let Some(commands) = self.get_skill() {
+                    return Some(commands);
+                }
                 let count = self.count_use();
                 let old = self.replaced().map(|app| app.info.id.clone());
                 let mut commands = self.model.import(msg);
@@ -88,7 +91,7 @@ impl Drawer {
     }
 
     /// Tells the server that somebody uses an app from Agora. It doesn't learn who.
-    fn count_use(&self) -> Option<Command> {
+    pub(super) fn count_use(&self) -> Option<Command> {
         let repo = self.model.agora.chosen.clone()?;
         let shown = self.model.importing.as_ref()?.chosen.as_ref()?;
         let action = MarketAction::Got { repo: repo.clone() };
