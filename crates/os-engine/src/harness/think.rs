@@ -86,7 +86,7 @@ impl Runtime {
             ui_tree: look.widgets,
             messages: look.messages,
             fields: look.fields,
-            code: if is_shown { self.code_in_brief(&window_id) } else { Vec::new() },
+            code: if is_shown { self.code_for_request(&window_id) } else { Vec::new() },
             desktop: if is_apart { Value::Null } else { self.others_in_brief(&window_id) },
             files: if is_apart { Vec::new() } else { self.files_in_brief(id) },
             // Neither a build nor a review nor an answer for somebody else gets to them.

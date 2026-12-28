@@ -88,6 +88,9 @@ Claude Haiku did most tasks, and Claude Opus the three hardest. This is from Dec
 | **Two apps** | | | | | |
 | Fill in a report with the numbers of an Excel file | Haiku | 3 | 10 | 7 | 13 kB |
 
+GPT-6 Luna did the same 22 tasks after the changes above, most of them once, in 4 to 59 seconds each. It got 20 right. In the minutes, it once wrote down
+a private note, "buy milk", as a task, and in the plan of three documents it mentioned a floor that no longer counts.
+
 *Read* is what the model got to see in all its turns, without the instructions. These are 73 kB more, about 18,000 tokens. They are the same
 each time, so a provider that keeps them asks less for them after the first turn. Four letters are about one token, so a usual task here is two to
 four turns with these instructions and 2,000 to 8,000 tokens of its own.

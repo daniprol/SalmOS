@@ -13,10 +13,25 @@ const IN_RUST: &str = "-- This app is written in Rust, so there is no code to re
 /// without them it often finds out only from an error.
 const STARTS_OVER: &str = "-- NOTE: this app starts over with `return init()`. What your patch keeps in the model is \
                            lost then, unless your `update` puts it back.";
+/// Instead of the code of a long app in a request. With its outline there, a small model read the code and patched
+/// the app when it only had to change the document in it.
+const IS_LONG: &str = "-- The code of this app is long. Only if you have to change how the app looks or works, `inspect_ui` \
+                       with this window shows which part is on which line. To read or change the file that is open \
+                       in it, you don't need the code.";
 /// An app with more characters is described by its parts.
 const MAX_CODE: usize = 16_000;
 
 impl Runtime {
+    /// What a request has of the code.
+    pub(super) fn code_for_request(&self, window_id: &str) -> Vec<String> {
+        let mut code = self.code_in_brief(window_id);
+        let is_long = self.source_of(window_id).is_some_and(|it| it.chars().count() > MAX_CODE);
+        if is_long && let Some(source) = code.first_mut() {
+            *source = IS_LONG.into();
+        }
+        code
+    }
+
     /// What agents wrote for a window: the app itself, if it is theirs, and then the patches.
     pub(super) fn agent_code(&self, window_id: &str) -> Vec<String> {
         let source = self.windows.get(window_id).and_then(|window| window.source.clone());

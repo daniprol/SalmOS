@@ -12,7 +12,7 @@ everybody else.
 | :-- | :-- |
 | `task.rs` | Leads a request from its first question to its end. Start here |
 | `think.rs`, `prompt.rs` | What the model sees, and the call on a background thread |
-| `code.rs`, `around.rs` | The code of the app in the prompt, and what else is there: windows, apps, files |
+| `code.rs`, `around.rs` | The code of the app in the prompt, unless it is long, and what else is there: windows, apps, files |
 | `calls.rs`, `tools.rs` | Carry out the calls that it answers with |
 | `trying.rs` | `patch_window`: first in a copy of the app, then in the window. The copy itself is `builds/checks/rehearsal.rs` |
 | `edits.rs` | `fs_ops edit`, also for Word files |
