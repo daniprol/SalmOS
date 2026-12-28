@@ -44,7 +44,7 @@ impl Runtime {
                         path,
                         language: *language,
                         version: document.version,
-                        lines: self.lines_shown((window, id, ""), document.lines().len()),
+                        lines: self.lines_shown(window, id, "", document.lines().len()),
                         selection: look.map(|look| look.selection).unwrap_or_default(),
                     });
                 }
@@ -82,7 +82,8 @@ impl Runtime {
     pub(super) fn mark_wrong(
         &self,
         seen: &mut Seen,
-        (window, widget): (&str, &str),
+        window: &str,
+        widget: &str,
         language: Language,
     ) {
         if !self.spelling.can_check(language) {

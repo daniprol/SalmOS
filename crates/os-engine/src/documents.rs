@@ -17,6 +17,7 @@
 //! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
 //! - [`showing`]: what a widget gets, and what an app hears.
+//! - [`describing`]: what an agent learns about the documents of a window.
 //! - [`spelling`]: the words that are spelled wrong.
 //! - [`styling`]: styles from buttons, and what is in a document.
 //! - [`tracing`]: what a change did, and how to take it back, after others came.
@@ -29,6 +30,7 @@ mod calculating;
 mod calculating_tests;
 mod colors;
 mod comparing;
+mod describing;
 mod document;
 mod editing;
 mod exporting;
