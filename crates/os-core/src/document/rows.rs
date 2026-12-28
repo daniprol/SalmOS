@@ -88,7 +88,7 @@ impl Line {
     /// A row like this one with nothing in it.
     pub fn empty_row(&self) -> Line {
         let row = self.with_in_cell(0, self.letters(), "").0;
-        Line { origin: None, marks: Vec::new(), ..row }
+        Line { origin: None, marks: Vec::new(), comments: Vec::new(), ..row }
     }
 }
 

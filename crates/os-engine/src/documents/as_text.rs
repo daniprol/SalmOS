@@ -11,6 +11,7 @@ use os_core::document::sheets::{is_book, sheets_of};
 use os_core::{ChangeKind, Line, LineKind, OsError, tr, tr_with};
 use serde_json::json;
 
+use super::commenting;
 use crate::effects::{Outcome, Request, file_read};
 use crate::runtime::Runtime;
 
@@ -70,7 +71,14 @@ impl Runtime {
 /// The lines as a person reads them, to compare two versions.
 pub(super) fn readable(lines: &[Line]) -> String {
     if !is_book(lines) {
-        return lines.iter().map(Line::in_words).collect::<Vec<_>>().join("\n");
+        let words = lines.iter().map(|line| {
+            let comments = line.comments.iter().map(|it| {
+                let done = if it.is_done { " ✓" } else { "" };
+                format!(" [{}{done}]", it.in_words())
+            });
+            line.in_words() + &comments.collect::<String>()
+        });
+        return words.collect::<Vec<_>>().join("\n");
     }
     lines.iter().map(|line| words_of(line) + "\n").collect()
 }
@@ -85,7 +93,8 @@ fn words_of(line: &Line) -> String {
 /// Empty rows are left out.
 fn with_results(lines: &[Line], results: &Results) -> String {
     if !is_book(lines) {
-        return lines.iter().map(Line::in_words).collect::<Vec<_>>().join("\n");
+        let words = lines.iter().map(Line::in_words).collect::<Vec<_>>().join("\n");
+        return words + &commenting::in_text(lines);
     }
     let mut text = String::new();
     let sheets = sheets_of(lines);

@@ -2,6 +2,7 @@
 //! [`PARAGRAPH`]. Cells that nobody changed are copied as they are.
 
 use os_core::diff::{old_index, same_ends};
+use os_core::document::Comment;
 use os_core::document::cells::{CELL, PARAGRAPH};
 use os_core::{Line, Mark};
 use os_office::xml::{Kind, Pieces, Tag};
@@ -30,7 +31,7 @@ pub fn cells_in(line: &Line) -> usize {
     line.text.matches(CELL).count() + 1
 }
 
-/// The parts of a line between these signs, with their marks.
+/// The parts of a line between these signs, with their marks and the comments that end there.
 fn split(line: &Line, sign: char) -> Vec<Line> {
     let mut start = 0;
     let part = |text: &str| {
@@ -41,8 +42,15 @@ fn split(line: &Line, sign: char) -> Vec<Line> {
             ..*mark
         };
         let marks = line.marks.iter().map(cut).filter(|mark| mark.from < mark.to).collect();
+        let here = line.comments.iter().filter(|it| (start..=end).contains(&it.to));
+        let comments = here.map(|it| Comment {
+            from: it.from.max(start) - start,
+            to: it.to - start,
+            ..it.clone()
+        });
+        let comments = comments.collect();
         start = end + 1;
-        Line { marks, ..Line::from(text) }
+        Line { marks, comments, ..Line::from(text) }
     };
     line.text.split(sign).map(part).collect()
 }

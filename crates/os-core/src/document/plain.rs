@@ -36,8 +36,9 @@ impl Line {
         letters.map(as_text).collect()
     }
 
-    /// Takes out what only the file has that it is from: pictures and the number of a list.
+    /// Takes out what only the file has that it is from: pictures, comments and the number of a list.
     pub fn forget_file(&mut self) {
+        self.comments.clear();
         while let Some(at) = self.text.chars().position(|letter| Object::of(letter).is_some()) {
             let mut before = self.split_at(at).0;
             before.append(self.split_at(at + 1).1);

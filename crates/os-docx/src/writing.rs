@@ -1,5 +1,7 @@
 //! The file with other lines in it, and the lists and styles that those need.
 
+use std::collections::BTreeSet;
+
 use os_core::{Line, LineKind};
 use os_office::Unreadable;
 use os_office::package::Package;
@@ -8,15 +10,17 @@ use os_office::xml::insert_after;
 
 use crate::Refused;
 use crate::adding::tidy_pictures;
+use crate::anchors::{references, without};
+use crate::comments::all_in;
 use crate::comparing::{check, has_whole_fields};
 use crate::flow::{Flow, Of};
 use crate::layout::put_together;
 use crate::maker::Maker;
 use crate::word::Word;
 
-const MAIN: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+pub const MAIN: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 pub const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const KIND: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+pub const KIND: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 
 pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
     let mut word = Word::open(original)?;
@@ -31,8 +35,15 @@ pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
         objects: word.objects,
     };
     let new = with_lists(&old, lines, &mut maker);
-    let flow = Flow::read(&word.xml[word.body.clone()], Of::Document)?;
-    let text = put_together(&mut maker, &flow, &old, &new)?;
+    let changes = word.comments.changes(&old, &new)?;
+    let old_body = &word.xml[word.body.clone()];
+    let mut text = put_all_together(&mut maker, old_body, &old, &new, changes.gone.clone())?;
+    let elsewhere = misplaced(&old, old_body, &new, &text)?;
+    if !elsewhere.is_empty() {
+        // Comments that went to another paragraph with their words. They are put there as new ones.
+        let gone = changes.gone.union(&elsewhere).copied().collect();
+        text = put_all_together(&mut maker, old_body, &old, &new, gone)?;
+    }
     let xml = [&word.xml[..word.body.start], &text, &word.xml[word.body.end..]].concat();
     let was_whole = has_whole_fields(&word.xml)?;
     if was_whole && !has_whole_fields(&xml)? {
@@ -40,6 +51,7 @@ pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
     }
     tidy_pictures(&mut word.package, &word.part, &xml)?;
     word.package.write(&word.part, xml)?;
+    word.comments.write(&mut word.package, &word.part, &changes)?;
     if maker.numbering.is_changed() {
         change_part(&mut word.package, &word.part, "numbering", |xml| {
             maker.numbering.finish(xml, &maker.prefix)
@@ -53,6 +65,43 @@ pub fn write(original: &[u8], lines: &[Line]) -> Result<Vec<u8>, Refused> {
     let bytes = word.package.finish()?;
     check(&bytes, &new)?;
     Ok(bytes)
+}
+
+/// The text with the new lines, and without any sign of the notes in `gone`.
+fn put_all_together(
+    maker: &mut Maker,
+    body: &str,
+    old: &[Line],
+    new: &[Line],
+    gone: BTreeSet<u32>,
+) -> Result<String, Refused> {
+    let body = without(body, &gone)?;
+    let mut old = old.to_vec();
+    for line in old.iter_mut().filter(|line| !line.comments.is_empty()) {
+        line.comments.retain_mut(|it| {
+            it.notes.retain(|note| !gone.contains(&note.id));
+            !it.notes.is_empty()
+        });
+    }
+    put_together(maker, &Flow::read(&body, Of::Document)?, &old, new)
+}
+
+/// The notes of `new` that the text has not exactly once. Some answers never had a place of their own.
+fn misplaced(
+    old: &[Line],
+    old_text: &str,
+    new: &[Line],
+    text: &str,
+) -> Result<BTreeSet<u32>, Refused> {
+    let ids = |lines| -> BTreeSet<u32> {
+        all_in(lines).flat_map(|it| it.notes.iter().map(|note| note.id)).collect()
+    };
+    let (before, now) = (references(old_text)?, references(text)?);
+    let mut never = ids(old);
+    never.retain(|id| !before.contains_key(id) && !now.contains_key(id));
+    let mut wanted = ids(new);
+    wanted.retain(|id| now.get(id) != Some(&1) && !never.contains(id));
+    Ok(wanted)
 }
 
 /// Changes a part that the text uses, or adds it.

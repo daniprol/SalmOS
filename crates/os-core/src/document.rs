@@ -11,6 +11,7 @@
 //! - [`block`]: how a block of cells is copied, and how others take its place.
 //! - [`charts`]: the charts that an Excel file has.
 //! - [`mod@columns`]: columns that come and go in the tables of a page.
+//! - [`mod@comments`]: what people have written beside the words of a page.
 //! - [`content`]: what the words in a cell mean, and [`mod@dates`] for days and times.
 //! - [`large`]: cells that are several in one.
 //! - [`lists`]: the numbers of the lines in lists.
@@ -36,6 +37,7 @@ mod block;
 pub mod cells;
 pub mod charts;
 pub mod columns;
+mod comments;
 pub mod content;
 mod dates;
 mod files;
@@ -64,6 +66,7 @@ mod view;
 mod words;
 
 pub use block::{Block, Named, Rows, as_copied, column_name};
+pub use comments::{Comment, CommentChange, Note};
 pub use files::{
     FileFormat, FileLines, FileReader, FileWriter, PictureAdder, PictureFinder, Printer,
 };
@@ -76,4 +79,4 @@ pub use style::{Page, Style, StyleHere};
 pub use table_change::TableChange;
 pub use typing::{put, selected_text};
 pub use view::{Changed, DocumentLook, Seen, Selection, Spot, TableShape, TakeBack};
-pub use words::{Places, Replace, Words};
+pub use words::{Places, Replace, Words, word_at};

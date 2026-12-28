@@ -1,6 +1,7 @@
 //! Whether a new file says what it should: the last thing that happens before anybody gets it.
 
 use os_core::Line;
+use os_core::document::Comment;
 use os_core::document::objects::Object;
 use os_office::Unreadable;
 use os_office::xml::find_all;
@@ -18,18 +19,19 @@ pub fn is_same(old: &Line, new: &Line) -> bool {
         && has_same_letters(old, new)
 }
 
-/// Pictures have no looks that somebody could change.
+/// The same without what the paragraph is. Pictures have no looks that somebody could change.
 pub fn has_same_letters(old: &Line, new: &Line) -> bool {
     let written = |line: &Line| {
         let is_written =
             |(letter, _): &(char, _)| can_be_written(*letter) || rows::is_sign(*letter);
         looks_of(line).into_iter().filter(is_written).collect::<Vec<_>>()
     };
+    let has_same_comments = old.comments == new.comments;
     let (old, new) = (written(old), written(new));
     let is_same = |((old, old_looks), (new, new_looks)): (&(char, _), &(char, _))| {
         old == new && (old_looks == new_looks || Object::of(*old).is_some() || rows::is_sign(*old))
     };
-    old.len() == new.len() && old.iter().zip(&new).all(is_same)
+    has_same_comments && old.len() == new.len() && old.iter().zip(&new).all(is_same)
 }
 
 /// Whether every field that begins in a text also ends there.
@@ -60,7 +62,11 @@ pub fn check(bytes: &[u8], wanted: &[Line]) -> Result<(), Refused> {
                 Some(object) => object.letter(0).unwrap_or(letter),
                 None => letter,
             };
-            Line { text: line.text.chars().map(name).collect(), ..line.clone() }
+            // The words of a comment can begin in a line above, and then all in this one belongs to it.
+            let mut comments: Vec<Comment> =
+                line.comments.iter().map(|it| Comment { from: 0, ..it.clone() }).collect();
+            comments.sort_by_key(Comment::id);
+            Line { text: line.text.chars().map(name).collect(), comments, ..line.clone() }
         };
         if !is_same(&named(written), &named(wanted)) {
             return Err(Refused::Lost(format!(

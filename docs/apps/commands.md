@@ -166,7 +166,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.edit_document(path, steps)` | `fs_write` | | Changes some lines of an open document |
 | `cmd.read_cells(path, at)` | `fs_read` | `cells_read` | `path`, `at`, `rows`: a list for each row, with the numbers and texts in it |
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one, and its `sheet` in an Excel file |
-| `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, and `titles`, each with `line`, `level` and `text` |
+| `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, `titles`, each with `line`, `level` and `text`, and the `comments` of a Word file |
 | `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
 | `cmd.insert_picture(path, picture)` | `fs_write` | `picture_inserted` | Puts the file `picture` into the open Word file `path`, where the person is. `path`, `selection` for the field `show` |
 | `cmd.dictionary(language, get)` | | `dictionary` | `language`, `name`: as its speakers write it, `is_here`, `kilobytes`, `licence`, `site`. For `spelling` of a `Document` |
@@ -185,6 +185,11 @@ For the widget [`Document`](widgets.md#documentid-path-look).
   With `kind` it changes the lines: `"plain"`, `"bullet"`, `"numbered"`, `"quote"` or `{ heading = 1 }`. What is there already goes away. Afterwards
   `document_styled` has the `selection` for the field `show`. In the message `document`, `style` says what the selected words and lines are. It is
   missing for a file that can't have styles.
+- `cmd.edit_document { path = "a.docx", comment = { change = "add", text = "Why?", words = "ten days" } }` writes a comment about the first place with these
+  words, or without `words` about what the person has selected. The others are `answer` with `id` and `text`, `resolve` with `id` and `done`, and `remove` with
+  `id`. Afterwards `document_commented` has its `id` and `selection`. Each of the `comments` in `document_outline` has `id`, `line`, `selection`, `words`, `done` and
+  `notes`: what somebody wrote and then the answers, each with `id`, `who`, `when` and `text`. In the message `document`, `comment` is the id of the one where the person is.
+  Who writes is never up to the app.
 - A Word file also has the look `underlined`, and `style = { align = "center" }`, or `"start"`, `"end"` and `"both"`, for the lines. Its text has no signs. So in
   `new`, a line can say what it is: `{ text = "Costs", kind = { heading = 1 } }`. A row of a table is one line with `kind = "row"` and a tab between its
   cells. What is no text has a name, such as `[picture 1]`: where the name goes, the picture goes.

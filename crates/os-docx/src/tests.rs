@@ -10,11 +10,11 @@ use crate::{blank, pictures, read, write};
 
 const SECTION: &str = "<w:sectPr><w:pgSz w:w=\"1\"/></w:sectPr>";
 
-fn part(bytes: &[u8], name: &str) -> String {
+pub fn part(bytes: &[u8], name: &str) -> String {
     Package::open(bytes).unwrap().read(name).unwrap()
 }
 
-fn with_part(bytes: &[u8], name: &str, xml: &str) -> Vec<u8> {
+pub fn with_part(bytes: &[u8], name: &str, xml: &str) -> Vec<u8> {
     let mut package = Package::open(bytes).unwrap();
     package.write(name, xml).unwrap();
     package.finish().unwrap()
@@ -28,7 +28,7 @@ pub fn file(text: &str) -> Vec<u8> {
     with_part(&blank, "word/document.xml", &format!("{start}<w:body>{text}</w:body></w:document>"))
 }
 
-fn text_of(bytes: &[u8]) -> String {
+pub fn text_of(bytes: &[u8]) -> String {
     let xml = part(bytes, "word/document.xml");
     let (_, text) = xml.split_once("<w:body>").unwrap();
     text.strip_suffix("</w:body></w:document>").unwrap().into()
@@ -38,13 +38,13 @@ pub fn p(text: &str) -> String {
     format!(r#"<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#)
 }
 
-fn row(cells: &[&str]) -> String {
+pub fn row(cells: &[&str]) -> String {
     let cells: String =
         cells.iter().map(|cell| format!("<w:tc><w:tcPr/>{}</w:tc>", p(cell))).collect();
     format!("<w:tr>{cells}</w:tr>")
 }
 
-fn table(rows: &[&str]) -> String {
+pub fn table(rows: &[&str]) -> String {
     format!("<w:tbl><w:tblPr/><w:tblGrid/>{}</w:tbl>", rows.concat())
 }
 

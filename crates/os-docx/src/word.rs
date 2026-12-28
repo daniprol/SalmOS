@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use os_core::document::Comment;
 use os_core::document::cells::{CELL, PARAGRAPH};
 use os_core::document::lists::InList;
 use os_core::document::looks::{CellLook, CellMark, Side};
@@ -12,7 +13,9 @@ use os_office::relations::relations;
 use os_office::xml::{self, Kind, Pieces, Tag, find_all};
 use os_office::{Unreadable, broken};
 
+use crate::anchors::Places;
 use crate::columns::{is_plain, name_columns, table_of};
+use crate::comments::Comments;
 use crate::flow::{BlockKind, Flow, Of};
 use crate::numbering::Numbering;
 use crate::paragraph::{Letter, Paragraph, Run};
@@ -37,6 +40,14 @@ pub struct Word<'a> {
     pub read_only: Option<String>,
     /// Pictures and the like by their letter, each with its run.
     pub objects: HashMap<char, (Letter, Option<Run>)>,
+    pub comments: Comments,
+}
+
+/// What the paragraphs read so far have to say to the next one.
+struct Reading<'s> {
+    reader: Reader<'s>,
+    objects: HashMap<char, (Letter, Option<Run>)>,
+    places: Places,
 }
 
 /// What a paragraph is.
@@ -68,6 +79,7 @@ impl<'a> Word<'a> {
             true => Some(tr("Its author has protected it from changes.").into()),
             false => None,
         };
+        let comments = Comments::read(&mut package, &part)?;
         let xml = package.read(&part)?;
         let root = xml::root(&xml)?;
         if xml::local(&root.name) != "document" {
@@ -85,55 +97,59 @@ impl<'a> Word<'a> {
             prefix,
             read_only,
             objects: HashMap::new(),
+            comments,
         })
     }
 
     /// The text as lines. It also finds the pictures and the like.
     pub fn lines(&mut self) -> Result<Vec<Line>, Unreadable> {
         let styles = self.styles.clone();
-        let mut reader = Reader::new(&styles);
-        let mut objects = HashMap::new();
+        let body = &self.xml[self.body.clone()];
+        let mut so_far = Reading {
+            reader: Reader::new(&styles),
+            objects: HashMap::new(),
+            places: Places::new(body)?,
+        };
         let mut lines = Vec::new();
-        let flow = Flow::read(&self.xml[self.body.clone()], Of::Document)?;
+        let flow = Flow::read(body, Of::Document)?;
         // The rows of each table: their lines, and whether each cell is one column.
         let mut tables: BTreeMap<usize, Vec<(usize, bool)>> = BTreeMap::new();
         for block in &flow.blocks {
             let mut line = match block.kind {
-                BlockKind::Paragraph => self.line(block.raw, &mut reader, &mut objects)?,
+                BlockKind::Paragraph => self.line(block.raw, &mut so_far)?,
                 BlockKind::Row => {
                     let cells = Flow::read(inner_of(block.raw)?, Of::Row)?;
                     if let Some(table) = table_of(&flow.containers, block.inside) {
                         let is_plain = is_plain(block.raw, &cells)?;
                         tables.entry(table).or_default().push((lines.len(), is_plain));
                     }
-                    self.row(&cells, &mut reader, &mut objects)?
+                    self.row(&cells, &mut so_far)?
                 }
-                _ => continue,
+                _ => {
+                    so_far.places.pass(block.raw)?;
+                    continue;
+                }
             };
             line.origin = Some(lines.len() as u64);
             lines.push(line);
         }
         tables.values().for_each(|rows| name_columns(&mut lines, rows));
-        self.objects = objects;
+        self.objects = so_far.objects;
         Ok(lines)
     }
 
-    fn line(
-        &self,
-        raw: &str,
-        reader: &mut Reader,
-        objects: &mut HashMap<char, (Letter, Option<Run>)>,
-    ) -> Result<Line, Unreadable> {
+    fn line(&self, raw: &str, so_far: &mut Reading) -> Result<Line, Unreadable> {
         let paragraph =
-            reader.read(raw, |props| about(&self.styles, &self.numbering, props).kind)?;
+            so_far.reader.read(raw, |props| about(&self.styles, &self.numbering, props).kind)?;
         for letter in paragraph.letters().filter(|letter| Object::of(letter.letter).is_some()) {
             let run = letter.run.map(|run| paragraph.runs[run].clone());
-            objects.insert(letter.letter, (letter.clone(), run));
+            so_far.objects.insert(letter.letter, (letter.clone(), run));
         }
         let About { kind, list, align } = about(&self.styles, &self.numbering, &paragraph.props);
         Ok(Line {
             text: paragraph.letters().map(|letter| letter.letter).collect(),
             marks: marks_of(&paragraph),
+            comments: so_far.places.read(&paragraph, &self.comments),
             kind,
             list,
             align,
@@ -142,12 +158,7 @@ impl<'a> Word<'a> {
     }
 
     /// A row of a table: its cells with a sign between them, and in each cell its paragraphs with another one.
-    fn row(
-        &self,
-        cells: &Flow,
-        reader: &mut Reader,
-        objects: &mut HashMap<char, (Letter, Option<Run>)>,
-    ) -> Result<Line, Unreadable> {
+    fn row(&self, cells: &Flow, so_far: &mut Reading) -> Result<Line, Unreadable> {
         let mut row = Line { kind: LineKind::Row, ..Line::default() };
         let cells = cells.blocks.iter().filter(|block| block.kind == BlockKind::Cell);
         for (at, cell) in cells.enumerate() {
@@ -161,12 +172,12 @@ impl<'a> Word<'a> {
             for (index, block) in blocks.enumerate() {
                 let line = match block.kind {
                     BlockKind::Table => {
-                        let letter = reader.table(block.raw);
+                        let letter = so_far.reader.table(block.raw);
                         let text = String::from(letter.letter);
-                        objects.insert(letter.letter, (letter, None));
+                        so_far.objects.insert(letter.letter, (letter, None));
                         Line { text, ..Line::default() }
                     }
-                    _ => self.line(block.raw, reader, objects)?,
+                    _ => self.line(block.raw, so_far)?,
                 };
                 if index > 0 {
                     row.text.push(PARAGRAPH);
@@ -181,6 +192,12 @@ impl<'a> Word<'a> {
                     ..it
                 });
                 row.marks.extend(moved);
+                let comments = line.comments.into_iter();
+                row.comments.extend(comments.map(|it| Comment {
+                    from: it.from + start,
+                    to: it.to + start,
+                    ..it
+                }));
             }
             let mut add = |look| row.cells.push(CellMark { from: at, to: at + 1, look });
             if let Some(width) = width_of(inner)? {

@@ -152,6 +152,7 @@ fn an_app_changes_only_what_it_has_open() {
         table: Vec::new(),
         take_back: None,
         style: None,
+        comment: None,
         seen: None,
     };
     desk.run("two", edit());
@@ -178,6 +179,7 @@ fn code_of_an_agent_asks_before_it_changes_a_document() {
             table: Vec::new(),
             take_back: None,
             style: None,
+            comment: None,
             seen: None,
         },
     );
@@ -355,6 +357,7 @@ fn an_app_finds_and_replaces_only_in_what_it_has_open() {
             table: Vec::new(),
             take_back: None,
             style: None,
+            comment: None,
             seen: None,
         }
     };
@@ -391,6 +394,7 @@ fn a_question_about_replaced_words_shows_the_lines() {
             table: Vec::new(),
             take_back: None,
             style: None,
+            comment: None,
             seen: None,
         },
     );

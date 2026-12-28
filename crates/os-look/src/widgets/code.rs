@@ -37,6 +37,11 @@ impl Theme {
         self.paper().mix(hex(0xf5b400), 0.45)
     }
 
+    /// Behind words that somebody has written a comment about.
+    pub fn commented_ground(&self) -> Rgba {
+        self.paper().mix(hex(0xb04fd0), 0.18)
+    }
+
     /// Behind the line with the caret.
     pub fn line_ground(&self) -> Rgba {
         self.paper().mix(self.dim, 0.09)

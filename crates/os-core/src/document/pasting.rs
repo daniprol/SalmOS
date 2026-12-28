@@ -1,5 +1,6 @@
 //! Copying and pasting whole lines with the looks of their words, in a file that says those itself.
 
+use super::comments::one_place_each;
 use super::{Line, LineKind, Selection, Spot, Step, put};
 
 /// What is selected, with the looks of the words. They are new lines, wherever they go. `lines` are those from the line
@@ -49,6 +50,7 @@ pub fn insert(
         new.last_mut()?.append(after);
     }
     all.splice(place..=place, new);
+    one_place_each(&mut all);
     if all.iter().all(|line| line.origin.is_none()) {
         let origin = old.iter().find_map(|line| line.origin);
         all.iter_mut().find(|line| !is_row(line))?.origin = origin;

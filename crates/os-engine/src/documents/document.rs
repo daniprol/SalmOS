@@ -186,7 +186,7 @@ impl Document {
     /// The step where its old lines are now.
     fn place(&self, step: Step, can_merge: bool) -> Result<Step, OsError> {
         let step = match &self.original {
-            Some(original) => original.own(step).filled_in(&self.lines),
+            Some(original) => self.without_copies(original.own(step).filled_in(&self.lines)),
             None => step,
         };
         if step.fits(&self.lines) {

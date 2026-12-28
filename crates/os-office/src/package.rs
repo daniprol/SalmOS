@@ -20,6 +20,8 @@ pub struct Package<'a> {
     index: HashMap<String, usize>,
     /// The parts that are different now, by plain name. `None` for those that are gone.
     changed: BTreeMap<String, Option<Vec<u8>>>,
+    /// The names of new parts as they were given, by plain name.
+    new_names: BTreeMap<String, String>,
 }
 
 impl<'a> Package<'a> {
@@ -41,7 +43,8 @@ impl<'a> Package<'a> {
                 return Err(broken("two parts have the same name"));
             }
         }
-        let mut package = Self { archive, index, changed: BTreeMap::new() };
+        let mut package =
+            Self { archive, index, changed: BTreeMap::new(), new_names: BTreeMap::new() };
         package.check_sizes()?;
         Ok(package)
     }
@@ -107,7 +110,12 @@ impl<'a> Package<'a> {
         if part.len() as u64 > MAX_PART {
             return Err(Unreadable::TooLarge);
         }
-        self.changed.insert(plain(name), Some(part));
+        let known = plain(name);
+        if !self.index.contains_key(&known) {
+            let name = name.trim_start_matches('/');
+            self.new_names.entry(known.clone()).or_insert_with(|| name.into());
+        }
+        self.changed.insert(known, Some(part));
         Ok(())
     }
 
@@ -136,6 +144,7 @@ impl<'a> Package<'a> {
         }
         for (name, part) in &self.changed {
             if let (Some(part), false) = (part, self.index.contains_key(name)) {
+                let name = self.new_names.get(name).unwrap_or(name);
                 writer.start_file(name.as_str(), options).map_err(broken)?;
                 writer.write_all(part).map_err(broken)?;
             }
@@ -197,5 +206,18 @@ mod tests {
         let whole = archive(&[("a.xml", "<a/>".repeat(99))]).unwrap();
         assert!(Package::open(&whole).is_ok());
         assert!(matches!(why(&whole[..whole.len() / 2]), Unreadable::Damaged(_)));
+    }
+
+    #[test]
+    fn a_new_part_has_its_name_as_it_was_given() {
+        let old = archive(&[("a.xml", "<a/>".into())]).unwrap();
+        let mut package = Package::open(&old).unwrap();
+        package.write("word/newPart.xml", "<b/>").unwrap();
+        package.write("word/newpart.xml", "<c/>").unwrap();
+        let file = package.finish().unwrap();
+        // Some programs find a part only by the very name that others call it.
+        let archive = ZipArchive::new(Cursor::new(&*file)).unwrap();
+        assert!(archive.index_for_name("word/newPart.xml").is_some());
+        assert_eq!(Package::open(&file).unwrap().read("word/newPart.xml").unwrap(), "<c/>");
     }
 }

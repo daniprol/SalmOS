@@ -70,6 +70,7 @@ impl Maker {
             sample: of_mark.or(run),
         };
         paragraph.change(line, line.kind, &around)?;
+        paragraph.put_comments(&line.comments, &self.prefix);
         Ok(paragraph)
     }
 

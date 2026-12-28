@@ -87,6 +87,7 @@ fn edit(path: String, step: Step) -> Command {
         table: Vec::new(),
         take_back: None,
         style: None,
+        comment: None,
         seen: None,
     }
 }

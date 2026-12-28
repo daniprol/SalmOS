@@ -96,6 +96,8 @@ to calculate with IronCalc.
 - **It reads the new file again** and compares it with the lines that it should have (`comparing.rs`). When one is different, nobody gets the file.
 - **A new paragraph looks like one of its kind nearby.** Only when the file has none, it gets one of the styles that every Word knows, and a new list gets its numbering.
 - **What it refuses:** files with a password, a signature or protection, and those that it can't read whole. The reader gets a reason: a password, an older format, damage, or no Word file at all. Tracked changes are kept, and new ones are not tracked.
+- **A comment is in up to five parts** (`comments.rs`): what was written, which one answers which and is done, two more names for each, and its places in the text (`anchors.rs`). A change goes
+  through all that the file has, and adds only those that it needs. A comment in a header, or in what somebody has deleted, is in no line and stays as it is.
 - **It only says which part each picture is** (`pictures.rs`), how large it is on the page and what is cut off. `os-adapters/src/picture/in_text.rs` makes pixels of it, without what
   the author has cut off, also in the same second program.
 - **A new picture** (`adding.rs`) stays as its file is, when Word knows such files. Others, such as WebP, become PNG, and a photo that only says that it lies on its side is really turned.

@@ -30,6 +30,9 @@ mod calculating;
 #[cfg(test)]
 mod calculating_tests;
 mod colors;
+mod commenting;
+#[cfg(test)]
+mod commenting_tests;
 mod comparing;
 mod describing;
 mod document;

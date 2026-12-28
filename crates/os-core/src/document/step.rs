@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Line;
+use super::comments::follow;
 use crate::diff::same_ends;
 use crate::error::OsError;
 use crate::language::tr;
@@ -94,7 +95,8 @@ impl Step {
             return None;
         }
         let text = merged(&was.text, &typed.text, &now.text);
-        let new = vec![Line { text, ..now.clone() }];
+        let comments = follow(&now.comments, &now.text, &text);
+        let new = vec![Line { text, comments, ..now.clone() }];
         Some(Step::Lines { at: *at, old: vec![now.clone()], new })
     }
 

@@ -58,6 +58,9 @@ impl Runtime {
             let path = plain(path);
             return self.with_style(request, &path);
         }
+        if let Command::EditDocument { comment: Some(_), .. } = &request.command {
+            return self.with_comment(request);
+        }
         let Command::EditDocument { path, steps, replace, table, take_back, style, .. } =
             &mut request.command
         else {

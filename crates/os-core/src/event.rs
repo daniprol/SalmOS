@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::chat::ChatAction;
-use crate::document::{Replace, Selection, Step, Style, TableChange, TakeBack};
+use crate::document::{CommentChange, Replace, Selection, Step, Style, TableChange, TakeBack};
 use crate::language::Language;
 use crate::mail::MailAction;
 use crate::online::MarketAction;
@@ -209,7 +209,7 @@ pub enum Command {
     /// `cells`, the name of what is selected, `cell { name, text?, shown? }`, the one with the keyboard, and
     /// `numbers? { count, sum, average, min, max }`. For an Excel file also `sheets`, each `{ name, hidden }`,
     /// `sheet`, the name of the one that shows, and `charts?`, those on it. In a table of a Word file, there is
-    /// only `cells`
+    /// only `cells`, and `comment` is the id of the one at the caret
     OpenDocument { path: String },
     /// This window doesn't need a document any more. What was typed is saved first.
     CloseDocument { path: String },
@@ -223,10 +223,11 @@ pub enum Command {
     },
     /// Changes a document that is open in this window, all steps or none. `seen` is the version that
     /// somebody had on the screen when they did it, and only the OS sets it. With `replace`, `table`,
-    /// `take_back` or `style`, the OS makes the steps, before it asks anybody.
+    /// `take_back`, `style` or `comment`, the OS makes the steps, before it asks anybody.
     ///
     /// `=> document_styled { path, selection }` after `style`, and after `table` in a Word file, with what is
-    /// selected now
+    /// selected now, and `=> document_commented { path, id, selection? }` after `comment`, with the words that it is
+    /// about
     EditDocument {
         path: String,
         #[serde(default)]
@@ -241,6 +242,9 @@ pub enum Command {
         take_back: Option<TakeBack>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         style: Option<Style>,
+        /// Only for a Word file.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        comment: Option<CommentChange>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<u64>,
     },
@@ -268,8 +272,9 @@ pub enum Command {
     ReadCells { path: String, at: String },
     /// What is in a document that is open in this window.
     ///
-    /// `=> document_outline { path, version, words, letters, titles: [{ line, level, text }] }`, where `letters`
-    /// are all but the spaces
+    /// `=> document_outline { path, version, words, letters, titles: [{ line, level, text }], comments }`, where
+    /// `letters` are all but the spaces, and each of `comments` is `{ id, line, selection, words, done, notes: [{ id,
+    /// who, when, text }] }`
     OutlineDocument { path: String },
     /// Makes a file of another kind from a document that is open in this window. The ending of `new_path` says
     /// which: `.pdf`. Never replaces anything: when the name is taken, the new file gets another one, as

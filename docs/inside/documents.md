@@ -82,6 +82,10 @@ second kind of document. A widget shows the rows from one title to the next (`do
   from these bytes then, and the letter goes where the person is. One that isn't in the text when the file is saved leaves it again.
 - **A letter means something only in its file.** Each file counts its pictures again, so `ChangeKind::Edited` knows the bytes that its lines came from. Undo refuses to bring back a
   picture from other bytes, because it could be another one.
+- **A comment is in the line of its words** (`comments.rs`), with who wrote what and when. So undo, saving and working together know nothing of comments: a change of one is a step
+  for its line, which `os-engine/src/documents/commenting.rs` makes before the gate. It also says who writes, because nobody says that themselves. A comment follows its words as the caret does, and a second copy of
+  them has none. New ones count from 1,000,000, so they never get the number of one that the document doesn't show. For the screen it is one more mark, and an app gets the list
+  with `document_outline`.
 - **An agent writes only words.** `fs_ops edit` (`harness/edits.rs`) makes a step of lines without looks. `kept_looks.rs` gives each word its look back: one that
   is still there keeps it, and one that takes the place of another gets the look of that one. A row with too few or too many cells is refused, unless all rows of the table are
   written at once: then it has other columns.
@@ -127,6 +131,7 @@ An app says only `spelling = "es"` in its widget. The rest is in one place for a
 | `os-core/src/document/rich.rs`, `lists.rs`, `rows.rs` | The same without signs, the numbers of lists, and typing in the rows of a table |
 | `os-core/src/document/columns.rs`, `os-engine/src/documents/page_tables.rs` | Rows and columns in the tables of a page |
 | `os-core/src/document/plain.rs`, `objects.rs`, `pasting.rs` | A Word file as plain words and back, what is no text, and copies with looks |
+| `os-core/src/document/comments.rs`, `os-engine/src/documents/commenting.rs` | The comments of a Word file: where they go when the text changes, and what somebody can do with them |
 | `os-engine/src/documents/styling.rs`, `exporting.rs` | The commands for styles, for the titles of a document, and for a PDF of it |
 | `os-engine/src/documents/pictures.rs`, `os-adapters/src/picture/in_text.rs` | The pictures of a Word file: when they are looked for, and their pixels |
 | `os-core/src/spelling.rs`, `os-engine/src/spelling.rs`, `os-engine/src/documents/spelling.rs` | Which words are wrong, and what to do about them |
@@ -177,6 +182,7 @@ as what is in them, up to 40 letters, until the person drags their edge. An Exce
 A copy of more rows than the screen has takes the results of formulas along, not the formulas.
 A table is calculated as a whole after each change: 100,000 formulas take about a second, and nothing waits for them.
 A line of more than 5000 bytes has no colors and no styles. The columns of a Markdown table are not drawn as a table.
-A PDF has only links to web pages. A page of a Word file shows no headers and no fonts of the file, and a justified line stands at the left.
+A PDF has only links to web pages. A page of a Word file shows no headers and no fonts of the file, and a justified line stands at the left. A comment about several paragraphs is in the line
+where it ends.
 All pictures of a document together have 5 million pixels on the screen and 24 million in a PDF, and get less sharp when there are many. Somebody at another computer sees the pictures of
 the documents in front, up to 7.5 million pixels, because each change of the desktop has to fit into one packet (`net/light.rs`). No picture turns, and what is transparent is white.
