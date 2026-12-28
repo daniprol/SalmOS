@@ -15,6 +15,8 @@ pub(super) fn write(path: &str, content: &str) -> ToolCall {
         content: content.into(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 

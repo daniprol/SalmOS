@@ -23,7 +23,15 @@ fn code(words: &str) -> String {
 }
 
 fn fs(op: FsOp, path: &str, lines: Option<[usize; 2]>) -> ToolCall {
-    ToolCall::FsOps { op, path: path.into(), content: "x".into(), old: String::new(), lines }
+    ToolCall::FsOps {
+        op,
+        path: path.into(),
+        content: "x".into(),
+        old: String::new(),
+        lines,
+        to: String::new(),
+        words: String::new(),
+    }
 }
 
 fn read(path: &str) -> ToolCall {
@@ -98,7 +106,7 @@ fn the_agent_can_only_read_the_app() {
         fs(FsOp::Delete, "secret.txt", None),
         command,
         message,
-        ToolCall::InspectUi { window_id: None },
+        ToolCall::InspectUi { window_id: None, code_lines: None },
     ];
     let mut answers: Vec<Vec<ToolCall>> = tries.iter().map(|call| vec![call.clone()]).collect();
     answers.push(vec![fs(FsOp::List, ".", None), read("app.lua")]);

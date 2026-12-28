@@ -17,6 +17,8 @@ pub(super) fn read(path: &str) -> ToolCall {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 
@@ -27,11 +29,13 @@ fn delete(path: &str) -> ToolCall {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 
 fn inspect(window_id: &str) -> ToolCall {
-    ToolCall::InspectUi { window_id: Some(window_id.into()) }
+    ToolCall::InspectUi { window_id: Some(window_id.into()), code_lines: None }
 }
 
 fn button(id: &str) -> String {
@@ -74,6 +78,8 @@ fn an_edit_keeps_what_the_person_wrote_elsewhere_in_the_file() {
         content: new.into(),
         old: old.into(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let steps = vec![edit("two", "2"), edit("one", "1"), write("a.txt", "all mine")];
     let first = gated(vec![read("a.txt")], vec![steps, vec![reply("Done.")]]);
@@ -236,7 +242,11 @@ fn the_second_agent_looks_at_a_window_again_before_it_patches() {
     let message = "the code of `pad` was changed by another agent since you last saw it. Look at it \
                    again with `inspect_ui`, then decide";
     assert_eq!((history[1].ok, &history[1].output), (false, &json!(message)));
-    assert_eq!(history[2].output["code"], json!([button("theirs")]), "it sees the other's work");
+    assert_eq!(
+        history[2].output["code"],
+        json!([PAD, button("theirs")]),
+        "it sees the other's work"
+    );
     assert!(history[3].ok);
     let window = desk.window("pad");
     assert!(window.find("mine").is_some() && window.find("theirs").is_some());

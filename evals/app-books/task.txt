@@ -1,0 +1,15 @@
+# An app for a file that the person has
+
+ask desktop Make an app that shows the books in books.csv in a table, and a field where I can search for a title or an author.
+allow
+install
+wait
+assert Emma
+assert Dracula
+type {input} austen
+wait
+assert Emma
+gone Dracula
+
+check
+only

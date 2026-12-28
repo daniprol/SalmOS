@@ -18,9 +18,10 @@ use serde_json::Value;
 
 use crate::branches::{Compared, Made};
 use crate::builds::Report;
+use crate::builds::checks::rehearsal::Tried;
 use crate::documents::{FoundPictures, ReadFile, WrittenFile};
 use crate::effects::{Latest, Outcome, Request};
-use crate::harness::News;
+use crate::harness::{AppChange, News};
 use crate::people::PeopleNews;
 use crate::search::files::{FileHit, FileName};
 use crate::wall::{crashed, guard};
@@ -51,6 +52,13 @@ pub enum JobResult {
     LetterRead { agent: u64, window_id: String, problem: Option<OsError>, usage: Vec<Usage> },
     /// What the checks say about version `version` of a build.
     BuildChecked { build: String, version: u64, report: Report, ticket: Option<u64> },
+    /// What happened when a change of an app was tried in a copy.
+    AppTried {
+        ticket: u64,
+        code: Vec<String>,
+        change: Box<AppChange>,
+        tried: Result<Tried, String>,
+    },
     /// The copy for a run is ready, or can't be made.
     BranchMade { branch: String, ticket: u64, result: Result<Made, OsError> },
     /// What the agents changed in a copy.

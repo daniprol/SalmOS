@@ -1,0 +1,15 @@
+# Repair a mistake in an app that is installed
+#
+# The person says what they see, and the agent has to find the reason in the code.
+
+app evals/apps/expenses
+open expenses
+type expenses what Lunch
+submit expenses amount 4,50
+type expenses what Cinema
+submit expenses amount 9
+ask expenses Lunch cost 4,50, but the app counts it as 0. Fix that please.
+allow
+type expenses what Tea
+submit expenses amount 2,25
+assert 15.75

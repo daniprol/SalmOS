@@ -1,0 +1,13 @@
+# An app with a form, a list and a summary
+
+ask desktop I want an app for my expenses: what it was, the amount, and a category (food, travel or fun). Show the total of each category, and let me delete an entry.
+allow
+install
+type {input what | description | name} Lunch
+type {input amount} 12
+click {button Add | Save}
+type {input what | description | name} Pizza
+type {input amount} 10.50
+click {button Add | Save}
+assert Lunch
+assert 22.50

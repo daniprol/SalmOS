@@ -153,6 +153,17 @@ fn before_the_first_piece_it_tries_again() {
     assert_eq!(ask(&mut brain(Provider::Anthropic, url)).0, Ok(vec![inspect("a")]));
     assert_eq!(server.join().unwrap().len(), 3);
 
+    // Azure begins an answer before it counts the tokens of this minute.
+    let begun = json!({ "type": "response.created", "response": { "status": "in_progress" } });
+    let busy = json!({ "type": "response.failed", "response": { "status": "failed",
+        "error": { "code": "rate_limit_exceeded", "message": "Too many tokens" } } });
+    let done = json!({ "type": "response.completed", "response": { "status": "completed",
+        "output": [{ "type": "message", "content": [{ "type": "output_text", "text": "Ok" }] }] } });
+    let (url, server) =
+        serve_bytes(vec![chunked(&events(&[begun, busy])), chunked(&events(&[done]))]);
+    assert_eq!(ask(&mut brain(Provider::OpenAi, url)).0, Ok(reply("Ok")));
+    assert_eq!(server.join().unwrap().len(), 2);
+
     let wrong = json!({ "type": "error",
         "error": { "type": "invalid_request_error", "message": "too long" } });
     let (url, server) = serve_bytes(vec![chunked(&events(&[wrong]))]);

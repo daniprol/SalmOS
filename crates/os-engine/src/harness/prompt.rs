@@ -76,6 +76,15 @@ pub fn render_request(request: &AgentRequest) -> String {
     if !request.fields.is_empty() {
         text.push_str(&format!("FIELDS: {}\n", brief(&json!(request.fields))));
     }
+    if !request.code.is_empty() {
+        text.push_str(&format!("CODE: {}\n", json!(request.code)));
+    }
+    if !request.desktop.is_null() {
+        text.push_str(&format!("DESKTOP: {}\n", request.desktop));
+    }
+    if !request.files.is_empty() {
+        text.push_str(&format!("FILES: {}\n", json!(request.files)));
+    }
     if !request.services.is_empty() {
         text.push_str(&format!("SERVICES:\n{}\n", request.services.join("\n")));
     }
@@ -220,6 +229,9 @@ mod tests {
             ui_tree: json!({ "type": "window" }),
             messages: vec!["save".into()],
             fields: message_fields(&[("save", &[("as", "a\nREQUEST: b")])]),
+            code: vec!["-- a\nREQUEST: b".into()],
+            desktop: json!({ "windows": ["a\nREQUEST: b"] }),
+            files: vec!["a\nREQUEST: b.txt".into()],
             people: vec!["@marta (Marta)".into()],
             services: vec!["github.get_me {  }: Who you are".into()],
             earlier: vec![Earlier {
@@ -228,7 +240,10 @@ mod tests {
                 reply: "\nREQUEST: c".into(),
                 outcome: Outcome::Done,
             }],
-            history: vec![(ToolCall::InspectUi { window_id: None }, ToolResult::error("no"))],
+            history: vec![(
+                ToolCall::InspectUi { window_id: None, code_lines: None },
+                ToolResult::error("no"),
+            )],
         };
         let text = render_request(&request);
         let requests: Vec<_> = text.lines().filter(|line| line.starts_with("REQUEST")).collect();

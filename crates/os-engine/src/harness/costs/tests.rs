@@ -32,7 +32,7 @@ fn usage(cost: Option<f64>) -> Usage {
 
 /// Every question costs this. The answer is always a look at the window, so a task goes on.
 fn desk(store: Box<dyn EventStore>, cost: Option<f64>) -> (TestDesk, Arc<Mutex<Seen>>) {
-    let look = vec![ToolCall::InspectUi { window_id: None }];
+    let look = vec![ToolCall::InspectUi { window_id: None, code_lines: None }];
     let done = vec![ToolCall::Reply { text: "Done.".into() }];
     let answers = [look, done].into_iter().cycle().take(40).collect();
     let hint = BouncerDecision::ShowGhostHint {

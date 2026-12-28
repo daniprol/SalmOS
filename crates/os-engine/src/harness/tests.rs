@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::MockBrain;
 use super::brains::Seen;
 use crate::effects::test_shell::{self, by_system};
-use crate::runtime::test_app::{SharedStore, TestDesk};
+use crate::runtime::test_app::{PAD, SharedStore, TestDesk};
 
 mod clipboard;
 mod confined;
@@ -204,6 +204,8 @@ fn files_go_through_the_same_gate() {
         content: "new".into(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     };
     let answers = vec![
         vec![ops(FsOp::Write, "b.txt"), ops(FsOp::Read, "b.txt"), ops(FsOp::List, ".")],
@@ -223,7 +225,7 @@ fn files_go_through_the_same_gate() {
 
 #[test]
 fn errors_name_what_would_have_worked() {
-    let inspect = ToolCall::InspectUi { window_id: Some("nope".into()) };
+    let inspect = ToolCall::InspectUi { window_id: Some("nope".into()), code_lines: None };
     let schedule = |msg_type: &str| ToolCall::ScheduleEvent {
         window_id: "pad".into(),
         delay_ms: 10,
@@ -260,7 +262,7 @@ fn the_agent_uses_apps_and_the_desktop() {
     let answers = vec![vec![
         send("pad", "body", json!({ "value": "written" })),
         send("desktop", "os.open", json!({ "app": "one" })),
-        ToolCall::InspectUi { window_id: None },
+        ToolCall::InspectUi { window_id: None, code_lines: None },
     ]];
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "work");
@@ -268,7 +270,8 @@ fn the_agent_uses_apps_and_the_desktop() {
     assert_eq!(desk.model("pad")["body"], "written");
     let history = requests(&seen)[1].history.clone();
     assert_eq!(history[0].1.output, json!({ "state": { "body": "written" } }));
-    assert_eq!(history[1].1.output, json!({ "opened": "one" }));
+    assert_eq!(history[1].1.output["opened"], "one");
+    assert_eq!(history[1].1.output["widgets"]["title"], "Test", "it need not look again");
     let desktop = &history[2].1.output["state"];
     assert_eq!(desktop["windows"][1]["focused"], true);
     assert_eq!(desktop["apps"], json!(["one", "two", "weak"]));
@@ -325,7 +328,7 @@ fn cancel_also_takes_back_the_question_of_an_app() {
 
 #[test]
 fn the_agent_can_read_the_code_that_agents_wrote() {
-    let inspect = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()) };
+    let inspect = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()), code_lines: None };
     let source = "app = { title = 'Tip' }
         function init() return {} end
         function update(m) return m end
@@ -338,7 +341,8 @@ fn the_agent_can_read_the_code_that_agents_wrote() {
     desk.ask("pad", "work");
     desk.wait();
     let code = |step: usize| requests(&seen)[1].history[step].1.output["code"].clone();
-    assert_eq!((code(1), code(3), code(4)), (Value::Null, json!([WORD_COUNT]), json!([source])));
+    assert_eq!((code(1), code(4)), (json!([PAD]), json!([source])));
+    assert_eq!((code(3), json!(requests(&seen)[0].code)), (json!([PAD, WORD_COUNT]), json!([PAD])));
 }
 
 #[test]
@@ -370,7 +374,7 @@ fn a_scheduled_message_arrives_later() {
 
 #[test]
 fn the_agent_gives_up_after_too_many_turns() {
-    let answers = vec![vec![ToolCall::InspectUi { window_id: None }]; 50];
+    let answers = vec![vec![ToolCall::InspectUi { window_id: None, code_lines: None }]; 50];
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "think forever");
     desk.wait();
@@ -469,7 +473,7 @@ fn requests_queue_up_and_know_the_earlier_ones() {
     let [earlier] = &requests[2].earlier[..] else { panic!("{:?}", requests[2].earlier) };
     assert_eq!((earlier.request.as_str(), &earlier.outcome), ("first", &Outcome::Done));
     assert!(earlier.steps[0].starts_with("Changed Pad\ninput: local old"), "{earlier:?}");
-    assert!(earlier.steps[0].ends_with("output: patched"), "{earlier:?}");
+    assert!(earlier.steps[0].contains("output: {\"changed\":\"pad\""), "{earlier:?}");
 }
 
 #[test]
@@ -504,7 +508,11 @@ fn a_new_app_opens_and_survives_a_restart() {
     let mut desk = TestDesk::with_brain(Box::new(store.clone()), Some(Box::new(brain)));
     desk.ask("desktop", "make a counter");
     desk.wait();
-    assert_eq!(last_result(&seen).output, json!({ "opened": "counter" }));
+    let output = last_result(&seen).output;
+    assert_eq!(
+        (&output["opened"], &output["widgets"]["title"]),
+        (&json!("counter"), &json!("Counter"))
+    );
     desk.person("counter", "add", json!({}));
 
     let mut later = TestDesk::with_store(Box::new(store));
@@ -558,7 +566,11 @@ fn without_a_brain_the_answer_says_so() {
 fn a_reply_ends_the_request_and_the_box_shows_the_work() {
     let reply = |text: &str| ToolCall::Reply { text: text.into() };
     let answers = vec![
-        vec![ToolCall::InspectUi { window_id: None }, patch("pad", "nonsense("), reply("Done.")],
+        vec![
+            ToolCall::InspectUi { window_id: None, code_lines: None },
+            patch("pad", "nonsense("),
+            reply("Done."),
+        ],
         vec![patch("pad", WORD_COUNT), reply(" There is a Count button now. ")],
         vec![reply("It is empty.")],
     ];

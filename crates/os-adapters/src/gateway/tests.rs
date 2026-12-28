@@ -32,6 +32,9 @@ fn config(provider: Provider) -> GatewayConfig {
 fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
     AgentRequest {
         people: Vec::new(),
+        code: Vec::new(),
+        desktop: json!(null),
+        files: Vec::new(),
         task_id: "t1".into(),
         window_id: "notes".into(),
         prompt: "Add a counter".into(),
@@ -60,5 +63,5 @@ fn event() -> EventRecord {
 }
 
 fn inspect(window_id: &str) -> ToolCall {
-    ToolCall::InspectUi { window_id: Some(window_id.into()) }
+    ToolCall::InspectUi { window_id: Some(window_id.into()), code_lines: None }
 }

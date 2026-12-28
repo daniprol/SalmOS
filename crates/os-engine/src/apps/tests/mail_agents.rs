@@ -16,11 +16,19 @@ pub fn tell(msg_type: &str, payload: Value) -> ToolCall {
 }
 
 fn look() -> ToolCall {
-    ToolCall::InspectUi { window_id: Some(MAIL.into()) }
+    ToolCall::InspectUi { window_id: Some(MAIL.into()), code_lines: None }
 }
 
 fn file(op: FsOp, path: &str) -> ToolCall {
-    ToolCall::FsOps { op, path: path.into(), content: "x".into(), old: String::new(), lines: None }
+    ToolCall::FsOps {
+        op,
+        path: path.into(),
+        content: "x".into(),
+        old: String::new(),
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+    }
 }
 
 /// A desk with an agent that does this, one after the other, and all that it was told.

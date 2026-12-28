@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use os_core::{Actor, Interaction, OsError};
 
+use super::controls::forgotten;
 use super::problems::{Fits, Problems};
 use super::running::{Running, Trouble};
 use super::stage::Stage;
@@ -126,6 +127,12 @@ fn step(
     let result = app
         .send(message)
         .and_then(|()| if !app.timers.is_empty() { app.wait(PAUSE_MS) } else { Ok(()) });
+    if fits.wants_controls
+        && let Some(problem) =
+            result.is_ok().then(|| forgotten(action, &before, &app.view)).flatten()
+    {
+        fits.problems.add(when, &problem);
+    }
     if action.interaction == Interaction::Click {
         fits.pressed(when, &before, &action.id, &app.view);
     }

@@ -77,10 +77,15 @@ impl Runtime {
                 Ok(work) => self.run_in_background(request, work),
                 Err(error) => self.finish(request, Err(error)),
             },
-            Command::CopyPath { .. } => {
-                let (workspace, command) = (self.workspace.clone(), request.command.clone());
-                self.copy_in_background(request, move || files::carry_out(&workspace, &command));
-            }
+            Command::CopyPath { .. } => match self.workspace_of(&request).cloned() {
+                Ok(workspace) => {
+                    let command = request.command.clone();
+                    self.copy_in_background(request, move || {
+                        files::carry_out(&workspace, &command)
+                    });
+                }
+                Err(error) => self.finish(request, Err(error)),
+            },
             Command::ExportDocument { .. } => match self.export(&request) {
                 Ok(work) => self.copy_in_background(request, work),
                 Err(error) => self.finish(request, Err(error)),
@@ -91,11 +96,18 @@ impl Runtime {
             },
             Command::FindFiles { path, words, every_line } => {
                 let (path, words, every_line) = (path.clone(), words.clone(), *every_line);
-                if let Err(error) = self.workspace.folder(&path) {
-                    self.finish(request, Err(error));
-                    return None;
-                }
-                let root = self.workspace.root().to_path_buf();
+                let workspace = self.workspace_of(&request);
+                let root = workspace.and_then(|workspace| {
+                    workspace.folder(&path)?;
+                    Ok(workspace.root().to_path_buf())
+                });
+                let root = match root {
+                    Ok(root) => root,
+                    Err(error) => {
+                        self.finish(request, Err(error));
+                        return None;
+                    }
+                };
                 self.run_in_background(request, move || {
                     Ok(Outcome {
                         msg_type: "files_found",

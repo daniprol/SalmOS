@@ -7,6 +7,7 @@ use os_core::language::spoken;
 use os_core::{
     AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCall, ToolResult, tr, tr_with,
 };
+use serde_json::Value;
 
 use super::AgentPrompt;
 use super::calls::{REASON_NOT_KEPT, SKIPPED};
@@ -65,6 +66,7 @@ impl Runtime {
         let is_apart = build_of(&window_id).is_some()
             || answer_of(&window_id).is_some()
             || review_of(&window_id).is_some();
+        let is_shown = !is_apart && self.private_in(&window_id).is_none();
         let mut foreign = self.foreign_in(&window_id);
         foreign.extend(copied.as_deref().map(Source::clipboard));
         self.learn(id, foreign);
@@ -85,6 +87,9 @@ impl Runtime {
             ui_tree: look.widgets,
             messages: look.messages,
             fields: look.fields,
+            code: if is_shown { self.code_in_brief(&window_id) } else { Vec::new() },
+            desktop: if is_apart { Value::Null } else { self.others_in_brief(&window_id) },
+            files: if is_apart { Vec::new() } else { self.files_in_brief(id) },
             // Neither a build nor a review nor an answer for somebody else gets to them.
             services: if is_apart { Vec::new() } else { self.tools_in_words() },
             people: if is_apart { Vec::new() } else { self.people_in_words() },

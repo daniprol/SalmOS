@@ -1,0 +1,9 @@
+# A small new app: two fields and a result
+
+ask desktop Make a small app that splits a restaurant bill. I type the amount and how many people we are, and it adds a tip of 10 % and shows what each one pays.
+allow
+install
+type {input amount | bill | total} 110
+type {input people | persons | many} 4
+wait
+assert 30.25

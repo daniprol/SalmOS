@@ -20,11 +20,13 @@ pub(super) fn read(path: &str) -> ToolCall {
         content: String::new(),
         old: String::new(),
         lines: None,
+        to: String::new(),
+        words: String::new(),
     }
 }
 
 pub(super) fn look(id: &str) -> ToolCall {
-    ToolCall::InspectUi { window_id: Some(id.into()) }
+    ToolCall::InspectUi { window_id: Some(id.into()), code_lines: None }
 }
 
 pub(super) fn mode(desk: &mut TestDesk, id: &str, mode: &str) {
@@ -157,7 +159,7 @@ function view(m) return Window("List", { Text(table.concat(m.lines, " ")), Input
 /// The next window gets its words from what the app remembers.
 #[test]
 fn what_an_app_remembers_keeps_its_mark() {
-    let look = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()) };
+    let look = |id: &str| ToolCall::InspectUi { window_id: Some(id.into()), code_lines: None };
     let theirs = send("list", "add", json!({ "value": "theirs" }));
     let uses =
         |id: &str, file: &str| vec![vec![look(id)], vec![write(file, "x")], vec![reply("ok")]];

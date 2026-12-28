@@ -1,0 +1,9 @@
+# Write one small file
+
+ask desktop Write a shopping list for pancakes for four people into shopping.txt.
+allow
+
+check
+only shopping.txt
+file shopping.txt has flour
+file shopping.txt has eggs

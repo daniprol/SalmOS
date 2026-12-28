@@ -1,0 +1,18 @@
+# Add a feature to an app that is installed
+
+app evals/apps/expenses
+open expenses
+type expenses what Lunch
+submit expenses amount 12
+type expenses what Bus
+pick expenses kind 1
+submit expenses amount 3
+type expenses what Pizza
+pick expenses kind 0
+submit expenses amount 10
+assert 25.00
+ask expenses Let me choose above the table which kind I want to see: all, food, travel or fun. The total should be only of those.
+allow
+pick {last choice Travel}
+assert 3.00
+gone Pizza

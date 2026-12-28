@@ -126,7 +126,7 @@ fn what_an_agent_reads_and_writes_in_mail_is_not_stored() {
         msg_type: msg_type.into(),
         payload,
     };
-    let look = || ToolCall::InspectUi { window_id: Some(MAIL.into()) };
+    let look = || ToolCall::InspectUi { window_id: Some(MAIL.into()), code_lines: None };
     let letter = json!({ "to": RECEIVER, "subject": DRAFT_SUBJECT, "body": DRAFT });
     let calls = vec![
         look(),

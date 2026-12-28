@@ -48,7 +48,7 @@ impl Runtime {
     pub(super) fn in_words(&self, call: &ToolCall) -> Words {
         let title = |window_id: &str| self.title_or_id(window_id);
         match call {
-            ToolCall::InspectUi { window_id } => {
+            ToolCall::InspectUi { window_id, .. } => {
                 let window_id = window_id.as_deref().unwrap_or(DESKTOP_ID);
                 Words::new(
                     StepKind::Look,
@@ -104,7 +104,7 @@ impl Runtime {
                 tr("Changed {what}"),
                 title(window_id),
             ),
-            ToolCall::FsOps { op, path, .. } => match op {
+            ToolCall::FsOps { op, path, words, .. } => match op {
                 FsOp::List => {
                     let what = if path == "." { tr("your folder") } else { path };
                     Words::new(
@@ -137,6 +137,24 @@ impl Runtime {
                     tr("Deleting {what}"),
                     tr("Deleted {what}"),
                     path.clone(),
+                ),
+                FsOp::Move => Words::new(
+                    StepKind::File,
+                    tr("Moving {what}"),
+                    tr("Moved {what}"),
+                    path.clone(),
+                ),
+                FsOp::Copy => Words::new(
+                    StepKind::File,
+                    tr("Copying {what}"),
+                    tr("Copied {what}"),
+                    path.clone(),
+                ),
+                FsOp::Find => Words::new(
+                    StepKind::Look,
+                    tr("Looking for {what}"),
+                    tr("Looked for {what}"),
+                    cut_line(words, MAX_COMMAND),
                 ),
             },
             ToolCall::RunCommand { command, .. } => {

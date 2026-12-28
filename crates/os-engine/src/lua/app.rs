@@ -248,6 +248,10 @@ impl App for LuaApp {
         translation(&self.info.title).unwrap_or(&self.info.title)
     }
 
+    fn code(&self) -> Option<&str> {
+        Some(&self.source)
+    }
+
     fn state_json(&self) -> Value {
         let mut model = self.model.clone();
         if let Value::Object(fields) = &mut model {

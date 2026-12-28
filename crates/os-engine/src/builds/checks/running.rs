@@ -100,7 +100,7 @@ impl Running {
     pub fn reload(&mut self) -> Result<(), String> {
         let explain = |error: OsError| in_words(&self.files, &self.id, &error.to_string());
         // A program keeps nothing beside its model.
-        if let Code::Lua(_) = self.code {
+        if !matches!(self.code, Code::Program(_)) {
             (self.app, _) = self.code.load(&self.id, &self.clock).map_err(explain)?;
         }
         Ok(())

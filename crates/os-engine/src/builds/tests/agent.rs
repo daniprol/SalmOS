@@ -27,7 +27,15 @@ end)
 "#;
 
 pub(super) fn file(op: FsOp, path: &str, old: &str, content: &str) -> ToolCall {
-    ToolCall::FsOps { op, path: path.into(), content: content.into(), old: old.into(), lines: None }
+    ToolCall::FsOps {
+        op,
+        path: path.into(),
+        content: content.into(),
+        old: old.into(),
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+    }
 }
 
 pub(super) fn write(path: &str, content: &str) -> ToolCall {

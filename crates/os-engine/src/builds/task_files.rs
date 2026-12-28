@@ -55,7 +55,7 @@ impl Runtime {
         kept
     }
 
-    pub(super) fn is_private_file(&self, path: &str) -> bool {
+    pub(crate) fn is_private_file(&self, path: &str) -> bool {
         self.workspace.reach(&Command::ReadFile { path: path.into(), lines: None }).is_private
     }
 

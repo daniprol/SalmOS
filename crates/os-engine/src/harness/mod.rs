@@ -13,7 +13,8 @@
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
-//! takes one back. `modes` knows how much each of them may do. `inspect` describes windows in few words, and
+//! takes one back. `modes` knows how much each of them may do. `inspect` describes windows in few words, `code` what they are made
+//! from, and `around` what else is there. `trying` tries a change of an app before the person sees it, and
 //! [`prompt`] is the text that teaches a model this OS. `connection` gets the brain that the person
 //! chose, and `costs` adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`]
 //! are brains that need no network.
@@ -23,8 +24,10 @@
 //! in [`crate::permissions`].
 
 mod ambient;
+mod around;
 pub mod brains;
 mod calls;
+mod code;
 mod connection;
 mod conversation;
 mod costs;
@@ -49,6 +52,7 @@ mod task;
 mod tests;
 mod think;
 mod tools;
+mod trying;
 mod undo;
 
 use std::collections::VecDeque;
@@ -62,6 +66,7 @@ pub use demo::DemoBrain;
 pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;
 pub use think::News;
+pub(crate) use trying::AppChange;
 
 use connection::SharedBrain;
 pub(crate) use conversation::cut_line;

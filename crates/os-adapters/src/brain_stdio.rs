@@ -15,6 +15,7 @@ use std::io::Write;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+use os_core::agent::with_reply;
 use os_core::{AgentRequest, BouncerDecision, Brain, EventRecord, OsError, Progress, ToolCall};
 use serde::Serialize;
 use serde_json::Value;
@@ -168,7 +169,8 @@ fn read_tools(answer: &Value) -> Result<Vec<ToolCall>, String> {
     let read = |(number, tool): (usize, &Value)| {
         serde_json::from_value(tool.clone()).map_err(|error| format!("tool call {number}: {error}"))
     };
-    (1..).zip(tools).map(read).collect()
+    let calls: Result<Vec<ToolCall>, String> = (1..).zip(tools).map(read).collect();
+    calls.map(|calls| with_reply(calls, tools))
 }
 
 #[cfg(test)]

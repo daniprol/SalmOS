@@ -31,7 +31,11 @@ impl Runtime {
             let opens = matches!(&*message.msg_type, "os.open" | "os.view");
             self.perform(message, run).map_err(|error| self.explain(error))?;
             let opened = self.windows.front().filter(|_| opens);
-            let output = opened.map_or(json!("done"), |window| json!({ "opened": window.id }));
+            let Some(opened) = opened.map(|window| window.id.clone()) else {
+                return Ok(Ran::Now(json!("done")));
+            };
+            let mut output = json!({ "opened": opened });
+            self.add_look(&opened, &mut output);
             return Ok(Ran::Now(output));
         }
         let seq = self.last_seq() + 1;

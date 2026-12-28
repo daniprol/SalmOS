@@ -123,19 +123,11 @@ impl Runtime {
         if let Some(error) = error {
             description["error"] = json!(error);
         }
-        let code = self.agent_code(window_id);
+        let code = self.code_in_brief(window_id);
         if !code.is_empty() {
-            description["code"] = shorten(&json!(code), STATE);
+            description["code"] = json!(code);
         }
         Ok(description)
-    }
-
-    /// What agents wrote for a window: the app itself, if it is theirs, and then the patches. An
-    /// agent that has to repair an app can't do it without this.
-    pub(super) fn agent_code(&self, window_id: &str) -> Vec<String> {
-        let source = self.windows.get(window_id).and_then(|window| window.source.clone());
-        let patches = self.app(window_id).map(|app| app.snapshot().patches);
-        source.into_iter().chain(patches.unwrap_or_default()).collect()
     }
 
     fn widgets_of(&self, window_id: &str, app: &dyn App) -> Value {

@@ -127,6 +127,12 @@ pub trait App {
         0
     }
 
+    /// The Lua code that the app is made from, without its patches. An agent has to read it before it changes
+    /// what the app does. `None` for an app that is written in something else.
+    fn code(&self) -> Option<&str> {
+        None
+    }
+
     /// What carries out a [`Command::Compute`] of this app. Only an app in WebAssembly has it.
     fn computer(&self) -> Option<Computer> {
         None
