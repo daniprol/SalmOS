@@ -79,41 +79,47 @@ impl Runtime {
         };
         let seen_start = document.start_seen(start, version, &message.actor);
         steps = steps.into_iter().map(|step| step.moved_by(seen_start)).collect();
-        if let Some(Put { selection, text, look }) = put {
-            // The screen has not seen these lines, so nobody can say where they are now.
-            if document.version != version {
-                let text = tr("somebody else has changed these lines. Look at them again");
-                return Err(OsError::File(text.into()));
-            }
-            steps.extend(match look {
-                DocumentLook::Table => {
-                    let rows = document.rows(&sheet)?;
-                    let step = rows.put(selection, &text).map(|(step, _)| step);
-                    step.iter().try_for_each(|step| check_large_cells(rows.lines, step))?;
-                    step.map(|step| step.moved_by(start))
-                }
-                _ => document::put(document.lines(), 0, selection, &text).map(|(step, _)| step),
-            });
+        if let Some(put) = put {
+            steps.extend(steps_for_put(document, &sheet, start, version, put)?);
         }
         let mut seen = version;
         if !table.is_empty() {
+            // These steps are made from the lines as they are now.
             steps.extend(document.steps_for(&sheet, &table)?);
             seen = document.version;
         }
         if let Some(selection) = selection {
             let place =
                 Place { window: window_id.clone(), widget: id, who: message.actor.to_string() };
-            let whole_path = plain(&self.whole_path(&window_id, &path));
-            let look = self.documents.looks.entry(place).or_insert_with(|| Look {
-                path: whole_path,
-                sheet: sheet.clone(),
-                first: 0,
-                count: WHOLE,
-                selection,
-                is_typing: true,
-            });
-            (look.selection, look.sheet, look.is_typing) = (selection, sheet, true);
+            self.remember_selection(place, &path, sheet, selection);
         }
+        self.submit_edit(message, path, steps, seen);
+        Ok(())
+    }
+
+    /// Remembers what somebody selected while they typed.
+    fn remember_selection(
+        &mut self,
+        place: Place,
+        path: &str,
+        sheet: String,
+        selection: Selection,
+    ) {
+        let whole_path = plain(&self.whole_path(&place.window, path));
+        let look = self.documents.looks.entry(place).or_insert_with(|| Look {
+            path: whole_path,
+            sheet: sheet.clone(),
+            first: 0,
+            count: WHOLE,
+            selection,
+            is_typing: true,
+        });
+        (look.selection, look.sheet, look.is_typing) = (selection, sheet, true);
+    }
+
+    /// Sends the steps that somebody typed through the gate, as a command of their window.
+    fn submit_edit(&mut self, message: &Message, path: String, steps: Vec<Step>, seen: u64) {
+        let window_id = message.window_id.clone();
         let step = crate::history::Step {
             seq: self.last_seq(),
             actor: message.actor.clone(),
@@ -141,7 +147,6 @@ impl Runtime {
         let app = self.app(&request.window_id);
         let capabilities = app.map(|app| app.capabilities()).unwrap_or_default();
         self.submit(request, &capabilities);
-        Ok(())
     }
 
     /// `os.look`: which lines somebody needs, and what they have selected. Nothing remembers it.
@@ -330,5 +335,33 @@ impl Runtime {
         self.save_documents();
         self.drop_unused_documents();
         Ok(())
+    }
+}
+
+/// The step that puts text in the place of a selection that goes beyond the lines on the screen. `start` is
+/// the line where the widget begins to count, and `version` the one that it has shown.
+fn steps_for_put(
+    document: &Document,
+    sheet: &str,
+    start: usize,
+    version: u64,
+    put: Put,
+) -> Result<Option<Step>, OsError> {
+    let Put { selection, text, look } = put;
+    // The screen has not seen these lines, so nobody can say where they are now.
+    if document.version != version {
+        let text = tr("somebody else has changed these lines. Look at them again");
+        return Err(OsError::File(text.into()));
+    }
+    match look {
+        DocumentLook::Table => {
+            let rows = document.rows(sheet)?;
+            let step = rows.put(selection, &text).map(|(step, _)| step);
+            if let Some(step) = &step {
+                check_large_cells(rows.lines, step)?;
+            }
+            Ok(step.map(|step| step.moved_by(start)))
+        }
+        _ => Ok(document::put(document.lines(), 0, selection, &text).map(|(step, _)| step)),
     }
 }
