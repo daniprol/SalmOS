@@ -21,8 +21,10 @@ use super::widgets::{dismiss_error, send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
-use changing::{Naming, within};
-pub use entry::{Entry, day_text, size_text};
+use changing::Naming;
+pub use entry::{
+    Entry, ROOT, day_text, folder_and_name, listed_entries, parent, size_text, within,
+};
 use finding::Finding;
 
 mod changing;
@@ -32,7 +34,6 @@ mod finding;
 mod menu;
 mod view;
 
-const ROOT: &str = ".";
 /// What the person calls it.
 const HOME: &str = to_translate("Home");
 const MAX_PREVIEW: usize = 2000;
@@ -244,8 +245,7 @@ impl Model {
 
     /// Reads the selected file again, because it may be what changed.
     fn show_listing(&mut self, msg: &Message) -> Vec<Command> {
-        let entries = msg.payload.get("entries").cloned().unwrap_or_default();
-        let entries: Vec<Entry> = serde_json::from_value(entries).unwrap_or_default();
+        let entries = listed_entries(msg);
         let folder = msg.text("path").unwrap_or(ROOT);
         if folder == ROOT {
             let folders = entries.iter().filter(|entry| entry.is_dir);
@@ -293,8 +293,4 @@ impl Model {
 
 fn list(path: &str) -> Command {
     Command::ListDir { path: path.into() }
-}
-
-fn parent(folder: &str) -> &str {
-    folder.rsplit_once('/').map_or(ROOT, |(parent, _)| parent)
 }

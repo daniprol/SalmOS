@@ -9,9 +9,10 @@ use os_core::{Actor, Command, Message, UiNode, WindowInfo, to_translate, tr};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::folder::{ROOT, prompt};
+use super::folder::prompt;
 use super::line::Line;
 use super::pipe::Stage;
+use crate::apps::file_manager::ROOT;
 use crate::apps::plain_text::plain_lines;
 use crate::apps::widgets::{dismiss_error, page, send};
 

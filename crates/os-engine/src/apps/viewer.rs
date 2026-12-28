@@ -11,12 +11,10 @@ use os_core::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::file_manager::Entry;
+use super::file_manager::{Entry, ROOT, folder_and_name, listed_entries, parent, within};
 use super::widgets::{bitmap, dim, dismiss_error, icon_list, page, scroll, text};
 use super::{VIEWER_ID, patches_only};
 use crate::lua::LuaHooks;
-
-const ROOT: &str = ".";
 
 #[derive(Default)]
 pub struct Viewer {
@@ -155,7 +153,7 @@ impl Model {
 
             "open_file" => {
                 let Some(path) = msg.text("path") else { return Vec::new() };
-                let (folder, name) = path.rsplit_once('/').unwrap_or((ROOT, path));
+                let (folder, name) = folder_and_name(path);
                 self.folder = folder.into();
                 let mut commands = self.open(name.into());
                 commands.push(self.list());
@@ -169,10 +167,7 @@ impl Model {
                     None => {}
                 }
             }
-            "up" => {
-                let parent = self.folder.rsplit_once('/').map_or(ROOT, |(parent, _)| parent);
-                return self.go(parent.into());
-            }
+            "up" => return self.go(parent(&self.folder).into()),
             "list" => {
                 (self.file, self.picture) = (None, None);
                 return vec![dismiss_error()];
@@ -266,8 +261,7 @@ impl Model {
         if msg.text("path") != Some(&self.folder) {
             return Vec::new();
         }
-        let entries = msg.payload.get("entries").cloned().unwrap_or_default();
-        let entries: Vec<Entry> = serde_json::from_value(entries).unwrap_or_default();
+        let entries = listed_entries(msg);
         let find = |entries: &[Entry]| {
             entries.iter().find(|entry| Some(&entry.name) == self.file.as_ref()).cloned()
         };
@@ -283,7 +277,7 @@ impl Model {
     }
 
     fn path_of(&self, name: &str) -> String {
-        if self.folder == ROOT { name.into() } else { format!("{}/{name}", self.folder) }
+        within(&self.folder, name)
     }
 }
 
