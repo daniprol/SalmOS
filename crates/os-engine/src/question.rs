@@ -1,6 +1,7 @@
 //! The question that a person must answer before something destructive happens. It says who
 //! wants what in one sentence, such as `The agent wants to run a shell command`.
 
+mod desktop;
 mod grants;
 mod mail;
 mod people;
@@ -60,74 +61,95 @@ impl Runtime {
     pub(crate) fn answer(&mut self, message: &Message) -> Result<(), OsError> {
         let id = text(message, "arg")?;
         let index = self.questions.iter().position(|question| question.id.to_string() == id);
-        let Some(mut question) = index.and_then(|index| self.questions.remove(index)) else {
+        let Some(question) = index.and_then(|index| self.questions.remove(index)) else {
             return Err(OsError::Invalid(format!("there is no question `{id}`")));
         };
-        if message.msg_type == "os.permit" && self.is_guest_in_the_past(&question.request) {
+        if message.msg_type == "os.permit" {
+            self.permit(question, message)
+        } else {
+            self.refuse_question(question)
+        }
+    }
+
+    /// The person said yes. With `always` in the payload, the yes also counts for the next time.
+    fn permit(&mut self, mut question: Question, message: &Message) -> Result<(), OsError> {
+        if self.is_guest_in_the_past(&question.request) {
             for request in iter::once(question.request).chain(question.also) {
                 self.refuse_in_the_past(request);
             }
-        } else if message.msg_type == "os.permit" {
-            if message.payload["always"] == true
-                && let Command::AnswerPerson { talk, .. } = &question.request.command
-            {
-                self.always_answer(&talk.clone());
-            }
-            // The person may have edited a file while the question was open.
-            if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-                let Question { request, also, foreign, asks_only_for_foreign, .. } = question;
-                let question = self.question(request, also, foreign, asks_only_for_foreign);
-                self.questions.push_front(question);
-                return Ok(());
-            }
-            if message.payload["always"] == true
-                && let Some((app, site)) = self.site_to_add(&question.request)
-            {
-                self.add_site(message, &app, &site)?;
-            }
-            let reading = self.reading_to_ask(&question.request);
-            let always = reading.as_ref().filter(|_| message.payload["always"] == true);
-            if let Some((reading, app)) = always.and_then(|it| Some((it, it.app.as_ref()?))) {
-                self.let_read(message, app, reading)?;
-            }
-            let grants: Vec<Grant> = if let Some(reading) = &reading {
-                self.grants_to_read(&question.request, reading)
-            } else if message.payload["always"] == true {
-                question.requests().filter_map(|it| self.lasting_grant(it)).collect()
-            } else {
-                question.also.iter().filter_map(|it| self.single_grant(it)).collect()
-            };
-            self.grants.extend(grants);
-            if message.payload["trust"] == true
-                && question.can_be_trusted()
-                && let Some(run) = question.request.run()
-            {
-                self.trust(run, &question.foreign)?;
-            }
-            // Now the person knows what would happen, so it is their own decision.
-            question.request.actor = Actor::Human;
-            question.request.code_was_patched = false;
-            // But the command is still not theirs, so it has a time limit and undo.
-            if let Command::RunShell { ask_first, .. } = &mut question.request.command {
-                *ask_first = true;
-            }
-            let deletes = question.also.into_iter().filter(is_delete);
-            let deletes: Vec<Request> = deletes
-                .map(|it| Request { actor: Actor::Human, code_was_patched: false, ..it })
-                .collect();
-            self.execute(question.request);
-            deletes.into_iter().for_each(|request| self.execute(request));
-            if reading.is_some() {
-                self.read_on();
-            }
-        } else if let Command::AnswerPerson { talk, .. } = &question.request.command {
-            // Whoever asked hears of the no, and the agent must not try again.
-            self.refuse_answer(&talk.clone())?;
-        } else {
-            let others = question.also.iter().filter(|it| is_delete(it));
-            others.for_each(|other| self.report_failure(other, &refusal()));
-            self.refuse(question.request);
+            return Ok(());
         }
+        let always = message.payload["always"] == true;
+        if always && let Command::AnswerPerson { talk, .. } = &question.request.command {
+            self.always_answer(&talk.clone());
+        }
+        // The person may have edited a file while the question was open.
+        if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
+            let Question { request, also, foreign, asks_only_for_foreign, .. } = question;
+            let question = self.question(request, also, foreign, asks_only_for_foreign);
+            self.questions.push_front(question);
+            return Ok(());
+        }
+        if always && let Some((app, site)) = self.site_to_add(&question.request) {
+            self.add_site(message, &app, &site)?;
+        }
+        let reading = self.reading_to_ask(&question.request);
+        if always
+            && let Some(reading) = &reading
+            && let Some(app) = &reading.app
+        {
+            self.let_read(message, app, reading)?;
+        }
+        let grants: Vec<Grant> = if let Some(reading) = &reading {
+            self.grants_to_read(&question.request, reading)
+        } else if always {
+            question.requests().filter_map(|it| self.lasting_grant(it)).collect()
+        } else {
+            // The other files that the agent's answer overwrites don't change now. The agent writes
+            // them next, and each one may then go through once, with exactly the text that the
+            // person saw.
+            question.also.iter().filter_map(|it| self.single_grant(it)).collect()
+        };
+        self.grants.extend(grants);
+        if message.payload["trust"] == true
+            && question.can_be_trusted()
+            && let Some(run) = question.request.run()
+        {
+            self.trust(run, &question.foreign)?;
+        }
+        // Now the person knows what would happen, so it is their own decision.
+        question.request.actor = Actor::Human;
+        question.request.code_was_patched = false;
+        // But the command is still not theirs, so it has a time limit and undo.
+        if let Command::RunShell { ask_first, .. } = &mut question.request.command {
+            *ask_first = true;
+        }
+        self.execute(question.request);
+        // The other deletes of the same click happen now, as the person's own. The writes in
+        // `also` wait for the agent, see the grants above.
+        for other in question.also {
+            if is_delete(&other) {
+                self.execute(Request { actor: Actor::Human, code_was_patched: false, ..other });
+            }
+        }
+        if reading.is_some() {
+            self.read_on();
+        }
+        Ok(())
+    }
+
+    /// The person said no.
+    fn refuse_question(&mut self, question: Question) -> Result<(), OsError> {
+        if let Command::AnswerPerson { talk, .. } = &question.request.command {
+            // Whoever asked hears of the no, and the agent must not try again.
+            return self.refuse_answer(&talk.clone());
+        }
+        for other in &question.also {
+            if is_delete(other) {
+                self.report_failure(other, &refusal());
+            }
+        }
+        self.refuse(question.request);
         Ok(())
     }
 

@@ -4,7 +4,7 @@
 use os_core::page::FieldValue;
 use os_core::{
     Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Settings, Shortcuts,
-    Source, UiNode, fill, to_translate, tr, tr_with,
+    Source, UiNode, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -13,9 +13,7 @@ use crate::desktop::Windows;
 use crate::effects::{command_name, confine, few_of, names_of, site_in};
 use crate::harness::agent;
 use crate::permissions::HINT_NAME;
-use crate::runtime::schedule::{Schedule, changes_schedule};
-use crate::runtime::shortcuts::KeyChange;
-use crate::runtime::sizes::SizeChange;
+use crate::runtime::schedule::Schedule;
 use crate::services::{Links, arguments_in_words};
 use crate::spelling::{Spelling, dictionary_question};
 
@@ -303,51 +301,14 @@ impl Question {
             Command::AskPeople { people, question } => {
                 (tr_with("ask {names}", &[("names", &people.join(", "))]), question.clone())
             }
-            Command::Send { window_id, msg_type, payload } => match msg_type.as_str() {
-                "os.close" => {
-                    let id = window_id.as_ref().unwrap_or(&self.request.window_id);
-                    let what = tr_with("close {title}", &[("title", &title(windows, id))]);
-                    (what, tr("Undo opens it again, with everything in it.").into())
-                }
-                name if changes_schedule(name) => schedule.in_words(name, payload),
-                "os.undo" => (tr("undo the last change").into(), String::new()),
-                "os.pause_agent" => (tr("pause the agent").into(), String::new()),
-                "os.resume_agent" => (tr("let the agent go on").into(), String::new()),
-                "os.stop" => (tr("stop the running command").into(), String::new()),
-                "os.setting" => match KeyChange::read(msg_type, payload) {
-                    Some(change) => change.in_words(chosen.shortcuts),
-                    None => match SizeChange::read(msg_type, payload) {
-                        Some(change) => change.in_words(chosen.settings, chosen.display),
-                        None => (tr("change a setting").into(), payload.to_string()),
-                    },
-                },
-                "os.scale" => (tr("change how large things are").into(), String::new()),
-                "os.save_app" => (tr("save an app in the drawer").into(), String::new()),
-                "os.import_app" | "os.try_app" => {
-                    let name = payload["package"]["name"].as_str().unwrap_or_default();
-                    (tr("put an app in the drawer").into(), name.into())
-                }
-                "os.tag_app" | "os.limit_app" | "os.update_app" | "os.skip_update"
-                | "os.export_app" | "os.remove_app" => {
-                    let what = match msg_type.as_str() {
-                        "os.tag_app" => tr("tag the app {id} in the drawer"),
-                        "os.limit_app" => tr("change what the app {id} may do"),
-                        "os.update_app" => tr("update the app {id} in the drawer"),
-                        "os.skip_update" => tr("skip a version of the app {id}"),
-                        "os.export_app" => tr("export the app {id} in the drawer"),
-                        _ => tr("remove the app {id} in the drawer"),
-                    };
-                    let id = payload["app"].as_str().unwrap_or_default();
-                    (fill(what, &[("id", &id)]), String::new())
-                }
-                "os.import_theme" => {
-                    let source = payload["source"].as_str().unwrap_or_default();
-                    (tr("add a theme and use it").into(), source.into())
-                }
-                "os.remove_theme" => (tr("remove a theme").into(), String::new()),
-                "os.redo" => (tr("redo what was undone").into(), String::new()),
-                _ => (tr("go to another moment in the history").into(), String::new()),
-            },
+            Command::Send { window_id, msg_type, payload } => self.desktop_question(
+                window_id.as_deref(),
+                msg_type,
+                payload,
+                windows,
+                schedule,
+                chosen,
+            ),
             other => (command_name(other), String::new()),
         }
     }
@@ -406,7 +367,7 @@ fn web_question(action: &PageAction) -> (String, String) {
 }
 
 /// The title of a window, or its id when it is gone.
-fn title(windows: &Windows, id: &str) -> String {
+pub(super) fn title(windows: &Windows, id: &str) -> String {
     windows.get(id).map_or(id, |window| window.app.title()).into()
 }
 
