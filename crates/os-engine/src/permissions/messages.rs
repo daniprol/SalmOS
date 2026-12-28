@@ -121,6 +121,7 @@ pub fn changes_people(msg_type: &str) -> bool {
     matches!(
         msg_type,
         "os.introduce"
+            | "os.delete_card"
             | "os.find_person"
             | "os.github"
             | "os.add_person"

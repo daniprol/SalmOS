@@ -1,5 +1,5 @@
 //! Who has which handle, and who fits the words of a search. The first key that asks for a handle gets it, and
-//! only that key can change its card.
+//! only that key can change its card, or delete it.
 
 use axum::body::Bytes;
 use axum::extract::rejection::{BytesRejection, QueryRejection};
@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Json;
 use os_core::Card;
-use os_core::online::{Found, Signed, plain};
+use os_core::online::{Found, Leave, Signed, plain};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -81,6 +81,26 @@ pub async fn keep(
     } else {
         Ok(nothing())
     }
+}
+
+/// Deletes a card and the letters that wait for its owner. The handle is free then. It is no error when the card
+/// is gone already, because the first answer could have got lost.
+pub async fn leave(
+    State(outside): State<Outside>,
+    body: Result<Bytes, BytesRejection>,
+) -> Answer<Value> {
+    let signed: Signed = read(body)?;
+    let wish: Leave = content(&signed)?;
+    if !is_fresh(wish.at_ms, outside.now()) {
+        return Err(Refusal::wrong("the clock of this computer is wrong"));
+    }
+    let own_card = "delete from cards where handle = ?1 and key = ?2 returning handle";
+    let gone = outside.sql(own_card, vec![json!(wish.leaves), json!(signed.key)]).await?;
+    if !gone.is_empty() {
+        let letters = "delete from letters where receiver = ?1";
+        outside.sql(letters, vec![json!(signed.key)]).await?;
+    }
+    Ok(nothing())
 }
 
 fn taken_by_another() -> Refusal {

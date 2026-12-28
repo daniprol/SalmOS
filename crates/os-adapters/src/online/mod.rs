@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::online::{
-    Arrived, Envelope, Found, GITHUB, GitHubWish, Got, KEPT_DAYS, OpenBox, Problem, Publish, Signed,
+    Arrived, Envelope, Found, GITHUB, GitHubWish, Got, KEPT_DAYS, Leave, OpenBox, Problem, Publish,
+    Signed,
 };
 use os_core::package::Address;
 use os_core::{
@@ -86,7 +87,7 @@ fn online(way: Arc<Way>) -> Online {
     let arrived = Mutex::new(Vec::new());
     let [find_apps, publish, got] = [way.clone(), way.clone(), way.clone()];
     let [find_people, keep_card, send] = [way.clone(), way.clone(), way.clone()];
-    let github = way.clone();
+    let (github, delete_card) = (way.clone(), way.clone());
     Online {
         find_apps: Arc::new(move |search| find_apps.find_apps(&search)),
         publish: Arc::new(move |repo| publish.publish(repo)),
@@ -94,6 +95,7 @@ fn online(way: Arc<Way>) -> Online {
         find_people: Arc::new(move |words| find_people.find_people(&words)),
         github: Arc::new(move |step| github.github(step)),
         keep_card: Arc::new(move |card| keep_card.keep_card(card)),
+        delete_card: Arc::new(move |handle| delete_card.delete_card(handle)),
         send: Arc::new(move |letter| send.send(letter)),
         receive: Arc::new(move || {
             // Two at the same time would get the same letters.
@@ -170,6 +172,11 @@ impl Way {
         let request = Request::put(self.address(&["api", "people", &card.handle]).as_str());
         let () = self.ask(request.body(json(&identity.sign(&card)?)?), PATIENCE)?;
         Ok(card)
+    }
+
+    fn delete_card(&self, handle: String) -> Result<(), OsError> {
+        let wish = Leave { leaves: handle, at_ms: (self.clock)() };
+        self.post(self.address(&["api", "people"]), &self.identity()?.sign(&wish)?, PATIENCE)
     }
 
     fn send(&self, letter: Outgoing) -> Result<(), OsError> {

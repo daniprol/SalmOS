@@ -17,6 +17,10 @@ nothing about you before you do this:
 Everybody on this server can find and see this card, and nothing else about you. The server also sees who sends something to
 whom and when. It can't read it: only the computer of the receiver can.
 
+**Delete my card** on the same page takes it away again, with everything that still waits for you there. Nobody finds you then,
+and somebody else can take your @name. Whom you know stays on your computer. A GitHub account that you showed is a
+thing of its own, with **Disconnect**.
+
 With **Another server** on the same page you can use one of your own, or none.
 
 ## Show who you are with GitHub
