@@ -116,6 +116,17 @@ There is one format, for a repository, a file, Agora, a workspace and your setti
 **Said no to:** zip files, because it is easy to hide something in them and hard to write a safe reader. A
 marketplace that keeps the code, because then we would be responsible for it. The code stays in the repository of its author.
 
+### A package says which SalmOS it needs
+
+An app for a newer SalmOS is refused with a sentence that says so. SalmOS writes the version of the author into it.
+
+**Why:** the error in Lua about an unknown widget looks like a mistake of the author. Now people know what helps.
+
+**Price:** an app that would work on an older SalmOS is refused too, until its author writes a lower number. An update of SalmOS costs less time than an app that breaks later.
+
+**Said no to:** a list of the widgets and commands that came with each version. SalmOS could find the right number itself, but somebody would
+have to keep that list right for ever. Also to **Get it anyway**: half an app with an error is not what anybody wanted.
+
 ### An address on GitHub says everything
 
 `ana/apps/trips@v1` has the repository, the folder and the version. People paste it into SalmOS, Agora keeps it, and the

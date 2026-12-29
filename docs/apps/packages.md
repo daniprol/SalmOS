@@ -20,6 +20,7 @@ Coffee list 1.0
   may       nothing outside of its window
   folders   none
   websites  none
+  needs     SalmOS 0.7.0 or newer
   tests     2 passed
 Ready to publish.
 ```
@@ -60,6 +61,7 @@ trips/
 | `about` | What it is good for, in one line |
 | `kind` | `app`, which is what you get without this field, or `theme` |
 | `entry` | The file that it begins with. Without this field it is `app.lua` or `theme.json`. For a [compiled app](webassembly.md#share-it) it is the program, such as `trips.wasm` |
+| `needs` | The first SalmOS that can use it, such as `0.7`. See [below](#which-salmos-it-needs) |
 | `may` | The most that the app may ever do: [capabilities](rules.md#the-app-table), tools of services such as `github.list_issues`, folders as `folder:Trips` and websites as `site:api.open-meteo.com`, or `site:*` for those that the [person adds](commands.md#websites-that-the-person-adds) |
 | `tags` | For the shelves of the drawer, such as `["travel"]` |
 | `news` | What is new in this version. Without it, SalmOS reads the first part of `CHANGES.md`, below the first line that begins with `## ` |
@@ -70,6 +72,17 @@ The app gets only what is in its own `app` table **and** in `may`. So a mistake 
 
 To publish an update, change `version` and push. Everybody who has the app sees it under
 [Updates](drawer.md#updates).
+
+### Which SalmOS it needs
+
+A new SalmOS has new widgets and commands, and an older one can't show an app that uses them. With `needs` in `salmos.json`, people
+with an older one read "It needs SalmOS 0.7.0 or newer" instead of an error in Lua, and they can't get or update the app before they update SalmOS.
+The version of the app that they have goes on working.
+
+`salmos app new` and the app drawer write the version that you have, because nobody has tried an older one. When you know that your app
+works there too, write a lower number. The drawer writes its own number again when it writes the files the next time.
+
+Without `needs`, SalmOS tries the app and shows whatever goes wrong. SalmOS 0.6.0 and older ones don't know this field and do the same.
 
 An app can be [checked by SalmOS](drawer.md#checked-by-salmos). The mark is for the exact `salmos.json` and the file of `entry`, so
 every change of them needs a new check. `CHANGES.md` doesn't count.

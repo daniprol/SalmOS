@@ -186,6 +186,7 @@ impl Runtime {
             version: package.version.clone(),
             about: package.about.clone(),
             source: source.clone(),
+            needs: package.needs.clone(),
             asks: package.may.clone(),
             is_changed: false,
             skipped: String::new(),

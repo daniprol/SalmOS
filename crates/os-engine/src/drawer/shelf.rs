@@ -290,6 +290,7 @@ mod tests {
             version: "1.2".into(),
             about: "two\nlines".into(),
             source: PackageSource::File { path: "water.salmos".into() },
+            needs: "0.7".into(),
             asks: May::from_words(["fs_read"]),
             is_changed: false,
             skipped: String::new(),

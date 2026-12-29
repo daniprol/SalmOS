@@ -68,6 +68,8 @@ The two sides can have different versions of SalmOS, because nothing updates its
 - **Don't send something else to an older version.** There is one desktop for all. If a new field of a question changes what a yes means, that rule isn't enough for
   0.6.0, which shows the question without it. Then the host has to empty the id for those.
 - Apps, patches and saved windows are read strictly. There, an unknown word is a mistake.
+- So a package says which SalmOS it `needs`. `Package::read` takes it anyway, because the server and an author have to read it, and
+  `Package::fits` refuses it where somebody uses what is in it: on its page, and again in the engine when it is kept, tried or updated.
 
 ## Sharing a part
 

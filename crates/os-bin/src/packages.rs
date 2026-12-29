@@ -13,7 +13,7 @@ use clap::Subcommand;
 use os_adapters::package::packed;
 use os_adapters::ui::fit_check;
 use os_core::package::{Address, CHANGES, ENDING, MANIFEST};
-use os_core::{May, OsError, Package, PackageKind};
+use os_core::{May, OsError, Package, PackageKind, Version};
 use os_engine::checks::{
     Files, MAIN, Report, SAMPLES, TESTS, check_app, check_program, program_in,
 };
@@ -98,6 +98,7 @@ fn create(folder: &Path) -> Result<(), OsError> {
         name: name.clone(),
         version: "1.0".into(),
         about: "What it is good for, in one line".into(),
+        needs: Version::own().to_string(),
         ..Package::default()
     };
     // The same rules as for everybody who gets it.
@@ -165,6 +166,7 @@ fn check(folder: &Path) -> Result<(Package, Report), OsError> {
         let text = format!("only apps can be checked, and {} is none", package.name);
         return Err(OsError::Invalid(text));
     }
+    package.fits()?;
     let tests = text(&folder.join(TESTS))?.unwrap_or_else(|| NO_TESTS.into());
     let mut files = Files::from([(TESTS.to_string(), tests)]);
     add_samples(folder, SAMPLES.trim_end_matches('/'), &mut files)?;
@@ -230,11 +232,16 @@ fn in_words(package: &Package, report: &Report, has_tests: bool) -> String {
         (false, _) => format!("none. Write some in {TESTS}"),
         (true, passed) => format!("{passed} passed"),
     };
+    let needs = match package.needs.as_str() {
+        "" => format!("any SalmOS, because {MANIFEST} has no `needs`"),
+        needs => format!("SalmOS {needs} or newer"),
+    };
     let mut text = format!("{} {}\n", package.name, package.version);
     for (name, value) in [
         ("may", list(&can, "nothing outside of its window")),
         ("folders", list(folders, no_folders)),
         ("websites", list(sites, "none")),
+        ("needs", needs),
         ("tests", tests),
     ] {
         text += &format!("  {name:<10}{value}\n");
