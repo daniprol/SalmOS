@@ -184,12 +184,12 @@ pub(super) async fn host(
     let answered = tokio::select! {
         answered = timeout(WORDS_LAST, answered) => answered,
         // The other side has nothing more to say, so it went away.
-        _ = receiver.next() => return Err("goodbye"),
+        _ = receiver.next_text() => return Err("goodbye"),
     };
     let Ok(Ok((who, brings))) = answered else { return Err(NOT_MINE) };
     send(sender, &Packet::You { who, brings }).await?;
     // The other side closes the connection when it has read this.
-    let _ = timeout(PACKET_TIMEOUT, receiver.next()).await;
+    let _ = timeout(PACKET_TIMEOUT, receiver.next_text()).await;
     Ok(())
 }
 
@@ -257,7 +257,7 @@ async fn guest(words: &str, me: &Introduction, id: &str, at: SocketAddr) -> Resu
     }
     let proof = sign(&key, "guest", id);
     send(&mut sender, &Packet::Me { proof, who: me.clone() }).await?;
-    let answer = timeout(WORDS_LAST, receiver.next()).await.map_err(|_| NOT_MINE)?;
+    let answer = timeout(WORDS_LAST, receiver.next_text()).await.map_err(|_| NOT_MINE)?;
     let answer = answer.map_err(reason)?;
     let Some(Packet::You { who, brings }) = read(&answer) else { return Err(NOT_WAITING.into()) };
     sender.leave().await;
@@ -295,13 +295,16 @@ fn read(text: &str) -> Option<Packet> {
 }
 
 async fn next(receiver: &mut Receiver) -> Result<Option<Packet>, String> {
-    let packet = timeout(PACKET_TIMEOUT, receiver.next()).await.map_err(|_| "no answer")?;
+    let packet = timeout(PACKET_TIMEOUT, receiver.next_text()).await.map_err(|_| "no answer")?;
     packet.map(|text| read(&text)).map_err(reason)
 }
 
 async fn send(sender: &mut Sender, packet: &Packet) -> Result<(), &'static str> {
     let text = serde_json::to_string(packet).map_err(|_| "a packet could not be written")?;
-    sender.send(text.into()).await.map_err(|()| "the connection failed")
+    sender
+        .send(super::packing::Packet::Text(text.into()))
+        .await
+        .map_err(|()| "the connection failed")
 }
 
 fn reason(ended: Ended) -> String {

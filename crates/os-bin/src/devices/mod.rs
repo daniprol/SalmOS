@@ -192,6 +192,10 @@ impl Devices {
                 runtime.unpack(&package, &name);
             }
         }
+        let shown = self.shown_device().map(String::from);
+        for (id, stay) in &mut self.links {
+            stay.watch(shown.as_ref() == Some(id));
+        }
         Ok(())
     }
 

@@ -91,6 +91,34 @@ fn only_an_app_gets_into_the_drawer() {
 }
 
 #[test]
+fn a_package_for_a_later_salmos_stays_out() {
+    let mut desk = TestDesk::new();
+    let later = Package { needs: "99.0".into(), ..trips() };
+    for name in ["os.import_app", "os.try_app"] {
+        let payload = json!({ "package": later, "source": repo() });
+        let error = desk.refuses(Actor::Human, name, payload).to_string();
+        assert!(error.contains("needs SalmOS 99.0.0 or newer"), "{error}");
+    }
+    assert!(desk.saved().is_empty());
+}
+
+#[test]
+fn a_package_says_which_salmos_it_needs() {
+    let mut desk = TestDesk::new();
+    let needs = |desk: &mut TestDesk| {
+        desk.person("desktop", "os.export_app", json!({ "app": "city-trips" }));
+        Package::read(&desk.read("apps/city-trips.salmos").unwrap()).unwrap().needs
+    };
+    install(&mut desk, &Package { needs: "0.5".into(), ..trips() });
+    assert_eq!(needs(&mut desk), "0.5", "the words of its author");
+    // Nobody knows what the change needs.
+    desk.open("city-trips");
+    desk.os.patch_app(agent(), "city-trips", PATCH).unwrap();
+    desk.person("city-trips", "os.save_app", json!({}));
+    assert_eq!(needs(&mut desk), os_core::Version::own().to_string());
+}
+
+#[test]
 fn an_app_from_a_friend_gets_its_updates_after_getting_it_from_its_repository() {
     let mut desk = TestDesk::new();
     let get = |source: &PackageSource| json!({ "package": trips(), "source": source });

@@ -1,11 +1,28 @@
 //! Finds what changed between two JSON values. [`apply`] makes the same change in a copy somewhere else.
 //!
-//! Paths are JSON pointers (RFC 6901), such as `/windows/0/title`. In a list, setting the
-//! position just after the end adds an item, and removing an item moves the next ones forward.
+//! - [`diff`]: as small as possible, down to the letters of a text and the lines of a list that scrolled.
+//! - [`simple_diff`]: only with what viewers with SalmOS 0.6.0 and older know. They get a changed text as a whole.
+
+mod simple;
+#[cfg(test)]
+mod tests;
 
 use os_core::PatchOp;
+use os_core::diff::same_ends;
 pub use os_core::remote::apply;
 use serde_json::{Map, Value};
+
+pub use simple::simple_diff;
+
+/// A shorter text goes as a whole.
+const LONG_TEXT: usize = 48;
+/// About what the path and the names of the fields of one change need.
+const COST: usize = 40;
+/// How many places are tried to find where the lines of a list went.
+const MOST_TRIES: usize = 64;
+
+/// Finds the changes between two values at a path.
+type Find = dyn Fn(&mut String, &Value, &Value, &mut Vec<PatchOp>);
 
 /// The changes that turn `old` into `new`. Empty when they are equal.
 pub fn diff(old: &Value, new: &Value) -> Vec<PatchOp> {
@@ -16,70 +33,140 @@ pub fn diff(old: &Value, new: &Value) -> Vec<PatchOp> {
 
 fn diff_value(path: &mut String, old: &Value, new: &Value, ops: &mut Vec<PatchOp>) {
     match (old, new) {
-        (Value::Object(old), Value::Object(new)) => diff_object(path, old, new, ops),
-        (Value::Array(old), Value::Array(new)) => diff_array(path, old, new, ops),
+        (Value::Object(old), Value::Object(new)) => {
+            diff_object(path, old, new, ops, &diff_value);
+        }
+        (Value::Array(old), Value::Array(new)) => diff_list(path, old, new, ops),
         _ if old == new => {}
+        (Value::String(old), Value::String(new)) if is_long(old, new) => {
+            ops.push(diff_text(path, old, new));
+        }
         _ => ops.push(set(path, new)),
     }
 }
 
+/// `inner` finds the changes in the value of a field.
 fn diff_object(
     path: &mut String,
     old: &Map<String, Value>,
     new: &Map<String, Value>,
     ops: &mut Vec<PatchOp>,
+    inner: &Find,
 ) {
     for key in old.keys().filter(|key| !new.contains_key(*key)) {
         inside(path, key, |path| ops.push(PatchOp::Remove { path: path.clone() }));
     }
     for (key, value) in new {
         inside(path, key, |path| match old.get(key) {
-            Some(before) => diff_value(path, before, value, ops),
+            Some(before) => inner(path, before, value, ops),
             None => ops.push(set(path, value)),
         });
     }
 }
 
-/// Compares item by item when the length is the same. Otherwise it recognises the two common
-/// cases, new items at the end and items removed from one place, and else sends the whole list.
-fn diff_array(path: &mut String, old: &[Value], new: &[Value], ops: &mut Vec<PatchOp>) {
-    if old.len() == new.len() {
-        if many_small_changes(old, new) {
-            ops.push(set(path, &Value::from(new)));
-            return;
-        }
-        for (index, (before, after)) in old.iter().zip(new).enumerate() {
-            inside(path, &index.to_string(), |path| diff_value(path, before, after, ops));
-        }
+fn is_long(old: &str, new: &str) -> bool {
+    old.len().min(new.len()) >= LONG_TEXT
+}
+
+fn diff_text(path: &str, old: &str, new: &str) -> PatchOp {
+    let (mut start, mut end) = same_ends(old.as_bytes(), new.as_bytes(), |a, b| a == b);
+    let is_between = |at_old, at_new| old.is_char_boundary(at_old) && new.is_char_boundary(at_new);
+    while !is_between(start, start) {
+        start -= 1;
+    }
+    while !is_between(old.len() - end, new.len() - end) {
+        end -= 1;
+    }
+    let add = &new[start..new.len() - end];
+    if add.len() + COST > new.len() {
+        return PatchOp::Set { path: path.into(), value: new.into() };
+    }
+    PatchOp::Edit { path: path.into(), at: start, remove: old.len() - end - start, add: add.into() }
+}
+
+/// What is the same at both ends stays. In the rest, the list may have scrolled. If not, the widgets that are still the
+/// same ones are compared, and what is between them is replaced.
+fn diff_list(path: &mut String, old: &[Value], new: &[Value], ops: &mut Vec<PatchOp>) {
+    let (start, end) = same_ends(old, new, |a, b| a == b);
+    let old = &old[start..old.len() - end];
+    let new = &new[start..new.len() - end];
+    if old.is_empty() && new.is_empty() {
         return;
     }
-
-    let same_start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    if same_start == old.len() {
-        for (index, value) in new.iter().enumerate().skip(same_start) {
-            inside(path, &index.to_string(), |path| ops.push(set(path, value)));
-        }
+    if let Some((from, to, count)) = moved(old, new) {
+        // First behind the lines that stay, so that they are still where they were.
+        splice(path, start + from + count, old.len() - from - count, &new[to + count..], ops);
+        splice(path, start, from, &new[..to], ops);
         return;
     }
+    let (front, back) = same_ends(old, new, is_same_thing);
+    let mut pair = |old_at: usize, new_at: usize| {
+        inside(path, &(start + old_at).to_string(), |path| {
+            let before = ops.len();
+            diff_value(path, &old[old_at], &new[new_at], ops);
+            let cost: usize = ops[before..].iter().map(cost_of).sum();
+            if cost > size(&new[new_at]) + COST {
+                ops.truncate(before);
+                ops.push(set(path, &new[new_at]));
+            }
+        });
+    };
+    (0..front).for_each(|at| pair(at, at));
+    (0..back).for_each(|at| pair(old.len() - back + at, new.len() - back + at));
+    splice(path, start + front, old.len() - front - back, &new[front..new.len() - back], ops);
+}
 
-    let removed = old.len().saturating_sub(new.len());
-    let only_removed = removed > 0 && old[same_start + removed..] == new[same_start..];
-    if only_removed && removed <= new.len() {
-        for index in (same_start..same_start + removed).rev() {
-            inside(path, &index.to_string(), |path| {
-                ops.push(PatchOp::Remove { path: path.clone() });
-            });
+/// Whether it is worth looking for what changed in it.
+fn is_same_thing(old: &Value, new: &Value) -> bool {
+    match (old, new) {
+        (Value::Object(_), Value::Object(_)) => {
+            old["type"] == new["type"] && old["id"] == new["id"]
         }
-    } else {
-        ops.push(set(path, &Value::from(new)));
+        (Value::Array(old), Value::Array(new)) => old.len() == new.len(),
+        (Value::String(old), Value::String(new)) => is_long(old, new),
+        _ => old == new,
     }
 }
 
-/// True when a list of plain values, such as the pixels of a picture, changed so much that one
-/// new list is shorter than all the separate changes.
-fn many_small_changes(old: &[Value], new: &[Value]) -> bool {
-    let plain = new.iter().all(|value| !value.is_object() && !value.is_array());
-    plain && old.iter().zip(new).filter(|(a, b)| a != b).count() * 4 > new.len()
+/// Many items that are in another place now, as in a list that scrolled: where they were, where they are, and how many.
+fn moved(old: &[Value], new: &[Value]) -> Option<(usize, usize, usize)> {
+    let run = |from: usize, to: usize| {
+        old[from..].iter().zip(&new[to..]).take_while(|(before, after)| before == after).count()
+    };
+    let (first_old, first_new) = (old.first()?, new.first()?);
+    let up = (0..old.len()).filter(|at| old[*at] == *first_new).take(MOST_TRIES);
+    let down = (0..new.len()).filter(|at| new[*at] == *first_old).take(MOST_TRIES);
+    let found = up.map(|from| (from, 0)).chain(down.map(|to| (0, to)));
+    let (from, to, count) =
+        found.map(|(from, to)| (from, to, run(from, to))).max_by_key(|(_, _, count)| *count)?;
+    (count * 2 >= old.len().min(new.len())).then_some((from, to, count))
+}
+
+fn splice(path: &str, at: usize, remove: usize, add: &[Value], ops: &mut Vec<PatchOp>) {
+    if remove > 0 || !add.is_empty() {
+        ops.push(PatchOp::Splice { path: path.into(), at, remove, add: add.into() });
+    }
+}
+
+fn cost_of(op: &PatchOp) -> usize {
+    COST + match op {
+        PatchOp::Set { value, .. } => size(value),
+        PatchOp::Remove { .. } => 0,
+        PatchOp::Edit { add, .. } => add.len(),
+        PatchOp::Splice { add, .. } => add.iter().map(size).sum(),
+    }
+}
+
+/// About how long it is as text.
+fn size(value: &Value) -> usize {
+    match value {
+        Value::String(text) => text.len() + 3,
+        Value::Array(items) => 2 + items.iter().map(size).sum::<usize>(),
+        Value::Object(fields) => {
+            2 + fields.iter().map(|(key, value)| key.len() + 4 + size(value)).sum::<usize>()
+        }
+        _ => 5,
+    }
 }
 
 fn set(path: &str, value: &Value) -> PatchOp {
@@ -93,176 +180,4 @@ fn inside(path: &mut String, key: &str, action: impl FnOnce(&mut String)) {
     path.push_str(&key.replace('~', "~0").replace('/', "~1"));
     action(path);
     path.truncate(len);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use os_core::{Desktop, TextStyle, UiNode};
-    use serde_json::json;
-
-    /// A tiny random number generator (xorshift), so that every run tests the same values.
-    struct Random(u64);
-
-    impl Random {
-        fn below(&mut self, limit: usize) -> usize {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            (self.0 % limit as u64) as usize
-        }
-
-        fn key(&mut self) -> String {
-            ["", "a", "a/b", "~", "~1", "/", "0", "1", "-", "ñ"][self.below(10)].into()
-        }
-
-        fn value(&mut self, depth: usize) -> Value {
-            let len = self.below(5);
-            match self.below(if depth == 0 { 4 } else { 8 }) {
-                0 => Value::Null,
-                1 => json!(self.below(3)),
-                2 => json!(self.key()),
-                3 => json!(self.below(2) == 0),
-                4 | 5 => (0..len).map(|_| self.value(depth - 1)).collect(),
-                _ => (0..len).map(|_| (self.key(), self.value(depth - 1))).collect(),
-            }
-        }
-
-        /// Changes a few things and keeps the rest, like an app does.
-        fn edit(&mut self, value: &mut Value) {
-            match value {
-                Value::Object(map) if !map.is_empty() && self.below(4) > 0 => {
-                    let picked = self.below(map.len());
-                    if let Some(child) = map.values_mut().nth(picked) {
-                        self.edit(child);
-                    }
-                }
-                Value::Array(items) if !items.is_empty() => {
-                    let index = self.below(items.len());
-                    match self.below(4) {
-                        0 => drop(items.remove(index)),
-                        1 => items.insert(index, self.value(1)),
-                        2 => items.push(self.value(1)),
-                        _ => self.edit(&mut items[index]),
-                    }
-                }
-                _ => *value = self.value(2),
-            }
-        }
-    }
-
-    fn assert_diff_works(old: &Value, new: &Value) {
-        let ops = diff(old, new);
-        let mut patched = old.clone();
-        apply(&mut patched, &ops).unwrap_or_else(|error| panic!("{error}: {old} -> {new}"));
-        assert_eq!(&patched, new, "from {old} with {ops:?}");
-        assert_eq!(ops.is_empty(), old == new);
-    }
-
-    #[test]
-    fn applying_the_difference_gives_the_new_value() {
-        let mut random = Random(0x5A17_0005);
-        for _ in 0..3_000 {
-            let old = random.value(4);
-            assert_diff_works(&old, &random.value(4));
-
-            let mut edited = old.clone();
-            for _ in 0..=random.below(3) {
-                random.edit(&mut edited);
-            }
-            assert_diff_works(&old, &edited);
-        }
-    }
-
-    #[test]
-    fn lists_that_grow_or_shrink_send_only_the_difference() {
-        let old = json!({ "l": ["a", "b", "c", "d"] });
-        assert_eq!(
-            diff(&old, &json!({ "l": ["a", "b", "c", "d", "e"] })),
-            [PatchOp::Set { path: "/l/4".into(), value: json!("e") }]
-        );
-        assert_eq!(
-            diff(&old, &json!({ "l": ["a", "d"] })),
-            [PatchOp::Remove { path: "/l/2".into() }, PatchOp::Remove { path: "/l/1".into() }]
-        );
-        assert_eq!(
-            diff(&old, &json!({ "l": ["new", "a", "b", "c", "d"] })),
-            [PatchOp::Set { path: "/l".into(), value: json!(["new", "a", "b", "c", "d"]) }]
-        );
-    }
-
-    #[test]
-    fn a_new_picture_is_one_change() {
-        let old = json!({ "pixels": vec![0; 100] });
-        assert_eq!(diff(&old, &json!({ "pixels": vec![1; 100] })).len(), 1);
-    }
-
-    #[test]
-    fn changes_that_do_not_fit_are_errors() {
-        let changes = [
-            PatchOp::Set { path: "/missing/x".into(), value: json!(1) },
-            PatchOp::Set { path: "/list/2".into(), value: json!(1) },
-            PatchOp::Set { path: "/list/x".into(), value: json!(1) },
-            PatchOp::Set { path: "no slash".into(), value: json!(1) },
-            PatchOp::Remove { path: "/list/1".into() },
-            PatchOp::Remove { path: "/missing".into() },
-            PatchOp::Remove { path: String::new() },
-        ];
-        for change in changes {
-            let mut value = json!({ "list": [0] });
-            assert!(apply(&mut value, std::slice::from_ref(&change)).is_err(), "{change:?}");
-        }
-    }
-
-    #[test]
-    fn a_keystroke_is_much_smaller_than_the_desktop() {
-        let notes = |text: &str| {
-            let input = UiNode::Input {
-                id: "edit".into(),
-                value: text.into(),
-                placeholder: "Write something".into(),
-                rows: 12,
-                plain: true,
-                style: TextStyle::Normal,
-                secret: false,
-                select_all: false,
-                keys: false,
-                own: false,
-            };
-            let items = (0..40).map(|n| format!("Note number {n}")).collect();
-            let list = UiNode::List {
-                depths: Vec::new(),
-                selected: None,
-                drops: Vec::new(),
-                notes: Vec::new(),
-                id: "open".into(),
-                items,
-                icons: Vec::new(),
-                selected_index: Some(0),
-                tones: Vec::new(),
-            };
-            let window = UiNode::Window {
-                menus: Vec::new(),
-                id: "notes".into(),
-                title: "Notes".into(),
-                x: 40,
-                y: 40,
-                w: 400,
-                h: 300,
-                modal: false,
-                flush: false,
-                children: vec![list, input],
-            };
-            serde_json::to_value(Desktop { windows: vec![window], ..Desktop::default() }).unwrap()
-        };
-        let (before, after) = (notes("Buy mil"), notes("Buy milk"));
-        let ops = diff(&before, &after);
-        assert_eq!(
-            ops,
-            [PatchOp::Set { path: "/windows/0/children/1/value".into(), value: json!("Buy milk") }]
-        );
-        let patch_size = serde_json::to_string(&ops).unwrap().len();
-        let snapshot_size = after.to_string().len();
-        assert!(patch_size * 10 < snapshot_size, "{patch_size} against {snapshot_size} bytes");
-    }
 }

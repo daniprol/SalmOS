@@ -16,11 +16,13 @@ There are two ways between computers, and they have nothing in common:
 
 ```text
 viewer                                   host
-HELLO { name, token }            ──►     checks the token, which decides the role and the part
-                                 ◄──     WELCOME { host, title, role, salmos }
-SUBSCRIBE                        ──►
-                                 ◄──     SNAPSHOT { version: 7, desktop }
-                                 ◄──     PATCH { version: 8, ops }
+HELLO { name, token, wire }      ──►     checks the token, which decides the role and the part
+                                 ◄──     WELCOME { host, title, role, salmos, wire }
+SUBSCRIBE { pictures }           ──►
+                                 ◄──     PICTURE { name, picture }
+                                 ◄──     SNAPSHOT { version: 1, desktop }
+                                 ◄──     PATCH { version: 2, ops }
+GOT { version: 2 }               ──►     sends more when enough of it has arrived
 DISPATCH { message }             ──►     checks the role, replaces the actor
 ```
 
@@ -33,6 +35,25 @@ the actor there, from the connection.
 - **There are three roles.** A viewer watches. An editor uses apps. An owner is the person at another computer of their own.
 - **Two people who type at once both keep their words.** An input sends the text that it had before (`was`) with each change, and
   `runtime/typing.rs` puts the change into the text of now. Apps and Lua never see it.
+
+### Few bytes
+
+A letter in a note is about a hundred bytes. The way there, on the side of the host:
+
+1. `DesktopServer::publish` only leaves the latest desktop of each part (`net/published.rs`). The main thread, which draws, does no more than that.
+2. For each viewer, `net/catching_up.rs` compares what it has with what is there now (`net/diff.rs`). There is no queue, so a slow viewer skips what happened
+   in between. It gets something new only while less than 64 KB are on the way, which it says with `GOT`.
+3. A changed letter in a long text is an `edit`, and a list that scrolled sends only its new lines (`splice`).
+4. **Large pictures leave the desktop.** They go before it, each once, as PNG if they have few colors and else as JPEG. The desktop has two numbers in place of
+   the pixels (`remote/pictures.rs`). After a picture there is a rest of 50 ms.
+5. `net/packing.rs` zips each packet.
+
+- **Each packet is zipped on its own.** One zip for the whole connection would save more, but the length of a packet would then say if its words were
+  on that screen before. A guest who types could use that to find out what somebody else has there.
+- **A computer of your own that nobody looks at gets no pictures** (`Stay::watch`). It only has to know if an agent asks something.
+- **`wire` is the number for all of this**, and both sides use the lower one. It goes up when there is a new kind of packet or `PatchOp`, never for a widget or a field.
+  HELLO, WELCOME and pairing are always plain text. With `wire` 0, which is SalmOS 0.6.0 and older, the host sends `simple_diff` as plain JSON, with the pixels in it.
+- **What is unpacked has a limit**: 1 MB at the host, 64 MB at the viewer, and 4096 by 4096 pixels.
 
 ### Two versions
 
@@ -47,6 +68,8 @@ The two sides can have different versions of SalmOS, because nothing updates its
 - **Don't send something else to an older version.** There is one desktop for all. If a new field of a question changes what a yes means, that rule isn't enough for
   0.6.0, which shows the question without it. Then the host has to empty the id for those.
 - Apps, patches and saved windows are read strictly. There, an unknown word is a mistake.
+- So a package says which SalmOS it `needs`. `Package::read` takes it anyway, because the server and an author have to read it, and
+  `Package::fits` refuses it where somebody uses what is in it: on its page, and again in the engine when it is kept, tried or updated.
 
 ## Sharing a part
 

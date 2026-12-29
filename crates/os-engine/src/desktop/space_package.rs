@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use os_core::package::ENDING;
 use os_core::{
     Capability, Command, May, Message, OsError, Package, PackageKind, PackageSource, SavedWindow,
-    Source, tr,
+    Source, Version, tr,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -50,6 +50,7 @@ impl PackedSpace {
         if package.kind != PackageKind::Space {
             return Err(OsError::Invalid(tr("there is no workspace in it").into()));
         }
+        package.fits()?;
         let mut packed: PackedSpace =
             serde_json::from_value(package.data.clone().unwrap_or_else(|| json!({})))?;
         // Windows about the whole computer don't come from somebody else.
@@ -107,6 +108,7 @@ impl Runtime {
             name: space.name.clone(),
             version: "1".into(),
             kind: PackageKind::Space,
+            needs: Version::own().to_string(),
             data: Some(json!(packed)),
             files,
             ..Package::default()

@@ -225,14 +225,12 @@ impl Sharing {
     }
 
     /// Shows everybody their part of the desktop as it is now.
-    pub fn publish(&mut self, runtime: &mut Runtime) -> Result<(), OsError> {
-        let server = self.server.as_mut();
-        server.map_or(Ok(()), |server| {
-            server.publish(|part| match &part.screen {
-                Some(screen) => runtime.desktop_on(screen),
-                None => runtime.desktop_for(&part.scope),
-            })
-        })
+    pub fn publish(&mut self, runtime: &mut Runtime) {
+        let Some(server) = &mut self.server else { return };
+        server.publish(|part| match &part.screen {
+            Some(screen) => runtime.desktop_on(screen),
+            None => runtime.desktop_for(&part.scope),
+        });
     }
 
     /// One line for everybody who came or left since the last time.
@@ -357,7 +355,7 @@ mod tests {
 
         send(&mut runtime, "files", "os.share", json!({ "role": "viewer" })).unwrap();
         assert_eq!(sharing.follow(&mut runtime, &devices).len(), 1);
-        sharing.publish(&mut runtime).unwrap();
+        sharing.publish(&mut runtime);
         let link = runtime.invites()[0].link.clone().unwrap();
         // The address is one of this computer in its network, which a test may not have.
         let port = sharing.server.as_ref().unwrap().address().port();

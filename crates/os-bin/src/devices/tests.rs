@@ -56,7 +56,7 @@ impl Computer {
         }
         self.devices.step(&mut self.runtime, &mut self.sharing).unwrap();
         self.sharing.follow(&mut self.runtime, &self.devices);
-        self.sharing.publish(&mut self.runtime).unwrap();
+        self.sharing.publish(&mut self.runtime);
     }
 
     fn send(&mut self, window: &str, msg_type: &str, payload: Value) {

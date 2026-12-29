@@ -322,6 +322,7 @@ pub fn to_keep(
     source: PackageSource,
     marks: Vec<Source>,
 ) -> Result<(Package, Kept), OsError> {
+    package.fits()?;
     let version = package.version.clone();
     let mut package = Package::of_skill(&package.id, package.files)?;
     if !version.is_empty() {

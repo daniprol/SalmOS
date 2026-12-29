@@ -245,7 +245,7 @@ impl Headless {
         }
         let has_news = self.devices.step(&mut self.runtime, &mut self.sharing)?;
         news.extend(self.sharing.follow(&mut self.runtime, &self.devices));
-        self.sharing.publish(&mut self.runtime)?;
+        self.sharing.publish(&mut self.runtime);
         news.iter().try_for_each(|line| self.print(line))?;
         Ok(got_messages || has_news)
     }

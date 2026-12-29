@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use os_core::package::{ENDING, MANIFEST};
 use os_core::{
     Actor, Capability, Command, Installed, May, Message, OsError, Package, PackageKind,
-    PackageSource, PackedFile, PeerMessage, SavedApp, Source, TalkKind, tr, tr_with,
+    PackageSource, PackedFile, PeerMessage, SavedApp, Source, TalkKind, Version, tr, tr_with,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -99,6 +99,7 @@ impl Runtime {
             version: package.version.clone(),
             about: package.about.clone(),
             source: source.clone(),
+            needs: package.needs.clone(),
             asks: package.may.clone(),
             is_changed: false,
             skipped: String::new(),
@@ -126,6 +127,7 @@ impl Runtime {
 
     /// The code of the app in a package. A program is kept before that, because its code only names it.
     pub(crate) fn code_in(&self, package: &Package) -> Result<String, OsError> {
+        package.fits()?;
         let none = || OsError::Invalid(tr("there is no app in it").into());
         if package.kind != PackageKind::App {
             return Err(none());
@@ -219,12 +221,18 @@ impl Runtime {
             None => (PackageKind::App.usual_entry(), PackedFile::Text(code)),
         };
         let known = head.installed;
+        // Nobody knows which older ones could use it too. An author can write a lower number.
+        let needs = match known.as_ref().filter(|it| !it.is_changed) {
+            Some(installed) => installed.needs.clone(),
+            None => Version::own().to_string(),
+        };
         let mut package = Package {
             id: known.as_ref().map_or_else(|| id.clone(), |it| it.id.clone()),
             name: title,
             version: known.as_ref().map_or_else(|| FIRST_VERSION.into(), |it| it.version.clone()),
             about: known.map(|it| it.about).unwrap_or_default(),
             icon: self.drawer.apps().find(|app| app.info.id == id).map(|app| app.info.icon),
+            needs,
             may,
             tags: head.tags,
             files: BTreeMap::from([(entry.into(), file)]),

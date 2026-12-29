@@ -2851,5 +2851,7 @@
   "Update SalmOS here to see all of it and answer it.": "Atualize o SalmOS aqui para a ver toda e responder.",
   "{name} has SalmOS {theirs}, and you have {own}. Update to see everything": "{name} tem o SalmOS {theirs} e você tem o {own}. Atualize para ver tudo",
   "{name} has another version of SalmOS. Update both to see everything": "{name} tem outra versão do SalmOS. Atualizem ambos para ver tudo",
-  "another version of SalmOS": "outra versão do SalmOS"
+  "another version of SalmOS": "outra versão do SalmOS",
+  "It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first": "Precisa do SalmOS {needs} ou mais recente, e este é o SalmOS {own}. Atualize primeiro o SalmOS",
+  "This is for a newer SalmOS": "Isto é para um SalmOS mais recente"
 }

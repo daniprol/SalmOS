@@ -29,6 +29,7 @@ use crate::error::OsError;
 use crate::foreign::Source;
 use crate::skill::{SKILL_FILE, SkillHead, about_parts};
 use crate::ui::IconName;
+use crate::version::Version;
 pub use address::{Address, Moment};
 pub use may::May;
 
@@ -62,6 +63,9 @@ pub struct Package {
     /// The file that it begins with: `app.lua` or `theme.json` when the author doesn't say it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub entry: String,
+    /// The first SalmOS that can use it, such as `0.7`. Empty when the author doesn't say it. See [`Package::fits`].
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub needs: String,
     /// The most that the app may ever do. The person sees it before they install it.
     #[serde(default, skip_serializing_if = "May::is_nothing")]
     pub may: May,
@@ -119,6 +123,9 @@ pub struct Installed {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub about: String,
     pub source: PackageSource,
+    /// The SalmOS that the package needs, so that it still says it when it goes on to somebody else.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub needs: String,
     /// What the author asked for. The person can have given it less.
     #[serde(default, skip_serializing_if = "May::is_nothing")]
     pub asks: May,
@@ -240,8 +247,25 @@ pub type PackageReader =
 
 impl Package {
     /// Reads `salmos.json` or a `.salmos` file, and refuses what could do harm by its name alone.
+    ///
+    /// It takes one that needs a later SalmOS too, because the server and an author have to read those. Whoever
+    /// uses what is in it asks [`Package::fits`].
     pub fn read(text: &str) -> Result<Package, OsError> {
-        serde_json::from_str::<Package>(text.trim_start_matches('\u{feff}'))?.checked()
+        let text = text.trim_start_matches('\u{feff}');
+        match serde_json::from_str::<Package>(text) {
+            Ok(package) => package.checked(),
+            // What this SalmOS can't read may be only new, such as another kind of package.
+            Err(error) => {
+                let fields: Value = serde_json::from_str(text)?;
+                newer_than_own(fields["needs"].as_str().unwrap_or_default())?;
+                Err(error.into())
+            }
+        }
+    }
+
+    /// Whether this SalmOS is new enough for it. Without `needs`, nobody knows before it is tried.
+    pub fn fits(&self) -> Result<(), OsError> {
+        newer_than_own(&self.needs)
     }
 
     /// The same for a package that did not come as a file.
@@ -254,6 +278,11 @@ impl Package {
         if package.id.is_empty() || !is_id(&package.id) {
             let problem = format!("`{}` is no id for a package. Use a-z, 0-9 and -", package.id);
             return Err(OsError::Invalid(problem));
+        }
+        if !package.needs.is_empty()
+            && let Err(error) = package.needs.parse::<Version>()
+        {
+            return Err(OsError::Invalid(format!("`needs`: {}", error.reason())));
         }
         if package.entry.is_empty() {
             package.entry = package.kind.usual_entry().into();
@@ -326,6 +355,14 @@ impl Package {
     }
 }
 
+/// An error when `needs` is a later version than this one.
+fn newer_than_own(needs: &str) -> Result<(), OsError> {
+    match needs.parse::<Version>() {
+        Ok(needs) if needs > Version::own() => Err(OsError::NeedsNewer(needs)),
+        _ => Ok(()),
+    }
+}
+
 /// The part of [`CHANGES`] about the newest version, which is below the first `## `. Without such titles, it is all of it.
 pub fn newest(changes: &str) -> String {
     let lines: Vec<&str> = changes.lines().collect();
@@ -383,6 +420,30 @@ mod tests {
         for wrong in ["{", "{}", r#"{ "id": "trips", "name": "Trips", "version": "" }"#] {
             assert!(Package::of_file("x.salmos", wrong).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn a_package_can_need_a_later_salmos() {
+        let read = |field: &str| {
+            Package::read(&format!(
+                r#"{{ "id": "trips", "name": "Trips", "version": "1", {field} }}"#
+            ))
+        };
+        let own = format!(r#""needs": "{}""#, Version::own());
+        for fits in [r#""about": """#, r#""needs": """#, r#""needs": "0.6""#, &own] {
+            assert_eq!(read(fits).unwrap().fits(), Ok(()), "{fits}");
+        }
+        let later = read(r#""needs": "99.1", "new_field": 1"#).unwrap();
+        let error = later.fits().unwrap_err();
+        assert!(error.to_string().contains("needs SalmOS 99.1.0 or newer"), "{error}");
+        // Also when nobody here can read it. Without `needs`, or with an old one, it is a mistake.
+        assert_eq!(read(r#""needs": "99.1", "kind": "robot""#).unwrap_err(), error);
+        for wrong in [r#""kind": "robot""#, r#""needs": "0.6", "kind": "robot""#] {
+            let error = read(wrong).unwrap_err().to_string();
+            assert!(error.contains("robot"), "{error}");
+        }
+        let error = read(r#""needs": "the newest""#).unwrap_err().to_string();
+        assert!(error.contains("`needs`: `the newest` is not a version"), "{error}");
     }
 
     #[test]

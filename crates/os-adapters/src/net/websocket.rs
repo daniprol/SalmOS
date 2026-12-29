@@ -1,15 +1,16 @@
-//! Packets over WebSocket: one text frame each. The connection is plain `ws://`.
+//! Packets over WebSocket: one text or binary frame each. The connection is plain `ws://`.
 
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
+use tokio_tungstenite::tungstenite::Message as Frame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
-use tokio_tungstenite::tungstenite::{Message as Frame, Utf8Bytes};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, accept_async_with_config, connect_async_with_config,
 };
 
+use super::packing::Packet;
 use super::wire::Ended;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
@@ -48,8 +49,12 @@ fn halves(socket: Socket) -> (Sender, Receiver) {
 }
 
 impl Sender {
-    pub async fn send(&mut self, packet: Utf8Bytes) -> Result<(), ()> {
-        self.0.send(Frame::Text(packet)).await.map_err(|_| ())
+    pub async fn send(&mut self, packet: Packet) -> Result<(), ()> {
+        let frame = match packet {
+            Packet::Text(text) => Frame::Text(text),
+            Packet::Binary(bytes) => Frame::Binary(bytes),
+        };
+        self.0.send(frame).await.map_err(|_| ())
     }
 
     pub async fn say_goodbye(mut self, reason: &'static str) {
@@ -65,14 +70,15 @@ impl Sender {
 }
 
 impl Receiver {
-    pub async fn next(&mut self) -> Result<Utf8Bytes, Ended> {
+    pub async fn next(&mut self) -> Result<Packet, Ended> {
         loop {
             return match self.0.next().await {
-                Some(Ok(Frame::Text(packet))) => Ok(packet),
+                Some(Ok(Frame::Text(text))) => Ok(Packet::Text(text)),
+                Some(Ok(Frame::Binary(bytes))) => Ok(Packet::Binary(bytes)),
                 Some(Ok(Frame::Ping(_) | Frame::Pong(_))) => continue,
                 Some(Ok(Frame::Close(Some(frame)))) => Err(Ended::Closed(frame.reason.to_string())),
                 Some(Ok(Frame::Close(None))) | None => Err(Ended::Closed(String::new())),
-                Some(Ok(_)) => Err(Ended::Failed("a packet was not text".into())),
+                Some(Ok(_)) => Err(Ended::Failed("a frame was no packet".into())),
                 Some(Err(error)) => Err(Ended::Failed(error.to_string())),
             };
         }

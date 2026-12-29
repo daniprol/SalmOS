@@ -94,7 +94,8 @@ fn answers_with(lines: &Arc<Mutex<Vec<Line>>>, is_space: bool) -> Host {
 
 fn welcome(is_space: bool) -> Welcome {
     let (host, title) = ("Dani".into(), "Trip plan".into());
-    Welcome { host, title, role: Role::Editor, is_space, salmos: Version::own().to_string() }
+    let salmos = Version::own().to_string();
+    Welcome { host, title, role: Role::Editor, is_space, salmos, wire: 0 }
 }
 
 fn joins(desk: &mut TestDesk) {
@@ -197,7 +198,10 @@ fn a_joined_window_is_gone_when_it_closes() {
     joins(&mut desk);
     desk.person("joined", "os.close", json!({}));
     assert!(desk.os.run_until_idle(Duration::from_secs(10)));
-    assert!(host.to_guest.send(Ok(NetPacket::Subscribe)).is_err(), "nobody listens");
+    assert!(
+        host.to_guest.send(Ok(NetPacket::Subscribe { pictures: true })).is_err(),
+        "nobody listens"
+    );
     assert!(desk.os.visits.is_empty() && desk.os.system_info().changes.is_empty());
 }
 

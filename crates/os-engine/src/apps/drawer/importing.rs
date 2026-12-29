@@ -72,6 +72,9 @@ pub struct Candidate {
     /// Or why it is nothing that can be added.
     #[serde(skip)]
     pub about: Result<About, String>,
+    /// It is for a later SalmOS, so nobody can say more about it here.
+    #[serde(skip)]
+    pub needs_newer: bool,
 }
 
 pub enum About {
@@ -306,14 +309,18 @@ impl Candidate {
     /// something else each time, so from here on it is limited to what it says now.
     pub fn new(package: Result<Package, OsError>, source: PackageSource) -> Self {
         let (mut package, problem) = match package {
-            Ok(package) => (package, None),
-            Err(error) => (Package::default(), Some(error.to_string())),
+            Ok(package) => {
+                let problem = package.fits().err();
+                (package, problem)
+            }
+            Err(error) => (Package::default(), Some(error)),
         };
+        let needs_newer = matches!(problem, Some(OsError::NeedsNewer(_)));
         let mut icon = IconName::File;
         let mut code = package.code().unwrap_or_default().to_string();
         let mut is_compiled = false;
         let about = match (package.kind, problem) {
-            (_, Some(problem)) => Err(problem),
+            (_, Some(problem)) => Err(problem.to_string()),
             (PackageKind::Theme, None) => Err(String::new()),
             (PackageKind::App, None) => {
                 let program = program_in(&package);
@@ -357,7 +364,7 @@ impl Candidate {
             Ok(About::Skill(_)) => skill_code(&package).1,
             _ => String::new(),
         };
-        Candidate { code, is_compiled, code_id, icon, package, source, about }
+        Candidate { code, is_compiled, code_id, icon, package, source, about, needs_newer }
     }
 }
 

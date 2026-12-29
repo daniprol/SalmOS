@@ -169,6 +169,28 @@ fn only_the_person_updates_and_only_from_the_same_place() {
 }
 
 #[test]
+fn an_app_for_a_later_salmos_says_so_and_has_no_buttons() {
+    let (mut desk, published) = desk_with_water();
+    let mut later = water("2.0", &["fs_read", "folder:Water"], "cups");
+    later.needs = "99.0".into();
+    *published.lock().unwrap() = later;
+    let says = "It needs SalmOS 99.0.0 or newer, and this is SalmOS";
+    assert_eq!(desk.open_updates(), ["Water, 1.0 → 2.0"]);
+    assert!(desk.text("drawer").contains(says), "{}", desk.text("drawer"));
+    assert!(desk.window("drawer").find("update").is_none());
+    assert!(desk.text("water").contains("1 glasses"), "the old one goes on");
+
+    desk.act("drawer", "find", Interaction::Submit(REPO.into()));
+    settle(&mut desk);
+    let shown = desk.text("drawer");
+    assert!(shown.contains(says) && shown.contains("Water"), "{shown}");
+    assert!(!shown.contains("This is no app"), "{shown}");
+    for button in ["get", "try"] {
+        assert!(desk.window("drawer").find(button).is_none(), "{button}");
+    }
+}
+
+#[test]
 fn salmos_looks_once_a_day() {
     let (mut desk, published) = desk_with_water();
     *published.lock().unwrap() = water("1.1", &["fs_read", "folder:Water"], "cups");

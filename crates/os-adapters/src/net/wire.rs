@@ -1,4 +1,4 @@
-//! One connection, whatever carries it: text packets in both directions, and a reason at the end.
+//! One connection, whatever carries it: packets in both directions, and a reason at the end.
 //! Everything above this file is the same for WebSocket and QUIC.
 
 use std::io;
@@ -9,6 +9,7 @@ use tokio_tungstenite::tungstenite::Utf8Bytes;
 
 use super::device_keys::Identity;
 use super::link::{Link, Protocol};
+use super::packing::Packet;
 use super::{quic, websocket};
 
 /// Waits for clients.
@@ -123,7 +124,7 @@ pub(super) async fn connect(link: &Link, max_packet: usize) -> Result<(Sender, R
 
 impl Sender {
     /// Fails when the connection broke. The [`Receiver`] knows why.
-    pub async fn send(&mut self, packet: Utf8Bytes) -> Result<(), ()> {
+    pub async fn send(&mut self, packet: Packet) -> Result<(), ()> {
         match self {
             Sender::WebSocket(sender) => sender.send(packet).await,
             Sender::Quic(sender) => sender.send(packet).await,
@@ -149,10 +150,18 @@ impl Receiver {
     }
 
     /// The next packet. No packet gets lost when the caller stops waiting.
-    pub async fn next(&mut self) -> Result<Utf8Bytes, Ended> {
+    pub async fn next(&mut self) -> Result<Packet, Ended> {
         match self {
             Receiver::WebSocket(receiver) => receiver.next().await,
             Receiver::Quic(receiver) => receiver.next().await,
+        }
+    }
+
+    /// The next packet, before both sides have agreed on more than text.
+    pub async fn next_text(&mut self) -> Result<Utf8Bytes, Ended> {
+        match self.next().await? {
+            Packet::Text(text) => Ok(text),
+            Packet::Binary(_) => Err(Ended::Failed("a packet was not text".into())),
         }
     }
 }

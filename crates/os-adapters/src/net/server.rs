@@ -4,21 +4,19 @@
 //! may have changed and [`DesktopServer::poll`] to get what remote people did. Neither ever
 //! waits for the network.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, OsError, UiNode};
-use serde_json::Value;
+use os_core::{Desktop, Message, OsError, UiNode};
 use tokio::runtime::Runtime;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::connection;
 use super::device_keys::Identity;
-use super::diff::diff;
-use super::hub::{Access, Fetch, Hub, Part, Published, Update};
+use super::hub::{Access, Fetch, Hub, Part};
 use super::light::light;
 use super::link::{Link, Protocol};
 use super::nearby;
@@ -40,8 +38,6 @@ pub struct DesktopServer {
     address: SocketAddr,
     nearby: Option<SocketAddr>,
     certificate: String,
-    /// What was published last as JSON, to compare the next one with.
-    states: BTreeMap<Part, Value>,
     hub: Arc<Hub>,
     messages: mpsc::Receiver<Message>,
     askings: mpsc::Receiver<Asking>,
@@ -105,7 +101,6 @@ impl DesktopServer {
             protocol,
             address,
             certificate,
-            states: BTreeMap::new(),
             hub,
             messages,
             askings,
@@ -170,7 +165,7 @@ impl DesktopServer {
             return Err(OsError::Invalid("everybody needs a token of their own".into()));
         }
         *lock(&self.hub.accesses) = accesses;
-        self.hub.broadcast(Update::Access);
+        self.hub.tell();
         Ok(())
     }
 
@@ -190,45 +185,27 @@ impl DesktopServer {
         self.hub.wake.set(wake);
     }
 
-    /// Sends everybody what changed in their part. `desktop_of` makes the desktop of a part. Does nothing
-    /// when nothing changed.
-    pub fn publish(&mut self, mut desktop_of: impl FnMut(&Part) -> Desktop) -> Result<(), OsError> {
+    /// Shows everybody their part. `desktop_of` makes the desktop of a part. This only leaves it for the network
+    /// thread, which finds out what changed. Does nothing when nothing did.
+    pub fn publish(&mut self, mut desktop_of: impl FnMut(&Part) -> Desktop) {
         let mut parts: Vec<Part> = lock(&self.hub.accesses).iter().map(Access::part).collect();
         parts.sort();
         parts.dedup();
+        let mut is_new = false;
         for part in &parts {
             let desktop = light(desktop_of(part));
-            self.publish_part(part, if part.is_owner { desktop } else { for_guests(desktop) })?;
+            let desktop = if part.is_owner { desktop } else { for_guests(desktop) };
+            let before = self.hub.published(part);
+            if *before.desktop != desktop {
+                lock(&self.hub.published).insert(part.clone(), before.next(desktop));
+                is_new = true;
+            }
         }
         // Nobody gets to see what a part was the last time that somebody had it.
-        let ended: Vec<Part> =
-            self.states.keys().filter(|part| !parts.contains(part)).cloned().collect();
-        ended.iter().try_for_each(|part| self.publish_part(part, Desktop::default()))
-    }
-
-    fn publish_part(&mut self, part: &Part, desktop: Desktop) -> Result<(), OsError> {
-        let before = self.hub.published(part);
-        if *before.desktop == desktop {
-            return Ok(());
+        lock(&self.hub.published).retain(|part, _| parts.contains(part));
+        if is_new {
+            self.hub.tell();
         }
-        let state = serde_json::to_value(&desktop)?;
-        let old = match self.states.remove(part) {
-            Some(old) => old,
-            None => serde_json::to_value(Desktop::default())?,
-        };
-        let ops = diff(&old, &state);
-        self.states.insert(part.clone(), state);
-        if ops.is_empty() {
-            return Ok(());
-        }
-        let version = before.version + 1;
-        let text = serde_json::to_string(&NetPacket::Patch { version, ops })?.into();
-        let published = Published { version, desktop: Arc::new(desktop) };
-        // First the desktop, then the patch. A client that subscribes in between skips the patch
-        // because of its version. The other way round it would miss it.
-        lock(&self.hub.published).insert(part.clone(), published);
-        self.hub.broadcast(Update::Patch { part: part.clone(), version, text });
-        Ok(())
     }
 
     /// The messages that remote people sent since the last time. They are allowed to send them,

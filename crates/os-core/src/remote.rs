@@ -3,8 +3,12 @@
 //! The host sends its desktop once and then what changed. How the packets travel is up to the
 //! [`Transport`]. What the host shares, and who may do what there, is in [`crate::share`].
 //!
+//! - `patch`: makes a change of the host in the copy.
+//! - `pictures`: large pictures, which come on their own.
 //! - `reading`: what happens when the host is newer and has something that this SalmOS doesn't know.
 
+mod patch;
+mod pictures;
 mod reading;
 
 use std::collections::BTreeMap;
@@ -13,12 +17,15 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use self::patch::apply;
+use self::pictures::Pictures;
+pub use self::pictures::{PictureName, replace_pictures};
 use self::reading::Reading;
 use crate::error::OsError;
 use crate::event::Message;
 use crate::language::tr_with;
 use crate::package::Package;
-use crate::ports::{NetPacket, PatchOp, Transport};
+use crate::ports::{NetPacket, Transport};
 use crate::share::{Baggage, Role};
 use crate::ui::Desktop;
 use crate::version::Version;
@@ -27,6 +34,14 @@ use crate::version::Version;
 pub type People = BTreeMap<String, Option<String>>;
 
 const MAX_NAME: usize = 32;
+
+/// How this SalmOS talks with others. HELLO and WELCOME say it, and both sides use the lower number. It goes up when there
+/// is a new kind of packet or of [`crate::PatchOp`], or another way to pack them. Widgets and fields don't count, see
+/// `reading`.
+///
+/// - 0: SalmOS 0.6.0 and older, which say nothing.
+/// - 1: packets can be zipped, large pictures come on their own, and a viewer says what it has got.
+pub const WIRE: u32 = 1;
 
 /// The name of a person or a device as others see it. It keeps letters, digits and a few signs, so that a name
 /// can't pretend to be something else. `None` when nothing is left.
@@ -57,6 +72,9 @@ pub struct Welcome {
     /// The [`Version`] of the host. Empty from 0.6.0 and older ones.
     #[serde(default)]
     pub salmos: String,
+    /// The [`WIRE`] that both know.
+    #[serde(default)]
+    pub wire: u32,
 }
 
 /// A copy of somebody else's desktop that stays up to date.
@@ -67,6 +85,12 @@ pub struct RemoteDesktop {
     /// The JSON as the host has it, also what this SalmOS can't read, so that the next change fits.
     state: Value,
     reading: Reading,
+    pictures: Pictures,
+    /// Whether the host sends pictures.
+    has_pictures: bool,
+    /// The version that came last, and the one of which the host knows that it is here.
+    arrived: u64,
+    confirmed: u64,
     people: People,
     welcome: Option<Welcome>,
     /// What arrived after [`RemoteDesktop::fetch`].
@@ -75,9 +99,18 @@ pub struct RemoteDesktop {
 
 impl RemoteDesktop {
     /// Asks the host for its desktop. The first `poll` that returns `true` has it.
-    pub fn new(mut transport: Box<dyn Transport>) -> Result<Self, OsError> {
-        transport.send(&NetPacket::Subscribe)?;
+    pub fn new(transport: Box<dyn Transport>) -> Result<Self, OsError> {
+        Self::subscribed(transport, true)
+    }
+
+    /// The same, and without `pictures` it comes without the large ones, for a desktop that nobody looks at now.
+    pub fn subscribed(mut transport: Box<dyn Transport>, pictures: bool) -> Result<Self, OsError> {
+        transport.send(&NetPacket::Subscribe { pictures })?;
         Ok(RemoteDesktop {
+            has_pictures: pictures,
+            pictures: Pictures::default(),
+            arrived: 0,
+            confirmed: 0,
             transport,
             version: None,
             state: Value::Null,
@@ -118,6 +151,20 @@ impl RemoteDesktop {
         self.welcome.as_ref()
     }
 
+    /// Asks for the large pictures too, or for none from now on. Until they are here, the old desktop stays.
+    pub fn want_pictures(&mut self, pictures: bool) -> Result<(), OsError> {
+        if self.has_pictures == pictures {
+            return Ok(());
+        }
+        self.has_pictures = pictures;
+        self.subscribe()
+    }
+
+    fn subscribe(&mut self) -> Result<(), OsError> {
+        self.version = None;
+        self.transport.send(&NetPacket::Subscribe { pictures: self.has_pictures })
+    }
+
     /// Asks for something to take along. It is in [`RemoteDesktop::take_package`] later.
     pub fn fetch(&mut self, what: Baggage) -> Result<(), OsError> {
         self.transport.send(&NetPacket::Fetch { what })
@@ -140,6 +187,8 @@ impl RemoteDesktop {
         let connection = loop {
             match self.transport.try_recv() {
                 Ok(Some(NetPacket::Snapshot { version, desktop })) => {
+                    self.arrived = version;
+                    self.pictures.arrived();
                     self.state = desktop;
                     self.version = Some(version);
                     // The host sends everybody's place again after a snapshot.
@@ -147,6 +196,8 @@ impl RemoteDesktop {
                     desktop_changed = true;
                 }
                 Ok(Some(NetPacket::Patch { version, ops })) => {
+                    self.arrived = version;
+                    self.pictures.arrived();
                     // While waiting for a snapshot, patches are of no use.
                     let Some(current) = self.version else { continue };
                     if version <= current {
@@ -156,9 +207,11 @@ impl RemoteDesktop {
                         self.version = Some(version);
                         desktop_changed = true;
                     } else {
-                        self.version = None;
-                        self.transport.send(&NetPacket::Subscribe)?;
+                        self.subscribe()?;
                     }
+                }
+                Ok(Some(NetPacket::Picture { name, picture })) => {
+                    self.pictures.add(name, picture)?
                 }
                 Ok(Some(NetPacket::Presence { name, window_id })) => {
                     match window_id {
@@ -180,8 +233,21 @@ impl RemoteDesktop {
         // `state` may be half patched while waiting for a snapshot. Then the old desktop stays.
         if desktop_changed && self.version.is_some() {
             self.reading = reading::read(&self.state)?;
+            self.pictures.fill(&mut self.reading.desktop);
         }
-        connection.map(|()| desktop_changed || more_changed)
+        connection?;
+        self.confirm()?;
+        Ok(desktop_changed || more_changed)
+    }
+
+    /// Tells the host how far we are, so that it sends no more than we can take.
+    fn confirm(&mut self) -> Result<(), OsError> {
+        let is_known = self.welcome.as_ref().is_some_and(|welcome| welcome.wire >= 1);
+        if !is_known || self.confirmed == self.arrived {
+            return Ok(());
+        }
+        self.confirmed = self.arrived;
+        self.transport.send(&NetPacket::Got { version: self.arrived })
     }
 
     /// Asks the host to do something. The host puts our name on it, and ignores it when we are
@@ -194,53 +260,6 @@ impl RemoteDesktop {
     pub fn look_at(&mut self, window_id: Option<String>) -> Result<(), OsError> {
         self.transport.send(&NetPacket::Presence { name: String::new(), window_id })
     }
-}
-
-/// Applies changes in order. When it fails, `value` may be half changed: ask for a new copy.
-pub fn apply(value: &mut Value, ops: &[PatchOp]) -> Result<(), OsError> {
-    for op in ops {
-        let (PatchOp::Set { path, .. } | PatchOp::Remove { path }) = op;
-        apply_one(value, op)
-            .ok_or_else(|| OsError::Invalid(format!("the change doesn't fit at `{path}`")))?;
-    }
-    Ok(())
-}
-
-/// `None` when the path leads nowhere.
-fn apply_one(root: &mut Value, op: &PatchOp) -> Option<()> {
-    match op {
-        PatchOp::Set { path, value } if path.is_empty() => *root = value.clone(),
-        PatchOp::Set { path, value } => match parent_and_key(root, path)? {
-            (Value::Object(map), key) => {
-                map.insert(key, value.clone());
-            }
-            (Value::Array(items), key) => {
-                let index: usize = key.parse().ok()?;
-                if index == items.len() {
-                    items.push(value.clone());
-                } else {
-                    *items.get_mut(index)? = value.clone();
-                }
-            }
-            _ => return None,
-        },
-        PatchOp::Remove { path } => match parent_and_key(root, path)? {
-            (Value::Object(map), key) => {
-                map.remove(&key)?;
-            }
-            (Value::Array(items), key) => {
-                let index = key.parse().ok().filter(|index| *index < items.len())?;
-                items.remove(index);
-            }
-            _ => return None,
-        },
-    }
-    Some(())
-}
-
-fn parent_and_key<'a>(root: &'a mut Value, path: &str) -> Option<(&'a mut Value, String)> {
-    let (parent, key) = path.rsplit_once('/')?;
-    Some((root.pointer_mut(parent)?, key.replace("~1", "/").replace("~0", "~")))
 }
 
 #[cfg(test)]

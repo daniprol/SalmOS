@@ -191,6 +191,10 @@ impl Candidate {
             Ok(About::App(title, _)) => (self.icon, title.as_str()),
             Ok(About::Theme(_, name)) => (IconName::Palette, name.as_str()),
             Ok(About::Space { .. } | About::Skill(_)) => (self.icon, self.package.name.as_str()),
+            Err(_) if self.needs_newer && self.package.has_manifest() => {
+                (self.package.icon.unwrap_or(IconName::Apps), self.package.name.as_str())
+            }
+            Err(_) if self.needs_newer => (IconName::Apps, tr("This is for a newer SalmOS")),
             Err(_) => (IconName::Warning, tr("This is no app, no skill and no theme")),
         };
         let title = shorten(&visible(title).replace('\n', " "), MAX_TITLE);

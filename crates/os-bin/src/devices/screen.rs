@@ -18,7 +18,7 @@ const MAX_REQUEST: usize = 60;
 
 impl Devices {
     /// The device whose desktop is here now. One that uses this computer as its second screen comes first.
-    fn shown_device(&self) -> Option<&str> {
+    pub(super) fn shown_device(&self) -> Option<&str> {
         let is_screen = |stay: &Stay| stay.desktop().is_some_and(|desktop| desktop.second_screen);
         let screen_of = self.links.iter().find(|(_, stay)| is_screen(stay));
         screen_of.map(|(id, _)| id).or(self.visited.as_ref().map(|(id, _)| id)).map(String::as_str)

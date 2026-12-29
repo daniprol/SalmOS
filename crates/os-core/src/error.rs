@@ -3,6 +3,7 @@
 use thiserror::Error;
 
 use crate::language::{tr, tr_with};
+use crate::version::Version;
 
 /// Every way an operation in SalmOS can fail.
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -26,6 +27,10 @@ pub enum OsError {
     /// Another computer said something that this SalmOS doesn't know.
     #[error("{}", tr("the other computer has another version of SalmOS. Update both"))]
     OtherVersion,
+    /// A package for a later SalmOS, see [`crate::Package::fits`].
+    #[error("{}", tr_with("It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first",
+        &[("needs", _0), ("own", &Version::own())]))]
+    NeedsNewer(Version),
     #[error("{0}")]
     Web(String),
     #[error("{}", tr_with("brain error: {reason}", &[("reason", _0)]))]

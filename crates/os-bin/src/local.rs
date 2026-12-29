@@ -114,7 +114,7 @@ impl Computer {
             return Ok(News { desktop: None, found, scale, next_tick });
         }
         self.shown = now;
-        self.sharing.publish(&mut self.runtime)?;
+        self.sharing.publish(&mut self.runtime);
         let mut desktop = self.runtime.desktop();
         show_people(&mut desktop, self.sharing.people());
         let desktop = self.devices.shown(desktop, &self.runtime, &self.themes, self.display);
