@@ -319,6 +319,16 @@ packets, and know nothing about roles.
 **Said no to, for now:** a service that connects two homes. It has to be paid, protected and explained. You need a VPN or an open
 port instead, and that is the largest gap in sharing today.
 
+### Widgets over the network, and pictures only for pictures
+
+Others get the widgets once, and then only what changed: the letter that you type, the line that is new. Their computer draws it.
+
+**Why:** a letter is about a hundred bytes. A video of a screen needs that many thousand times, is never as sharp, and an agent can't read it.
+
+**Said no to:** a format of our own instead of zipped JSON, which would hardly be smaller, and a video format for moving web pages. They go as separate pictures.
+
+**Price:** a web page with a film in it needs far more than everything else, and shows at most about 20 pictures a second to others.
+
 ### Different versions see what both know
 
 When somebody with a newer SalmOS shares a window, an older one shows all that it knows, and a line in place of the rest. It says who has to update.

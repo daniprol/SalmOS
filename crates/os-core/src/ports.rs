@@ -25,7 +25,8 @@ use crate::history::{Change, JournalStep, Timer};
 use crate::idea::{Idea, IdeasAbout};
 use crate::language::tr;
 use crate::package::Package;
-use crate::remote::Welcome;
+use crate::picture::Picture;
+use crate::remote::{PictureName, Welcome};
 use crate::run::Run;
 use crate::share::Baggage;
 use crate::ui::Desktop;
@@ -152,11 +153,20 @@ pub trait Transport: Send {
 #[serde(tag = "packet", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum NetPacket {
     /// Viewer to host: who I am, and the secret that decides my role.
-    Hello { name: String, token: String },
+    Hello {
+        name: String,
+        token: String,
+        /// The [`crate::remote::WIRE`] of the viewer.
+        #[serde(default)]
+        wire: u32,
+    },
     /// Host to viewer, after a good HELLO: whose desktop it is, and what the viewer may do.
     Welcome(Welcome),
-    /// Viewer to host: send me the desktop from now on.
-    Subscribe,
+    /// Viewer to host: send me the desktop from now on. Nobody looks at it now if I don't want the large pictures.
+    Subscribe {
+        #[serde(default = "yes")]
+        pictures: bool,
+    },
     /// Viewer to host: do this. The host replaces the actor and checks the role.
     Dispatch { message: Message },
     /// Host to viewer: the whole [`Desktop`]. It is JSON, because the host can be newer and have something in it that
@@ -164,6 +174,11 @@ pub enum NetPacket {
     Snapshot { version: u64, desktop: Value },
     /// Host to viewer: what changed since `version - 1`.
     Patch { version: u64, ops: Vec<PatchOp> },
+    /// Host to viewer: a large picture, for the next change. It has a form of its own on the way, never JSON.
+    #[serde(skip)]
+    Picture { name: PictureName, picture: Arc<Picture> },
+    /// Viewer to host: everything up to this version is here. Only with [`crate::remote::WIRE`] 1.
+    Got { version: u64 },
     /// Both ways: where somebody is looking.
     Presence { name: String, window_id: Option<String> },
     /// Viewer to host: I am another computer of the same person and take this along.
@@ -172,10 +187,33 @@ pub enum NetPacket {
     Package { package: Box<Package> },
 }
 
-/// Sets or removes one value of the desktop's JSON, by JSON pointer.
+/// Changes one value of the desktop's JSON, by JSON pointer. A viewer with [`crate::remote::WIRE`] 0 knows only the first two.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum PatchOp {
-    Set { path: String, value: Value },
-    Remove { path: String },
+    Set {
+        path: String,
+        value: Value,
+    },
+    Remove {
+        path: String,
+    },
+    /// In a text, `add` comes in the place of `remove` bytes from `at` on.
+    Edit {
+        path: String,
+        at: usize,
+        remove: usize,
+        add: String,
+    },
+    /// The same with the items of a list.
+    Splice {
+        path: String,
+        at: usize,
+        remove: usize,
+        add: Vec<Value>,
+    },
+}
+
+fn yes() -> bool {
+    true
 }

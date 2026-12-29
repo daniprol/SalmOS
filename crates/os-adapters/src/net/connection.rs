@@ -1,16 +1,17 @@
 //! The host's side of one client: checks who it is, forwards its messages and keeps its copy of
-//! the desktop up to date. Nothing that a client says is trusted.
+//! the desktop up to date, see [`super::catching_up`]. Nothing that a client says is trusted.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{Desktop, Message, NetPacket, Package, Role, clean_name};
-use tokio::sync::broadcast::{self, error::RecvError};
-use tokio::sync::oneshot;
-use tokio::time::timeout;
-use tokio_tungstenite::tungstenite::Utf8Bytes;
+use os_core::remote::WIRE;
+use os_core::{Desktop, Message, NetPacket, Package, Role, Welcome, clean_name};
+use tokio::sync::{oneshot, watch};
+use tokio::time::{Instant, sleep_until, timeout};
 
-use super::hub::{Access, Fetch, Hub, Update};
+use super::catching_up::{NOT_WRITTEN, Viewer, has_window, who_looks};
+use super::hub::{Access, Fetch, Hub};
+use super::packing::{self, Packet};
 use super::pairing;
 use super::presence::{add_device, add_guest, announce, remove_device, remove_guest};
 use super::wire::{self, Caller, Ended, Receiver, Sender};
@@ -36,8 +37,10 @@ const WRONG_TOKEN: &str = "wrong token";
 const INVITATION_OVER: &str = "the invitation is over";
 pub(super) const SHARING_STOPPED: &str = "sharing stopped";
 
+const NO_PACKET: Goodbye = "that is not a SalmOS packet";
+
 /// Why a connection ends. The client gets this text.
-type Goodbye = &'static str;
+pub(super) type Goodbye = &'static str;
 
 struct Connection<'a> {
     hub: &'a Hub,
@@ -45,17 +48,19 @@ struct Connection<'a> {
     receiver: &'a mut Receiver,
     name: String,
     access: Access,
-    /// The version of the desktop that the client has. `None` until it subscribes.
-    version: Option<u64>,
-    updates: broadcast::Receiver<Update>,
+    /// See [`WIRE`].
+    wire: u32,
+    viewer: Viewer,
+    /// The desktop, the people or the invitations may be different now.
+    changed: watch::Receiver<()>,
     /// What this device wants to take along is on its way.
     packing: Option<oneshot::Receiver<Package>>,
 }
 
 /// What a client can begin with.
 enum Hello {
-    /// The name that it wants, and what its token allows.
-    Access(String, Access),
+    /// The name that it wants, what its token allows, and the [`WIRE`] that both know.
+    Access(String, Access, u32),
     /// It wants to be a device of the person, see [`super::pairing`].
     NewDevice(String),
 }
@@ -70,19 +75,19 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
         Ok(Hello::NewDevice(hi)) => {
             pair(&mut sender, &mut receiver, &hi, hub).await.err().unwrap_or("goodbye")
         }
-        Ok(Hello::Access(wanted_name, access)) => {
+        Ok(Hello::Access(wanted_name, access, wire)) => {
             let is_device = access.role == Role::Owner;
             let name =
                 if is_device { add_device(hub, wanted_name) } else { add_guest(hub, &wanted_name) };
-            let updates = hub.updates.subscribe();
             let mut connection = Connection {
                 hub,
                 sender: &mut sender,
                 receiver: &mut receiver,
                 name: name.clone(),
                 access,
-                version: None,
-                updates,
+                wire,
+                viewer: Viewer::new(wire),
+                changed: hub.changed.subscribe(),
                 packing: None,
             };
             let goodbye = connection.run().await;
@@ -101,17 +106,18 @@ pub(super) async fn serve(caller: Caller, hub: &Hub) {
 
 /// The first packet must be HELLO with a valid token, or HI from a new device.
 async fn receive_hello(receiver: &mut Receiver, hub: &Hub) -> Result<Hello, Goodbye> {
-    let Ok(text) = receiver.next().await else {
+    let Ok(text) = receiver.next_text().await else {
         return Err("the first packet must be HELLO");
     };
     if pairing::is_hi(&text) {
         return Ok(Hello::NewDevice(text.to_string()));
     }
-    let Ok(NetPacket::Hello { name, token }) = serde_json::from_str(&text) else {
+    let Ok(NetPacket::Hello { name, token, wire }) = serde_json::from_str(&text) else {
         return Err("the first packet must be HELLO");
     };
     let access = hub.access(&token).ok_or(WRONG_TOKEN)?;
-    Ok(Hello::Access(guest_name(access.name.as_ref().unwrap_or(&name)), access))
+    let name = guest_name(access.name.as_ref().unwrap_or(&name));
+    Ok(Hello::Access(name, access, wire.min(WIRE)))
 }
 
 async fn pair(
@@ -138,17 +144,20 @@ impl Connection<'_> {
         // Whoever is gone already may still have sent something.
         let _ = self.greet().await;
         loop {
+            let look_at = self.viewer.wants_a_look_at();
             let result = tokio::select! {
                 packet = self.receiver.next() => match packet {
-                    Ok(text) => self.receive(&text).await,
+                    Ok(packet) => self.receive(packet).await,
                     Err(Ended::Closed(_)) => Err("goodbye"),
                     Err(Ended::Failed(_)) => {
                         Err("the connection failed, or a packet was too large or not text")
                     }
                 },
-                update = self.updates.recv(), if self.version.is_some() => {
-                    self.forward(update).await
-                }
+                changed = self.changed.changed() => match changed {
+                    Ok(()) => self.catch_up().await,
+                    Err(_) => Err(SHARING_STOPPED),
+                },
+                () = at(look_at) => self.catch_up().await,
                 package = packed(&mut self.packing) => self.hand_over(package).await,
             };
             if let Err(goodbye) = result {
@@ -158,19 +167,19 @@ impl Connection<'_> {
     }
 
     async fn greet(&mut self) -> Result<(), Goodbye> {
-        let welcome = self.hub.welcome(&self.access);
+        let welcome = Welcome { wire: self.wire, ..self.hub.welcome(&self.access) };
         self.send(to_text(&NetPacket::Welcome(welcome))?).await
     }
 
     /// The person can end an invitation while its guests are here. A device can become a second screen, and
-    /// then it stays, with another part of the desktop. Returns whether it is another one.
-    fn check_access(&mut self) -> Result<bool, Goodbye> {
+    /// then it stays, with another part of the desktop.
+    fn check_access(&mut self) -> Result<(), Goodbye> {
         let now = self.hub.access(&self.access.token).ok_or(INVITATION_OVER)?;
         if !self.access.is_still(&now) {
             return Err(INVITATION_OVER);
         }
-        let old = std::mem::replace(&mut self.access, now);
-        Ok(old.screen != self.access.screen)
+        self.access = now;
+        Ok(())
     }
 
     /// What this client may see now.
@@ -178,10 +187,21 @@ impl Connection<'_> {
         self.hub.published(&self.access.part()).desktop
     }
 
-    async fn receive(&mut self, text: &str) -> Result<(), Goodbye> {
+    async fn receive(&mut self, packet: Packet) -> Result<(), Goodbye> {
         self.check_access()?;
-        match serde_json::from_str(text) {
-            Ok(NetPacket::Subscribe) => self.send_everything().await,
+        if self.wire == 0 && matches!(packet, Packet::Binary(_)) {
+            return Err(NO_PACKET);
+        }
+        let text = packing::text_of(packet, MAX_PACKET_BYTES).ok_or(NO_PACKET)?;
+        match serde_json::from_str(&text) {
+            Ok(NetPacket::Subscribe { pictures }) => {
+                self.viewer.subscribe(pictures);
+                self.catch_up().await
+            }
+            Ok(NetPacket::Got { version }) => {
+                self.viewer.got(version);
+                self.catch_up().await
+            }
             Ok(NetPacket::Dispatch { message }) => {
                 if let Some(message) = checked(message, &self.access, &self.name, &self.desktop()) {
                     self.hub.messages.send(message).await.map_err(|_| SHARING_STOPPED)?;
@@ -201,52 +221,22 @@ impl Connection<'_> {
             Ok(NetPacket::Presence { .. }) if self.access.role == Role::Owner => Ok(()),
             Ok(NetPacket::Presence { window_id, .. }) => {
                 let window_id = window_id.filter(|id| has_window(&self.desktop(), id));
-                self.hub.people().insert(self.name.clone(), window_id.clone());
-                announce(self.hub, &self.name, window_id);
+                self.hub.people().insert(self.name.clone(), window_id);
+                announce(self.hub);
                 Ok(())
             }
             Ok(_) => Err("only the host can send that packet"),
-            Err(_) => Err("that is not a SalmOS packet"),
+            Err(_) => Err(NO_PACKET),
         }
     }
 
-    async fn forward(&mut self, update: Result<Update, RecvError>) -> Result<(), Goodbye> {
-        match update {
-            Ok(Update::Access) => {
-                let is_another_part = self.check_access()?;
-                if is_another_part { self.send_everything().await } else { Ok(()) }
-            }
-            Ok(Update::Patch { part, version, text })
-                if part == self.access.part() && self.version < Some(version) =>
-            {
-                self.version = Some(version);
-                self.send(text).await
-            }
-            Ok(Update::Presence { name, window_id }) if name != self.name => {
-                // A window that this client doesn't have is none of its business.
-                let window_id = window_id.filter(|id| has_window(&self.desktop(), id));
-                self.send(to_text(&NetPacket::Presence { name, window_id })?).await
-            }
-            Ok(_) => Ok(()),
-            Err(RecvError::Lagged(_)) => self.send_everything().await,
-            Err(RecvError::Closed) => Err(SHARING_STOPPED),
-        }
-    }
-
-    /// Sends the whole desktop and where everybody is. Later updates continue from there.
-    async fn send_everything(&mut self) -> Result<(), Goodbye> {
-        self.updates = self.hub.updates.subscribe();
+    /// Sends what is new, as far as the client can take it now.
+    async fn catch_up(&mut self) -> Result<(), Goodbye> {
+        self.check_access()?;
         let published = self.hub.published(&self.access.part());
-        let others = self.hub.people().clone();
-        self.version = Some(published.version);
-        let desktop = serde_json::to_value(published.desktop.as_ref())
-            .map_err(|_| "the host could not write a packet")?;
-        self.send(to_text(&NetPacket::Snapshot { version: published.version, desktop })?).await?;
-        for (name, window_id) in others {
-            let window_id = window_id.filter(|id| has_window(&published.desktop, id));
-            if name != self.name && window_id.is_some() {
-                self.send(to_text(&NetPacket::Presence { name, window_id })?).await?;
-            }
+        let people = who_looks(&self.hub.people(), &self.name, &published.desktop);
+        for packet in self.viewer.next(&published, people).await? {
+            self.send(packet).await?;
         }
         Ok(())
     }
@@ -259,16 +249,24 @@ impl Connection<'_> {
             .await
     }
 
-    async fn send(&mut self, text: Utf8Bytes) -> Result<(), Goodbye> {
-        self.send_within(text, SEND_TIMEOUT).await
+    async fn send(&mut self, packet: Packet) -> Result<(), Goodbye> {
+        self.send_within(packet, SEND_TIMEOUT).await
     }
 
-    async fn send_within(&mut self, text: Utf8Bytes, time: Duration) -> Result<(), Goodbye> {
-        match timeout(time, self.sender.send(text)).await {
+    async fn send_within(&mut self, packet: Packet, time: Duration) -> Result<(), Goodbye> {
+        match timeout(time, self.sender.send(packet)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(_)) => Err("the connection failed"),
             Err(_) => Err("the connection is too slow"),
         }
+    }
+}
+
+/// Never ends without a time.
+async fn at(time: Option<Instant>) {
+    match time {
+        Some(time) => sleep_until(time).await,
+        None => std::future::pending().await,
     }
 }
 
@@ -291,19 +289,15 @@ fn checked(message: Message, access: &Access, name: &str, part: &Desktop) -> Opt
     is_allowed.then(|| Message { actor: access.role.actor(name), ..message })
 }
 
-fn has_window(desktop: &Desktop, id: &str) -> bool {
-    desktop.windows.iter().any(|window| window.id() == Some(id))
-}
-
 /// The name that somebody gave, or `guest`.
 pub(super) fn guest_name(wanted: &str) -> String {
     clean_name(wanted).unwrap_or_else(|| "guest".into())
 }
 
-fn to_text(packet: &NetPacket) -> Result<Utf8Bytes, Goodbye> {
-    serde_json::to_string(packet)
-        .map(Utf8Bytes::from)
-        .map_err(|_| "the host could not write a packet")
+/// As plain text, for packets from before both sides agreed on more, and for packages, which are large and rare.
+fn to_text(packet: &NetPacket) -> Result<Packet, Goodbye> {
+    let text = serde_json::to_string(packet).map_err(|_| NOT_WRITTEN)?;
+    Ok(Packet::Text(text.into()))
 }
 
 #[cfg(test)]

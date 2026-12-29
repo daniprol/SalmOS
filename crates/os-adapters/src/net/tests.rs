@@ -8,12 +8,15 @@ mod parts;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
+use os_core::remote::WIRE;
 use os_core::{
-    Actor, Desktop, Message, NetPacket, OsError, PatchOp, Role, Scope, TextAlign, TextStyle, Tone,
-    Transport, UiNode, Version, Welcome,
+    Actor, Desktop, Message, NetPacket, OsError, PatchOp, PictureFit, Role, Scope, TextAlign,
+    TextStyle, Tone, Transport, UiNode, Version, Welcome,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
+use super::diff::apply;
+use super::packing::{self, Packet};
 use super::wire::{self, Ended};
 use super::{
     Access, DesktopServer, Link, LocalChannelTransport, NetworkTransport, RemoteDesktop, Wake,
@@ -92,8 +95,8 @@ impl Host {
         Host { server, signal }
     }
 
-    fn publish(&mut self, desktop: &Desktop) -> Result<(), OsError> {
-        self.server.publish(|part| part.scope.part_of(desktop.clone(), &[]))
+    fn publish(&mut self, desktop: &Desktop) {
+        self.server.publish(|part| part.scope.part_of(desktop.clone(), &[]));
     }
 
     fn link(&self, token: &str) -> Link {
@@ -172,11 +175,11 @@ fn wait_for_goodbye(transport: &mut NetworkTransport, signal: &Receiver<()>) -> 
 fn an_editor_sees_the_desktop_and_uses_it() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one"));
         let mut guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop(), &desktop("one"));
 
-        host.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("two"));
         guest.wait_for(|remote| remote.desktop() == &desktop("two"));
 
         // The client claims to be the person at the host. The host knows better.
@@ -190,9 +193,9 @@ fn an_editor_sees_the_desktop_and_uses_it() {
 fn publishing_sends_a_patch_only_when_something_changed() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one"));
         let (mut transport, signal) = host.enter("ana", VIEWER);
-        transport.send(&NetPacket::Subscribe).unwrap();
+        transport.send(&NetPacket::Subscribe { pictures: true }).unwrap();
         let mut next = || {
             let mut packet = None;
             wait_until(&signal, || {
@@ -202,8 +205,8 @@ fn publishing_sends_a_patch_only_when_something_changed() {
             packet.unwrap()
         };
         assert_eq!(next(), NetPacket::Snapshot { version: 1, desktop: json!(desktop("one")) });
-        host.publish(&desktop("one")).unwrap();
-        host.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("one"));
+        host.publish(&desktop("two"));
         let path = "/windows/0/children/0/content".into();
         let ops = vec![PatchOp::Set { path, value: json!("two") }];
         assert_eq!(next(), NetPacket::Patch { version: 2, ops });
@@ -218,7 +221,7 @@ fn messages_that_are_not_allowed_never_arrive() {
         viewer.remote.send(click("save")).unwrap();
         viewer.remote.send(click("os.permit")).unwrap();
         // The host handles packets in order. When it knows the place, it has seen the messages.
-        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one"));
         viewer.remote.look_at(Some("notes".into())).unwrap();
         host.wait_for_person("vic", Some("notes"));
         assert_eq!(host.server.poll(), []);
@@ -252,8 +255,9 @@ fn hello_must_come_first() {
         runtime.block_on(async {
             let link = host.link(EDITOR);
             let (mut sender, mut receiver) = wire::connect(&link, 1_000).await.ok().unwrap();
-            let subscribe = serde_json::to_string(&NetPacket::Subscribe).unwrap();
-            sender.send(subscribe.into()).await.unwrap();
+            let subscribe =
+                serde_json::to_string(&NetPacket::Subscribe { pictures: true }).unwrap();
+            sender.send(Packet::Text(subscribe.into())).await.unwrap();
             let Err(Ended::Closed(reason)) = receiver.next().await else { panic!("still open") };
             assert_eq!(reason, "the first packet must be HELLO");
         });
@@ -288,7 +292,7 @@ fn guests_see_a_question_without_the_id_that_an_answer_needs() {
             trust: String::new(),
             diff: Vec::new(),
         };
-        host.publish(&Desktop { questions: vec![question("7")], ..desktop("one") }).unwrap();
+        host.publish(&Desktop { questions: vec![question("7")], ..desktop("one") });
         let guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop().questions, [question("")]);
     }
@@ -314,7 +318,7 @@ fn guests_get_menus_and_selections_and_use_them() {
     };
     for address in BOTH {
         let mut host = Host::start(address);
-        host.publish(&shared(&[], true)).unwrap();
+        host.publish(&shared(&[], true));
         let mut guest = host.join("ana", EDITOR);
         assert_eq!(guest.remote.desktop(), &shared(&[], true));
 
@@ -323,7 +327,7 @@ fn guests_get_menus_and_selections_and_use_them() {
         assert_eq!(host.next_messages(), [Message { actor, ..click("bin") }]);
 
         for next in [shared(&[0, 1], false), shared(&[1], false), Desktop::default()] {
-            host.publish(&next).unwrap();
+            host.publish(&next);
             guest.wait_for(|remote| remote.desktop() == &next);
         }
     }
@@ -333,7 +337,7 @@ fn guests_get_menus_and_selections_and_use_them() {
 fn people_see_where_the_others_look() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one"));
         let mut first = host.join("ana", VIEWER);
         let mut second = host.join("ana", EDITOR);
         first.remote.look_at(Some("notes".into())).unwrap();
@@ -356,14 +360,14 @@ fn people_see_where_the_others_look() {
 fn a_client_that_leaves_is_forgotten() {
     for address in BOTH {
         let mut host = Host::start(address);
-        host.publish(&desktop("one")).unwrap();
+        host.publish(&desktop("one"));
         let mut stays = host.join("ana", VIEWER);
         let leaves = host.join("bob", VIEWER);
         assert_eq!(host.server.people().len(), 2);
 
         drop(leaves);
         wait_until(&host.signal, || !host.server.people().contains_key("bob"));
-        host.publish(&desktop("two")).unwrap();
+        host.publish(&desktop("two"));
         stays.wait_for(|remote| remote.desktop() == &desktop("two"));
     }
 }
@@ -382,36 +386,83 @@ fn clients_notice_when_sharing_stops_and_the_port_is_free_again() {
 }
 
 #[test]
-fn a_client_that_falls_behind_gets_a_new_snapshot() {
+fn a_client_that_falls_behind_goes_on_with_what_is_there_now() {
     for address in BOTH {
         let mut host = Host::start(address);
         let (mut transport, signal) = host.enter("slow", VIEWER);
-        transport.send(&NetPacket::Subscribe).unwrap();
-        // Far more than the queues and the network buffers hold, while the client reads nothing.
-        let last = 600;
-        for number in 1..=last {
-            host.publish(&desktop(&format!("{number}{}", "x".repeat(50_000)))).unwrap();
+        transport.send(&NetPacket::Subscribe { pictures: true }).unwrap();
+        // Far more than what can be on the way, while the client doesn't say that anything arrived.
+        let text = |number: u32| {
+            let words = (0..30_000).map(|n: u32| n.wrapping_mul(number + 7_919) % 9973);
+            format!("{number} {}", words.map(|n| n.to_string()).collect::<String>())
+        };
+        for number in 1..=20 {
+            host.publish(&desktop(&text(number)));
         }
-
-        let mut version = 0;
-        let mut snapshots = 0;
+        let mut count = 0;
+        let mut last = Value::Null;
         wait_until(&signal, || {
             while let Some(packet) = transport.try_recv().unwrap() {
-                match packet {
-                    NetPacket::Snapshot { version: new, .. } => {
-                        snapshots += 1;
-                        version = new;
+                let version = match packet {
+                    NetPacket::Snapshot { version, desktop } => {
+                        last = desktop;
+                        version
                     }
-                    NetPacket::Patch { version: new, .. } => {
-                        assert_eq!(new, version + 1);
-                        version = new;
+                    NetPacket::Patch { version, ops } => {
+                        apply(&mut last, &ops).unwrap();
+                        version
                     }
                     other => panic!("unexpected {other:?}"),
-                }
+                };
+                count += 1;
+                assert_eq!(version, count);
+                transport.send(&NetPacket::Got { version }).unwrap();
             }
-            version == last
+            last == json!(desktop(&text(20)))
         });
-        assert!(snapshots >= 2, "the client was never behind");
+        assert!(count < 20, "it got everything");
+    }
+}
+
+#[test]
+fn nothing_but_text_comes_before_the_welcome() {
+    for address in BOTH {
+        let host = Host::start(address);
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let link = host.link(EDITOR);
+            let (mut sender, mut receiver) = wire::connect(&link, 1_000).await.ok().unwrap();
+            let name = "ana".repeat(200);
+            let hello = NetPacket::Hello { name, token: link.token.clone(), wire: WIRE };
+            let zipped = packing::pack(serde_json::to_string(&hello).unwrap());
+            assert!(matches!(zipped, Packet::Binary(_)));
+            sender.send(zipped).await.unwrap();
+            let Err(Ended::Closed(reason)) = receiver.next().await else { panic!("still open") };
+            assert_eq!(reason, "the first packet must be HELLO");
+        });
+    }
+}
+
+#[test]
+fn a_picture_arrives_and_moves_on() {
+    let with_picture = |color: u32| {
+        let pixels = vec![color; 5000];
+        let mut desktop = desktop("one");
+        let picture =
+            UiNode::BitmapBox { w: 100, h: 50, pixels, fit: PictureFit::None, id: String::new() };
+        desktop.windows.push(UiNode::window("Photo", vec![picture]));
+        desktop
+    };
+    for address in BOTH {
+        let mut host = Host::start(address);
+        host.publish(&with_picture(1));
+        let mut guest = host.join("ana", VIEWER);
+        assert_eq!(guest.remote.desktop(), &with_picture(1));
+        host.publish(&with_picture(0xff8800));
+        guest.wait_for(|remote| remote.desktop() == &with_picture(0xff8800));
+        guest.remote.want_pictures(false).unwrap();
+        host.publish(&desktop("two"));
+        guest.wait_for(|remote| remote.desktop() == &desktop("two"));
     }
 }
 
@@ -419,7 +470,7 @@ fn a_client_that_falls_behind_gets_a_new_snapshot() {
 fn a_missed_patch_leads_to_a_new_snapshot() {
     let (viewer_end, mut host_end) = LocalChannelTransport::pair();
     let mut remote = RemoteDesktop::new(Box::new(viewer_end)).unwrap();
-    assert_eq!(host_end.try_recv().unwrap(), Some(NetPacket::Subscribe));
+    assert_eq!(host_end.try_recv().unwrap(), Some(NetPacket::Subscribe { pictures: true }));
     let patch = |version, text: &str| {
         let path = "/windows/0/children/0/content".into();
         NetPacket::Patch { version, ops: vec![PatchOp::Set { path, value: json!(text) }] }
@@ -435,7 +486,7 @@ fn a_missed_patch_leads_to_a_new_snapshot() {
     host_end.send(&patch(5, "five")).unwrap();
     assert!(!remote.poll().unwrap());
     assert_eq!(remote.desktop(), &desktop("two"));
-    assert_eq!(host_end.try_recv().unwrap(), Some(NetPacket::Subscribe));
+    assert_eq!(host_end.try_recv().unwrap(), Some(NetPacket::Subscribe { pictures: true }));
     assert_eq!(host_end.try_recv().unwrap(), None);
 
     host_end.send(&NetPacket::Snapshot { version: 5, desktop: json!(desktop("five")) }).unwrap();

@@ -2,18 +2,16 @@
 //! who is here.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 
-use os_core::{Baggage, Desktop, Message, Package, Role, Scope, Version, Welcome};
-use tokio::sync::{broadcast, mpsc, oneshot};
-use tokio_tungstenite::tungstenite::Utf8Bytes;
+use os_core::remote::WIRE;
+use os_core::{Baggage, Message, Package, Role, Scope, Version, Welcome};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use super::pairing::{Asking, Offer};
+use super::published::Published;
 use super::{People, WakeUp};
 use crate::lock::lock;
-
-/// How many updates a client can be behind before it gets a new snapshot instead.
-const UPDATE_QUEUE: usize = 64;
 
 /// What the main thread and all connections share.
 pub(super) struct Hub {
@@ -29,7 +27,8 @@ pub(super) struct Hub {
     pub id: String,
     pub askings: mpsc::Sender<Asking>,
     pub fetches: mpsc::Sender<Fetch>,
-    pub updates: broadcast::Sender<Update>,
+    /// Says that something here is different. Every connection finds out itself if that is of any use to it.
+    pub changed: watch::Sender<()>,
     pub messages: mpsc::Sender<Message>,
     pub wake: WakeUp,
 }
@@ -80,29 +79,6 @@ pub struct Fetch {
     pub answer: oneshot::Sender<Package>,
 }
 
-/// The latest desktop.
-#[derive(Clone, Default)]
-pub(super) struct Published {
-    pub version: u64,
-    pub desktop: Arc<Desktop>,
-}
-
-/// Something to send to all subscribed clients, already written as JSON.
-#[derive(Clone)]
-pub(super) enum Update {
-    Patch {
-        part: Part,
-        version: u64,
-        text: Utf8Bytes,
-    },
-    Presence {
-        name: String,
-        window_id: Option<String>,
-    },
-    /// Some links don't count any more.
-    Access,
-}
-
 impl Hub {
     /// `id` is the fingerprint of our certificate. The receivers of the channels stay with the main thread.
     pub fn new(
@@ -121,7 +97,7 @@ impl Hub {
             id,
             askings,
             fetches,
-            updates: broadcast::Sender::new(UPDATE_QUEUE),
+            changed: watch::Sender::default(),
             messages,
             wake: WakeUp::default(),
         }
@@ -136,7 +112,14 @@ impl Hub {
         let host = lock(&self.host).clone();
         let is_space = matches!(access.scope, Scope::Space { .. });
         let salmos = Version::own().to_string();
-        Welcome { host, title: access.title.clone(), role: access.role, is_space, salmos }
+        Welcome {
+            host,
+            title: access.title.clone(),
+            role: access.role,
+            is_space,
+            salmos,
+            wire: WIRE,
+        }
     }
 
     pub fn people(&self) -> MutexGuard<'_, People> {
@@ -161,9 +144,9 @@ impl Hub {
         *lock(&self.offer) = None;
     }
 
-    pub fn broadcast(&self, update: Update) {
-        // It fails when nobody is connected, and then there is nothing to do.
-        let _ = self.updates.send(update);
+    /// Every connection looks if there is something for it.
+    pub fn tell(&self) {
+        self.changed.send_replace(());
     }
 
     /// Whom a token belongs to. Always compares all of them.

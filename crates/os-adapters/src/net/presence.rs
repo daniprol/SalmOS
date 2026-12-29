@@ -1,7 +1,7 @@
 //! Who is here: the guests, each with a name of their own and where they are looking, and the person's own
 //! computers. The host sees it, and the guests see each other.
 
-use super::hub::{Hub, Update};
+use super::hub::Hub;
 
 /// Adds a person. When the name is taken they get a number, so nobody can act as another.
 pub(super) fn add_guest(hub: &Hub, wanted_name: &str) -> String {
@@ -21,7 +21,7 @@ pub(super) fn add_guest(hub: &Hub, wanted_name: &str) -> String {
 /// A guest has gone.
 pub(super) fn remove_guest(hub: &Hub, name: &str) {
     hub.people().remove(name);
-    announce(hub, name, None);
+    announce(hub);
 }
 
 /// Another computer of the person is here. It keeps its name, also while an older connection of it has not
@@ -42,8 +42,8 @@ pub(super) fn remove_device(hub: &Hub, name: &str) {
     hub.wake.call();
 }
 
-/// Tells the host and the other clients where somebody is looking now.
-pub(super) fn announce(hub: &Hub, name: &str, window_id: Option<String>) {
-    hub.broadcast(Update::Presence { name: name.into(), window_id });
+/// Tells the host and the other clients that somebody looks at something else now.
+pub(super) fn announce(hub: &Hub) {
+    hub.tell();
     hub.wake.call();
 }

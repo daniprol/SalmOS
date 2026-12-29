@@ -1,4 +1,4 @@
-//! Packets over QUIC: one line of text each, in one stream. QUIC is always encrypted with TLS.
+//! Packets over QUIC, one after the other in one stream, see `framing`. QUIC is always encrypted with TLS.
 //!
 //! The host has a certificate of its own, and its fingerprint is in the links. It is a new one each time that
 //! it starts to share, unless the person has added devices: those know it for good, see `device_keys`. A client
@@ -27,13 +27,15 @@ use quinn::rustls::version::TLS13;
 use quinn::rustls::{self, DigitallySignedStruct, SignatureScheme};
 use quinn::{Connection, ConnectionError, Endpoint, Incoming, RecvStream, SendStream, VarInt};
 use tokio::time::timeout;
-use tokio_tungstenite::tungstenite::Utf8Bytes;
-use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec};
+use tokio_util::codec::{FramedRead, FramedWrite};
 
+use self::framing::Framing;
 use super::connection::SHARING_STOPPED;
 use super::device_keys::Identity;
+use super::packing::Packet;
 use super::wire::Ended;
 
+mod framing;
 #[cfg(test)]
 mod tests;
 
@@ -55,12 +57,12 @@ pub(super) struct Listener {
 }
 
 pub(super) struct Sender {
-    lines: FramedWrite<SendStream, LinesCodec>,
+    packets: FramedWrite<SendStream, Framing>,
     connection: Connection,
 }
 
 pub(super) struct Receiver {
-    lines: FramedRead<RecvStream, LinesCodec>,
+    packets: FramedRead<RecvStream, Framing>,
     connection: Connection,
 }
 
@@ -169,10 +171,10 @@ fn halves(
     receiver: RecvStream,
     max_packet: usize,
 ) -> (Sender, Receiver) {
-    let lines = LinesCodec::new_with_max_length(max_packet);
-    let sender =
-        Sender { lines: FramedWrite::new(sender, lines.clone()), connection: connection.clone() };
-    (sender, Receiver { lines: FramedRead::new(receiver, lines), connection })
+    let framing = Framing::new(max_packet);
+    let packets = FramedWrite::new(sender, framing.clone());
+    let sender = Sender { packets, connection: connection.clone() };
+    (sender, Receiver { packets: FramedRead::new(receiver, framing), connection })
 }
 
 impl Receiver {
@@ -183,9 +185,8 @@ impl Receiver {
 }
 
 impl Sender {
-    /// A packet is one line: `serde_json` adds no line breaks, and writes those in a text as `\n`.
-    pub async fn send(&mut self, packet: Utf8Bytes) -> Result<(), ()> {
-        self.lines.send(packet).await.map_err(|_| ())
+    pub async fn send(&mut self, packet: Packet) -> Result<(), ()> {
+        self.packets.send(packet).await.map_err(|_| ())
     }
 
     pub fn say_goodbye(self, reason: &'static str) {
@@ -195,15 +196,15 @@ impl Sender {
     /// Ends the stream. The host reads up to there and closes the connection.
     pub async fn leave(mut self) {
         // The program doesn't listen any more, so it doesn't matter whether this works.
-        let _ = SinkExt::<Utf8Bytes>::close(&mut self.lines).await;
+        let _ = self.packets.close().await;
         self.connection.closed().await;
     }
 }
 
 impl Receiver {
-    pub async fn next(&mut self) -> Result<Utf8Bytes, Ended> {
-        let problem = match self.lines.next().await {
-            Some(Ok(packet)) => return Ok(packet.into()),
+    pub async fn next(&mut self) -> Result<Packet, Ended> {
+        let problem = match self.packets.next().await {
+            Some(Ok(packet)) => return Ok(packet),
             Some(Err(error)) => Ended::Failed(error.to_string()),
             None => Ended::Closed(String::new()),
         };

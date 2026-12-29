@@ -1,14 +1,16 @@
-//! Sharing a desktop with other computers without sending a single pixel. The host sends its
+//! Sharing a desktop with other computers without sending a picture of it. The host sends its
 //! widget tree as JSON, then only what changed. Viewers draw the tree themselves, in their own
 //! theme, and send messages back. The host decides everything.
 //!
 //! ```text
 //! viewer                                   host
-//! HELLO { name, token }            ──►     checks the token, which decides the role and the part
-//!                                  ◄──     WELCOME { host, title, role }
-//! SUBSCRIBE                        ──►
-//!                                  ◄──     SNAPSHOT { version: 7, desktop }
-//!                                  ◄──     PATCH { version: 8, ops }
+//! HELLO { name, token, wire }      ──►     checks the token, which decides the role and the part
+//!                                  ◄──     WELCOME { host, title, role, salmos, wire }
+//! SUBSCRIBE { pictures }           ──►
+//!                                  ◄──     PICTURE { name, picture }: a large one, before what needs it
+//!                                  ◄──     SNAPSHOT { version: 1, desktop }
+//!                                  ◄──     PATCH { version: 2, ops }
+//! GOT { version }                  ──►     sends more when enough of it has arrived
 //! DISPATCH { message }             ──►     checks the role, replaces the actor
 //! PRESENCE { window_id }          ◄──►     where everybody is looking
 //! FETCH { what }                   ──►     only for the person's own computers
@@ -18,7 +20,8 @@
 //! - [`server`]: the host's side, `hub` for what all its connections share, and `connection` for what happens
 //!   with each client. `presence` says who is here.
 //! - [`client`]: the viewer's side. [`RemoteDesktop`] keeps the copy.
-//! - [`diff`]: finds what changed.
+//! - [`diff`]: finds what changed. `catching_up` decides what a viewer gets and when, from what is in `published`.
+//! - `packing`: the form of a packet on the way, and `pictures` that of a large picture.
 //! - `light`: what is left out because it would be too much.
 //! - [`link`]: the secret link that a host gives away, which also says how to connect.
 //! - `wire`: one connection, over `websocket` or `quic`. Nothing else knows the difference.
@@ -32,6 +35,7 @@
 
 use std::sync::{Arc, OnceLock};
 
+mod catching_up;
 pub mod client;
 mod connection;
 pub mod device_keys;
@@ -41,8 +45,11 @@ mod light;
 pub mod link;
 pub mod local;
 mod nearby;
+mod packing;
 pub mod pairing;
+mod pictures;
 mod presence;
+mod published;
 mod quic;
 pub mod server;
 pub mod stay;

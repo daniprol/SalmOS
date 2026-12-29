@@ -1,23 +1,29 @@
 //! The viewer's side of sharing: a connection to a host. [`os_core::RemoteDesktop`] makes a live copy of the
 //! host's desktop from it.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
+use os_core::remote::WIRE;
 use os_core::{NetPacket, OsError, Transport};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
 use super::connection::NOT_INVITED;
 use super::link::Link;
+use super::packing::{self, Packet};
 use super::wire::{self, Ended, Receiver, Sender};
 use super::{Wake, WakeUp};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long the host gets to notice that we leave.
 const LEAVE_TIMEOUT: Duration = Duration::from_secs(1);
-/// How many packets can wait in each direction.
+/// How many packets can wait on their way out.
 const PACKET_QUEUE: usize = 256;
+/// The same for those that arrived. When there are more, the host has to wait.
+const ARRIVED_QUEUE: usize = 16;
 /// A desktop with large pictures can be big.
 const MAX_PACKET_BYTES: usize = 64 * 1024 * 1024;
 
@@ -50,14 +56,16 @@ impl NetworkTransport {
             .map_err(network_error)?;
 
         let (outgoing, to_send) = mpsc::channel(PACKET_QUEUE);
-        let (received, incoming) = mpsc::channel(PACKET_QUEUE);
+        let (received, incoming) = mpsc::channel(ARRIVED_QUEUE);
         let (running, ended) = std_mpsc::channel();
         let wake = WakeUp::default();
         let waker = wake.clone();
+        let knows_zip = Arc::new(AtomicBool::new(false));
+        let host_knows_zip = knows_zip.clone();
         let exchange = async move {
             tokio::select! {
-                () = send_packets(sender, to_send) => {}
-                () = receive_packets(receiver, received, waker) => {}
+                () = send_packets(sender, to_send, &knows_zip) => {}
+                () = receive_packets(receiver, received, waker, &host_knows_zip) => {}
             }
         };
         std::thread::Builder::new()
@@ -69,7 +77,8 @@ impl NetworkTransport {
             .map_err(|error| network_error(error.to_string()))?;
 
         let mut transport = NetworkTransport { outgoing: Some(outgoing), incoming, wake, ended };
-        transport.send(&NetPacket::Hello { name: name.into(), token: link.token.clone() })?;
+        let (name, token) = (name.into(), link.token.clone());
+        transport.send(&NetPacket::Hello { name, token, wire: WIRE })?;
         Ok(transport)
     }
 
@@ -111,11 +120,17 @@ impl Drop for NetworkTransport {
     }
 }
 
-/// Runs until the [`NetworkTransport`] is dropped.
-async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>) {
+/// Runs until the [`NetworkTransport`] is dropped. `knows_zip` is true once the host has said it.
+async fn send_packets(
+    mut sender: Sender,
+    mut to_send: mpsc::Receiver<NetPacket>,
+    knows_zip: &AtomicBool,
+) {
     while let Some(packet) = to_send.recv().await {
         let Ok(text) = serde_json::to_string(&packet) else { continue };
-        if sender.send(text.into()).await.is_err() {
+        let is_known = knows_zip.load(Ordering::Relaxed);
+        let packet = if is_known { packing::pack(text) } else { Packet::Text(text.into()) };
+        if sender.send(packet).await.is_err() {
             // The connection broke. `receive_packets` is about to find out why and end.
             return std::future::pending().await;
         }
@@ -130,20 +145,16 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
     let _: Result<(), _> = timeout(LEAVE_TIMEOUT, leaving).await;
 }
 
-/// A newer SalmOS can say something that this one doesn't know.
-fn read(text: &str) -> Result<NetPacket, OsError> {
-    serde_json::from_str(text).map_err(|_| OsError::OtherVersion)
-}
-
 /// Runs until the connection closes.
 async fn receive_packets(
     mut receiver: Receiver,
     received: mpsc::Sender<Result<NetPacket, OsError>>,
     wake: WakeUp,
+    knows_zip: &AtomicBool,
 ) {
     loop {
         let packet = match receiver.next().await {
-            Ok(text) => read(&text),
+            Ok(packet) => packing::read(packet, MAX_PACKET_BYTES),
             Err(Ended::Closed(reason)) if reason.is_empty() => {
                 Err(OsError::Network("the host closed the connection".into()))
             }
@@ -155,6 +166,9 @@ async fn receive_packets(
             }
             Err(Ended::Failed(error)) => Err(OsError::Network(error)),
         };
+        if let Ok(NetPacket::Welcome(welcome)) = &packet {
+            knows_zip.store(welcome.wire > 0, Ordering::Relaxed);
+        }
         let ended = packet.is_err();
         if received.send(packet).await.is_err() {
             return;
@@ -163,19 +177,5 @@ async fn receive_packets(
         if ended {
             return;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn words_of_a_newer_version_say_what_to_do() {
-        let known = serde_json::to_string(&NetPacket::Subscribe).unwrap();
-        assert_eq!(read(&known).unwrap(), NetPacket::Subscribe);
-        assert!(
-            read(r#"{ "type": "from_the_future" }"#).unwrap_err().to_string().contains("Update")
-        );
     }
 }

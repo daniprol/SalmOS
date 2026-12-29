@@ -25,6 +25,8 @@ pub struct Stay {
     search: Option<Search>,
     /// Whether the first desktop arrived over this connection.
     is_here: bool,
+    /// Whether the person looks at that desktop. If not, it comes without its large pictures.
+    is_watched: bool,
     /// The last connection ended because that computer said something that this SalmOS doesn't know.
     is_unreadable: bool,
 }
@@ -38,10 +40,16 @@ impl Stay {
     /// Begins to connect in the background. `name` is ours, and `wake` is called when there is something to
     /// [`Stay::poll`].
     pub fn new(link: Link, name: &str, wake: Arc<dyn Fn() + Send + Sync>) -> Self {
-        let (is_here, is_unreadable) = (false, false);
-        let name = name.into();
-        let mut stay =
-            Stay { link, name, wake, desktop: None, search: None, is_here, is_unreadable };
+        let mut stay = Stay {
+            link,
+            name: name.into(),
+            wake,
+            desktop: None,
+            search: None,
+            is_here: false,
+            is_watched: false,
+            is_unreadable: false,
+        };
         stay.search(0);
         stay
     }
@@ -77,7 +85,7 @@ impl Stay {
             transport.on_wake(Box::new(move || wake()));
             self.search = None;
             self.link = link;
-            self.desktop = RemoteDesktop::new(Box::new(transport)).ok();
+            self.desktop = RemoteDesktop::subscribed(Box::new(transport), self.is_watched).ok();
         }
         let news = self.desktop.as_mut().map(RemoteDesktop::poll);
         match news {
@@ -100,6 +108,15 @@ impl Stay {
                 }
                 false
             }
+        }
+    }
+
+    /// Says whether the person looks at that desktop now.
+    pub fn watch(&mut self, is_watched: bool) {
+        self.is_watched = is_watched;
+        if let Some(remote) = &mut self.desktop {
+            // It fails when the connection has just broken, and the next `poll` says so.
+            let _ = remote.want_pictures(is_watched);
         }
     }
 
