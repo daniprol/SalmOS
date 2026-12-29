@@ -179,6 +179,30 @@ mod tests {
     }
 
     #[test]
+    fn tabs_show_only_the_page_that_is_open() {
+        let patch = |pages: &str| {
+            format!(
+                "local old, before = view, update
+                function update(m, msg)
+                  if msg.type == 'tab' then m.tab = msg.index return m end
+                  return before(m, msg)
+                end
+                function view(m, default)
+                  local window = old(m, default)
+                  table.insert(window.children, Tabs {{ id = 'tab', labels = {{ 'a', 'b' }},
+                    selected_index = m.tab or 1, {pages} }})
+                  return window
+                end"
+            )
+        };
+        let misfits =
+            |pages: &str| tried(Some(&patch(pages)), json!({ "n": 0 })).misfits.join("\n");
+        assert!(misfits("Text('one'), Text('two')").contains("all of its pages at once"));
+        assert_eq!(misfits("m.tab == 2 and Text('two') or Text('one')"), "");
+        assert_eq!(misfits("Text('Page'), Text(m.tab == 2 and 'two' or 'one')"), "");
+    }
+
+    #[test]
     fn a_form_is_filled_in_with_a_number_too() {
         let patch = "local old, before = view, update
             function update(m, msg)

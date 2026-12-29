@@ -88,6 +88,10 @@ pub fn is_tall(node: &UiNode) -> bool {
         UiNode::Row { children, .. }
         | UiNode::Column { children, .. }
         | UiNode::Tabs { children, .. } => children.iter().any(is_tall),
+        // A frame is as high as what is in it, but a document has no height of its own.
+        UiNode::Group { children, .. } => {
+            children.iter().any(|child| matches!(child, UiNode::Document { .. }))
+        }
         // A keypad grows with its window. Pictures keep their size.
         UiNode::Grid { children, .. } => {
             children.iter().any(|child| is_tall(child) || matches!(child, UiNode::Button { .. }))

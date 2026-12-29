@@ -70,7 +70,8 @@
 --                                             first cell is "A1" -> document_styled { path, selection }
 --     cmd.read_cells(path, at)             -> cells_read { path, at, rows }, the numbers and texts in
 --                                             cells such as "B2:C9", "B:B" or "Prices!B:B", also those that formulas
---                                             give. Each of `rows` is a list. The file must be open
+--                                             give. Each of `rows` is a list, and a day in it is a text
+--                                             such as "2026-12-29". The file must be open
 --     cmd.insert_picture(path, picture)    -> picture_inserted { path, selection }
 --                                             puts the file `picture` into the open Word file `path`,
 --                                             where the person is

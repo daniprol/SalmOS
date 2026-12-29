@@ -14,7 +14,12 @@ pub fn forgotten(action: &Action, before: &UiNode, after: &UiNode) -> Option<Str
         Interaction::Pick(wanted) => {
             let (was, is) = (chosen(before)?, chosen(after)?);
             if is == *wanted {
-                return None;
+                return (is != was && shows_all_pages(before, after)).then(|| {
+                    format!(
+                        "`{id}` shows all of its pages at once. Give it only the open one, as in \
+                         `Tabs {{ ..., selected_index = m.tab, m.tab == 1 and first or second }}`"
+                    )
+                });
             }
             Some(if is == was {
                 format!(
@@ -48,6 +53,16 @@ pub fn forgotten(action: &Action, before: &UiNode, after: &UiNode) -> Option<Str
             })
         }
         _ => None,
+    }
+}
+
+/// Whether tabs have a child for each label, and all of them stay when another one is chosen.
+fn shows_all_pages(before: &UiNode, after: &UiNode) -> bool {
+    match (before, after) {
+        (UiNode::Tabs { labels, children, .. }, UiNode::Tabs { children: now, .. }) => {
+            children.len() > 1 && children.len() == labels.len() && children == now
+        }
+        _ => false,
     }
 }
 

@@ -16,6 +16,7 @@ use crate::effects::test_shell::{self, by_system};
 use crate::runtime::test_app::{PAD, SharedStore, TestDesk};
 
 mod clipboard;
+mod combined;
 mod confined;
 mod copies;
 mod foreign;
@@ -361,7 +362,12 @@ fn only_what_is_wrong_in_refused_code_is_sent_again() {
         let (window_id, lua, old) = ("tip".into(), lua.into(), old.into());
         vec![ToolCall::PatchWindow { window_id, lua, new_window: true, old }]
     };
-    let answers = vec![call("", source), call("m.n - 1", "m.n + 1"), call("m.n + nil", "m.n + 1")];
+    let answers = vec![
+        call("", source),
+        call("m.n - 1", "m.n + 1"),
+        call("m.n + nil", "m.n + 1"),
+        call("m.n + nil", "m.n + 2"),
+    ];
     let (mut desk, seen) = desk(answers);
     desk.ask("pad", "make a counter");
     desk.wait();
@@ -370,6 +376,7 @@ fn only_what_is_wrong_in_refused_code_is_sent_again() {
     assert!(problem(0).contains("Pressing `add`") && problem(0).contains("`old`"), "{history:?}");
     assert!(problem(1).contains("doesn't have this text"), "{history:?}");
     assert_eq!(history[2].1.output["opened"], "tip");
+    assert!(problem(3).contains("there is none"), "it never opens twice: {history:?}");
     desk.person("tip", "add", json!({}));
     assert_eq!(desk.model("tip")["n"], 1);
 }

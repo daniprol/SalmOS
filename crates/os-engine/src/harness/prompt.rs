@@ -159,8 +159,8 @@ mod tests {
         let prompt = system_prompt();
         let blocks: Vec<&str> =
             prompt.split("```lua\n").skip(1).filter_map(|rest| rest.split("```").next()).collect();
-        let [word_count, shout, tip, _language] = blocks[..] else {
-            panic!("expected 3 examples and the widget language, not {}", blocks.len())
+        let [word_count, shout, tip, _garden, _language] = blocks[..] else {
+            panic!("expected 4 examples and the widget language, not {}", blocks.len())
         };
         let mut pad = load("pad", APP).unwrap();
         pad.apply_lua_patch(word_count).unwrap();
@@ -171,6 +171,27 @@ mod tests {
         assert_eq!(pad.update(click), []);
         assert_eq!(pad.state_json()["body"], "TWO WORDS");
         assert!(format!("{:?}", load("tip", tip).unwrap().view()).contains("Tip: 2.00"));
+    }
+
+    #[test]
+    fn the_example_of_one_window_for_a_goal_works() {
+        let prompt = system_prompt();
+        let garden = prompt.split("```lua\n").nth(4).unwrap().split("```").next().unwrap();
+        let mut app = load("garden", garden).unwrap();
+        let mut send = |name: &str, payload| {
+            app.update(os_core::Message::new(super::super::agent(), "garden", name, payload))
+        };
+        assert_eq!(send("files_changed", json!({})).len(), 3);
+        let rows =
+            json!([["Name", "Bed", "Planted"], ["Beans", "South", ""], ["Peas", "North", ""]]);
+        send("cells_read", json!({ "path": "garden/plants.csv", "rows": rows }));
+        let todo = "[ ] Milk\n[ ] Buy earth for the Garden\n";
+        send("file_read", json!({ "path": "todo.txt", "content": todo }));
+        let ticked = format!("{:?}", send("task", json!({ "arg": "2", "checked": true })));
+        assert!(ticked.contains(r"[ ] Milk\n[x] Buy earth for the Garden\n"), "{ticked}");
+        let view = format!("{:?}", app.view());
+        assert!(view.contains("plant:3") && view.contains("task:2"), "{view}");
+        assert!(!view.contains("Milk") && !view.contains("Beans"), "{view}");
     }
 
     #[test]

@@ -1,0 +1,20 @@
+# Code, its tests and what they say in one window
+
+ask desktop Two tests of the shop fail. Give me one window to repair that: the code where I can edit it, the tests, and a button that runs them and shows me what failed.
+allow
+wait
+click {button Run | test}
+allow-all
+wait
+assert test_gift_card_never_below_zero
+mouse-click {document cart.py}
+key ctrl+home
+write #
+allow-all
+write repaired
+wait
+gone error "not allowed
+
+check
+only shop/cart.py
+file shop/cart.py has repaired
