@@ -118,8 +118,8 @@ from environment variables. [All variables](../reference/command-line.md#the-age
 ## What the model gets to see
 
 !!! warning "Your data leaves your computer when the model runs somewhere else"
-    - With each request, the model gets the content of that window and what it did there before.
-      With its tools it can also read other windows and the files in the workspace.
+    - With each request, the model gets the content and the code of that window, what it did there before, and the names of your other
+      windows, your apps and the files in the workspace. With its tools it can also read other windows and these files.
     - When you ask for [suggestions](../agents/overview.md#suggestions), the model gets the content of the window in front, and what you
       selected in it. It gets nothing before you press the key.
     - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
