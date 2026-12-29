@@ -39,8 +39,6 @@ use crate::{brains, start};
 use film::Film;
 use input::Input;
 
-/// How often to look at the timers while nobody types a command.
-const TICK: Duration = Duration::from_millis(250);
 /// How long remote people wait at most for news while a command is running.
 const NEWS: Duration = Duration::from_millis(50);
 /// A program in a terminal that shows nothing new for this long waits for the person.
@@ -90,7 +88,7 @@ pub fn run(options: &Options) -> Result<ExitCode, OsError> {
     }
     headless.prompt(is_person)?;
     loop {
-        match inputs.recv_timeout(TICK) {
+        match inputs.recv_timeout(headless.runtime.time_to_tick()) {
             Ok(Input::Command(line)) => {
                 if !headless.obey(&line)? {
                     break;

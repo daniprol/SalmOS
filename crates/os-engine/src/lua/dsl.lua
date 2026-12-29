@@ -150,7 +150,8 @@
 --                                             text that it is about. An app with "agent_done" in
 --                                             `app.messages` gets { request, reply, problem }
 --     cmd.send(msg_type, payload, window_id)       to this window without `window_id`
---     cmd.schedule(delay_ms, msg_type, payload)    sends a message to this window later
+--     cmd.schedule(delay_ms, msg_type, payload)    sends a message to this window later. For
+--                                             something that moves, 33 is enough. Below 16 is not faster
 --     cmd.notify(title, text)              tells the person something while they look at something else, such
 --                                             as that a timer is over. Two short lines, and a window has one
 --                                             notification at a time. A click on it leads to this window

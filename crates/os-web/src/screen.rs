@@ -14,8 +14,6 @@ use crate::scenes::Scene;
 use crate::start::start;
 use crate::typist::Typist;
 
-/// How often the OS looks at its timers.
-const TICK_MS: u64 = 250;
 /// How long the recorded agent seems to think. The real one needed about a minute.
 const THINK_MS: u64 = 1800;
 pub struct Screen {
@@ -143,9 +141,9 @@ impl Screen {
         if now_ms < self.next_tick_ms {
             return;
         }
-        self.next_tick_ms = now_ms + TICK_MS;
         self.is_stale |= self.controller.is_waiting();
         self.runtime.tick();
+        self.next_tick_ms = now_ms + self.runtime.time_to_tick().as_millis() as u64;
         self.look();
     }
 

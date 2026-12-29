@@ -1,10 +1,13 @@
 //! Boxes with a skin: fills, patterns, shadows and borders.
 
+use std::hash::Hash;
+
 use vello_cpu::kurbo::{BezPath, Cap, Point, Rect as KRect, Shape, Stroke};
 use vello_cpu::peniko::{Extend, Fill as Rule, Gradient, LinearGradientPosition};
 
+use super::changed::{hash_all, hash_fill, hash_path};
 use super::{Canvas, Radii, Rect, paint, rect, stops};
-use crate::skin::{Fill, Rgba, Shadow, Skin};
+use crate::skin::{Fill, Rgba, Skin};
 
 impl Canvas {
     pub(super) fn set_fill(&mut self, fill: &Fill, k: KRect) -> bool {
@@ -48,16 +51,19 @@ impl Canvas {
         true
     }
 
-    fn fill_shape(&mut self, r: Rect, radii: Radii, fill: &Fill) {
+    pub(super) fn fill_shape(&mut self, r: Rect, radii: Radii, fill: &Fill) {
         let k = self.snap(r);
-        if !self.set_fill(fill, k) {
-            return;
-        }
-        if radii == [0.; 4] {
-            self.ctx.fill_rect(&k)
-        } else {
-            let p = self.rounded(r, radii).to_path(0.1);
-            self.ctx.fill_path(&p)
+        let look = |it: &mut _| {
+            hash_all(&radii, it);
+            hash_fill(fill, it);
+        };
+        if self.changed.wants("shape", k, look) && self.set_fill(fill, k) {
+            if radii == [0.; 4] {
+                self.ctx.fill_rect(&k)
+            } else {
+                let p = self.rounded(r, radii).to_path(0.1);
+                self.ctx.fill_path(&p)
+            }
         }
         match fill {
             Fill::Dots { ink, step, size, .. } => self.dots(r, radii, *ink, *step, *size),
@@ -95,10 +101,18 @@ impl Canvas {
 
     /// Screentone: dots on a lattice turned by 45 degrees.
     pub fn dots(&mut self, r: Rect, radii: Radii, ink: Rgba, step: f32, size: f32) {
+        let k = self.snap(r);
+        let look = |it: &mut _| {
+            hash_all(&radii, it);
+            hash_all(&[step, size], it);
+            ink.hash(it);
+        };
+        if !self.changed.wants("dots", k, look) {
+            return;
+        }
         self.clip(r, radii);
         let s = self.scale as f64;
         let (step, radius) = (step as f64 * s, size as f64 * s / 2.);
-        let k = self.snap(r);
         let mut path = BezPath::new();
         let half = step / 2.;
         let (mut j, mut y) = ((k.y0 / half).floor() as i64, (k.y0 / half).floor() * half);
@@ -114,37 +128,6 @@ impl Canvas {
         self.ctx.set_paint(paint(ink));
         self.ctx.fill_path(&path);
         self.unclip();
-    }
-
-    fn shadow(&mut self, r: Rect, radii: Radii, s: &Shadow) {
-        let k = self.scale;
-        let radius = radii[0];
-        if s.inset {
-            let hole = self.snap(r.inset(s.spread).shift(s.x, s.y));
-            let p = self.rounded(r, radii).to_path(0.1);
-            self.ctx.set_paint(paint(s.color));
-            self.ctx.fill_blurred_rounded_rect_in(
-                &p,
-                &hole,
-                ((radius - s.spread).max(0.)) * k,
-                s.blur * k / 2.,
-                true,
-            );
-        } else if s.blur == 0. {
-            self.fill_shape(
-                r.grow(s.spread).shift(s.x, s.y),
-                radii.map(|v| if v > 0. { v + s.spread } else { 0. }),
-                &Fill::Solid(s.color),
-            );
-        } else {
-            let b = self.snap(r.grow(s.spread).shift(s.x, s.y));
-            self.ctx.set_paint(paint(s.color));
-            self.ctx.fill_blurred_rounded_rect(
-                &b,
-                (radius + s.spread).max(0.) * k,
-                s.blur * k / 2.,
-            );
-        }
     }
 
     /// A box: shadows, then the fill, lines along the edges, and the border.
@@ -193,10 +176,15 @@ impl Canvas {
     /// An outline that lies inside of `r`.
     pub fn ring(&mut self, r: Rect, radii: Radii, width: f32, fill: &Fill) {
         let k = self.snap(r);
-        if !self.set_fill(fill, k) {
+        let w = self.hair(width);
+        let look = |it: &mut _| {
+            hash_all(&radii, it);
+            hash_all(&[w], it);
+            hash_fill(fill, it);
+        };
+        if !self.changed.wants("ring", k, look) || !self.set_fill(fill, k) {
             return;
         }
-        let w = self.hair(width);
         let mut p = self.rounded(r, radii).to_path(0.1);
         p.extend(self.rounded(r.inset(w), radii.map(|v| (v - w).max(0.))).to_path(0.1));
         self.ctx.set_fill_rule(Rule::EvenOdd);
@@ -207,6 +195,14 @@ impl Canvas {
         let s = self.scale as f64;
         let w = self.hair(width);
         let p = self.rounded(r.inset(w / 2.), [radius - w / 2.; 4]).to_path(0.1);
+        let look = |it: &mut _| {
+            hash_path(&p, it);
+            hash_all(&[w, dash[0], dash[1]], it);
+            c.hash(it);
+        };
+        if !self.changed.wants("dashes", self.snap(r).inflate(1., 1.), look) {
+            return;
+        }
         self.ctx.set_paint(paint(c));
         self.ctx.set_stroke(
             Stroke::new(w as f64 * s)
