@@ -289,6 +289,21 @@ fn a_file_from_version_4_can_store_runs() {
     assert_eq!(store.steps("c").unwrap(), []);
 }
 
+/// The tables are the same, and version 0.5 can't read all that is in them from then on.
+#[test]
+fn a_file_from_version_5_gets_the_new_number() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("salmos.db");
+    SqliteEventStore::open(&path).unwrap().push_change(&change("old")).unwrap();
+    let db = Connection::open(&path).unwrap();
+    db.pragma_update(None, "user_version", 5).unwrap();
+
+    let store = SqliteEventStore::open(&path).unwrap();
+    assert_eq!(store.changes().unwrap(), [change("old")]);
+    let version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+    assert_eq!(version, SCHEMA_VERSION);
+}
+
 /// The tables as they were before a change remembered why, and what led to it.
 fn schema_up_to_3() -> String {
     let is_new =
