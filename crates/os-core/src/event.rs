@@ -268,7 +268,8 @@ pub enum Command {
     /// Reads cells of a table that is open in this window, with the results of its formulas. `at` names them, such
     /// as `B2:C5` or `B:B`.
     ///
-    /// `=> cells_read { path, at, rows: [[value]] }`, where a value is a number, a text, true or false
+    /// `=> cells_read { path, at, rows: [[value]] }`, where a value is a number, a text, true or false.
+    /// A day is a text, such as `2026-12-29`.
     ReadCells { path: String, at: String },
     /// What is in a document that is open in this window.
     ///

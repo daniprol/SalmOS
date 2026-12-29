@@ -1,0 +1,20 @@
+# The tasks of one app inside of another
+
+open notes
+pick notes pick 0
+ask notes Show my open tasks from the to-do list below the note, so that I can tick them off here.
+allow
+wait
+toggle {checkbox plants}
+allow-all
+wait
+open todo
+submit todo draft Ask Alma for the logo
+send todo os.close
+assert Ask Alma for the logo
+gone error "
+
+check
+only todo.txt
+file todo.txt has [x] Water the plants
+file todo.txt has [ ] Buy a power bank for Lisbon

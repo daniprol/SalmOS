@@ -4,13 +4,13 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use os_core::{Actor, Interaction, OsError};
+use os_core::{Actor, Interaction, OsError, UiNode};
 
 use super::controls::forgotten;
 use super::problems::{Fits, Problems};
 use super::running::{Running, Trouble};
 use super::stage::Stage;
-use super::widgets::{Action, actions};
+use super::widgets::{Action, actions, nodes};
 
 /// How many steps the long walk has.
 const MAX_STEPS: usize = 100;
@@ -175,9 +175,28 @@ fn note(
             }
         }
     }
+    // Nothing crashes, but the person sees an empty page.
+    for path in closed_documents(app) {
+        problems.add(
+            when,
+            &format!(
+                "the Document of `{path}` stays empty, because the app never opens it. Return \
+                 cmd.open_document({path:?}) for `files_changed`, which has to be in `app.messages`"
+            ),
+        );
+    }
     fits.look(when, std::mem::take(&mut app.views));
     if let Err(error) = &result {
         problems.add(when, error);
     }
     result.is_ok()
+}
+
+/// The documents that the app shows and never asked for.
+fn closed_documents(app: &Running) -> Vec<String> {
+    let shown = nodes(&app.view).into_iter().filter_map(|node| match node {
+        UiNode::Document { path, .. } if !path.is_empty() => Some(path.clone()),
+        _ => None,
+    });
+    shown.filter(|path| !app.documents.contains(path)).collect()
 }

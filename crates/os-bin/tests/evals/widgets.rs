@@ -75,7 +75,7 @@ fn collect(
         }
     } else if tag == kind && node["disabled"] != true {
         let mut words: Vec<_> =
-            ["label", "tip", "placeholder", "id"].into_iter().filter_map(word).collect();
+            ["label", "tip", "placeholder", "id", "path"].into_iter().filter_map(word).collect();
         if is_input {
             words.push(std::mem::take(above));
         }

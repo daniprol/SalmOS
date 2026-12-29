@@ -12,7 +12,7 @@ use os_core::{ChangeKind, Line, LineKind, OsError, tr, tr_with};
 use serde_json::json;
 
 use super::commenting;
-use crate::effects::{Outcome, Request, file_read};
+use crate::effects::{Outcome, Request, Workspace, file_read};
 use crate::runtime::Runtime;
 
 impl Runtime {
@@ -23,16 +23,26 @@ impl Runtime {
         path: &str,
         lines: Option<[usize; 2]>,
     ) -> Result<impl FnOnce() -> Result<Outcome, OsError> + Send + use<>, OsError> {
+        let text = self.text_of(self.workspace_of(request)?.clone(), path)?;
+        let path = path.to_string();
+        Ok(move || Ok(file_read(&path, &text()?, lines)))
+    }
+
+    /// The same, for whoever needs only the text.
+    pub(crate) fn text_of(
+        &self,
+        workspace: Workspace,
+        path: &str,
+    ) -> Result<impl FnOnce() -> Result<String, OsError> + Send + use<>, OsError> {
         let missing = || OsError::File(tr("this file can't be opened").into());
         let read = self.format_of(path).ok_or_else(missing)?.read.clone();
-        let (workspace, path) = (self.workspace_of(request)?.clone(), path.to_string());
-        let calculator = self.calculator.clone();
+        let (calculator, path) = (self.calculator.clone(), path.to_string());
         Ok(move || {
             let file = read(&workspace.read_whole_document(&path)?)?.lines;
             let calculator = calculator.filter(|_| is_book(&file));
             // A book whose formulas are too much for this computer can still be read.
             let results = calculator.and_then(|results_of| results_of(&file).ok());
-            Ok(file_read(&path, &with_results(&file, &results.unwrap_or_default()), lines))
+            Ok(with_results(&file, &results.unwrap_or_default()))
         })
     }
 

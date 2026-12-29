@@ -1,7 +1,7 @@
 //! The app of a build before it does anything: its code, its folder and its clock.
 
 use std::cell::Cell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -63,6 +63,7 @@ impl Stage<'_> {
             fetch_answers: BTreeMap::new(),
             notified: None,
             opened: None,
+            documents: BTreeSet::new(),
             troubles: Vec::new(),
             view,
             views: Vec::new(),

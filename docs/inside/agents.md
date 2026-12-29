@@ -77,7 +77,7 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
   the code, the windows and the files, a call answers with what the model would look at next, such as the new widgets, and the field `reply` of the last call
   ends the run. A new tool should do the same.
 - **Every patch is tried first.** `trying.rs` runs it in a copy of the app with every widget used once, and only what goes well there reaches the
-  window. The copy has no way to the web, to other windows or to the person's files, only copies of a few. What it finds is told to the model with the code
+  window. The copy has no way to the web, to other windows or to the person's files, only copies of a few. Of an Excel or Word file it has the text. What it finds is told to the model with the code
   that it sent, and `old` repairs a part of that. When SalmOS only suspects something, such as a choice that gets lost, it says so at most twice in a run and then
   makes the change, because it can be wrong. An error is never let through.
 - **A paused agent starts nothing.** The check is at one place, in `task.rs`, before the next model call or tool.
@@ -142,6 +142,7 @@ it what went wrong. This is the list that we go through when a task is slow or f
 | :-- | :-- | :-- | :-- |
 | Change an app | `patch_window` | Code, state, widgets and messages of the window in front. What a patch can't reach in this app | The try on a copy, and `old` for repairs |
 | Make a small app | `patch_window` with `new_window` | All widgets and commands, what a good small app has, the names of the files | The same |
+| One window that shows and changes what several apps have | `patch_window` with `new_window`, after it read all the files in one answer | "One window for a goal" in the instructions: how each kind of file gets into a window, and three functions for tasks to use as they are | The same. The copy has the text of the Excel and Word files, and a `Document` that the app never opens is a mistake |
 | Make a large app | `start_build`, then files, `check_app` and tests | The goal, the samples, all files of the build in every round | `check_app`, its own tests, and the person's trial |
 | Answer a question | `fs_ops` with `read` and `find`, `inspect_ui` | The window, the names of files, windows and apps | |
 | Sort, move, rename, write files | `fs_ops`, many calls in one answer | The names in the folder and in each folder in it | Errors that say what is there instead. Undo and the bin |

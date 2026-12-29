@@ -219,6 +219,7 @@ fn all_that_is_sent_can_be_seen_and_who_gets_it_comes_first() {
     let people =
         ["ana@a.example", "ben@b.example", "cleo@c.example", "dan@d.example", "eve@e.example"];
     let body = "Hello\nyou";
+    assert_eq!(arguments_in_words(&json!([])), "", "an empty table of Lua");
     let words = arguments_in_words(&json!({ "body": body, "to": people }));
     assert!(
         words.starts_with("to: [\"ana") && words.ends_with("body:\n    Hello\n    you"),

@@ -89,5 +89,15 @@ fn an_app_knows_what_is_selected_and_reads_cells() {
     desk.person("one", "run", json!({ "commands": read }));
     let (name, payload) = desk.result("one");
     assert_eq!((name.as_str(), &payload["at"]), ("cells_read", &json!("A2:B3")));
-    assert_eq!(payload["rows"], json!([["ana", 1.5], ["bob\nand co", 2.0]]));
+    assert_eq!(payload["rows"], json!([["ana", 1.5], ["bob\nand co", 2]]));
+}
+
+#[test]
+fn an_app_gets_a_day_as_words_and_a_whole_number_without_a_point() {
+    let mut desk = desk("due,amount\n2026-12-29,3600\n2027-01-10 09:30,1e300\n19:30,'2026-12-29\n");
+    let read = json!([{ "cmd": "read_cells", "path": "a.csv", "at": "A2:B4" }]);
+    desk.person("one", "run", json!({ "commands": read }));
+    let rows = desk.result("one").1["rows"].clone();
+    let days = json!([["2026-12-29", 3600], ["2027-01-10 09:30", 1e300], ["19:30", "2026-12-29"]]);
+    assert_eq!(rows, days);
 }

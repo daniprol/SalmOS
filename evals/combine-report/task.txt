@@ -1,0 +1,20 @@
+# A report with the numbers, notes and tasks that belong to it
+
+ask desktop I have to finish the report for the second half of 2026. Make one window for that: the report where I can write, the sales table beside it, a chart of the totals for each month, and my tasks that have to do with it.
+allow
+wait
+mouse-click {document Second half}
+write x
+allow-all
+write Sales went up
+wait
+toggle {checkbox Finish the report}
+allow-all
+wait
+gone error "
+
+check
+only reports/Second half of 2026.md | todo.txt
+file reports/Second half of 2026.md has Sales went up
+file todo.txt has [x] Finish the report for the second half of 2026
+called has sales.xlsx
