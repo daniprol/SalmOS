@@ -10,6 +10,8 @@ use super::{Cause, Runtime};
 const MAX_CHAIN: usize = 100;
 /// The most messages that are handled in one go, for apps that answer one with many.
 const MAX_MESSAGES: usize = 2_000;
+/// How often one turn looks which parts the windows want to show. A part that opens wants nothing itself.
+const MAX_LOOKS: usize = 4;
 
 /// A message that waits for its turn.
 pub(super) struct Queued {
@@ -55,7 +57,20 @@ impl Runtime {
     fn empty_queue(&mut self) -> Result<(), OsError> {
         let mut result = Ok(());
         let mut handled = 0;
-        while let Some(Queued { message, origin, depth }) = self.queue.pop_front() {
+        let mut looks = 0;
+        loop {
+            let Some(Queued { message, origin, depth }) = self.queue.pop_front() else {
+                // An app can want something else each time that somebody looks at it.
+                if looks == MAX_LOOKS {
+                    break;
+                }
+                looks += 1;
+                self.follow_parts();
+                if self.queue.is_empty() {
+                    break;
+                }
+                continue;
+            };
             let window_id = message.window_id.clone();
             handled += 1;
             let broken_limit = if handled > MAX_MESSAGES {

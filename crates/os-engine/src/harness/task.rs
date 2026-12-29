@@ -55,6 +55,9 @@ pub(crate) struct Task {
     pub(super) waiting_for: Wait,
     /// The message to an app whose consequences it waits for.
     pub(super) followed: Option<Followed>,
+    /// The last error that a message of this task caused in a window. When the next message works, nobody has to
+    /// see it anymore.
+    pub(super) own_error: Option<String>,
     /// What the call that runs now is called when it worked, such as `Closed Notes`. Afterwards
     /// nobody knows the title of that window anymore.
     pub(super) did: String,
@@ -140,6 +143,7 @@ impl Runtime {
             calls: skill.into_iter().collect(),
             waiting_for: Wait::Nothing,
             followed: None,
+            own_error: None,
             did: String::new(),
             writing: Writing::default(),
             seen: SeenByRun::default(),

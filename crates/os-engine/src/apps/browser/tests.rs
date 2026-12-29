@@ -16,6 +16,7 @@ use crate::harness::{MockBrain, agent};
 use crate::registry::Registry;
 use crate::runtime::{Runtime, RuntimeConfig};
 
+mod from_apps;
 mod tabs;
 
 struct Desk {

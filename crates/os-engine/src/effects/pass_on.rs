@@ -5,6 +5,7 @@ use os_core::{Command, Message, OsError, Source};
 use serde_json::json;
 
 use super::{Outcome, Request};
+use crate::apps::BROWSER_ID;
 use crate::desktop::DESKTOP_ID;
 use crate::harness::{AgentPrompt, cut_middle};
 use crate::origin::add_all;
@@ -13,6 +14,11 @@ use crate::runtime::{Cause, MAX_TIMERS, Runtime};
 
 /// How much of the output of a command the agent gets, in bytes.
 const MAX_INPUT: usize = 20_000;
+
+/// Whether `cmd.open` is about a web page and not about a file.
+pub(crate) fn is_page(path: &str) -> bool {
+    path.starts_with("https://") || path.starts_with("http://")
+}
 
 impl Runtime {
     pub(crate) fn pass_on(&mut self, request: &Request) -> Result<Outcome, OsError> {
@@ -33,8 +39,19 @@ impl Runtime {
                     is_from_person(&request.actor) || request.is_for_person() == Some(true);
                 // Nobody wants windows that come by themselves.
                 if from_timer || !is_wanted {
-                    let text = "an app can open a file only after somebody clicked";
+                    let text = "an app can open a file or a page only after somebody clicked";
                     return Err(OsError::Denied(text.into()));
+                }
+                let action = Cause::Action(request.run().map(String::from));
+                if is_page(&path) {
+                    // As itself too, so the person sees the address and says yes before anything leaves.
+                    let message = json!({ "msg_type": "address", "payload": { "value": path, "submit": true } });
+                    let open = json!({ "app": BROWSER_ID, "message": message });
+                    self.enqueue(
+                        Message::new(request.acting_as(), DESKTOP_ID, "os.open", open),
+                        action,
+                    );
+                    return Ok(Outcome::default());
                 }
                 let place = Message::new(
                     request.acting_as(),
@@ -44,7 +61,6 @@ impl Runtime {
                 );
                 // The app opens it as itself, so what the other app then reads passes the gate too.
                 let payload = self.opening(&place)?;
-                let action = Cause::Action(request.run().map(String::from));
                 self.enqueue(Message { payload, ..place }, action);
             }
             Command::Schedule { delay_ms, msg_type, mut payload } => {

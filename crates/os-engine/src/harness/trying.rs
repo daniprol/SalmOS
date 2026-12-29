@@ -30,6 +30,10 @@ const MAX_MISFITS: usize = 2;
 const REPAIR: &str = "Don't write all of it again: call `patch_window` with the part that is wrong in `old`, \
                       copied exactly, and what takes its place in `lua`. The rest of your code is kept";
 
+/// Added when a window has something of Mail in it.
+const ABOUT_PARTS: &str = "`parts` are windows of Mail in this window. Before you are done, look at them with `inspect_ui` and \
+                           these ids, and help there: `sum_up`, and `write_draft` when somebody waits for an answer";
+
 /// What `patch_window` wants.
 #[derive(Clone)]
 pub struct AppChange {
@@ -150,6 +154,11 @@ impl Runtime {
         }
         let mut answer = json!({ if *is_new { "opened" } else { "changed" }: id });
         self.add_look(&id, &mut answer);
+        let parts = self.parts_in_view(&id);
+        if *is_new && !parts.is_empty() {
+            answer["parts"] = json!(parts);
+            answer["note"] = json!(ABOUT_PARTS);
+        }
         Ok(answer)
     }
 

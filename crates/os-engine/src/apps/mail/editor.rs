@@ -14,6 +14,8 @@ use crate::question::capitalized;
 
 /// The least height of the letter. It gets all the space that is left.
 const ROWS: u16 = 8;
+/// The same in a part, where the letter that it answers shows too.
+const SMALL_ROWS: u16 = 5;
 
 impl Model {
     pub fn view_editor(&self, writing: &Writing) -> UiNode {
@@ -23,14 +25,19 @@ impl Model {
             (_, Some(_)) => tr("letter|Forward"),
             _ => tr("New letter"),
         };
+        let by_agent = tr("The agent wrote this. Read it before you send it.");
+        // The letter that it answers is right above, and there is less room.
+        let is_small = self.part.is_some() && draft.answers.is_some();
+        let title = match (is_small, draft.by_agent) {
+            (true, true) => text(by_agent, TextStyle::Strong),
+            (true, false) => text(title, TextStyle::Strong),
+            (false, _) => text(title, TextStyle::Heading),
+        };
         let close = tr("Close. It stays in Drafts");
-        let mut parts = vec![row(vec![
-            text(title, TextStyle::Heading),
-            UiNode::icon_button("close_draft", IconName::Close, close, true),
-        ])];
-        if draft.by_agent {
-            let words = tr("The agent wrote this. Read it before you send it.");
-            parts.push(text(words, TextStyle::Strong));
+        let close = UiNode::icon_button("close_draft", IconName::Close, close, true);
+        let mut parts = vec![row(vec![title, close])];
+        if draft.by_agent && !is_small {
+            parts.push(text(by_agent, TextStyle::Strong));
         }
         if !draft.problem.is_empty() {
             parts.push(text(capitalized(&draft.problem), TextStyle::Error));
@@ -59,13 +66,15 @@ impl Model {
             parts.push(writing.line("bcc", &draft.bcc, tr("Bcc: a copy that nobody sees")));
             parts.extend(writing.finding.view("bcc"));
         }
-        parts.push(input("subject", &draft.subject, tr("Subject")));
+        if !is_small {
+            parts.push(input("subject", &draft.subject, tr("Subject")));
+        }
         let mut body = input("body", &draft.body, tr("Write your letter"));
         if let UiNode::Input { rows, plain, .. } = &mut body {
-            (*rows, *plain) = (ROWS, true);
+            (*rows, *plain) = (if is_small { SMALL_ROWS } else { ROWS }, true);
         }
         parts.push(body);
-        if draft.answers.is_some() {
+        if draft.answers.is_some() && !is_small {
             let label = tr("Put the older letter below");
             parts.push(checkbox("with_original", label, draft.with_original));
         } else if draft.forwards.is_some() {

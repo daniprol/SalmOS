@@ -263,11 +263,12 @@ fn areas(look: DocumentLook, room: Rect, total: usize, row_h: i32, theme: &Theme
             Areas { numbers, text, wrap_w: None, pad: px(theme.gap / 2.0) }
         }
         DocumentLook::Page => {
-            let beside = page_margin(theme).max(px(theme.space(BESIDE_PAGE)));
+            // A small page, such as a contract beside a letter, needs its room for the text.
+            let beside = page_margin(theme).max(px(theme.space(BESIDE_PAGE))).min(room.w / 10);
             let w = page_width(room.w - beside * 2, theme).max(0);
             let text = Rect::new(room.x + (room.w - w) / 2, room.y, w, room.h);
             let numbers = Rect { w: 0, ..room };
-            Areas { numbers, text, wrap_w: Some(w), pad: page_top(theme) + row_h }
+            Areas { numbers, text, wrap_w: Some(w), pad: (page_top(theme) + row_h).min(room.h / 8) }
         }
         DocumentLook::Table => {
             let digits = total.max(100).to_string();

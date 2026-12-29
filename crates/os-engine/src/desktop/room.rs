@@ -35,6 +35,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Steps { .. }
         | UiNode::Feed { .. }
         | UiNode::Document { .. }
+        | UiNode::Part { .. }
         | UiNode::Scroll { .. }
         | UiNode::Terminal { .. }
         | UiNode::ChatLog { .. }

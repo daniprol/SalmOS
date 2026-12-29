@@ -77,6 +77,19 @@ how to combine them. The person then uses the window: they write in the document
 A person looked at the pictures of all runs too. Three times, a check had refused a right window, and was corrected. The first repairs passed the checks, but the pictures showed more: invoices of another client in the list, a day as the number 46398, and tabs that hid half of the window. The
 checks look for these now.
 
+### With letters and a web page
+
+These need a mailbox, so they are not in the test set. We tried them by hand in December 2026, with GPT-6 Luna, a mail server on the same computer and made-up letters:
+
+| Window | Right | Time |
+| :-- | --: | --: |
+| A call with a client: their last letter with a summary and a drafted answer, the contract, open invoices, tasks | 5 of 6 | 37 to 54 s |
+| The same, with only *Prepare my call with Nordwind* | 3 of 3 | 38 to 56 s |
+| A trip: the plan, the letter of a friend with an answer, the hours and prices from a web page | 2 of 2 | 41 to 43 s |
+
+The one that was not right showed a paid invoice among the open ones. In all of them the agent chose the right conversation, left open what only the person can decide, and sent nothing. The first windows had the letters in a small corner, and showed twice an error that the
+agent had already repaired. The instructions and SalmOS were corrected in between, so this is no measurement of one version.
+
 ## Larger tasks
 
 Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task, and before the changes above.

@@ -8,6 +8,7 @@ use os_core::{
 use super::letter::{Shown, view_parts};
 use super::list::{name_of, subject};
 use super::model::{Model, Next, Notice, Open, Original, Page, mail};
+use super::part::open_whole_button;
 use crate::apps::file_icon;
 use crate::apps::widgets::{dim, note, row, scroll, shorten, spaced, text};
 
@@ -18,26 +19,44 @@ const MAX_START: usize = 64;
 
 impl Model {
     pub fn view_reader(&self, open: &Open) -> UiNode {
-        let close = UiNode::icon_button("close", IconName::Close, tr("Close (Q)"), true);
-        let head = row(vec![text(subject(&open.subject), TextStyle::Heading), close]);
         let last = open.letters.len().saturating_sub(1);
         let mut parts = Vec::new();
+        let mut earlier = 0;
         for (at, letter) in open.letters.iter().enumerate() {
-            if at > 0 {
+            let is_shown = (at == last || letter.unread) != open.turned.contains(&letter.id);
+            if !is_shown && self.part.is_some() && !open.shows_earlier {
+                earlier += 1;
+                continue;
+            }
+            if !parts.is_empty() {
                 parts.push(UiNode::Separator);
             }
-            let is_shown = (at == last || letter.unread) != open.turned.contains(&letter.id);
             parts.push(if is_shown {
                 self.view_letter(open, letter)
             } else {
                 self.view_folded(letter)
             });
         }
+        if earlier > 0 {
+            parts.insert(0, view_earlier(earlier));
+        }
         if open.letters.is_empty() {
             parts.push(dim(tr("Getting the letter…")));
         }
+        let mut all = vec![self.view_subject(open)];
+        all.extend(self.view_summary(open.thread));
         // Each conversation starts at its top.
-        spaced(0, vec![head, scroll(&format!("reader:{}", open.thread), vec![spaced(12, parts)])])
+        all.push(scroll(&format!("reader:{}", open.thread), vec![spaced(12, parts)]));
+        spaced(0, all)
+    }
+
+    fn view_subject(&self, open: &Open) -> UiNode {
+        let close = UiNode::icon_button("close", IconName::Close, tr("Close (Q)"), true);
+        let subject = subject(&open.subject);
+        match &self.part {
+            Some(_) => row(vec![text(subject, TextStyle::Strong), open_whole_button(), close]),
+            None => row(vec![text(subject, TextStyle::Heading), close]),
+        }
     }
 
     fn view_folded(&self, letter: &Letter) -> UiNode {
@@ -129,6 +148,10 @@ impl Model {
     /// The messages of the reader. `None` for all others.
     pub fn use_reader(&mut self, msg: &Message) -> Option<Vec<Command>> {
         match msg.msg_type.as_str() {
+            "earlier" => {
+                self.open.as_mut()?.shows_earlier = true;
+                return Some(Vec::new());
+            }
             "reply" => return Some(self.begin(Next::Reply)),
             "reply_all" => return Some(self.begin(Next::ReplyAll)),
             "forward" => return Some(self.begin(Next::Forward)),
@@ -197,6 +220,14 @@ impl Model {
         self.notice = Some(Notice::of(tr("The text is on the clipboard")));
         vec![Command::Copy { text }]
     }
+}
+
+fn view_earlier(count: usize) -> UiNode {
+    let label = match count {
+        1 => tr("1 earlier letter").to_string(),
+        _ => tr_with("{count} earlier letters", &[("count", &count)]),
+    };
+    UiNode::Link { id: "earlier".into(), label, style: TextStyle::Normal }
 }
 
 fn view_original(letter: &Letter, original: &Original) -> Vec<UiNode> {

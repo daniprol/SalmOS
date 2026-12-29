@@ -5,6 +5,7 @@ use os_core::{Actor, Capability, Command, KNOWN_SERVICES, Message, Notice, OsErr
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
+use crate::effects::pass_on::is_page;
 use crate::effects::{OPENED, Outcome, command_name, files_changed};
 use crate::permissions::Access;
 use crate::runtime::MAX_TIMERS;
@@ -103,7 +104,7 @@ impl Running {
             // Nothing else opens here. The test sees what the app wanted, and also when it isn't there.
             Command::OpenPath { path, line } => {
                 self.opened = Some((path.clone(), *line));
-                if self.room.workspace().exists(path) {
+                if is_page(path) || self.room.workspace().exists(path) {
                     Ok(Outcome::default())
                 } else {
                     Err(OsError::File(format!("{path} is not there")))

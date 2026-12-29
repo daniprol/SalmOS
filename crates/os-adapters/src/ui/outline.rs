@@ -297,6 +297,7 @@ fn describe(node: &UiNode, desktop: &Desktop) -> Option<String> {
             format!("table #{id} {} rows{}", rows.len(), selected_count(selected.as_ref()))
         }
         UiNode::Steps { id, items, .. } => format!("steps #{id} {} items", items.len()),
+        UiNode::Part { id, app, show } => format!("part #{id} of {app} {}", quote(show)),
         UiNode::Document { id, path, seen, .. } => describe_document(id, path, seen.as_deref()),
         UiNode::Feed { id, first, rows, total, .. } => {
             format!("feed #{id} {} rows", feed_total(*first, rows, *total))

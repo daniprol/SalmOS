@@ -160,6 +160,7 @@ impl UiNode {
             | UiNode::Steps { id, .. }
             | UiNode::Feed { id, .. }
             | UiNode::Document { id, .. }
+            | UiNode::Part { id, .. }
             | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             UiNode::BitmapBox { id, .. }
@@ -196,6 +197,7 @@ impl UiNode {
             | UiNode::Steps { id, .. }
             | UiNode::Feed { id, .. }
             | UiNode::Document { id, .. }
+            | UiNode::Part { id, .. }
             | UiNode::ChatLog { id, .. }
             | UiNode::Permission { id, .. } => Some(id),
             UiNode::BitmapBox { id, .. }
