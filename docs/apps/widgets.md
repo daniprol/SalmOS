@@ -400,7 +400,8 @@ The fields in the brackets are required, except `value` of `Input`.
   With `icons`, the first column then takes the free space.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Feed`, `Document`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
-  when there is not enough. A `Grid` with buttons takes the free height too.
+  when there is not enough. A `Grid` with buttons takes the free height too, and so
+  does a `Group` with a `Document` in it.
 
 ## Several rows
 

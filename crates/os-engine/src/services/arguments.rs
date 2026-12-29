@@ -27,6 +27,7 @@ pub(super) fn fields(arguments: &Value) -> Value {
 /// The arguments of a tool for the person who decides: each with all of its text, and the lines of a text
 /// a little to the right, so that no text can look like another argument.
 pub(crate) fn arguments_in_words(arguments: &Value) -> String {
+    let arguments = &fields(arguments);
     let Value::Object(fields) = arguments else { return visible(&arguments.to_string()) };
     let line = |(name, value): (&String, &Value)| match value {
         Value::String(text) if text.contains('\n') => {

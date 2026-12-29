@@ -67,6 +67,11 @@ What you type in a window, or what a timer changes there, doesn't stop an agent 
 window. SalmOS can't check what a shell command is going to write, so there you decide: the agent has to ask
 you first.
 
+## One window for a goal
+
+The agent can put what belongs to a call, a trip or a report into one window, from the files of several apps: a document to write in, some rows of a table, your
+tasks. [One window for a goal](one-window.md) has examples, and what can't be in it.
+
 ## The answer
 
 The answer appears in the box, also when you had closed it. It never takes the keyboard away from you.

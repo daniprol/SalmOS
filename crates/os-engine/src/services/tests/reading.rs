@@ -3,6 +3,7 @@
 use os_core::{Package, PackageSource, UiNode};
 
 use super::*;
+use crate::runtime::test_app::lua_file;
 
 const ISSUE: &str = "github.issue_read";
 const MAIL: &str = "gmail.search_threads";
@@ -198,4 +199,28 @@ fn a_yes_for_always_is_not_for_changed_code_nor_after_words_from_elsewhere() {
     desk.say("os.deny", false);
     desk.person(&window, "os.save_app", json!({}));
     assert!(desk.agreed().is_empty(), "and the person kept the new code");
+}
+
+#[test]
+fn an_app_that_reads_when_its_window_opens_asks_the_same_question() {
+    let app = format!(
+        "app = {{ title = 'Pulls', capabilities = {{ 'fs_read' }}, services = {{ '{READ}' }}, messages = {{ 'files_changed' }} }}
+        function init() return {{ answers = 0 }} end
+        function update(m, msg)
+          if msg.type == 'files_changed' then return m, {{ cmd.use_service('{READ}') }} end
+          if msg.type == 'service_answered' then m.answers = m.answers + 1 end
+          return m
+        end
+        function view(m) return Window('Pulls', {{ Text(m.answers) }}) end"
+    );
+    let mut desk = TestDesk::new();
+    let heard = connect(&mut desk);
+    desk.person("desktop", "os.import_app", lua_file("pulls", &app));
+    desk.open("pulls");
+    assert_eq!(desk.question().unwrap().2, "The app Pulls wants to read your data at GitHub");
+    desk.say("os.permit", true);
+    assert_eq!((desk.agreed(), count(&heard)), (vec![READ.to_string()], 1));
+    desk.open_again();
+    desk.wait_for_answers();
+    assert_eq!((desk.question(), count(&heard)), (None, 2));
 }

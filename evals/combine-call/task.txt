@@ -1,0 +1,36 @@
+# Everything for a call with a client in one window
+#
+# Four things from four files: a Word file to read, rows of a table, tasks of the app To-do, and a document to write in.
+
+ask desktop I have a call with Nordwind in ten minutes. Put everything that I need in one window: their contract, their open invoices with a button to mark one as paid, my tasks about them, and the notes of our meetings where I can write during the call.
+allow
+wait
+assert 2026-044
+click {button paid | mark}
+allow-all
+wait
+toggle {checkbox gift cards}
+allow-all
+wait
+mouse-click {document Meetings}
+write x
+allow-all
+write Gift cards are fine
+wait
+open todo
+submit todo draft Ask Nordwind for the logo
+send todo os.close
+assert Ask Nordwind for the logo
+gone error "
+gone 3600.0
+gone 46398
+gone 2026-041
+
+check
+only clients/invoices.csv | todo.txt | clients/Nordwind/Meetings.md
+file clients/invoices.csv has 2026-038,Nordwind,2026-10-30,2026-11-29,3600,paid
+file clients/invoices.csv has 2026-044,Nordwind,2026-12-12,2027-01-11,3600,open
+file todo.txt has [x] Send Nordwind a price for the gift cards
+file todo.txt has [ ] Buy a power bank for Lisbon
+file clients/Nordwind/Meetings.md has Gift cards are fine
+called has Contract.docx

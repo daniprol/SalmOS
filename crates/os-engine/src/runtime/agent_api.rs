@@ -95,6 +95,8 @@ impl Runtime {
         self.record(event.seq, &by, window_id, label, ChangeKind::App { before, after })?;
         self.mark_code(&by, window_id);
         self.outline_change(window_id, &old_view);
+        // New code can need a file that the app never read, and would wait for it until some file changes.
+        self.tell_about_files(window_id);
         self.settle()
     }
 

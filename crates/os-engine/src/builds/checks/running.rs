@@ -1,7 +1,7 @@
 //! An app that runs without a desktop, for somebody who is not a person. Its commands are carried out
 //! at once, in [`super::commands`], and time only goes on when somebody waits.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -56,6 +56,8 @@ pub struct Running {
     pub notified: Option<(String, String)>,
     /// What it opened last in another app, and at which line.
     pub opened: Option<(String, Option<usize>)>,
+    /// The documents that it asked for, by their paths.
+    pub documents: BTreeSet<String>,
     pub troubles: Vec<Trouble>,
     pub view: UiNode,
     /// All views since the caller took them.
@@ -119,6 +121,7 @@ impl Running {
         self.troubles.clear();
         self.notified = None;
         self.opened = None;
+        self.documents.clear();
         self.show(view)?;
         self.announce_changed_files(0);
         self.announce_opened();

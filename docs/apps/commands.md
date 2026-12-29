@@ -226,7 +226,8 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 - For an Excel file it also has `sheets`, a list with the `name` of each and whether it is `hidden`, and `sheet`, the name of the one that shows.
   When this sheet has charts, `charts` is a list of them, each with a `name` and its `series`: `{ kind = "bars", name = "Tea", labels = { ... }, values = { ... } }`.
 - `cmd.write_file("new.xlsx", "")` makes an Excel file with an empty sheet, and `"new.docx"` an empty Word file. Only without content, and not over another file.
-- `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once.
+- `read_cells` gives the results of formulas. They come a moment after a change, and then `document` comes again. Up to 20,000 cells at once. A day
+  is a text such as `2026-12-29`, and with a time `2026-12-29 09:30`.
 - `cmd.edit_document { path = "a.txt", take_back = { against = "old.txt", at = msg.selection } }` brings back the lines of the other file
   where the selection is, and everywhere without `at`. Both files have to be open.
 - `cmd.find_in_document { path = "a.txt", against = "old.txt", from = msg.selection }` goes to the next lines that are different.
@@ -278,7 +279,7 @@ Treat something as saved only when `file_written` arrives, because the disk can 
 
 ## Hearing about changed files
 
-List `files_changed` in `app.messages`, and the app gets that message when it opens and whenever
+List `files_changed` in `app.messages`, and the app gets that message when it opens, when an agent changes its code, and whenever
 a file in the workspace changes, in SalmOS or by another program. It has no fields, so look again with `cmd.list_dir`.
 
 ## Before the window closes

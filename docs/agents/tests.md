@@ -55,6 +55,28 @@ Nearly all of the time is the model. SalmOS itself needs less than half a second
 What still goes wrong: once in 60 runs the list of a person was in another folder than asked. A small model also decides differently each time, so one app has a
 list with checkboxes, and the next one has buttons.
 
+## One window for a goal
+
+These five ask for [one window](one-window.md) that has what is in several apps and files. GPT-6 Luna did each three times, before and after SalmOS learned
+how to combine them. The person then uses the window: they write in the document, tick off a task, press the buttons, and change something in To-do or Sheets at the same time.
+
+| Window | Files in it | Right before | Time | Right now | Time |
+| :-- | :-- | --: | --: | --: | --: |
+| A call with a client | A Word file, invoices, tasks, notes to write in | 1 of 3 | 75 to 83 s | 3 of 3 | 27 to 33 s |
+| A trip | A plan to write in, a budget in Excel, tasks | 0 of 3 | 29 to 55 s | 3 of 3 | 27 to 85 s |
+| A report | The report to write in, a table with a chart, tasks | 1 of 3 | 25 to 40 s | 3 of 3 | 14 to 26 s |
+| Repair code | The code to edit, its tests, a button that runs them | 2 of 3 | 16 to 26 s | 3 of 3 | 18 to 21 s |
+| Tasks below a note | Notes, with the tasks of To-do | 3 of 3 | 21 to 45 s | 3 of 3 | 12 to 29 s |
+
+"Right before" is what a person would call right: the checks are stricter, and only the three with Notes passed them. What went wrong before:
+
+- **The window had a copy.** The plan of a trip and a contract stood in the code, so the window was old the moment that somebody changed the file.
+- **Nobody could write in it**, because the app had not asked for the right to change files.
+- **Things that were asked for were missing**, such as the button that marks an invoice as paid.
+
+A person looked at the pictures of all runs too. Three times, a check had refused a right window, and was corrected. The first repairs passed the checks, but the pictures showed more: invoices of another client in the list, a day as the number 46398, and tabs that hid half of the window. The
+checks look for these now.
+
 ## Larger tasks
 
 Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task, and before the changes above.

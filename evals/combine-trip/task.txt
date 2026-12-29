@@ -1,0 +1,28 @@
+# A trip in one window: a plan to write in, a budget in an Excel file, and tasks
+
+ask desktop Make one window for my trip to Lisbon: my plan, where I can write, what is left of the budget and a field to add what I spent, and my tasks for the trip that I can tick off.
+allow
+wait
+assert 592
+gone 592.0
+toggle {checkbox power bank}
+allow-all
+wait
+mouse-click {document Plan}
+write x
+allow-all
+write Pastries for breakfast
+wait
+type {input what | item} Pastries || wait
+type {input amount | spent | €} 12,50
+click {button Add}
+allow-all
+wait
+gone error "
+
+check
+only trip/budget.xlsx | todo.txt | trip/Plan.md
+file todo.txt has [x] Buy a power bank for Lisbon
+file todo.txt has [ ] Send Nordwind a price for the gift cards
+file trip/Plan.md has Pastries for breakfast
+file trip/budget.xlsx has 12.5 | 310.9 | 252.5 | 36.5

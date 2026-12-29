@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use os_core::document::cells::{cells_of, rows_of, start_of_row};
-use os_core::document::content::{Content, has_comma, meaning};
+use os_core::document::content::{Content, NumberKind, has_comma, kind_of, meaning, words_for};
 use os_core::document::results::{ShownCell, shown_in};
 use os_core::document::sheets::{Sheet, separator_in, sheet_named};
 use os_core::document::{Named, text_of};
@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 const FURTHEST: usize = 10_000;
 /// As many columns as Excel has.
 const EXCEL_COLUMNS: usize = 16_384;
+/// Up to here, a number has all of its digits.
+const MOST_EXACT: f64 = 9_007_199_254_740_992.0;
 
 /// The rows of a CSV file, or of one sheet of a book.
 #[derive(Clone, Copy)]
@@ -83,6 +85,25 @@ impl<'l> Table<'l> {
         results: &'t [Vec<ShownCell>],
         part: Part,
     ) -> impl Iterator<Item = Vec<Content>> + 't {
+        self.read(results, part, |words, has_comma| meaning(words, has_comma).0)
+    }
+
+    /// The same as an app gets it.
+    pub fn values<'t>(
+        &'t self,
+        results: &'t [Vec<ShownCell>],
+        part: Part,
+    ) -> impl Iterator<Item = Vec<Value>> + 't {
+        self.read(results, part, value_of)
+    }
+
+    /// `read` gets the words of each cell, and whether `1,5` is a number there.
+    fn read<'t, T: 't>(
+        &'t self,
+        results: &'t [Vec<ShownCell>],
+        part: Part,
+        read: fn(&str, bool) -> T,
+    ) -> impl Iterator<Item = Vec<T>> + 't {
         let rows = self.rows().into_iter().take(part.rows.end).skip(part.rows.start);
         rows.map(move |row| {
             let cells = self.cells(&row);
@@ -91,10 +112,8 @@ impl<'l> Table<'l> {
                 let shown = shown.and_then(|shown| shown_in(shown, column));
                 shown.map(ShownCell::value).or(cells.get(column).map(String::as_str))
             };
-            let content = |column| {
-                words(column).map_or(Content::Empty, |it| meaning(it, has_comma(self.separator)).0)
-            };
-            part.columns.clone().map(content).collect()
+            let read = |column| read(words(column).unwrap_or_default(), has_comma(self.separator));
+            part.columns.clone().map(read).collect()
         })
     }
 }
@@ -105,11 +124,21 @@ pub fn sheet_in(lines: &[Line], name: &str) -> Result<Sheet, OsError> {
     sheet_named(lines, Some(name)).ok_or_else(|| OsError::Invalid(unknown()))
 }
 
-/// The content as an app gets it. A formula without a result is its words.
-pub fn value_of(content: Content) -> Value {
+/// What a cell means for an app. A day is its words, such as `2026-12-29`, because nobody wants to see its number. A
+/// formula without a result is its words too.
+fn value_of(words: &str, has_comma: bool) -> Value {
+    let (content, format) = meaning(words, has_comma);
+    let kind = format.as_deref().map(kind_of);
     match content {
-        Content::Empty => json!(""),
+        Content::Number(_) if matches!(kind, Some(NumberKind::Moment(_))) => {
+            json!(words_for(&content, format.as_deref()))
+        }
+        // Lua writes `3600` for a whole number, and `3600.0` for the same one with a point.
+        Content::Number(number) if number.fract() == 0.0 && number.abs() < MOST_EXACT => {
+            json!(number as i64)
+        }
         Content::Number(number) => json!(number),
+        Content::Empty => json!(""),
         Content::Text(text) | Content::Error(text) => json!(text),
         Content::Bool(is_true) => json!(is_true),
         Content::Formula(formula) => json!(format!("={formula}")),

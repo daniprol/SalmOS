@@ -460,7 +460,7 @@ impl Runtime {
     }
 
     /// The files of a window that comes from elsewhere can be others than those that it saw last.
-    fn tell_about_files(&mut self, id: &str) {
+    pub(crate) fn tell_about_files(&mut self, id: &str) {
         if self.windows.get(id).is_some_and(Window::wants_files_changed) {
             self.enqueue(files_changed(id), Cause::PartOf(None));
         }

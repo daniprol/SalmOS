@@ -33,7 +33,7 @@ use serde_json::{Value, json};
 
 use self::changes::steps_for;
 pub(super) use self::finding::{mark_cells, places_in, replace_in};
-use self::reading::{Part, value_of};
+use self::reading::Part;
 pub(super) use self::reading::{Table, sheet_in};
 pub(super) use self::styling::check_large_cells;
 use super::Document;
@@ -103,7 +103,7 @@ impl Document {
         steps_for(self.lines(), home, &self.calculated.results, changes)
     }
 
-    /// What some cells mean, such as `B2:C5` or `Prices!B:B`: numbers, texts, and the results of formulas.
+    /// What some cells mean, such as `B2:C5` or `Prices!B:B`: numbers, texts, days, and the results of formulas.
     pub(super) fn values(&self, at: &str) -> Result<Vec<Vec<Value>>, OsError> {
         let (sheet, at) = split_sheet(at);
         let table = self.table(sheet.as_deref().unwrap_or_default())?;
@@ -111,8 +111,7 @@ impl Document {
         if part.rows.len().saturating_mul(part.columns.len()) > MOST_VALUES {
             return Err(OsError::Invalid(format!("read at most {MOST_VALUES} cells at once")));
         }
-        let rows = table.contents(&self.calculated.results, part);
-        Ok(rows.map(|row| row.into_iter().map(value_of).collect()).collect())
+        Ok(table.values(&self.calculated.results, part).collect())
     }
 
     /// The names of the sheets of a book, and which one of them a widget shows.

@@ -17,6 +17,9 @@ impl Running {
             self.troubles.push(Trouble::Reported(error));
             return Ok(());
         }
+        if let Command::OpenDocument { path } = &command {
+            self.documents.insert(path.clone());
+        }
         // The desktop shows the app while these run.
         if matches!(
             command,

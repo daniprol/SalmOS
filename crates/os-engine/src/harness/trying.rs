@@ -49,13 +49,18 @@ impl Runtime {
             let problem = self.explain(error);
             if is_in_code { self.ask_for_repair(&change, &problem) } else { problem }
         })?;
-        let Some(rehearsal) = rehearsal else { return self.make_change(&change).map(Ran::Now) };
+        let Some((mut rehearsal, office)) = rehearsal else {
+            return self.make_change(&change).map(Ran::Now);
+        };
         let ticket = self.next_id();
         let fits = self.fits.clone();
         let code = self.agent_code(&change.window_id);
         let change = Box::new(change);
         self.jobs.spawn(
-            move || rehearse(&rehearsal, fits.as_ref()),
+            move || {
+                rehearsal.files.extend(texts_of(office));
+                rehearse(&rehearsal, fits.as_ref())
+            },
             move |tried| JobResult::AppTried { ticket, code, change, tried },
         );
         Ok(Ran::Later(ticket))
@@ -139,6 +144,10 @@ impl Runtime {
             self.patch_app(by, window_id, lua).map(|()| window_id.clone())
         };
         let id = changed.map_err(|error| self.explain(error))?;
+        // It works now. Repairing it once more would open the same app twice.
+        if let Some(task) = self.harness.task(run) {
+            task.refused = None;
+        }
         let mut answer = json!({ if *is_new { "opened" } else { "changed" }: id });
         self.add_look(&id, &mut answer);
         Ok(answer)
@@ -156,7 +165,10 @@ impl Runtime {
 
     /// What has to be tried. `None` for what has no copy: a window that is written in Rust, a second view of
     /// another window, and an app that works with more than its own window.
-    fn rehearsal_of(&mut self, change: &AppChange) -> Result<Option<Rehearsal>, OsError> {
+    fn rehearsal_of(
+        &mut self,
+        change: &AppChange,
+    ) -> Result<Option<(Rehearsal, Vec<OfficeFile>)>, OsError> {
         let AppChange { window_id, lua, is_new, .. } = change;
         // There are no threads and no folders in a web page.
         if cfg!(target_family = "wasm") {
@@ -189,16 +201,16 @@ impl Runtime {
                 texts(&state.model, &mut names);
             }
         }
-        let files = self.copies_of(names);
+        let (files, office) = self.copies_of(names);
         let folder = self.next_id();
         let folder = self.builds.rehearsal_folder(folder);
         let change = state.map(|state| (state, lua.clone()));
-        Ok(Some(Rehearsal { id, source, change, files, folder }))
+        Ok(Some((Rehearsal { id, source, change, files, folder }, office)))
     }
 
     /// The files with these names, and what is in the folders with these names, as samples. Without
-    /// anything private.
-    fn copies_of(&self, names: BTreeSet<String>) -> Files {
+    /// anything private. Excel and Word files are read later, because that takes time.
+    fn copies_of(&self, names: BTreeSet<String>) -> (Files, Vec<OfficeFile>) {
         let mut paths = Vec::new();
         for name in names.into_iter().take(MAX_NAMES) {
             if self.workspace.folder(&name).is_ok() {
@@ -211,13 +223,19 @@ impl Runtime {
                 paths.push(name);
             }
         }
-        let mut copies = Files::new();
+        let (mut copies, mut office) = (Files::new(), Vec::new());
         let mut bytes = 0;
         for path in paths {
-            if copies.len() >= MAX_FILES || bytes >= MAX_BYTES {
+            if copies.len() + office.len() >= MAX_FILES || bytes >= MAX_BYTES {
                 break;
             }
             if self.is_private_file(&path) {
+                continue;
+            }
+            if self.has_format(&path) {
+                if let Ok(read) = self.text_of(self.workspace.clone(), &path) {
+                    office.push(OfficeFile { path, read: Box::new(read) });
+                }
                 continue;
             }
             let text = self.workspace.read(&path).ok().filter(|it| it.len() <= MAX_FILE_BYTES);
@@ -226,8 +244,22 @@ impl Runtime {
                 copies.insert(format!("{SAMPLES}{path}"), text);
             }
         }
-        copies
+        (copies, office)
     }
+}
+
+/// An Excel or Word file that a copy of the app needs. It gets the text, as `cmd.read_file` gives it to an app.
+struct OfficeFile {
+    path: String,
+    read: Box<dyn FnOnce() -> Result<String, OsError> + Send>,
+}
+
+/// For a background thread. One that can't be read is left out.
+fn texts_of(office: Vec<OfficeFile>) -> impl Iterator<Item = (String, String)> {
+    office.into_iter().filter_map(|file| {
+        let text = (file.read)().ok().filter(|it| it.len() <= MAX_FILE_BYTES)?;
+        Some((format!("{SAMPLES}{}", file.path), text))
+    })
 }
 
 /// The short texts in quotes, one of which may be a file.

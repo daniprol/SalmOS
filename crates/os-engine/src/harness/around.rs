@@ -22,7 +22,7 @@ impl Runtime {
     }
 
     /// The names at the top of the folder that a run works in, such as `todo.txt`, and
-    /// `trips/ (3): a.md, b.md, old/`. Names that are not from the person can be read with `fs_ops`.
+    /// `trips/ (3): trips/a.md, trips/b.md, trips/old/`. With names alone, small models leave the folder out. Names that are not from the person can be read with `fs_ops`.
     pub(super) fn files_in_brief(&self, id: &str) -> Vec<String> {
         let Ok(names) = self.names_in(id, ".") else { return Vec::new() };
         let mut lines = Vec::new();
@@ -57,11 +57,11 @@ impl Runtime {
         let entries = listed["entries"].as_array().into_iter().flatten();
         let names = entries.filter_map(|entry| {
             let name = entry["name"].as_str().filter(|name| !name.starts_with('.'))?;
-            let path = if folder == "." { name.into() } else { format!("{folder}/{name}") };
+            let path = if folder == "." { name.to_string() } else { format!("{folder}/{name}") };
             let is_dir = entry["is_dir"] == true;
             self.foreign_file(&path)
                 .is_empty()
-                .then(|| if is_dir { format!("{name}/") } else { name.into() })
+                .then(|| if is_dir { format!("{path}/") } else { path })
         });
         Ok(names.collect())
     }
