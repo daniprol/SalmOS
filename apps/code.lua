@@ -519,12 +519,13 @@ function page(m)
 end
 
 function bar(m)
-  if not m.bar then return nil end
-  local does = m.bar.does
+  local does = m.bar and m.bar.does
   local hints = {
     line = tr("Go to line"), new_file = tr("Name of the new file"),
     new_folder = tr("Name of the new folder"), rename = tr("New name"),
   }
+  -- A window that SalmOS 0.5 left open can still say "find" here.
+  if not hints[does] then return nil end
   local is_empty = m.bar.value == ""
   local problem = does ~= "line" and not is_empty and problem_with(m, m.bar.value) or nil
   return Row {
