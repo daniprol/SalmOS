@@ -2845,5 +2845,11 @@
   "{count} earlier letters": "{count} mensagens anteriores",
   "show letters of Mail, without reading them": "mostrar mensagens do Correio, sem as ler",
   "Show letters of Mail in its window": "Mostrar mensagens do Correio na sua janela",
-  "you see them there, and the app itself can't read them": "vê-as aí, e a própria app não as pode ler"
+  "you see them there, and the app itself can't read them": "vê-as aí, e a própria app não as pode ler",
+  "This part needs a newer SalmOS": "Esta parte precisa de um SalmOS mais recente",
+  "A question of a newer SalmOS": "Uma pergunta de um SalmOS mais recente",
+  "Update SalmOS here to see all of it and answer it.": "Atualize o SalmOS aqui para a ver toda e responder.",
+  "{name} has SalmOS {theirs}, and you have {own}. Update to see everything": "{name} tem o SalmOS {theirs} e você tem o {own}. Atualize para ver tudo",
+  "{name} has another version of SalmOS. Update both to see everything": "{name} tem outra versão do SalmOS. Atualizem ambos para ver tudo",
+  "another version of SalmOS": "outra versão do SalmOS"
 }

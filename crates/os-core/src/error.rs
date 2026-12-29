@@ -2,7 +2,7 @@
 
 use thiserror::Error;
 
-use crate::language::tr_with;
+use crate::language::{tr, tr_with};
 
 /// Every way an operation in SalmOS can fail.
 #[derive(Debug, Clone, PartialEq, Error)]
@@ -23,6 +23,9 @@ pub enum OsError {
     File(String),
     #[error("{}", tr_with("network error: {reason}", &[("reason", _0)]))]
     Network(String),
+    /// Another computer said something that this SalmOS doesn't know.
+    #[error("{}", tr("the other computer has another version of SalmOS. Update both"))]
+    OtherVersion,
     #[error("{0}")]
     Web(String),
     #[error("{}", tr_with("brain error: {reason}", &[("reason", _0)]))]

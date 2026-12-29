@@ -25,6 +25,8 @@ pub struct Stay {
     search: Option<Search>,
     /// Whether the first desktop arrived over this connection.
     is_here: bool,
+    /// The last connection ended because that computer said something that this SalmOS doesn't know.
+    is_unreadable: bool,
 }
 
 struct Search {
@@ -36,8 +38,10 @@ impl Stay {
     /// Begins to connect in the background. `name` is ours, and `wake` is called when there is something to
     /// [`Stay::poll`].
     pub fn new(link: Link, name: &str, wake: Arc<dyn Fn() + Send + Sync>) -> Self {
+        let (is_here, is_unreadable) = (false, false);
+        let name = name.into();
         let mut stay =
-            Stay { link, name: name.into(), wake, desktop: None, search: None, is_here: false };
+            Stay { link, name, wake, desktop: None, search: None, is_here, is_unreadable };
         stay.search(0);
         stay
     }
@@ -56,6 +60,14 @@ impl Stay {
         self.desktop.as_mut().filter(|_| self.is_here)
     }
 
+    /// Whether the other computer has something that this SalmOS can't show.
+    pub fn is_other_version(&self) -> bool {
+        match self.desktop.as_ref().filter(|_| self.is_here) {
+            Some(remote) => remote.is_partial(None),
+            None => self.is_unreadable,
+        }
+    }
+
     /// Handles what arrived. Returns whether something is different now.
     pub fn poll(&mut self) -> bool {
         if let Some(search) = &self.search
@@ -71,10 +83,12 @@ impl Stay {
         match news {
             Some(Ok(is_new)) => {
                 self.is_here |= is_new;
+                self.is_unreadable &= !is_new;
                 is_new
             }
-            Some(Err(_)) => {
+            Some(Err(error)) => {
                 self.desktop = None;
+                self.is_unreadable = error == OsError::OtherVersion;
                 let was_here = std::mem::take(&mut self.is_here);
                 // A computer that sends us away at once has forgotten us, or will need a while.
                 self.search(if was_here { 0 } else { PAUSES[PAUSES.len() - 1] });

@@ -157,8 +157,9 @@ pub enum NetPacket {
     Subscribe,
     /// Viewer to host: do this. The host replaces the actor and checks the role.
     Dispatch { message: Message },
-    /// Host to viewer: the whole desktop.
-    Snapshot { version: u64, desktop: Box<Desktop> },
+    /// Host to viewer: the whole [`Desktop`]. It is JSON, because the host can be newer and have something in it that
+    /// this SalmOS doesn't know.
+    Snapshot { version: u64, desktop: Value },
     /// Host to viewer: what changed since `version - 1`.
     Patch { version: u64, ops: Vec<PatchOp> },
     /// Both ways: where somebody is looking.

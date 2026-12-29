@@ -38,6 +38,9 @@ on any of them.
 
 ![A question of the agent on Desk, in the agent box of Laptop](images/device-question.png)
 
+With different versions of SalmOS, a question can have something in it that this computer doesn't know. Then it has no buttons
+here: answer it on the computer that asks, or update this one. The page **You** says which device has another version.
+
 If you don't want that from a device, take the check mark away at **Its agent asks me here too**.
 
 ## A second screen

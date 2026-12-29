@@ -317,6 +317,18 @@ packets, and know nothing about roles.
 **Said no to, for now:** a service that connects two homes. It has to be paid, protected and explained. You need a VPN or an open
 port instead, and that is the largest gap in sharing today.
 
+### Different versions see what both know
+
+When somebody with a newer SalmOS shares a window, an older one shows all that it knows, and a line in place of the rest. It says who has to update.
+
+**Why:** two people never update on the same day. One new icon must not cost the whole window.
+
+**And half a question gets no answer.** If this version doesn't understand all of what an agent asks, it shows the question without **Allow once**.
+
+**Said no to:** translating the desktop for each older version, or sending a video instead. Both would be a second way that nobody tests enough.
+
+**Price:** the older one misses something until it updates.
+
 ### A small server that knows little
 
 It lists apps and people, and keeps sealed letters for two weeks. There are no passwords: a signature proves who you are.

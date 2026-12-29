@@ -176,6 +176,12 @@ impl Model {
                 let remove = UiNode::icon_button(&remove, IconName::Trash, tr("Remove"), true);
                 devices.push(UiNode::Flow { children: vec![open, screen, rename, remove] });
                 devices.extend(self.naming());
+                if now.is_other_version {
+                    devices.push(dim(tr_with(
+                        "{name} has another version of SalmOS. Update both to see everything",
+                        &[("name", &device.name)],
+                    )));
+                }
                 let asks = tr("Its agent asks me here too");
                 devices.push(checkbox("device_asks", asks, !device.is_quiet));
             }
@@ -222,6 +228,9 @@ fn how_it_is(device: &Device, now: &DeviceNow) -> String {
             1 => tr("on, 1 window").into(),
             count => tr_with("on, {count} windows", &[("count", &count)]),
         };
+    }
+    if now.is_other_version {
+        return tr("another version of SalmOS").into();
     }
     let seen = device.seen_ms.and_then(|at| local_times(&[at]).ok()?.pop());
     seen.map_or(tr("off").into(), |time| tr_with("off since {time}", &[("time", &day_text(&time))]))

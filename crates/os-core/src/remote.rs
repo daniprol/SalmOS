@@ -2,6 +2,10 @@
 //!
 //! The host sends its desktop once and then what changed. How the packets travel is up to the
 //! [`Transport`]. What the host shares, and who may do what there, is in [`crate::share`].
+//!
+//! - `reading`: what happens when the host is newer and has something that this SalmOS doesn't know.
+
+mod reading;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -9,12 +13,15 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use self::reading::Reading;
 use crate::error::OsError;
 use crate::event::Message;
+use crate::language::tr_with;
 use crate::package::Package;
 use crate::ports::{NetPacket, PatchOp, Transport};
 use crate::share::{Baggage, Role};
 use crate::ui::Desktop;
+use crate::version::Version;
 
 /// The name of each person, and the id of the window they are looking at.
 pub type People = BTreeMap<String, Option<String>>;
@@ -47,6 +54,9 @@ pub struct Welcome {
     /// Whether it is a workspace, which can have many windows.
     #[serde(default)]
     pub is_space: bool,
+    /// The [`Version`] of the host. Empty from 0.6.0 and older ones.
+    #[serde(default)]
+    pub salmos: String,
 }
 
 /// A copy of somebody else's desktop that stays up to date.
@@ -54,8 +64,9 @@ pub struct RemoteDesktop {
     transport: Box<dyn Transport>,
     /// The version of `state`. `None` while waiting for a snapshot.
     version: Option<u64>,
+    /// The JSON as the host has it, also what this SalmOS can't read, so that the next change fits.
     state: Value,
-    desktop: Desktop,
+    reading: Reading,
     people: People,
     welcome: Option<Welcome>,
     /// What arrived after [`RemoteDesktop::fetch`].
@@ -70,7 +81,7 @@ impl RemoteDesktop {
             transport,
             version: None,
             state: Value::Null,
-            desktop: Desktop::default(),
+            reading: Reading::default(),
             people: People::new(),
             welcome: None,
             package: None,
@@ -78,7 +89,28 @@ impl RemoteDesktop {
     }
 
     pub fn desktop(&self) -> &Desktop {
-        &self.desktop
+        &self.reading.desktop
+    }
+
+    /// Whether the host has something that this SalmOS can't show, in this window or anywhere.
+    pub fn is_partial(&self, window: Option<&str>) -> bool {
+        let Some(window) = window else { return self.reading.is_partial };
+        self.reading.partial_windows.iter().any(|id| id == window)
+    }
+
+    /// Says why something is missing. `name` is the one of the host.
+    pub fn why_partial(&self, name: &str) -> String {
+        let theirs = self.welcome.as_ref().and_then(|it| it.salmos.parse::<Version>().ok());
+        match (theirs, Version::own()) {
+            (Some(theirs), own) if theirs > own => tr_with(
+                "{name} has SalmOS {theirs}, and you have {own}. Update to see everything",
+                &[("name", &name), ("theirs", &theirs), ("own", &own)],
+            ),
+            _ => tr_with(
+                "{name} has another version of SalmOS. Update both to see everything",
+                &[("name", &name)],
+            ),
+        }
     }
 
     /// Whose desktop it is. `None` until the host has said it.
@@ -108,7 +140,7 @@ impl RemoteDesktop {
         let connection = loop {
             match self.transport.try_recv() {
                 Ok(Some(NetPacket::Snapshot { version, desktop })) => {
-                    self.state = serde_json::to_value(desktop)?;
+                    self.state = desktop;
                     self.version = Some(version);
                     // The host sends everybody's place again after a snapshot.
                     self.people.clear();
@@ -147,7 +179,7 @@ impl RemoteDesktop {
         };
         // `state` may be half patched while waiting for a snapshot. Then the old desktop stays.
         if desktop_changed && self.version.is_some() {
-            self.desktop = Desktop::deserialize(&self.state)?;
+            self.reading = reading::read(&self.state)?;
         }
         connection.map(|()| desktop_changed || more_changed)
     }

@@ -4,7 +4,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use os_core::{Actor, Desktop, NetPacket, OsError, Role, Source, Transport, UiNode, Welcome};
+use os_core::{
+    Actor, Desktop, NetPacket, OsError, Role, Source, Transport, UiNode, Version, Welcome,
+};
 use serde_json::{Value, json};
 
 use crate::runtime::test_app::{SharedStore, TestDesk};
@@ -44,14 +46,18 @@ impl Host {
 
     fn shows_all(&mut self, windows: &[(&str, &str, Value)]) {
         let window = |(id, title, children): &(&str, &str, Value)| {
-            let window = json!({ "type": "window", "id": id, "title": title, "w": 700, "h": 500,
-                "children": children });
-            serde_json::from_value(window).unwrap()
+            json!({ "type": "window", "id": id, "title": title, "w": 700, "h": 500,
+                "children": children })
         };
-        let windows = windows.iter().map(window).collect();
         self.version += 1;
-        let desktop = Box::new(Desktop { windows, ..Desktop::default() });
+        let mut desktop = json!(Desktop::default());
+        desktop["windows"] = windows.iter().map(window).collect();
         self.says(NetPacket::Snapshot { version: self.version, desktop });
+    }
+
+    /// Dani has a much newer SalmOS.
+    fn is_newer(&self) {
+        self.says(NetPacket::Welcome(Welcome { salmos: "99.1".into(), ..welcome(false) }));
     }
 
     fn heard(&self) -> Vec<NetPacket> {
@@ -82,9 +88,13 @@ fn answers_with(lines: &Arc<Mutex<Vec<Line>>>, is_space: bool) -> Host {
     let (to_guest, from_host) = channel();
     lines.lock().unwrap().push(Line { to_host, from_host });
     let host = Host { to_guest, from_guest, version: 0 };
-    let (host_name, title) = ("Dani".into(), "Trip plan".into());
-    host.says(NetPacket::Welcome(Welcome { host: host_name, title, role: Role::Editor, is_space }));
+    host.says(NetPacket::Welcome(welcome(is_space)));
     host
+}
+
+fn welcome(is_space: bool) -> Welcome {
+    let (host, title) = ("Dani".into(), "Trip plan".into());
+    Welcome { host, title, role: Role::Editor, is_space, salmos: Version::own().to_string() }
 }
 
 fn joins(desk: &mut TestDesk) {
@@ -300,4 +310,40 @@ fn a_window_gets_its_size_with_its_content() {
     assert!(desk.os.run_until_idle(Duration::from_secs(10)));
     let UiNode::Window { w, h, .. } = desk.window("joined") else { panic!("no window") };
     assert!(w >= 700 && h >= 500, "{w}x{h}");
+}
+
+#[test]
+fn a_newer_host_costs_only_what_is_new_and_the_sign_says_why() {
+    let (mut desk, lines) = marta();
+    let mut host = answers(&lines);
+    host.is_newer();
+    let future = json!({ "type": "hologram", "id": "x" });
+    host.shows("Trip plan", json!([future, { "type": "button", "id": "go", "label": "Go" }]));
+    joins(&mut desk);
+    let UiNode::Window { children, .. } = desk.window("joined") else { panic!() };
+    assert!(format!("{:?}", children[0]).contains("This part needs a newer SalmOS"));
+    let own = Version::own();
+    let why = format!("Dani has SalmOS 99.1.0, and you have {own}. Update to see everything");
+    assert_eq!(sign(&mut desk), (why, vec!["os.close".into()]));
+
+    // The rest still works.
+    host.heard();
+    desk.person("joined", "go", json!({}));
+    assert!(matches!(&host.heard()[..], [NetPacket::Dispatch { .. }]));
+    host.shows("Trip plan", plan("Train"));
+    desk.os.tick();
+    assert_eq!(sign(&mut desk).0, "From Dani's computer. You can use it");
+}
+
+#[test]
+fn a_host_that_speaks_differently_is_not_said_to_be_away() {
+    let (mut desk, lines) = marta();
+    let mut host = answers(&lines);
+    host.shows("Trip plan", plan("Train"));
+    joins(&mut desk);
+    host.to_guest.send(Err(OsError::OtherVersion)).unwrap();
+    desk.os.tick();
+    let (text, links) = sign(&mut desk);
+    assert_eq!(text, "Dani has another version of SalmOS. Update both to see everything");
+    assert_eq!(links, ["os.join", "os.close"]);
 }
