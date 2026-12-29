@@ -6,8 +6,9 @@ the picture is sharp and scrolling is immediate.
 
 For a second computer of your own, there is an [easier way](devices.md) that you set up once.
 
-Both computers should have the same version of SalmOS. An older one can't open what a newer one shares, and only says
-that the connection is closed.
+The two computers can have different versions of SalmOS. What the older one doesn't know yet is a line that says **This part
+needs a newer SalmOS**, and all else works. The strip below the title says who has to update. A computer with 0.6.0 or
+older still loses the connection then, so update that one first.
 
 ## Share one window
 

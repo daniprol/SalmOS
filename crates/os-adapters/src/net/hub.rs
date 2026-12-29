@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use os_core::{Baggage, Desktop, Message, Package, Role, Scope, Welcome};
+use os_core::{Baggage, Desktop, Message, Package, Role, Scope, Version, Welcome};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Utf8Bytes;
 
@@ -135,7 +135,8 @@ impl Hub {
     pub fn welcome(&self, access: &Access) -> Welcome {
         let host = lock(&self.host).clone();
         let is_space = matches!(access.scope, Scope::Space { .. });
-        Welcome { host, title: access.title.clone(), role: access.role, is_space }
+        let salmos = Version::own().to_string();
+        Welcome { host, title: access.title.clone(), role: access.role, is_space, salmos }
     }
 
     pub fn people(&self) -> MutexGuard<'_, People> {

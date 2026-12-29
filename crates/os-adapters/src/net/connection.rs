@@ -239,12 +239,9 @@ impl Connection<'_> {
         let published = self.hub.published(&self.access.part());
         let others = self.hub.people().clone();
         self.version = Some(published.version);
-        let desktop = published.desktop.as_ref().clone();
-        self.send(to_text(&NetPacket::Snapshot {
-            version: published.version,
-            desktop: desktop.into(),
-        })?)
-        .await?;
+        let desktop = serde_json::to_value(published.desktop.as_ref())
+            .map_err(|_| "the host could not write a packet")?;
+        self.send(to_text(&NetPacket::Snapshot { version: published.version, desktop })?).await?;
         for (name, window_id) in others {
             let window_id = window_id.filter(|id| has_window(&published.desktop, id));
             if name != self.name && window_id.is_some() {

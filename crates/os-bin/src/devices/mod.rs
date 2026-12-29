@@ -179,6 +179,7 @@ impl Devices {
                 }
             }
             let now = stay.desktop().map(how_it_is).unwrap_or_default();
+            let now = DeviceNow { is_other_version: stay.is_other_version(), ..now };
             runtime.set_device_now(id, now)?;
             let Some(remote) = stay.remote() else { continue };
             if let Some(what) = self.wanted.remove(id) {
@@ -207,5 +208,5 @@ fn how_it_is(desktop: &Desktop) -> DeviceNow {
         (true, Some(_)) => DeviceAgent::Works,
         (true, None) => DeviceAgent::Rests,
     };
-    DeviceNow { is_on: true, windows: desktop.windows.len(), agent, is_screen: false }
+    DeviceNow { is_on: true, windows: desktop.windows.len(), agent, ..DeviceNow::default() }
 }

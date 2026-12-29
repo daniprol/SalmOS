@@ -41,6 +41,7 @@
 //! 37. [`error`]: how an operation fails.
 //! 38. [`skill`]: how to do one kind of work, written down for an agent.
 //! 39. [`memory_store`]: an event store in memory, for tests and demos.
+//! 40. [`version`]: the number of a SalmOS.
 
 pub mod activity;
 pub mod agent;
@@ -87,6 +88,7 @@ pub mod terminal;
 pub mod typing;
 pub mod ui;
 pub mod usage;
+pub mod version;
 
 pub use activity::{Gauge, Own, Reading, Share, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, Progress, ToolCall, ToolResult};
@@ -159,3 +161,4 @@ pub use ui::{
     TextAlign, TextStyle, Tone, UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};
+pub use version::Version;

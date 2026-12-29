@@ -41,6 +41,7 @@ fn a_guest_learns_whose_window_it_is_and_what_they_may_do() {
             title: "Notes".into(),
             role: Role::Viewer,
             is_space: false,
+            salmos: Version::own().to_string(),
         };
         assert_eq!(ana.remote.welcome(), Some(&welcome));
 
@@ -119,7 +120,7 @@ fn who_is_not_invited_any_more_has_to_go() {
             packet.is_some()
         });
         let Some(NetPacket::Snapshot { desktop: now, .. }) = packet else { panic!("{packet:?}") };
-        assert_eq!(*now, Desktop::default());
+        assert_eq!(now, json!(Desktop::default()));
         host.publish(&desktop("three")).unwrap();
         let mut ana = host.join("ana", WINDOW);
         ana.wait_for(|remote| remote.desktop() == &desktop("three"));

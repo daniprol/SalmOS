@@ -92,6 +92,8 @@ pub struct DeviceNow {
     pub agent: DeviceAgent,
     /// It shows windows of this desktop.
     pub is_screen: bool,
+    /// It has something that this SalmOS can't show, or it can't be shown at all.
+    pub is_other_version: bool,
 }
 
 /// What the agent of another computer does.

@@ -10,14 +10,14 @@ There are two ways between computers, and they have nothing in common:
 | For | A window, a workspace or a whole desktop, now | Something to read later: words, a question, an app, an invitation |
 | Goes | Directly from one computer to the other | Through the small server, sealed |
 | Code | `os-adapters/src/net/` | `os-adapters/src/online/`, `os-engine/src/people/` |
-| Types | `os-core/src/share.rs`, `remote.rs` | `os-core/src/people.rs`, `online.rs` |
+| Types | `os-core/src/share.rs`, `remote.rs`, `version.rs` | `os-core/src/people.rs`, `online.rs` |
 
 ## Live connections
 
 ```text
 viewer                                   host
 HELLO { name, token }            ──►     checks the token, which decides the role and the part
-                                 ◄──     WELCOME { host, title, role }
+                                 ◄──     WELCOME { host, title, role, salmos }
 SUBSCRIBE                        ──►
                                  ◄──     SNAPSHOT { version: 7, desktop }
                                  ◄──     PATCH { version: 8, ops }
@@ -33,6 +33,20 @@ the actor there, from the connection.
 - **There are three roles.** A viewer watches. An editor uses apps. An owner is the person at another computer of their own.
 - **Two people who type at once both keep their words.** An input sends the text that it had before (`was`) with each change, and
   `runtime/typing.rs` puts the change into the text of now. Apps and Lua never see it.
+
+### Two versions
+
+The two sides can have different versions of SalmOS, because nothing updates itself.
+
+- **A viewer keeps the JSON of the host as it is**, also what it can't read, so the next patch always fits. `remote/reading.rs` in `os-core` makes
+  widgets out of it. Only what is unknown is missing: a widget becomes a sentence, an icon a question mark, and an unknown style the usual one.
+- **A question that isn't understood completely has no answers.** It is written again and compared with what arrived. A field that this
+  version doesn't know could be the one that matters.
+- **Only add.** A new field in `Desktop` or in anything below it has a default, is left out while it has that default, and means "as before" then. Never change what a
+  field means, and never take one away: give the new thing a new name. A test reads a desktop that the public 0.6.0 sent and loses nothing.
+- **Don't send something else to an older version.** There is one desktop for all. If a new field of a question changes what a yes means, that rule isn't enough for
+  0.6.0, which shows the question without it. Then the host has to empty the id for those.
+- Apps, patches and saved windows are read strictly. There, an unknown word is a mistake.
 
 ## Sharing a part
 

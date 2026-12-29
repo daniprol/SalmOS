@@ -50,6 +50,8 @@ enum State {
     Here(Box<RemoteDesktop>),
     /// The host doesn't answer. It can come back.
     Gone,
+    /// The host said something that this SalmOS doesn't know.
+    OtherVersion,
     /// The host doesn't share it any more, or never did.
     Over,
 }
@@ -68,6 +70,18 @@ impl Visit {
         matches!(self.state, State::Over)
     }
 
+    pub fn is_other_version(&self) -> bool {
+        matches!(self.state, State::OtherVersion)
+    }
+
+    /// Why a window doesn't show everything that the host has in it. `None` when it does.
+    pub fn why_partial(&self, id: &str) -> Option<String> {
+        let State::Here(remote) = &self.state else { return None };
+        let window = self.windows.iter().find(|window| window.id == id)?;
+        let is_partial = remote.is_partial(Some(&window.shown.borrow().window));
+        is_partial.then(|| remote.why_partial(self.host()))
+    }
+
     /// `None` until the host has said it.
     pub fn can_use(&self) -> Option<bool> {
         self.role.map(|role| role != Role::Viewer)
@@ -82,7 +96,11 @@ impl Visit {
     }
 
     fn ended(&mut self, error: &OsError) {
-        self.state = if matches!(error, OsError::Denied(_)) { State::Over } else { State::Gone };
+        self.state = match error {
+            OsError::Denied(_) => State::Over,
+            OsError::OtherVersion => State::OtherVersion,
+            _ => State::Gone,
+        };
         for window in &self.windows {
             window.shown.borrow_mut().problem = Some(error.to_string());
         }

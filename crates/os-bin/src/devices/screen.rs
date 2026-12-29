@@ -110,7 +110,10 @@ fn far_questions(desktop: &Desktop, id: &str, name: &str) -> Vec<UiNode> {
             let whose = tr_with("For “{request}”", &[("request", &request)]);
             *because = format!("{whose}. {because}").trim().into();
         }
-        *own_id = format!("{FAR}{id}/{own_id}");
+        // Without an id, it can't be answered here.
+        if !own_id.is_empty() {
+            *own_id = format!("{FAR}{id}/{own_id}");
+        }
         // It waits in the agent box, also when it is about an app there.
         *run = format!("{FAR}{id}/{run}");
         *action = format!("{name}: {action}");
@@ -146,4 +149,23 @@ fn fit(window: &mut UiNode, area: Rect) {
     (*w, *h) = ((*w).min(area.w), (*h).min(area.h));
     *x = (*x).clamp(area.x, area.x + area.w - *w);
     *y = (*y).clamp(area.y, area.y + area.h - *h);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_that_nobody_can_answer_here_stays_like_that() {
+        let question = |id: &str| {
+            let question = json!({ "type": "permission", "id": id, "actor": "Agent",
+                "action": "Delete a.txt?", "detail": "" });
+            serde_json::from_value(question).unwrap()
+        };
+        let questions = vec![question("permission-1"), question("")];
+        let desktop = Desktop { questions, ..Desktop::default() };
+        let far = far_questions(&desktop, "abc", "Laptop");
+        let ids: Vec<_> = far.iter().filter_map(UiNode::id).collect();
+        assert_eq!(ids, ["far/abc/permission-1", ""]);
+    }
 }

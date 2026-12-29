@@ -4,7 +4,7 @@
 use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
-use os_core::{NetPacket, OsError, Transport, tr};
+use os_core::{NetPacket, OsError, Transport};
 use tokio::sync::mpsc::{self, error::TryRecvError, error::TrySendError};
 use tokio::time::timeout;
 
@@ -132,8 +132,7 @@ async fn send_packets(mut sender: Sender, mut to_send: mpsc::Receiver<NetPacket>
 
 /// A newer SalmOS can say something that this one doesn't know.
 fn read(text: &str) -> Result<NetPacket, OsError> {
-    let other = tr("the other computer has another version of SalmOS. Update both");
-    serde_json::from_str(text).map_err(|_| OsError::Network(other.into()))
+    serde_json::from_str(text).map_err(|_| OsError::OtherVersion)
 }
 
 /// Runs until the connection closes.

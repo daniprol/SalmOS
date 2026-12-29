@@ -43,8 +43,10 @@ impl Runtime {
     fn visit_sign(&self, id: &str) -> Option<WindowSign> {
         let visit = self.visit(id)?;
         let space = self.space_of(id).map(|space| format!("os.remove_space:{}", space.id));
+        let is_away = visit.is_gone() || visit.is_over() || visit.is_other_version();
+        let why_partial = visit.why_partial(id);
         // In a workspace, the taskbar says whose it is.
-        if space.is_some() && !visit.is_gone() && !visit.is_over() {
+        if space.is_some() && !is_away && why_partial.is_none() {
             return None;
         }
         let leave = || link(space.as_deref().unwrap_or("os.close"), tr("Leave"));
@@ -55,6 +57,11 @@ impl Runtime {
             (say(tr("{name} doesn't share this any more")), vec![leave()])
         } else if visit.is_gone() {
             (say(tr("{name}'s computer doesn't answer")), vec![again(), leave()])
+        } else if visit.is_other_version() {
+            let text = tr("{name} has another version of SalmOS. Update both to see everything");
+            (say(text), vec![again(), leave()])
+        } else if let Some(why) = why_partial {
+            (why, vec![leave()])
         } else if visit.can_use()? {
             (say(tr("From {name}'s computer. You can use it")), vec![leave()])
         } else {
