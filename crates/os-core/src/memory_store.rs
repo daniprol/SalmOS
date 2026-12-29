@@ -104,6 +104,10 @@ impl EventStore for InMemoryEventStore {
         Ok(self.timers.drain(..due.min(max)).collect())
     }
 
+    fn next_timer_ms(&self) -> Result<Option<u64>, OsError> {
+        Ok(self.timers.iter().map(|timer| timer.due_ms).min())
+    }
+
     fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
         let is_ours = |timer: &&Timer| timer.message.window_id == window_id;
         Ok(self.timers.iter().filter(is_ours).cloned().collect())

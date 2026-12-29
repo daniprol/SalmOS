@@ -38,7 +38,7 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
 - **What an agent changed is outlined, and no app knows about it.** `patch_app` compares the view before and after (`desktop/differing.rs` in
   `os-engine`), and `Desktop.outlined` has the ways to the parts. Each screen decides by itself when the outlines come and go (`events/outlining.rs`), and
   draws them over the finished window (`draw/outlines.rs`), so nothing in it moves. There is no general system for animations: `view.outlined`
-  has one number for each window, and only while it changes the screen is drawn 30 times a second. In High Contrast they come and go at once.
+  has one number for each window, and only while it changes the window is drawn 30 times a second. In High Contrast they come and go at once.
 - **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the scale in percent. Only
   `os_look::Canvas` multiplies by it, and it rounds edges to real pixels, so any scale is sharp. Whoever draws makes the `Display` and tells the OS with
   `Runtime::set_display`. The wish of the person is in `Settings.scale`.
@@ -65,6 +65,24 @@ check runs in the tests for all built-in themes.
 `Canvas` puts shapes, letters and pictures on a sheet with `vello_cpu`. There is no graphics card in the way, so a test in a container gets the same picture
 as a computer with a screen. So tests can look at real pixels, in every theme and at any
 scale.
+
+**Only what changed is drawn.** Whoever draws doesn't have to know what that is. `paint` in `ui/draw/mod.rs` always goes through the whole desktop, and
+`Canvas::draw_changes` makes it do that twice:
+
+1. The first time, the canvas draws nothing. It notes a number for how each shape, text and picture looks, and which pixels it can touch (`canvas/changed.rs`).
+2. It compares the notes with those of the last picture. What is new, gone or in another order gives up to eight rectangles.
+3. The second time, it draws only what touches one of them.
+
+So there is no list of what a click changes, which somebody could forget to write. Instead, there is one rule: **a function of the canvas that draws asks
+`changed.wants` first, and gives it everything that its look depends on.** A test does many different things in every theme, and compares the
+picture with one from scratch (`ui/tests/changes.rs`).
+
+**A blurred shadow is kept as a picture** (`canvas/shadows.rs`), because it takes a formula for each of its pixels. The picture of a large one has only
+the corners and one pixel between them, which is then made longer. So a window can move and grow without a new one.
+
+**The window decides when** (`window/pace.rs`). It draws at most once for each picture of the monitor, and always the last state. It copies only the changed parts
+to the screen where the system keeps the last picture, which is X11 and Windows. After that it sleeps until something happens, or until
+`Runtime::time_to_tick` says that a timer of an app is due: 16 milliseconds at least and 250 at most.
 
 ## Searching
 

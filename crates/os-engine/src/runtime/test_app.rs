@@ -452,6 +452,9 @@ impl EventStore for SharedStore {
     fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError> {
         self.0.borrow_mut().take_due_timers(now_ms, max)
     }
+    fn next_timer_ms(&self) -> Result<Option<u64>, OsError> {
+        self.0.borrow().next_timer_ms()
+    }
     fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
         self.0.borrow().timers_of(window_id)
     }

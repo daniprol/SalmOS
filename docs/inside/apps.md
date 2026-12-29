@@ -11,7 +11,7 @@
 | `os-core/src/system.rs` | `SystemInfo`: what system apps such as the taskbar see of the OS |
 | `os-core/src/ui.rs` | `UiNode`, the widgets |
 | `os-core/src/event.rs` | `Message`, `Actor`, `Command` |
-| `os-engine/src/runtime.rs` | The loop. `Runtime::dispatch` is the way in, `Runtime::tick` brings timers and results |
+| `os-engine/src/runtime.rs` | The loop. `Runtime::dispatch` is the way in, `Runtime::tick` brings timers and results, and `Runtime::time_to_tick` says when to call it |
 | `os-engine/src/runtime/handle.rs` | One message, from the event bus to the commands that it makes |
 | `os-engine/src/desktop/mod.rs` | The windows, and a table of all `os.` messages |
 | `os-engine/src/effects/mod.rs` | The gate for commands: `submit` |

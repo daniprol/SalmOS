@@ -15,14 +15,18 @@
 //! - [`clipboard`]: copy and paste with other programs.
 //! - `identity`: the icon and the name of the window for the computer around it.
 //! - [`notify`]: tells the computer what an app says while SalmOS is not in front.
+//! - [`pace`]: when to draw, and when to tick.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
 mod clipboard;
 mod identity;
 mod input;
 mod notify;
+mod pace;
 mod pixels;
 mod screen;
+
+use std::time::Duration;
 
 use os_core::{Date, Desktop, Display, Found, Message, OsError};
 use winit::event_loop::EventLoop;
@@ -63,6 +67,8 @@ pub struct News {
     pub found: Option<Vec<Found>>,
     /// How large the person wants everything, in percent. `None` for what suits the screen.
     pub scale: Option<u16>,
+    /// How long until the next [`UiEvent::Tick`], when it is needed soon.
+    pub next_tick: Option<Duration>,
 }
 
 /// Wakes the window from any thread, for example when a background job is done or a packet

@@ -1,7 +1,10 @@
 //! Text on the paper.
 
-use vello_cpu::kurbo::Affine;
+use std::hash::Hash;
 
+use vello_cpu::kurbo::{Affine, Rect as KRect};
+
+use super::changed::hash_all;
 use super::{Canvas, Rect, paint};
 use crate::skin::Rgba;
 use crate::text::{self, Font, Glyph, Source};
@@ -26,6 +29,18 @@ impl Canvas {
         } else {
             (x * k, (y * k).round())
         };
+        // Letters can go beyond their line, above all accents and emoji.
+        let size = f.size * k;
+        let (left, right) = (px - size, px + run.width * k + size);
+        let place =
+            KRect::new(left as f64, (py - size * 1.8) as f64, right as f64, (py + size) as f64);
+        let look = |it: &mut _| {
+            (s, f.face, f.leans, c).hash(it);
+            hash_all(&[px, py, f.size, f.track], it);
+        };
+        if !self.changed.wants("text", place, look) {
+            return x + run.width;
+        }
         self.ctx.set_paint(paint(c));
         self.ctx.set_transform(Affine::IDENTITY);
         for part in run.glyphs.chunk_by(|a, b| a.source == b.source) {

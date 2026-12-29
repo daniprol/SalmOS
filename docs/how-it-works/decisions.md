@@ -46,10 +46,12 @@ that no agent can read.
 SalmOS lays out and paints its widgets itself, with [`vello_cpu`](https://crates.io/crates/vello_cpu) for the shapes and letters.
 
 **Why:** eleven themes, from Windows 95 to manga, must look right down to the pixel, and exactly the same in tests and on every computer. Without a
-graphics card there is nothing that differs between two machines. The screen of a desktop changes little, so the processor is enough.
+graphics card there is nothing that differs between two machines. The screen of a desktop changes little, and only what changed is drawn again, so the
+processor is enough.
 
-**Price:** more own code, and no large animations. The [outlines around what the agent changed](../apps/patches.md#see-what-changed) are the largest
-one: they fade in and out, and nothing in the window moves.
+**Price:** more own code, and something that moves over the whole screen costs a lot, above all in 4K. An app can have
+[small animations](../apps/commands.md#a-clock), and the OS itself hardly has any: the
+[outlines around what the agent changed](../apps/patches.md#see-what-changed) fade in and out, and nothing in the window moves.
 
 **Said no to:** a finished framework for user interfaces. Each of them brings its own look and its own idea of state, and we
 would have worked against both. The web as the surface was no choice either: a browser below every window is what we wanted to

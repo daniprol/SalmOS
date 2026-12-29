@@ -10,6 +10,7 @@ use crate::ui::layout::{ALLOW, DENY, Parts, Placed};
 use crate::ui::view_state::WINDOW_BODY;
 use crate::ui::*;
 
+mod changes;
 mod chat_log;
 mod composing;
 mod diff;

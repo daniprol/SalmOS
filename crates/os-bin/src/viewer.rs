@@ -45,6 +45,6 @@ pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
         if let Some(theme) = &theme {
             desktop.theme = theme.clone();
         }
-        Ok(News { desktop: Some(desktop), found: None, scale })
+        Ok(News { desktop: Some(desktop), scale, ..News::default() })
     })
 }
