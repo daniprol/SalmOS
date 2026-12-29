@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use os_core::{Actor, App, Command, Interaction, Message, UiNode};
+use os_core::{Actor, App, AppState, Command, Interaction, Message, UiNode};
 use serde_json::{Value, json};
 
 use super::app::{LuaApp, load};
@@ -271,4 +271,26 @@ fn write_has_the_comments_of_a_word_file_beside_the_text() {
     about["read_only"] = json!("it has a password");
     reply(&mut app, "document", about);
     assert!(app.view().find("comment:7").is_some() && app.view().find("answer:7").is_none());
+}
+
+#[test]
+fn windows_that_were_open_in_version_0_5_go_on() {
+    let mut app = open("write");
+    let mut model = app.snapshot().model;
+    let about = json!({ "path": "trip.docx", "lines": 5, "version": 1, "saved": true });
+    let old = json!({ "path": "trip.docx", "about": about, "bar": { "does": "find", "value": "" },
+        "outline": { "version": 1, "words": 9, "letters": 9, "titles": [] } });
+    model.as_object_mut().unwrap().extend(old.as_object().unwrap().clone());
+    app.restore(&AppState { model, patches: Vec::new() }).unwrap();
+    // It did not know comments, so it looks at the document again, although that is still the same.
+    let commands = reply(&mut app, "document", about);
+    assert!(matches!(commands.as_slice(), [Command::Schedule { .. }]), "{commands:?}");
+
+    // Find was a line of the app itself, and is a part of its own now.
+    let mut app = open("code");
+    let mut model = app.snapshot().model;
+    let old = json!({ "path": "a.py", "tabs": ["a.py"], "bar": { "does": "find", "value": "" } });
+    model.as_object_mut().unwrap().extend(old.as_object().unwrap().clone());
+    app.restore(&AppState { model, patches: Vec::new() }).unwrap();
+    assert!(app.view().find("done").is_none());
 }

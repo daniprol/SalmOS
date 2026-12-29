@@ -5,8 +5,9 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use super::store_error;
 
-/// Goes up by one whenever `SCHEMA` changes. SQLite keeps it in the file as `user_version`.
-pub const SCHEMA_VERSION: i64 = 5;
+/// Goes up by one whenever `SCHEMA` changes, or an older SalmOS can't read what is in the tables, such as a new kind of
+/// change in the history. Then the older one says so. SQLite keeps it in the file as `user_version`.
+pub const SCHEMA_VERSION: i64 = 6;
 
 pub const SCHEMA: &str = "
 CREATE TABLE events (
@@ -108,7 +109,7 @@ pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
         2 => &[LLM_CALLS, FROM_VERSION_3, FROM_VERSION_4, AGENT_RUNS],
         3 => &[FROM_VERSION_3, FROM_VERSION_4, AGENT_RUNS],
         4 => &[FROM_VERSION_4, AGENT_RUNS],
-        SCHEMA_VERSION => &[],
+        5 | SCHEMA_VERSION => &[],
         _ => {
             return Err(OsError::Store(format!(
                 "this file was made by a newer SalmOS (its schema is {version}, and this \
@@ -119,7 +120,7 @@ pub fn create_schema(db: &mut Connection) -> Result<(), OsError> {
     for change in changes {
         transaction.execute_batch(change).map_err(store_error)?;
     }
-    if !changes.is_empty() {
+    if version != SCHEMA_VERSION {
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION).map_err(store_error)?;
     }
     transaction.commit().map_err(store_error)

@@ -248,8 +248,9 @@ end
 
 function on.document(m, msg)
   if msg.path ~= m.path then return end
-  local is_other = not m.about or m.about.version ~= msg.version
-  local is_first = not m.outline or m.about and m.about.problem
+  -- A window that SalmOS 0.5 left open knows nothing about comments yet.
+  local is_first = not m.outline or not m.outline.comments or m.about and m.about.problem
+  local is_other = not m.about or m.about.version ~= msg.version or m.outline and not m.outline.comments
   m.about = { lines = msg.lines, version = msg.version, saved = msg.saved, problem = msg.problem,
     read_only = msg.read_only, refused = msg.refused, selection = msg.selection, style = msg.style,
     cells = msg.cells, comment = msg.comment }
@@ -959,8 +960,8 @@ function menus(m)
     rename, delete, { label = "-" },
     { id = "make_pdf", label = tr("Save as PDF"), icon = "export", keys = "ctrl+p" },
   }
-  local _, done = comments_here(m)
-  if m.outline and #m.outline.comments > 0 then
+  local shown, done = comments_here(m)
+  if #shown + done > 0 then
     local label = m.margin and tr("Hide comments") or tr("Show comments")
     table.insert(for_window, { id = "margin", label = label, icon = "chat" })
   end
