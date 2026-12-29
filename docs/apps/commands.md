@@ -140,7 +140,7 @@ end
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
 | `cmd.open(path, line)` | `fs_read` | Opens a file or a folder in the app for it, or a web page in the Browser. See [below](#from-one-app-to-another) |
-| `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
+| `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait, and they go off at most about 60 times a second |
 | `cmd.notify(title, text)` | nothing | Tells the person something, such as that a timer is over. See [below](#notifications) |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
 
@@ -304,6 +304,9 @@ end
 ```
 
 No widget sends `tick`, so list it in `app.messages`. Agents then know that it exists.
+
+The same way makes something move: ask for the next step after 33 milliseconds, and you get about 30 pictures a second. Each step is a message
+like any other, so stop when nothing moves. The computer has nothing to do then.
 
 A timer that goes off right after a change of the window is part of that change in the history. That is how
 Notes saves by itself: each key schedules `save` with a number, and only the timer with the latest number

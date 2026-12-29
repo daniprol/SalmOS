@@ -124,9 +124,12 @@ fn timers_are_found_by_window_and_taken_in_portions() {
         let second = store.add_timer(2, &message("notes")).unwrap();
         let third = store.add_timer(3, &message("clock")).unwrap();
         assert_eq!(store.timers_of("clock").unwrap(), [first.clone(), third]);
+        assert_eq!(store.next_timer_ms().unwrap(), Some(1));
         assert_eq!(store.take_due_timers(9, 1).unwrap(), [first]);
+        assert_eq!(store.next_timer_ms().unwrap(), Some(2));
         store.remove_timers_of("clock").unwrap();
         assert_eq!(store.take_due_timers(9, 9).unwrap(), [second]);
+        assert_eq!(store.next_timer_ms().unwrap(), None);
     });
 }
 

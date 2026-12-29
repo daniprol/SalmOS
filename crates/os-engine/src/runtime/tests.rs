@@ -305,6 +305,29 @@ fn timers_fire_once_they_are_due() {
 }
 
 #[test]
+fn the_next_tick_is_when_the_next_timer_is_due() {
+    let mut desk = TestDesk::new();
+    desk.open("one");
+    let sleep = |desk: &TestDesk| desk.os.time_to_tick().as_millis();
+    let after = |delay_ms| {
+        let (msg_type, payload) = ("add".into(), json!({}));
+        Command::Schedule { delay_ms, msg_type, payload }
+    };
+    assert_eq!(sleep(&desk), 250);
+    desk.run("one", after(u64::MAX));
+    desk.run("one", after(600));
+    assert_eq!(sleep(&desk), 250);
+    desk.now.set(desk.now.get() + 500);
+    assert_eq!(sleep(&desk), 100);
+    desk.run("one", after(0));
+    assert_eq!(sleep(&desk), 16, "others need the computer too");
+    desk.now.set(desk.now.get() + 100);
+    desk.os.tick();
+    assert_eq!(desk.model("one")["count"], 2);
+    assert_eq!(sleep(&desk), 250);
+}
+
+#[test]
 fn a_message_to_nobody_fails_and_is_still_on_the_bus() {
     let mut desk = TestDesk::new();
     let result = desk.send(claude(), "nobody", "add", json!({}));

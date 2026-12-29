@@ -71,6 +71,8 @@ pub trait EventStore {
     fn add_timer(&mut self, due_ms: u64, message: &Message) -> Result<Timer, OsError>;
     /// Removes and returns the timers that are due, earliest first, but not more than `max`.
     fn take_due_timers(&mut self, now_ms: u64, max: usize) -> Result<Vec<Timer>, OsError>;
+    /// When the next timer is due.
+    fn next_timer_ms(&self) -> Result<Option<u64>, OsError>;
     /// The timers that a window is waiting for.
     fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError>;
     fn remove_timers_of(&mut self, window_id: &str) -> Result<(), OsError>;

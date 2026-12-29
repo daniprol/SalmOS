@@ -73,6 +73,10 @@ pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms}
 
 /// How many timers one window can wait for, and how many go off in one tick.
 pub(crate) const MAX_TIMERS: usize = 100;
+/// Not everything that `Runtime::tick` looks at has a timer.
+const LONGEST_SLEEP: Duration = Duration::from_millis(250);
+/// About 60 pictures a second are enough for everything that moves.
+const SHORTEST_SLEEP: Duration = Duration::from_millis(16);
 
 /// What caused a message. The history needs this to know what belongs together. (Not to be confused with
 /// [`crate::origin`], where foreign content came from.)
@@ -298,6 +302,14 @@ impl Runtime {
         }
         self.drive_agent();
         self.version != version
+    }
+
+    /// How long whoever calls [`Runtime::tick`] can sleep now: until the next timer is due, but never for long,
+    /// and never so short that an app without patience keeps the computer busy.
+    pub fn time_to_tick(&self) -> Duration {
+        let next = self.store.next_timer_ms().ok().flatten();
+        let wait = next.map(|due| Duration::from_millis(due.saturating_sub((self.clock)())));
+        wait.unwrap_or(LONGEST_SLEEP).clamp(SHORTEST_SLEEP, LONGEST_SLEEP)
     }
 
     /// Works until no background job is left. Returns false when that takes longer than

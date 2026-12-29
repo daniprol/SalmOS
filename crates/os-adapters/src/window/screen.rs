@@ -16,12 +16,10 @@ use winit::window::{CursorIcon, Fullscreen, UserAttentionType, Window, WindowId}
 
 use super::identity::identify;
 use super::notify::{Notifier, news};
+use super::pace::Pace;
 use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
-
-/// How often `step` can look at its timers. Everything urgent calls the waker instead.
-const TICK: Duration = Duration::from_millis(250);
 
 /// Everything while the window is open.
 pub struct Screen<F> {
@@ -45,7 +43,7 @@ pub struct Screen<F> {
     /// The part of a logical pixel that the wheel did not turn yet.
     wheel_rest: f64,
     opened_at: Instant,
-    next_tick: Instant,
+    pace: Pace,
     shown: Option<Shown>,
     /// The minute that the clock shows.
     minute: u64,
@@ -103,7 +101,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             modifiers: ModifiersState::empty(),
             wheel_rest: 0.0,
             opened_at: Instant::now(),
-            next_tick: Instant::now(),
+            pace: Pace::new(Instant::now()),
             shown: None,
             minute: 0,
             result: Ok(()),
@@ -152,7 +150,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 
     fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
-        let News { desktop, found, scale } = (self.step)(event)?;
+        let News { desktop, found, scale, next_tick } = (self.step)(event)?;
+        if let Some(wait) = next_tick {
+            self.pace.tick_after(Instant::now(), wait);
+        }
         if desktop.is_some() || found.is_some() {
             if let Some(new) = &desktop {
                 self.tell_computer(new);
@@ -162,7 +163,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             if let Some(found) = found {
                 self.controller.show_found(found, &self.desktop);
             }
-            self.request_redraw();
+            self.pace.needs_picture();
         }
         if scale == self.wanted {
             return Ok(());
@@ -189,13 +190,17 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         if shown.size.width == 0 || shown.size.height == 0 {
             return Ok(());
         }
+        let monitor = shown.window.current_monitor();
+        self.pace.follow(monitor.and_then(|it| it.refresh_rate_millihertz()));
         let display = shown.new_display(self.wanted);
         let is_scaled = display.scale != shown.display.scale;
         shown.display = display;
         if is_scaled {
             shown.make_room();
         }
-        self.request_redraw();
+        // Windows doesn't wait between two events while the person pulls at an edge, so ask at once.
+        shown.window.request_redraw();
+        self.pace.needs_picture();
         self.tell(UiEvent::Resized(display))?;
         // Something else is below the mouse now, although it did not move.
         if is_scaled { self.move_mouse() } else { Ok(()) }
@@ -212,12 +217,12 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 
     fn tick(&mut self) -> Result<(), OsError> {
-        self.next_tick = Instant::now() + TICK;
+        self.pace.ticks(Instant::now());
         if self.shown.is_none() {
             return Ok(());
         }
         if self.look_at_clock() || self.controller.is_waiting() {
-            self.request_redraw();
+            self.pace.needs_picture();
         }
         self.tell(UiEvent::Tick)?;
         if std::mem::take(&mut self.is_new) { self.handle(Input::News) } else { Ok(()) }
@@ -235,14 +240,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         true
     }
 
-    fn request_redraw(&self) {
-        if let Some(shown) = &self.shown {
-            shown.window.request_redraw();
-        }
-    }
-
-    fn outline_due(&self) -> Option<Instant> {
-        self.controller.outline_due_ms().map(|due| self.opened_at + Duration::from_millis(due))
+    /// When the picture goes on by itself, with a tip or an outline.
+    fn looks_due(&self) -> impl Iterator<Item = Instant> {
+        let due = [self.controller.tip_due_ms(), self.controller.outline_due_ms()];
+        due.into_iter().flatten().map(|due| self.opened_at + Duration::from_millis(due))
     }
 
     fn now_ms(&self) -> u64 {
@@ -276,7 +277,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             shown.window.set_cursor(cursor_for(hit(&layout, x, y)));
         }
         if is_typing || self.controller.view != before {
-            shown.window.request_redraw();
+            self.pace.needs_picture();
         }
         messages.into_iter().try_for_each(|message| self.tell(UiEvent::Message(message)))?;
         if self.controller.takes_paste() {
@@ -287,6 +288,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
 
     fn draw(&mut self) -> Result<(), OsError> {
         let now_ms = self.now_ms();
+        // Another window can have been over this one, and then the whole picture is needed again.
+        let is_lost = !self.pace.draws(Instant::now());
         let Some(shown) = &mut self.shown else { return Ok(()) };
         let (w, h) = shown.display.room();
         let size = (NonZeroU32::new(shown.size.width), NonZeroU32::new(shown.size.height));
@@ -306,36 +309,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         }
 
         shown.surface.resize(width, height).map_err(screen_error)?;
-        let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;
-        let (row, width) = (shown.sheet.row(), width.get() as usize);
-        let is_partial = os_look::canvas::tries("changed") && buffer.age() == 1;
-        if !is_partial {
-            pixels::present(shown.sheet.pixels(), row, &mut buffer, width);
-            shown.window.pre_present_notify();
-            return buffer.present().map_err(screen_error);
-        }
-        let parts = shown.sheet.canvas.changed_parts();
-        let height = shown.size.height as usize;
-        let mut damage = Vec::new();
-        for [left, top, right, bottom] in parts {
-            let (right, bottom) = (right.min(width), bottom.min(height));
-            for y in top..bottom {
-                let from = &shown.sheet.pixels()[(y * row + left) * 4..(y * row + right) * 4];
-                pixels::present(
-                    from,
-                    right - left,
-                    &mut buffer[y * width + left..y * width + right],
-                    right - left,
-                );
-            }
-            let (w, h) =
-                (NonZeroU32::new((right - left) as u32), NonZeroU32::new((bottom - top) as u32));
-            if let (Some(width), Some(height)) = (w, h) {
-                damage.push(softbuffer::Rect { x: left as u32, y: top as u32, width, height });
-            }
-        }
+        let buffer = shown.surface.buffer_mut().map_err(screen_error)?;
         shown.window.pre_present_notify();
-        buffer.present_with_damage(&damage).map_err(screen_error)
+        pixels::present(&shown.sheet, buffer, (width, height), is_lost).map_err(screen_error)
     }
 
     fn window_event(&mut self, event: WindowEvent) -> Result<(), OsError> {
@@ -416,14 +392,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
     }
 
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
-        if matches!(cause, StartCause::ResumeTimeReached { .. }) {
-            // Only the outlines go on. The apps wait for the next tick.
-            if self.outline_due().is_some_and(|due| due <= Instant::now()) {
-                self.request_redraw();
-                if Instant::now() < self.next_tick {
-                    return;
-                }
-            }
+        // It can also be time for a picture only. Then the apps wait for the next tick.
+        let is_awake = matches!(cause, StartCause::ResumeTimeReached { .. });
+        if is_awake && self.pace.next_tick <= Instant::now() {
             let ticked = self.tick();
             self.check(event_loop, ticked);
         }
@@ -444,12 +415,17 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        // A tip that is due does not wait for the next tick.
-        let tip = self.controller.tip_due_ms().filter(|due| *due > self.now_ms());
-        let tip = tip.map(|due| self.opened_at + Duration::from_millis(due));
-        let frame = self.outline_due().filter(|due| *due > Instant::now());
-        let next = [tip, frame].into_iter().flatten().fold(self.next_tick, Instant::min);
-        event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+        let now = Instant::now();
+        if self.looks_due().any(|due| due <= now) {
+            self.pace.needs_picture();
+        }
+        let picture = self.pace.picture_due();
+        if let Some(shown) = self.shown.as_ref().filter(|_| picture.is_some_and(|due| due <= now)) {
+            shown.window.request_redraw();
+        }
+        let next = self.looks_due().chain(picture).filter(|due| *due > now);
+        event_loop
+            .set_control_flow(ControlFlow::WaitUntil(next.fold(self.pace.next_tick, Instant::min)));
     }
 }
 

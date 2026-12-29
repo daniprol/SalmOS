@@ -233,6 +233,12 @@ impl EventStore for SqliteEventStore {
         Ok(due)
     }
 
+    fn next_timer_ms(&self) -> Result<Option<u64>, OsError> {
+        let next = self
+            .read("SELECT due_ms FROM timers ORDER BY due_ms LIMIT 1", [], |row| number(row, 0))?;
+        Ok(next.first().copied())
+    }
+
     fn timers_of(&self, window_id: &str) -> Result<Vec<Timer>, OsError> {
         self.read(
             "SELECT id, due_ms, actor, window_id, msg_type, payload

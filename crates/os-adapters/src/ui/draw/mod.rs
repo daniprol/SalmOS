@@ -66,8 +66,6 @@ pub struct Sheet {
     wall: Option<(Wall, Arc<Pixmap>)>,
     previews: Previews,
     photos: Vec<Photo>,
-    /// Trial: the last picture is still on it.
-    is_kept: bool,
     /// Where the person types, so that the window can say it to an input method.
     pub caret: Option<Rect>,
 }
@@ -76,19 +74,7 @@ impl Sheet {
     /// `width` by `height` logical pixels, with `scale` screen pixels for each.
     pub fn new(width: i32, height: i32, scale: f32) -> Self {
         let canvas = Canvas::new(width as f32, height as f32, scale);
-        Sheet {
-            canvas,
-            wall: None,
-            previews: HashMap::new(),
-            photos: Vec::new(),
-            is_kept: false,
-            caret: None,
-        }
-    }
-
-    /// Trial: the next picture is drawn from scratch.
-    pub fn forget(&mut self) {
-        self.is_kept = false;
+        Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new(), caret: None }
     }
 
     pub fn size(&self) -> (i32, i32) {
@@ -120,7 +106,12 @@ impl Sheet {
         Ok(file)
     }
 
-    fn wallpaper(&mut self, theme: &Theme) {
+    /// Where the last [`paint`] changed the picture: left, top, right and bottom in screen pixels.
+    pub fn changed_parts(&self) -> impl Iterator<Item = [usize; 4]> {
+        self.canvas.changed_parts()
+    }
+
+    fn wallpaper(&mut self, theme: &Theme) -> Arc<Pixmap> {
         let Canvas { w, h, scale, .. } = self.canvas;
         let known = self.wall.take().filter(|(wall, _)| *wall == theme.wall);
         let (_, picture) = self.wall.insert(known.unwrap_or_else(|| {
@@ -128,10 +119,11 @@ impl Sheet {
             canvas.begin();
             Ui { canvas: &mut canvas, theme, front: true }.wallpaper();
             canvas.finish();
+            // What is known to be opaque is faster to draw.
             canvas.pix.recompute_may_have_transparency();
             (theme.wall, Arc::new(canvas.pix))
         }));
-        self.canvas.stamp(os_look::canvas::rect(0.0, 0.0, w, h), picture, false);
+        picture.clone()
     }
 
     fn add_previews(&mut self, layout: &ScreenLayout, themes: &Themes) {
@@ -154,55 +146,25 @@ impl Sheet {
     }
 }
 
-/// Draws a desktop from scratch, over everything that is on the sheet.
+/// Makes the sheet show this desktop. Only what is different from the last time gets drawn.
 pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut Sheet) {
     let theme = &*themes.of(desktop);
     let (width, height) = sheet.size();
     let layout = layout_desktop(desktop, theme, view, width, height);
     sheet.add_previews(&layout, themes);
     photo::prepare(&mut sheet.photos, &layout, &sheet.canvas);
-    if sheet.is_kept && os_look::canvas::tries("changed") {
-        sheet.canvas.note();
-        draw(desktop, &layout, theme, view, sheet);
-        if sheet.canvas.draw_changed() {
-            draw(desktop, &layout, theme, view, sheet);
-            sheet.canvas.finish_changed();
-        }
-        return;
-    }
-    sheet.is_kept = os_look::canvas::tries("changed");
-    if sheet.is_kept {
-        sheet.canvas.note();
-        draw(desktop, &layout, theme, view, sheet);
-        sheet.canvas.draw_all();
-    }
-    sheet.canvas.begin();
-    draw(desktop, &layout, theme, view, sheet);
-    sheet.canvas.finish();
-}
-
-fn draw(
-    desktop: &Desktop,
-    layout: &ScreenLayout,
-    theme: &Theme,
-    view: &ViewState,
-    sheet: &mut Sheet,
-) {
-    sheet.wallpaper(theme);
-    let Sheet { canvas, previews, photos, .. } = sheet;
-    let ui = Ui { canvas, theme, front: true };
-    let mut painter = Painter {
-        ui,
-        view,
-        previews,
-        photos,
-        news: &desktop.news,
-        outlined: &desktop.outlined,
-        caret: None,
-    };
-    painter.layout(layout);
-    painter.composing(layout);
-    sheet.caret = painter.caret;
+    let wallpaper = sheet.wallpaper(theme);
+    let Sheet { canvas, previews, photos, caret, .. } = sheet;
+    let screen = os_look::canvas::rect(0.0, 0.0, canvas.w, canvas.h);
+    canvas.draw_changes(|canvas| {
+        canvas.stamp(screen, &wallpaper, false);
+        let ui = Ui { canvas, theme, front: true };
+        let (news, outlined) = (&desktop.news, &desktop.outlined);
+        let mut painter = Painter { ui, view, previews, photos, news, outlined, caret: None };
+        painter.layout(&layout);
+        painter.composing(&layout);
+        *caret = painter.caret;
+    });
 }
 
 /// What every function here needs: the paper, the theme, and what the person does.

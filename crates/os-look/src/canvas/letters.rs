@@ -1,10 +1,10 @@
 //! Text on the paper.
 
-use vello_cpu::kurbo::Affine;
-
 use std::hash::Hash;
 
-use super::changed::bits;
+use vello_cpu::kurbo::{Affine, Rect as KRect};
+
+use super::changed::hash_all;
 use super::{Canvas, Rect, paint};
 use crate::skin::Rgba;
 use crate::text::{self, Font, Glyph, Source};
@@ -29,17 +29,16 @@ impl Canvas {
         } else {
             (x * k, (y * k).round())
         };
-        // Letters can go a little beyond their line.
-        let around = f.size * k;
-        let place = vello_cpu::kurbo::Rect::new(
-            (px - around) as f64,
-            (py - around * 1.8) as f64,
-            (px + run.width * k + around) as f64,
-            (py + around) as f64,
-        );
-        let look = (s, c, f.face, f.leans);
-        let what = |it: &mut _| (look, bits(&[px, py, f.size, f.track], it)).hash(it);
-        if !self.changed.wants(place, what) {
+        // Letters can go beyond their line, above all accents and emoji.
+        let size = f.size * k;
+        let (left, right) = (px - size, px + run.width * k + size);
+        let place =
+            KRect::new(left as f64, (py - size * 1.8) as f64, right as f64, (py + size) as f64);
+        let look = |it: &mut _| {
+            (s, f.face, f.leans, c).hash(it);
+            hash_all(&[px, py, f.size, f.track], it);
+        };
+        if !self.changed.wants("text", place, look) {
             return x + run.width;
         }
         self.ctx.set_paint(paint(c));

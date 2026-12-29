@@ -109,15 +109,16 @@ impl Computer {
         let people = self.sharing.people().clone();
         let now = Some((self.runtime.version(), self.devices.version(), self.display, people));
         let (found, scale) = (self.runtime.new_found(), self.runtime.scale());
+        let next_tick = Some(self.runtime.time_to_tick());
         if self.shown == now {
-            return Ok(News { desktop: None, found, scale });
+            return Ok(News { desktop: None, found, scale, next_tick });
         }
         self.shown = now;
         self.sharing.publish(&mut self.runtime)?;
         let mut desktop = self.runtime.desktop();
         show_people(&mut desktop, self.sharing.people());
         let desktop = self.devices.shown(desktop, &self.runtime, &self.themes, self.display);
-        Ok(News { desktop: Some(desktop), found, scale })
+        Ok(News { desktop: Some(desktop), found, scale, next_tick })
     }
 
     /// Follows the setting, tells the OS what the person copied, and copies what they copied with a button.
