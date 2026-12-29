@@ -2,6 +2,9 @@
 
 use vello_cpu::kurbo::Affine;
 
+use std::hash::Hash;
+
+use super::changed::bits;
 use super::{Canvas, Rect, paint};
 use crate::skin::Rgba;
 use crate::text::{self, Font, Glyph, Source};
@@ -26,6 +29,19 @@ impl Canvas {
         } else {
             (x * k, (y * k).round())
         };
+        // Letters can go a little beyond their line.
+        let around = f.size * k;
+        let place = vello_cpu::kurbo::Rect::new(
+            (px - around) as f64,
+            (py - around * 1.8) as f64,
+            (px + run.width * k + around) as f64,
+            (py + around) as f64,
+        );
+        let look = (s, c, f.face, f.leans);
+        let what = |it: &mut _| (look, bits(&[px, py, f.size, f.track], it)).hash(it);
+        if !self.changed.wants(place, what) {
+            return x + run.width;
+        }
         self.ctx.set_paint(paint(c));
         self.ctx.set_transform(Affine::IDENTITY);
         for part in run.glyphs.chunk_by(|a, b| a.source == b.source) {

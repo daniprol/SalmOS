@@ -3,8 +3,19 @@
 use vello_cpu::kurbo::{BezPath, Cap, Point, Rect as KRect, Shape, Stroke};
 use vello_cpu::peniko::{Extend, Fill as Rule, Gradient, LinearGradientPosition};
 
+use std::hash::Hash;
+use std::sync::Arc;
+
+use vello_cpu::{Pixmap, RenderContext, Resources};
+
+use super::changed::{bits, hash_fill, hash_path};
 use super::{Canvas, Radii, Rect, paint, rect, stops};
 use crate::skin::{Fill, Rgba, Shadow, Skin};
+
+/// Width, height, radius and blur in screen pixels, and the color.
+pub(super) type ShadowKey = ([u32; 4], Rgba);
+/// So many shadows are remembered.
+const MOST_SHADOWS: usize = 40;
 
 impl Canvas {
     pub(super) fn set_fill(&mut self, fill: &Fill, k: KRect) -> bool {
@@ -50,10 +61,14 @@ impl Canvas {
 
     fn fill_shape(&mut self, r: Rect, radii: Radii, fill: &Fill) {
         let k = self.snap(r);
-        if !self.set_fill(fill, k) {
+        let is_wanted =
+            self.changed.wants(k, |it| (bits(&radii, it), hash_fill(fill, it)).hash(it));
+        // Patterns note their own lines and dots.
+        if is_wanted && !self.set_fill(fill, k) {
             return;
         }
-        if radii == [0.; 4] {
+        if !is_wanted {
+        } else if radii == [0.; 4] {
             self.ctx.fill_rect(&k)
         } else {
             let p = self.rounded(r, radii).to_path(0.1);
@@ -95,6 +110,12 @@ impl Canvas {
 
     /// Screentone: dots on a lattice turned by 45 degrees.
     pub fn dots(&mut self, r: Rect, radii: Radii, ink: Rgba, step: f32, size: f32) {
+        if !self
+            .changed
+            .wants(self.snap(r), |it| (bits(&radii, it), ink, bits(&[step, size], it)).hash(it))
+        {
+            return;
+        }
         self.clip(r, radii);
         let s = self.scale as f64;
         let (step, radius) = (step as f64 * s, size as f64 * s / 2.);
@@ -122,6 +143,9 @@ impl Canvas {
         if s.inset {
             let hole = self.snap(r.inset(s.spread).shift(s.x, s.y));
             let p = self.rounded(r, radii).to_path(0.1);
+            if !self.changed.wants(self.snap(r), |it| format!("{s:?}{radii:?}").hash(it)) {
+                return;
+            }
             self.ctx.set_paint(paint(s.color));
             self.ctx.fill_blurred_rounded_rect_in(
                 &p,
@@ -138,12 +162,50 @@ impl Canvas {
             );
         } else {
             let b = self.snap(r.grow(s.spread).shift(s.x, s.y));
+            let (round, blur) = ((radius + s.spread).max(0.) * k, s.blur * k / 2.);
+            let edge = (blur * 2.5).ceil() as f64;
+            if !self
+                .changed
+                .wants(b.inflate(edge, edge), |it| (bits(&[round, blur], it), s.color).hash(it))
+            {
+                return;
+            }
+            if super::tries("shadow") {
+                return self.stamp_shadow(b, round, blur, s.color, edge);
+            }
             self.ctx.set_paint(paint(s.color));
-            self.ctx.fill_blurred_rounded_rect(
-                &b,
-                (radius + s.spread).max(0.) * k,
-                s.blur * k / 2.,
-            );
+            self.ctx.fill_blurred_rounded_rect(&b, round, blur);
+        }
+    }
+
+    /// A blurred shadow takes a formula for each pixel, so each is drawn once and kept as a picture.
+    fn stamp_shadow(&mut self, b: KRect, round: f32, blur: f32, color: Rgba, edge: f64) {
+        let place = b.inflate(edge, edge);
+        let (w, h) = (place.width() as u16, place.height() as u16);
+        let key = ([w.into(), h.into(), round.to_bits(), blur.to_bits()], color);
+        let known = self.shadows.iter().position(|(known, _)| *known == key);
+        let shadow = known.map(|at| self.shadows.remove(at)).unwrap_or_else(|| {
+            let alone = vello_cpu::RenderSettings { num_threads: 0, ..Default::default() };
+            let (mut ctx, mut drawn) = (RenderContext::new_with(w, h, alone), Pixmap::new(w, h));
+            ctx.set_paint(paint(color));
+            ctx.fill_blurred_rounded_rect(&(b - place.origin().to_vec2()), round, blur);
+            ctx.flush();
+            ctx.render(&mut drawn, &mut Resources::new());
+            (key, Arc::new(drawn))
+        });
+        self.ctx.set_paint(vello_cpu::Image {
+            image: vello_cpu::ImageSource::Pixmap(shadow.1.clone()),
+            sampler: vello_cpu::peniko::ImageSampler {
+                quality: vello_cpu::peniko::ImageQuality::Low,
+                ..Default::default()
+            },
+        });
+        self.ctx.set_paint_transform(vello_cpu::kurbo::Affine::translate(place.origin().to_vec2()));
+        self.ctx.fill_rect(&place);
+        self.ctx.reset_paint_transform();
+        self.shadows.push(shadow);
+        if self.shadows.len() > MOST_SHADOWS {
+            self.shadows.remove(0);
         }
     }
 
@@ -193,7 +255,11 @@ impl Canvas {
     /// An outline that lies inside of `r`.
     pub fn ring(&mut self, r: Rect, radii: Radii, width: f32, fill: &Fill) {
         let k = self.snap(r);
-        if !self.set_fill(fill, k) {
+        if !self
+            .changed
+            .wants(k, |it| (bits(&radii, it), bits(&[6., width], it), hash_fill(fill, it)).hash(it))
+            || !self.set_fill(fill, k)
+        {
             return;
         }
         let w = self.hair(width);
@@ -207,6 +273,9 @@ impl Canvas {
         let s = self.scale as f64;
         let w = self.hair(width);
         let p = self.rounded(r.inset(w / 2.), [radius - w / 2.; 4]).to_path(0.1);
+        if !self.changed.wants(self.snap(r).inflate(1., 1.), |it| (hash_path(&p, it), c).hash(it)) {
+            return;
+        }
         self.ctx.set_paint(paint(c));
         self.ctx.set_stroke(
             Stroke::new(w as f64 * s)

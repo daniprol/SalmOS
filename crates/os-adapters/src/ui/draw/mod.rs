@@ -66,6 +66,8 @@ pub struct Sheet {
     wall: Option<(Wall, Arc<Pixmap>)>,
     previews: Previews,
     photos: Vec<Photo>,
+    /// Trial: the last picture is still on it.
+    is_kept: bool,
     /// Where the person types, so that the window can say it to an input method.
     pub caret: Option<Rect>,
 }
@@ -74,7 +76,19 @@ impl Sheet {
     /// `width` by `height` logical pixels, with `scale` screen pixels for each.
     pub fn new(width: i32, height: i32, scale: f32) -> Self {
         let canvas = Canvas::new(width as f32, height as f32, scale);
-        Sheet { canvas, wall: None, previews: HashMap::new(), photos: Vec::new(), caret: None }
+        Sheet {
+            canvas,
+            wall: None,
+            previews: HashMap::new(),
+            photos: Vec::new(),
+            is_kept: false,
+            caret: None,
+        }
+    }
+
+    /// Trial: the next picture is drawn from scratch.
+    pub fn forget(&mut self) {
+        self.is_kept = false;
     }
 
     pub fn size(&self) -> (i32, i32) {
@@ -114,6 +128,7 @@ impl Sheet {
             canvas.begin();
             Ui { canvas: &mut canvas, theme, front: true }.wallpaper();
             canvas.finish();
+            canvas.pix.recompute_may_have_transparency();
             (theme.wall, Arc::new(canvas.pix))
         }));
         self.canvas.stamp(os_look::canvas::rect(0.0, 0.0, w, h), picture, false);
@@ -146,7 +161,33 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
     let layout = layout_desktop(desktop, theme, view, width, height);
     sheet.add_previews(&layout, themes);
     photo::prepare(&mut sheet.photos, &layout, &sheet.canvas);
+    if sheet.is_kept && os_look::canvas::tries("changed") {
+        sheet.canvas.note();
+        draw(desktop, &layout, theme, view, sheet);
+        if sheet.canvas.draw_changed() {
+            draw(desktop, &layout, theme, view, sheet);
+            sheet.canvas.finish_changed();
+        }
+        return;
+    }
+    sheet.is_kept = os_look::canvas::tries("changed");
+    if sheet.is_kept {
+        sheet.canvas.note();
+        draw(desktop, &layout, theme, view, sheet);
+        sheet.canvas.draw_all();
+    }
     sheet.canvas.begin();
+    draw(desktop, &layout, theme, view, sheet);
+    sheet.canvas.finish();
+}
+
+fn draw(
+    desktop: &Desktop,
+    layout: &ScreenLayout,
+    theme: &Theme,
+    view: &ViewState,
+    sheet: &mut Sheet,
+) {
     sheet.wallpaper(theme);
     let Sheet { canvas, previews, photos, .. } = sheet;
     let ui = Ui { canvas, theme, front: true };
@@ -159,10 +200,9 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
         outlined: &desktop.outlined,
         caret: None,
     };
-    painter.layout(&layout);
-    painter.composing(&layout);
+    painter.layout(layout);
+    painter.composing(layout);
     sheet.caret = painter.caret;
-    sheet.canvas.finish();
 }
 
 /// What every function here needs: the paper, the theme, and what the person does.

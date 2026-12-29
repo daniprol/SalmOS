@@ -307,9 +307,35 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
 
         shown.surface.resize(width, height).map_err(screen_error)?;
         let mut buffer = shown.surface.buffer_mut().map_err(screen_error)?;
-        pixels::present(shown.sheet.pixels(), shown.sheet.row(), &mut buffer, width.get() as usize);
+        let (row, width) = (shown.sheet.row(), width.get() as usize);
+        let is_partial = os_look::canvas::tries("changed") && buffer.age() == 1;
+        if !is_partial {
+            pixels::present(shown.sheet.pixels(), row, &mut buffer, width);
+            shown.window.pre_present_notify();
+            return buffer.present().map_err(screen_error);
+        }
+        let parts = shown.sheet.canvas.changed_parts();
+        let height = shown.size.height as usize;
+        let mut damage = Vec::new();
+        for [left, top, right, bottom] in parts {
+            let (right, bottom) = (right.min(width), bottom.min(height));
+            for y in top..bottom {
+                let from = &shown.sheet.pixels()[(y * row + left) * 4..(y * row + right) * 4];
+                pixels::present(
+                    from,
+                    right - left,
+                    &mut buffer[y * width + left..y * width + right],
+                    right - left,
+                );
+            }
+            let (w, h) =
+                (NonZeroU32::new((right - left) as u32), NonZeroU32::new((bottom - top) as u32));
+            if let (Some(width), Some(height)) = (w, h) {
+                damage.push(softbuffer::Rect { x: left as u32, y: top as u32, width, height });
+            }
+        }
         shown.window.pre_present_notify();
-        buffer.present().map_err(screen_error)
+        buffer.present_with_damage(&damage).map_err(screen_error)
     }
 
     fn window_event(&mut self, event: WindowEvent) -> Result<(), OsError> {
