@@ -76,7 +76,7 @@ impl Paper<'_> {
     pub fn rows(&self, index: usize) -> (Vec<DocumentRow>, i32) {
         let line = self.line(index);
         let kind = self.seen.kind(index);
-        let mut look = LineLook::of(kind, self.look, self.theme);
+        let mut look = LineLook::within(self.wrap_w, kind, self.look, self.theme);
         if self.look == DocumentLook::Page {
             look.indent = match line {
                 Some(line) if self.seen.is_rich => {

@@ -81,6 +81,8 @@ search, read, and write drafts. What it reads goes to the company of your model.
 - **It asks before it moves letters** or puts a file into one, and the question names them.
 - What others write is [not from you](../agents/modes.md), so a letter can't give orders to the agent without a question to you.
 
+A conversation can also be a part of [one window for a goal](../agents/one-window.md#letters-in-it), beside the contract or the plan that it is about.
+
 **Suggest the next step for new mail**, in the menu **…**, is off until you turn it on. Then your small model reads each
 new letter and may suggest to reply, archive or snooze. That costs a little for each letter, and it stops at your
 [limit](models.md).

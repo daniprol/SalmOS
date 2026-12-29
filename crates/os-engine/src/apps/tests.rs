@@ -25,6 +25,7 @@ mod mail_letters;
 mod mail_limits;
 mod mail_office;
 mod mail_order;
+mod mail_part;
 mod mail_port;
 mod mail_post;
 mod mail_privacy;

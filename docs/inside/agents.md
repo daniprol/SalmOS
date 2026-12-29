@@ -143,6 +143,7 @@ it what went wrong. This is the list that we go through when a task is slow or f
 | Change an app | `patch_window` | Code, state, widgets and messages of the window in front. What a patch can't reach in this app | The try on a copy, and `old` for repairs |
 | Make a small app | `patch_window` with `new_window` | All widgets and commands, what a good small app has, the names of the files | The same |
 | One window that shows and changes what several apps have | `patch_window` with `new_window`, after it read all the files in one answer | "One window for a goal" in the instructions: how each kind of file gets into a window, and three functions for tasks to use as they are | The same. The copy has the text of the Excel and Word files, and a `Document` that the app never opens is a mistake |
+| Letters in such a window | The same, then `inspect_ui`, `read`, `sum_up` and `write_draft` in the part, such as `call/letters` | `"mail": "connected"` in the request, and `parts` in the answer of `patch_window` | |
 | Make a large app | `start_build`, then files, `check_app` and tests | The goal, the samples, all files of the build in every round | `check_app`, its own tests, and the person's trial |
 | Answer a question | `fs_ops` with `read` and `find`, `inspect_ui` | The window, the names of files, windows and apps | |
 | Sort, move, rename, write files | `fs_ops`, many calls in one answer | The names in the folder and in each folder in it | Errors that say what is there instead. Undo and the bin |

@@ -1,54 +1,73 @@
 Get it with `salmos update`, or install it with the command in the
 [README](https://github.com/daniprol/salmos#quick-start). Your files, open windows and settings stay.
 
-This version brings apps for real work: documents, tables and programs, on the files that you have.
+This version is about the agent: it puts what you need for a task into one window, works faster, does things your way, and reaches the services
+that you use.
 
-**If you share with somebody, or use several computers, update all of them.** Version 0.4.0 can't show the new apps of another computer, and only says
-that the connection is closed. Messages between people go on working.
+**If you share with somebody, or use several computers, update all of them.** Version 0.5.0 loses the connection when the other computer
+shows something new, such as the App drawer. Messages between people go on working.
 
-## New apps
+## One window for a goal
 
-- **[Write](https://daniprol.github.io/SalmOS/get-started/write/)** for documents, as Markdown or Word files. With styles, lists, tables, pictures, PDF, and
-  spelling in seven languages.
-- **[Sheets](https://daniprol.github.io/SalmOS/get-started/sheets/)** for tables, as CSV or Excel files. With about 500 functions, sorting, charts and
-  comments.
-- **[Code](https://daniprol.github.io/SalmOS/get-started/code/)** for programs and other texts, with folders, tabs, colors, and find and replace in all files.
+Stop going around between windows. Say what you are going to do, and the agent makes
+[one window that has all of it](https://daniprol.github.io/SalmOS/agents/one-window/):
 
-Write and Sheets change only the places of a Word or Excel file that you changed. What they can't show, such as a pivot table or a footnote, stays in the
-file. When something can't be saved without a loss, they say so and leave your file as it was.
+> I have a call with Nordwind in ten minutes. Put everything that I need in one window: their contract, their open invoices with a button to
+> mark one as paid, my tasks about them, and the notes of our meetings where I can write during the call.
 
-An agent works in the same open file while you type, and you can go through what it did on a copy, line by line.
+It is no copy. The window shows and changes the same files as Write, Sheets and To-do. GPT-6 Luna made five such windows three times each, all of them
+right, and [most in less than 35 seconds](https://daniprol.github.io/SalmOS/agents/tests/#one-window-for-a-goal). Letters, chats, web pages and terminals can't be a part of it yet.
 
-## More apps to get
+## The agent
 
-Open the App drawer and paste one of these addresses. You see what an app may do before you get it.
+- **Faster, and more often right.** With GPT-6 Luna, a small model, it changed open apps in 2 to 15 seconds, and made small new ones in 4 to 26. Each change of
+  an app is [tried on a copy first](https://daniprol.github.io/SalmOS/agents/tests/#everyday-requests), so you don't see what didn't work.
+- **You see what it changed.** Thin outlines show for a moment [which parts of an app are new](https://daniprol.github.io/SalmOS/apps/patches/#see-what-changed).
+- **[Keep a change](https://daniprol.github.io/SalmOS/apps/patches/#keep-a-change)** to an app such as Notes, and it is there each time that you open it. Or remove
+  it, and the original is back.
+- **[Skills](https://daniprol.github.io/SalmOS/agents/skills/)** tell the agent how you want something done, such as your weekly report. Write one, let the
+  agent write it, or get one from a folder or GitHub. They have the open format `SKILL.md`, so those that you have for other agents work too.
+- **[Ideas when you want them](https://daniprol.github.io/SalmOS/agents/overview/#suggestions)**: press Ctrl+Space, and it suggests up to three things to do next. Suggestions no
+  longer come by themselves.
 
-- `daniprol/salmos-apps/dataquery` asks large CSV, Parquet and SQLite files, in SQL or through your agent.
-- `daniprol/salmos-apps/feeds` reads the news and blogs that you choose.
-- `daniprol/salmos-apps/pulse` is a focus timer that tells you when to rest.
-- `daniprol/salmos-apps/cloud-status` shows your Cloudflare Workers, their errors, databases and storage.
+## Connections
 
-## Also new
+- **[Connect any MCP server](https://daniprol.github.io/SalmOS/get-started/connections/)**, for the agent and for your apps: services such as Notion, Linear or Sentry, and programs on
+  your computer. Choose a well-known one, search the public list, or paste what its website shows.
+- SalmOS asks you before each use of a tool, until you decide otherwise. A program starts only after you have seen its whole command.
+- **Always allow** works now for an app that reads a service when its window opens, such as your calendar. Before, it asked every time.
+- When a request needs a service that you don't have yet, the answer has a button to connect it.
 
-- **[Agora](https://daniprol.github.io/SalmOS/apps/drawer/#agora)** is the new name of Discover, the list of apps that people publish. One repository
-  can have many apps now, and an address can name a folder, a branch, a tag or a commit.
-- **One question with a list**: when an app reads at a service such as Cloudflare, you see everything that it reads and answer once. Changes there still ask each time.
-- **Apps can tell you something** with a notification, and add websites that you name, after your yes.
-- **Large files**: 10 MB of text and 50 MB of Excel or Word, instead of 1 MB. DataQuery takes much larger ones.
-- **An app that crashes** no longer takes the desktop with it. Word and Excel files are read in a small program of their own.
-- **Chinese, Japanese and other input methods** show what you type at the caret, with their list below it.
+## Models
 
-## Good to know
+- **[Azure](https://daniprol.github.io/SalmOS/get-started/models/#azure)** works, and you choose how much each of the two models thinks.
+- **[`--env-file`](https://daniprol.github.io/SalmOS/reference/command-line/#a-file-with-variables)** starts SalmOS with everything about the model in one file.
 
-- Apps in Agora that are in a folder of a repository need this version. 0.4.0 doesn't show them.
-- `.md` files open in Write now, tables in Sheets, and other texts in Code. `.txt` files still open in Notes.
-- The programs are not signed, so Windows or a virus scanner may ask about them.
+## Apps
+
+- **[Comments in Word files](https://daniprol.github.io/SalmOS/get-started/write/#word-files)**: read, write, answer and resolve them in Write, or let the agent do it.
+- **[Who looked at an app](https://daniprol.github.io/SalmOS/apps/drawer/#checked-by-salmos)**: a new page shows what it may do, whether SalmOS checked exactly this version, and what
+  your own agent found when you let it read the code.
+- **[New parts for apps](https://daniprol.github.io/SalmOS/apps/widgets/)**: a calendar to choose a day, tabs that close, charts with several series that answer to the
+  mouse, colors for good and bad, and dividers that you can drag.
+- **Charts in Sheets** show the days below the bars, when the first column has days.
+- **Delete my card** in People takes your card away from the server.
+
+## What is different after the update
+
+- **A key for a server of your own**, other than the usual one on your computer, has to be entered once more, in Settings, on the page Agent. Each key now belongs to one
+  server, so that it never goes to another one.
+- **GitHub, Google and Cloudflare** are in the App drawer now, under Connections, and no longer in Settings. They stay connected.
+- **With each request**, the model now also gets the names of your windows, apps and files, so that it knows where to look.
+- **Version 0.5.0 can't read the history of this one.** If you go back, it says so and doesn't start until you move the file `salmos.db` away. Your files stay.
+- **Apps that read tables** get a day as `2026-12-29` now, and no longer as the number that Excel has for it.
+- The mark "Checked by SalmOS" shows for an app that you already have after you get it again, or after its next update.
 
 ## Not tested yet
 
-- The files that Write and Sheets save, in Word and Excel themselves. LibreOffice and other libraries read them well.
-- The new apps by hand on Windows, where only automatic tests ran, and macOS at all.
-- Cloud Status with a real Cloudflare account.
-- Agents in the new apps with a key of your own. They were tried with real Claude models over another connection.
+- A complete sign-in at a real service such as Notion or Linear. All three that we tried let SalmOS go as far as their page for it.
+- The speed and the results above with other models than GPT-6 Luna, and one window for a goal with real accounts or large folders.
+- Comments in Word itself. LibreOffice shows them.
+- The new parts by hand on Windows, where only automatic tests ran, and macOS at all.
 
 [What it can't do yet](https://daniprol.github.io/SalmOS/how-it-works/limits/) has the whole list.

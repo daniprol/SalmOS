@@ -139,7 +139,7 @@ end
 | `cmd.ask(prompt, input)` | `ask_agent` | Asks the agent for help with this window. `input` is text that it is about, such as the content of a file. Code from an agent can do this only when a person clicked |
 | `cmd.send(msg_type, payload)` | nothing | Sends a message to this window |
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
-| `cmd.open(path, line)` | `fs_read` | Opens a file or a folder in the app for it. See [below](#from-one-app-to-another) |
+| `cmd.open(path, line)` | `fs_read` | Opens a file or a folder in the app for it, or a web page in the Browser. See [below](#from-one-app-to-another) |
 | `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait |
 | `cmd.notify(title, text)` | nothing | Tells the person something, such as that a timer is over. See [below](#notifications) |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
@@ -244,6 +244,8 @@ What people work with is in files, so apps hand each other files. With `cmd.open
 a photo in the Viewer. The app doesn't choose which one, and needs no right to control the desktop.
 
 - It works only after somebody clicked, and not from a timer.
+- `cmd.open("https://a.example/hours")` opens a page in the Browser. The person sees the address and says yes first, because an address can carry
+  something away. With **Always allow** the window doesn't ask again.
 - When the file isn't there, `effect_failed` comes, and nothing opens. A line below the end of the file is the last one.
 - Something that is in no file yet, such as a report, is written with `cmd.write_file` first. Return both commands together.
 

@@ -162,7 +162,7 @@ impl Runtime {
                 *problem = String::new();
             }
         }
-        json!({
+        let mut desktop = json!({
             "windows": windows.collect::<Vec<_>>(),
             "free_space": self.windows.area(),
             "apps": self.app_ids(),
@@ -172,7 +172,9 @@ impl Runtime {
             "sizes": system.settings.sizes,
             "scheduled": scheduled,
             "shortcuts": self.describe_shortcuts(),
-        })
+        });
+        self.add_mail(&mut desktop);
+        desktop
     }
 }
 

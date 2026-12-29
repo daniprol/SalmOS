@@ -6,6 +6,7 @@
 //! | Message | Payload | What it does |
 //! | :-- | :-- | :-- |
 //! | `os.open` | `app` or `arg`, `reuse?`, `message?: { msg_type, payload }` | Opens an app in a new window, or brings one that is open to the front when `reuse` is true, or when the app is about the whole OS, such as Settings. Then sends it `message` |
+//! | `os.part` | `arg`: `<window>/<part>:<id of a widget>` | Somebody used a widget in a part of the window that is another app, see [`parts`]. Its message goes to that app. Only the person, see [`Actor::is_owner`] |
 //! | `os.view` | `name?` or `arg?` | Opens a second window on the same app, with one of its views. `os.ask_view` is the same, and the renderer opens the agent box too |
 //! | `os.new_space` | `name` | Makes a workspace with a folder, and shows it. This and the next two are only for [`Actor::Human`] |
 //! | `os.go_space` | `id?` or `arg?` | Shows a workspace, or the person's own desktop |
@@ -132,6 +133,7 @@ mod differing;
 mod icons;
 mod notices;
 mod outlined;
+mod parts;
 mod room;
 mod screen;
 mod session;

@@ -38,6 +38,9 @@ pub use style::{
     TextAlign, TextStyle, Tone,
 };
 
+/// What the ids of widgets in a [`UiNode::Part`] begin with: `os.part:<window>/<part>:<id>`.
+pub const PART: &str = "os.part";
+
 /// One widget. `id` is the name of the message that the widget sends (see [`Interaction`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -466,6 +469,15 @@ pub enum UiNode {
         /// Only the OS sets it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<Box<Seen>>,
+    },
+    /// A live part of another app, such as a conversation in Mail. The app only says which one: the OS puts the
+    /// widgets of that app in its place, so no renderer ever gets this one. See `os-engine/src/desktop/parts.rs`.
+    Part {
+        id: String,
+        /// Only `mail` until now.
+        app: String,
+        /// What it shows, in the words of that app: a search such as `from:ana contract`.
+        show: String,
     },
     /// A conversation. It shows the end until somebody scrolls up. A click on a name sends
     /// `{ "who": "ana" }`, and one on an address `{ "link": "https://a.example" }`.

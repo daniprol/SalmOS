@@ -15,6 +15,7 @@ An app lists its capabilities. A command outside the list fails, whoever asked f
 | `ask_agent` | Ask the agent for help |
 | `web` | Use web pages. Only Browser has it, and the app drawer for links to apps |
 | `mail` | Use your mail. Only [Mail](../get-started/mail.md) has it |
+| `show_mail` | Show letters of Mail in its window, as [a part](../apps/widgets.md#partid-app-show) that the app can't read |
 | `chat` | Talk on chat networks. Only [SalmIRC](../get-started/chat.md) has it |
 | `desktop` | Control other windows and the desktop |
 

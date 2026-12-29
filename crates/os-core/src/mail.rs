@@ -25,7 +25,7 @@ pub use letter::{
 
 use crate::error::OsError;
 
-/// The way to the mail engine. All of these can take as long as they need, so they are called on
+/// The way to the mail engine. These can take as long as they need, so they are called on
 /// background threads. No password ever comes out of them, and no error has one in it.
 ///
 /// When SalmOS ends and drops the last of them, letters that only wait for the seconds in which the
@@ -39,6 +39,8 @@ pub struct Mail {
     pub file: Arc<dyn Fn(i64, usize) -> Result<MailFile, OsError> + Send + Sync>,
     /// Connects the accounts, and calls the function from other threads whenever something is new.
     pub start: Arc<dyn Fn(TellNews) + Send + Sync>,
+    /// Whether an account is connected. The only one that answers at once.
+    pub is_connected: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 pub type TellNews = Arc<dyn Fn(MailNews) + Send + Sync>;

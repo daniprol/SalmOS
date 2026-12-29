@@ -145,7 +145,7 @@ impl Model {
         (self.accounts, self.not_sent) = (accounts, not_sent);
         if self.accounts.is_empty() {
             // Without an account there is nothing else to show.
-            let is_shown = matches!(self.page, Page::Setup(_));
+            let is_shown = matches!(self.page, Page::Setup(_)) || self.part.is_some();
             return if is_shown { Vec::new() } else { self.show_setup() };
         }
         let mut commands = self.give_account();
@@ -181,7 +181,7 @@ impl Model {
             (list.first, list.total, list.rows) = (first, total, rows);
             (list.is_known, list.wanted) = (true, list.wanted.filter(|_| is_old));
         }
-        if is_old || query != self.query { self.load_list() } else { Vec::new() }
+        if is_old || query != self.query { self.load_list() } else { self.open_only_one() }
     }
 
     fn take_done(&mut self, action: MailAction) -> Vec<Command> {

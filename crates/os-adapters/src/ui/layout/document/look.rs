@@ -11,6 +11,8 @@ use crate::ui::rect::px;
 pub const AROUND_PICTURE: i32 = 4;
 /// The widest lines of a page that are comfortable to read.
 const PAGE_W: f32 = 720.0;
+/// Such as a contract beside a letter.
+const NARROW: f32 = 400.0;
 /// How far each space at the start of a line in a list moves it.
 const PER_SPACE: f32 = 8.0;
 /// How far each level of a list is moved in a file that says it for each line.
@@ -35,6 +37,13 @@ pub struct LineLook {
 
 impl LineLook {
     pub fn of(kind: LineKind, look: DocumentLook, theme: &Theme) -> Self {
+        LineLook::within(None, kind, look, theme)
+    }
+
+    /// The same for lines of this width. On a narrow page the titles are smaller, so that they are not all that
+    /// anybody sees.
+    pub fn within(width: Option<i32>, kind: LineKind, look: DocumentLook, theme: &Theme) -> Self {
+        let is_narrow = width.is_some_and(|width| width < px(theme.space(NARROW)));
         let mono = theme.mono;
         let text = |style, row_h: f32| LineLook {
             font: text_font(theme, style),
@@ -50,7 +59,8 @@ impl LineLook {
             (DocumentLook::Table, _) => text(TextStyle::Normal, 1.35),
             (DocumentLook::Page, LineKind::Heading(level)) => {
                 let font = theme.heading;
-                let larger = [1.7, 1.35, 1.15].get(usize::from(level.max(1)) - 1).unwrap_or(&1.0);
+                let sizes = if is_narrow { [1.25, 1.1, 1.0] } else { [1.7, 1.35, 1.15] };
+                let larger = sizes.get(usize::from(level.max(1)) - 1).unwrap_or(&1.0);
                 let font = font.size(font.size * larger);
                 let row_h = px(theme.line_of(font) * 1.1).max(1);
                 LineLook {

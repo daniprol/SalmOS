@@ -131,10 +131,13 @@ impl Runtime {
         if is_trial || self.is_visit(id) {
             return self.remove_window(id);
         }
-        let window = self.windows.find_mut(id)?;
-        if window.app.is_saving() && window.closes_for.is_none() {
-            window.closes_for = Some(by.clone());
-            return Ok(());
+        if self.windows.find_mut(id)?.closes_for.is_none() {
+            let has_busy_part = self.put_parts_away(id);
+            let window = self.windows.find_mut(id)?;
+            if window.app.is_saving() || has_busy_part {
+                window.closes_for = Some(by.clone());
+                return Ok(());
+            }
         }
         // First, so that undo brings back the main window before them.
         for view in self.views_of(id) {
@@ -177,17 +180,19 @@ impl Runtime {
 
     /// Closes a window that waited until its app had saved everything.
     pub(crate) fn close_when_saved(&mut self, id: &str) -> Result<(), OsError> {
-        let window = self.windows.get(id).filter(|window| !window.app.is_saving());
+        let id = self.window_around(id).unwrap_or(id).to_string();
+        let window = self.windows.get(&id).filter(|window| !window.app.is_saving());
         match window.and_then(|window| window.closes_for.clone()) {
-            Some(by) => self.close(id, &by),
+            Some(_) if self.has_busy_part(&id) => Ok(()),
+            Some(by) => self.close(&id, &by),
             None => Ok(()),
         }
     }
 
     /// Takes a window from the desktop, with everything that waits for it.
     pub(crate) fn remove_window(&mut self, id: &str) -> Result<(), OsError> {
-        for view in self.views_of(id) {
-            self.remove_window(&view)?;
+        for other in [self.views_of(id), self.parts_of(id)].concat() {
+            self.remove_window(&other)?;
         }
         if let Err(error) = self.save_memory(id) {
             self.show_error("", error.to_string());
@@ -253,6 +258,7 @@ impl Runtime {
             history_seen: 0,
             memory: saved.memory,
             view_of: saved.view_of,
+            part_of: None,
             screen: None,
             home: None,
             is_away: false,

@@ -181,6 +181,8 @@ pub enum Capability {
     Web,
     /// Read and change the person's mail. Only the Mail app has it.
     Mail,
+    /// Have a part of Mail in its window, see [`UiNode::Part`]. The app itself gets nothing of it.
+    ShowMail,
     /// Talk with other people in chat networks. Only SalmIRC has it.
     Chat,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.

@@ -177,7 +177,9 @@ fn fault_of_size(placed: &Placed, theme: &Theme) -> Option<Fault> {
         (UiNode::BitmapBox { w: wanted, fit: PictureFit::None, .. }, _) => {
             (w + SLACK < (*wanted).min(i32::MAX as u32) as i32).then_some(Fault::CutOff)
         }
-        (UiNode::Feed { .. } | UiNode::Document { .. }, _) => thin(w < THIN_FEED),
+        (UiNode::Feed { .. } | UiNode::Document { .. } | UiNode::Part { .. }, _) => {
+            thin(w < THIN_FEED)
+        }
         (UiNode::List { .. } | UiNode::Table { .. } | UiNode::Scroll { .. }, _)
         | (UiNode::Slider { .. } | UiNode::Chart { .. } | UiNode::Terminal { .. }, _)
         | (UiNode::ChatLog { .. }, _) => thin(w < THIN),
@@ -248,6 +250,7 @@ fn name(node: &UiNode) -> String {
         UiNode::Table { .. } => ("table", id),
         UiNode::Feed { .. } => ("feed", id),
         UiNode::Document { .. } => ("document", id),
+        UiNode::Part { .. } => ("part", id),
         UiNode::Scroll { .. } => ("scroll", id),
         UiNode::Terminal { .. } => ("terminal", id),
         UiNode::Preview { .. } => ("preview", id),

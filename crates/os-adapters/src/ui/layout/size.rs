@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use os_core::ui::PART;
 use os_core::{ButtonKind, ChartKind, Date, PictureFit, Series, TextStyle, Tone, UiNode};
 use os_look::Theme;
 use os_look::theme::ToneLook;
@@ -79,6 +80,7 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Steps { .. }
         | UiNode::Feed { .. }
         | UiNode::Document { .. }
+        | UiNode::Part { .. }
         | UiNode::Scroll { .. }
         | UiNode::SplitPane { .. }
         | UiNode::BitmapBox { fit: PictureFit::Page, .. }
@@ -90,11 +92,24 @@ pub fn is_tall(node: &UiNode) -> bool {
         | UiNode::Tabs { children, .. } => children.iter().any(is_tall),
         // A frame is as high as what is in it, but a document has no height of its own.
         UiNode::Group { children, .. } => {
-            children.iter().any(|child| matches!(child, UiNode::Document { .. }))
+            children.iter().any(|it| matches!(it, UiNode::Document { .. }) || is_part(it))
         }
         // A keypad grows with its window. Pictures keep their size.
         UiNode::Grid { children, .. } => {
             children.iter().any(|child| is_tall(child) || matches!(child, UiNode::Button { .. }))
+        }
+        _ => false,
+    }
+}
+
+/// True for a part of another app, before and after the OS put its widgets there. Then its first row has a button
+/// of that app.
+fn is_part(node: &UiNode) -> bool {
+    match node {
+        UiNode::Part { .. } => true,
+        UiNode::Column { children, .. } => children.first().is_some_and(is_part),
+        UiNode::Row { children, .. } => {
+            children.iter().any(|it| it.id().is_some_and(|id| id.starts_with(PART)))
         }
         _ => false,
     }
@@ -305,9 +320,10 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             full_width(if *h > 0 { *h } else { window_height(node, width, theme) })
         }
         UiNode::Separator => full_width(px(theme.line_w()).max(2)),
-        UiNode::Terminal { .. } | UiNode::Feed { .. } | UiNode::Document { .. } => {
-            full_width(TERMINAL_H)
-        }
+        UiNode::Terminal { .. }
+        | UiNode::Feed { .. }
+        | UiNode::Document { .. }
+        | UiNode::Part { .. } => full_width(TERMINAL_H),
         UiNode::Preview { label, .. } => preview_size(label, width, theme),
         UiNode::Grid { cols, least, gap, children } => {
             let gap = gap_or_default(*gap, theme);
@@ -363,5 +379,22 @@ fn button_size(label: &str, has_icon: bool, kind: ButtonKind, theme: &Theme) -> 
         }
         ButtonKind::Plain => Size { w: label_w + PLAIN_MARGIN * 2, h: control_h },
         _ => Size { w: px(theme.button_w(label, has_icon)), h: control_h },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_part_of_another_app_makes_its_frame_tall() {
+        let group = |children| UiNode::Group { label: "Letters".into(), children };
+        let row = |id: &str| UiNode::Row {
+            gap: None,
+            children: vec![UiNode::button(id, "Open", ButtonKind::Normal)],
+        };
+        let column = |id: &str| UiNode::Column { gap: None, children: vec![row(id)] };
+        assert!(is_tall(&group(vec![column("os.part:call/letters:part_open")])));
+        assert!(!is_tall(&group(vec![column("open")])));
     }
 }

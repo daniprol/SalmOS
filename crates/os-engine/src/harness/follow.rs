@@ -55,6 +55,9 @@ impl Runtime {
             failure: None,
         };
         if let Some(task) = self.harness.task(id) {
+            let mut followed = followed;
+            let own = task.own_error.take();
+            followed.old_error = followed.old_error.filter(|error| own.as_ref() != Some(error));
             task.followed = Some(followed);
         }
         match self.perform(message, run) {
@@ -82,7 +85,14 @@ impl Runtime {
         if let Some(window) = self.windows.get_mut(&window_id) {
             match &window.error {
                 None => window.error = old_error,
-                Some(error) => return Err(format!("the window shows an error now: {error}")),
+                Some(error) => {
+                    let error = error.clone();
+                    let problem = format!("the window shows an error now: {error}");
+                    if let Some(task) = self.harness.task(id) {
+                        task.own_error = Some(error);
+                    }
+                    return Err(problem);
+                }
             }
         }
         if let Some(failure) = failure {
