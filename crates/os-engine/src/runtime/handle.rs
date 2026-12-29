@@ -23,6 +23,11 @@ impl Runtime {
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }
+        if matches!(message.actor, Actor::Remote(_))
+            && self.window_around(&message.window_id).is_some()
+        {
+            return Err(OsError::Denied("this part of the window is only for its person".into()));
+        }
         self.follow_main(&message.window_id);
         self.merge_typing(&mut message);
         if !message.msg_type.starts_with("os.") {

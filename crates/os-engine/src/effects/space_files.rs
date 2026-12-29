@@ -8,6 +8,7 @@ use os_core::{Command, OsError, tr};
 use serde_json::Value;
 
 use super::Request;
+use super::pass_on::is_page;
 use crate::desktop::folder_of;
 use crate::runtime::Runtime;
 
@@ -36,6 +37,7 @@ impl Runtime {
         };
         let whole = |path: &mut String| *path = within(&folder, path);
         match &mut request.command {
+            Command::OpenPath { path, .. } if is_page(path) => {}
             Command::ListDir { path }
             | Command::FindFiles { path, .. }
             | Command::ReadFile { path, .. }

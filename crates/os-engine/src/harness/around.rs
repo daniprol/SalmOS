@@ -18,7 +18,16 @@ impl Runtime {
             return Value::Null;
         }
         let windows: Vec<&str> = self.windows.iter().map(|window| window.id.as_str()).collect();
-        json!({ "windows": windows, "apps": self.app_ids() })
+        let mut others = json!({ "windows": windows, "apps": self.app_ids() });
+        self.add_mail(&mut others);
+        others
+    }
+
+    /// Says that there are letters to look for, so that nobody opens Mail in vain. Nothing without an account.
+    pub(super) fn add_mail(&self, desktop: &mut Value) {
+        if self.mail.as_ref().is_some_and(|mail| (mail.is_connected)()) {
+            desktop["mail"] = json!("connected");
+        }
     }
 
     /// The names at the top of the folder that a run works in, such as `todo.txt`, and

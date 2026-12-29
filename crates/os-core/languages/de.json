@@ -2833,5 +2833,17 @@
   "parts|1 changed": "1 geändert",
   "parts|{count} changed": "{count} geändert",
   "parts|1 removed": "1 entfernt",
-  "parts|{count} removed": "{count} entfernt"
+  "parts|{count} removed": "{count} entfernt",
+  "Letters don't show while you try an app": "Mails werden nicht angezeigt, während du eine App ausprobierst",
+  "Only the person whose mail this is can see it": "Nur die Person, der diese Mails gehören, kann sie sehen",
+  "There are too many parts in this window": "In diesem Fenster sind zu viele Teile",
+  "Open in Mail": "In Mail öffnen",
+  "Mail: {words}": "Mail: {words}",
+  "No mail account is connected yet. Open Mail to do that.": "Es ist noch kein Mail-Konto verbunden. Öffne dafür Mail.",
+  "In short, from the agent": "Kurz gesagt, vom Agenten",
+  "1 earlier letter": "1 frühere Mail",
+  "{count} earlier letters": "{count} frühere Mails",
+  "show letters of Mail, without reading them": "Mails aus Mail zeigen, ohne sie zu lesen",
+  "Show letters of Mail in its window": "Mails aus Mail in ihrem Fenster zeigen",
+  "you see them there, and the app itself can't read them": "du siehst sie dort, und die App selbst kann sie nicht lesen"
 }

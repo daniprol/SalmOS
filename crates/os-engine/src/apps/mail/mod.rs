@@ -10,6 +10,7 @@
 //! - `folders`, `list`, `changes`, `offers`, `keys`: finding conversations, and putting them in order.
 //! - `reader`, `letter`, `invite`, `links`: reading.
 //! - `writing`, `saving`, `files`, `sending`, `people`, `editor`: writing.
+//! - `part`: a conversation in the window of another app.
 //! - `setup`, `setup_page`, `accounts`: connecting accounts.
 //! - `agent`, `guests`: what others than the person see and can do.
 
@@ -30,6 +31,7 @@ mod list;
 mod loads;
 mod model;
 mod offers;
+mod part;
 mod people;
 mod problems;
 mod reader;
@@ -158,6 +160,7 @@ impl Model {
         }
         match msg.msg_type.as_str() {
             "opened" => [self.load_accounts(), self.load_list()].concat(),
+            "part" => self.show_part(msg.text("show").unwrap_or_default()),
             "news" => self.take_news(&msg.payload),
             "mail_answered" => self.take_answer(&msg.payload),
             "files_found" => {
@@ -187,6 +190,7 @@ impl Model {
             "refresh" => return vec![model::mail(os_core::MailAction::Refresh)],
             "menu" => return self.use_menu(msg),
             "undo" => return self.take_offer(),
+            "part_open" => return self.open_whole(),
             "dismiss" => self.notice = None,
             "typed_time" => return self.type_time(msg),
             "no_time" => self.asks_time = None,

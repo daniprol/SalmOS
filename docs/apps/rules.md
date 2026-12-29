@@ -16,7 +16,7 @@ app = {
 | :-- | :-- |
 | `title` | The name on the desktop. The default is the name of the file |
 | `icon` | One of the [icons](widgets.md#content). The default is `file` |
-| `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `desktop` |
+| `capabilities` | The most that the app may ever do: `fs_read`, `fs_write`, `fs_delete`, `shell`, `ask_agent`, `show_mail`, `desktop` |
 | `services` | The tools of [connected services](commands.md#services) that it uses, such as `github.list_issues` |
 | `folders` | The only folders of the workspace that it uses, such as `{ "Trips" }`. A file can be there too: `{ "Trips", "todo.txt" }`. Without this field it is all of them |
 | `sites` | The [websites](commands.md#data-from-a-website) that it gets data from, such as `{ "api.open-meteo.com" }`. With `"*"`, the [person adds them](commands.md#websites-that-the-person-adds) |

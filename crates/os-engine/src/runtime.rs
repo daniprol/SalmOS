@@ -218,6 +218,7 @@ impl Runtime {
     /// The result is about this message. Problems further down the chain appear as an error on
     /// the window they belong to.
     pub fn dispatch(&mut self, message: Message) -> Result<(), OsError> {
+        let message = self.for_part(message)?;
         let uses_the_app = !message.msg_type.starts_with("os.") || is_personal(&message.msg_type);
         if message.actor.is_owner() && uses_the_app {
             self.refused.remove(&message.window_id);

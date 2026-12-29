@@ -119,8 +119,10 @@
 --                                             it looks in all sheets, and `sheet` is the one of the
 --                                             place
 --     cmd.open(path, line)                 opens a file or folder in the app for it, such as a text in
---                                             Code at this line. Only after somebody clicked. Fails when
---                                             it isn't there
+--                                             Code at this line. With an address, such as
+--                                             "https://a.example/b", it opens the page in the Browser,
+--                                             after the person said yes to it. Only after somebody
+--                                             clicked. Fails when the file isn't there
 --     cmd.list_dir(path)                   -> dir_listed { path, entries }, each entry with
 --                                             name, is_dir, size and changed, a time such as
 --                                             "2026-12-25 19:30"
@@ -418,6 +420,12 @@ define_widget("Document", "document", { "id", "path", "look" }, { id = text, pat
   { look = one_of { "code", "page", "table" }, sheet = text, show = selection, find = text,
     against = text, spelling = one_of(languages) },
   function(document) with_end(document.show) end)
+
+-- A live part of another app, such as a conversation in Mail. `show` is a search in Mail, such as
+-- "from:ana contract", or "" for the inbox. The app needs "show_mail" in `app.capabilities`, and gets
+-- nothing of what is in the part, not even a message
+define_widget("Part", "part", { "id", "app", "show" },
+  { id = text, app = one_of { "mail" }, show = text }, {})
 
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})

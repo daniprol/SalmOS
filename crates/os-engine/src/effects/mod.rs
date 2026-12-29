@@ -17,7 +17,7 @@ pub(crate) mod links;
 mod mail;
 mod mail_hints;
 mod market;
-mod pass_on;
+pub(crate) mod pass_on;
 mod picture;
 mod programs;
 mod reach;

@@ -234,6 +234,24 @@ end
 - The same widget can show one file after the other. For each it remembers where the person was.
 - It sends nothing by itself. The message `document` says what is new about the file.
 
+### `Part(id, app, show)`
+
+A live part of another app. Only `"mail"` can be one. It fills its place.
+
+```lua
+app = { title = "Call", capabilities = { "show_mail" } }
+
+function view(m)
+  return Window("Call", { w = 1100, h = 680, Part("letters", "mail", "from:ana contract") })
+end
+```
+
+- `show` is a [search in Mail](../get-started/mail.md), and `""` is the inbox. A single conversation opens by itself. When `show` changes, the part follows.
+- The person reads, answers and sends in it. Your app gets nothing of that: no letter, no message, and not even how many there are.
+- Agents use it like a window of Mail, with the id of the window and of the part: `call/letters`.
+- The `id` has only letters, digits, `-` and `_`. A window has four parts at most.
+- While somebody only tries the app, there is a note instead of letters. Guests get a note too.
+
 ## Content
 
 ### `Text(content, style)`
@@ -401,7 +419,7 @@ The fields in the brackets are required, except `value` of `Input`.
 - A `Slider` has no label. Put it in a `Row` with a `Text`.
 - `List`, `Table`, `Feed`, `Document`, `Scroll`, `SplitPane` and text editors take the free height of a window, and shrink
   when there is not enough. A `Grid` with buttons takes the free height too, and so
-  does a `Group` with a `Document` in it.
+  does a `Group` with a `Document` or a `Part` in it.
 
 ## Several rows
 

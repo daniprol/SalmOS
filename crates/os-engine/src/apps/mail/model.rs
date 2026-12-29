@@ -53,6 +53,10 @@ pub struct Model {
     pub from_os: FromOs,
     /// The person allowed the small model to read new letters.
     pub has_hints: bool,
+    /// Set when it only shows in the window of another app.
+    pub part: Option<super::part::Part>,
+    /// What the agent says about the conversation with this number, in a few words.
+    pub summary: Option<(i64, String)>,
     /// A guest does what happens just now, and not the person at this computer.
     pub is_guest: bool,
 }
@@ -98,6 +102,8 @@ pub struct Open {
     pub quotes: BTreeSet<i64>,
     /// Those that show with all of their text, although it is very long.
     pub whole: BTreeSet<i64>,
+    /// In a part, the older letters show only after a click.
+    pub shows_earlier: bool,
     pub original: Option<Original>,
     /// An agent or a guest opened it, so the person has not read it yet.
     pub by_other: bool,

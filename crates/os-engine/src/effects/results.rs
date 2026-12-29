@@ -217,7 +217,8 @@ impl Runtime {
         if let Some(fields) = payload.as_object_mut() {
             fields.entry("at_ms").or_insert_with(|| json!((self.clock)()));
         }
-        let windows = self.windows.iter().filter(|window| window.app_id == app);
+        let windows = self.windows.iter().chain(self.windows.parts());
+        let windows = windows.filter(|window| window.app_id == app);
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             let news = Message::new(Actor::System, id, NEWS, payload.clone());

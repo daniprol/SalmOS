@@ -74,7 +74,7 @@ fn connect_with(
     let store = Store::open(database)?;
     let engine = Engine::new(store, keys, tokens, browser, clock, open_page);
     let handle = Arc::new(Handle(Arc::new(engine)));
-    let (acts, attaches, files) = (handle.clone(), handle.clone(), handle.clone());
+    let [acts, attaches, files, asked] = [0; 4].map(|_| handle.clone());
     Ok(Mail {
         act: Arc::new(move |action| {
             acts.0.learn_language();
@@ -83,6 +83,7 @@ fn connect_with(
         attach: Arc::new(move |draft, file| attaches.0.attach(draft, &file)),
         file: Arc::new(move |letter, file| files.0.file(letter, file)),
         start: Arc::new(move |tell| handle.0.start(tell)),
+        is_connected: Arc::new(move || !asked.0.offices().is_empty()),
     })
 }
 

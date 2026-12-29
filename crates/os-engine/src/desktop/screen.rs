@@ -1,13 +1,14 @@
 //! Builds the [`Desktop`] that people see and agents read: every app's view, plus the parts
 //! that only the OS adds.
 
-use os_core::ui::{LineStyle, TerminalLine};
+use os_core::ui::{LineStyle, PART, TerminalLine};
 use os_core::{
     Actor, App, ButtonKind, Capability, Command, Desktop, IconName, Mode, OsError, Settings,
     SystemInfo, TextStyle, UiNode, WindowInfo, tr, tr_with,
 };
 use serde_json::Value;
 
+use super::parts::check_part;
 use super::{BAR_ID, Window, was_patched};
 use crate::apps::AGENTS_ID;
 use crate::builds::trial::check_trial_view;
@@ -48,21 +49,23 @@ impl Runtime {
     /// The windows that can be seen on this screen, or on that of a device.
     pub(crate) fn windows_on(&self, screen: Option<&str>) -> Vec<UiNode> {
         let has_agent = self.has_agent();
-        let view =
-            |window: &Window| self.with_title_menu(window, self.window_view(window, has_agent));
+        let view = |window: &Window| {
+            self.with_title_menu(window, self.window_view(window, has_agent, false))
+        };
         self.windows.iter().filter(|window| window.is_on(screen)).map(view).collect()
     }
 
-    /// All windows, also those that are minimized here. Somebody else may be using them.
+    /// All windows, also those that are minimized here. Somebody else may be using them, and gets only some of them.
     pub(crate) fn all_windows(&mut self) -> Vec<UiNode> {
         self.observe();
         let has_agent = self.has_agent();
-        self.windows.iter().map(|window| self.window_view(window, has_agent)).collect()
+        self.windows.iter().map(|window| self.window_view(window, has_agent, true)).collect()
     }
 
-    /// A window with the lines of its documents.
-    fn window_view(&self, window: &Window, has_agent: bool) -> UiNode {
+    /// A window with the lines of its documents, and its parts that are other apps.
+    fn window_view(&self, window: &Window, has_agent: bool, is_shared: bool) -> UiNode {
         let mut view = window_view(window, has_agent);
+        self.fill_parts(window, is_shared, &mut view);
         self.fill_documents(&window.id, &mut view);
         view
     }
@@ -83,6 +86,9 @@ impl Runtime {
         let system = self.system_info();
         for window in self.windows.iter_mut() {
             show_system(window.app.as_mut(), &system);
+        }
+        for part in self.windows.parts_mut() {
+            show_system(part.app.as_mut(), &system);
         }
         let system = self.system_on(None);
         if let Some(bar) = &mut self.bar {
@@ -206,10 +212,15 @@ pub(crate) fn check_view(
         return Err(OsError::Denied("only the OS can show this widget".into()));
     }
     check_secrets(view)?;
+    check_parts(view, capabilities)?;
     let mut ids = Vec::new();
     collect_os_ids(view, &mut ids);
     for id in ids {
         let msg_type = id.split(':').next().unwrap_or_default().to_string();
+        // A click on it would count as one on a letter.
+        if msg_type == PART {
+            return Err(OsError::Denied(format!("only the OS can show the widget `{id}`")));
+        }
         let command = Command::Send { window_id: None, msg_type, payload: Value::Null };
         let verdict = check(&Attempt {
             actor: &Actor::Human,
@@ -256,6 +267,11 @@ fn check_secrets(node: &UiNode) -> Result<(), OsError> {
     node.children().into_iter().try_for_each(check_secrets)
 }
 
+fn check_parts(node: &UiNode, capabilities: &[Capability]) -> Result<(), OsError> {
+    check_part(node, capabilities)?;
+    node.children().into_iter().try_for_each(|child| check_parts(child, capabilities))
+}
+
 fn collect_os_ids<'a>(node: &'a UiNode, ids: &mut Vec<&'a str>) {
     let items = node.menu_items().map(|item| &*item.id);
     ids.extend(node.id().into_iter().chain(items).filter(|id| id.starts_with("os.")));
@@ -276,7 +292,7 @@ pub(crate) fn check_bar(view: &UiNode) -> Result<(), OsError> {
 
 /// An app's view in its place on the screen, with its error at the end when there is one. Only
 /// an agent can fix it.
-fn window_view(window: &Window, has_agent: bool) -> UiNode {
+pub(super) fn window_view(window: &Window, has_agent: bool) -> UiNode {
     let mut view = window.app.view();
     let id = &window.id;
     let capabilities = window.app.capabilities();

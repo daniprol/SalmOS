@@ -24,6 +24,9 @@ enum Act {
 
 impl Model {
     pub fn view(&self) -> UiNode {
+        if self.part.is_some() {
+            return page(tr("Mail"), 480, 480, vec![self.view_part()]);
+        }
         let content = match (&self.page, self.accounts.is_empty()) {
             _ if !self.is_ready => dim(""),
             (Page::Setup(form), true) => self.view_setup(form),
@@ -141,7 +144,7 @@ impl Model {
         Vec::new()
     }
 
-    fn view_notice(&self) -> Option<UiNode> {
+    pub fn view_notice(&self) -> Option<UiNode> {
         let notice = self.notice.as_ref()?;
         let style = if notice.is_error { TextStyle::Error } else { TextStyle::Normal };
         let mut parts = vec![text(notice.text.clone(), style)];
@@ -152,7 +155,7 @@ impl Model {
         Some(row(parts))
     }
 
-    fn view_time_question(&self) -> Option<UiNode> {
+    pub fn view_time_question(&self) -> Option<UiNode> {
         let label = match self.asks_time? {
             TimeFor::Snooze => tr("Snooze"),
             TimeFor::Send => tr("Send"),

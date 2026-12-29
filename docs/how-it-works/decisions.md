@@ -349,6 +349,15 @@ A list or a search asks the copy here. Threads in the background bring it togeth
 
 **And only you send.** An agent writes drafts. A letter can't be taken back, and it carries your name.
 
+### Other windows can show letters, and not read them
+
+A window for a call can have the conversation in it. It is a part of Mail, and the code around it never gets a word of it.
+
+**Why:** the letters belong beside the contract that they are about. But agents write such windows, and anybody can publish one, so their code must not see a mailbox.
+
+**Said no to:** giving apps the letters after a question. Nobody can judge that once and for all. **And to** whole web pages inside of other windows: a page wants the width of its own
+window, and what a person needs from it are mostly a few facts and the way back to it.
+
 ### In a chat, the agent is a guest
 
 It sees only conversations that you switched on, asks before each message, and its words begin with `[AI]`. The other people there didn't

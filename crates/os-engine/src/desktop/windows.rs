@@ -2,6 +2,7 @@
 
 use os_core::{App, OsError, Place, Rect, Side, Sizes, UiNode, ViewOf};
 
+use super::parts::PartOf;
 use super::room::{is_tall, room_for};
 use super::{BAR_ID, DESKTOP_ID};
 use crate::builds::Trial;
@@ -48,6 +49,8 @@ pub struct Window {
     pub memory: Option<String>,
     /// Set when it is only another view of the app in another window, see [`super::views`].
     pub view_of: Option<ViewOf>,
+    /// Set when it only shows inside of another window, see [`super::parts`].
+    pub part_of: Option<PartOf>,
     /// The id of the device that shows it, see [`crate::runtime`]. `None` for this computer.
     pub screen: Option<String>,
     /// Where it was here before it went to another screen.
@@ -57,6 +60,28 @@ pub struct Window {
 }
 
 impl Window {
+    /// The window of an original app.
+    pub fn new(id: String, app_id: &str, app: Box<dyn App>, rect: Rect) -> Self {
+        Window {
+            id,
+            app,
+            app_id: app_id.into(),
+            source: None,
+            trial: None,
+            place: Place { rect, unzoomed: None, side: None, minimized: false, resized: false },
+            error: None,
+            is_closing: false,
+            closes_for: None,
+            history_seen: 0,
+            memory: None,
+            view_of: None,
+            part_of: None,
+            screen: None,
+            home: None,
+            is_away: false,
+        }
+    }
+
     pub fn wants_files_changed(&self) -> bool {
         self.wants("files_changed")
     }
@@ -96,6 +121,9 @@ pub fn was_patched(app: &dyn App) -> bool {
 /// All windows, back to front.
 pub struct Windows {
     list: Vec<Window>,
+    /// The apps that only show as a part of a window. Whoever goes through all windows doesn't get them, and
+    /// whoever knows the id does.
+    parts: Vec<Window>,
     /// The ids of the devices that are second screens now.
     pub screens: Vec<String>,
     /// The screen without the taskbar.
@@ -108,6 +136,7 @@ impl Default for Windows {
     fn default() -> Self {
         Windows {
             list: Vec::new(),
+            parts: Vec::new(),
             screens: Vec::new(),
             area: DEFAULT_AREA,
             sizes: Sizes::default(),
@@ -125,11 +154,23 @@ impl Windows {
     }
 
     pub fn get(&self, id: &str) -> Option<&Window> {
-        self.list.iter().find(|window| window.id == id)
+        self.list.iter().chain(&self.parts).find(|window| window.id == id)
     }
 
     pub fn get_mut(&mut self, id: &str) -> Option<&mut Window> {
-        self.list.iter_mut().find(|window| window.id == id)
+        self.list.iter_mut().chain(&mut self.parts).find(|window| window.id == id)
+    }
+
+    pub fn parts(&self) -> impl Iterator<Item = &Window> {
+        self.parts.iter()
+    }
+
+    pub fn parts_mut(&mut self) -> impl Iterator<Item = &mut Window> {
+        self.parts.iter_mut()
+    }
+
+    pub fn add_part(&mut self, window: Window) {
+        self.parts.push(window);
     }
 
     /// Like `get_mut`, for messages about a window that has to exist.
@@ -183,23 +224,8 @@ impl Windows {
     ) -> &mut Window {
         let (w, h) = self.size_for(&app.view(), self.sizes);
         let rect = self.free_place(w, h);
-        self.add(Window {
-            id: self.free_id(app_id, was_used),
-            app,
-            app_id: app_id.into(),
-            source,
-            trial: None,
-            place: Place { rect, unzoomed: None, side: None, minimized: false, resized: false },
-            error: None,
-            is_closing: false,
-            closes_for: None,
-            history_seen: 0,
-            memory: None,
-            view_of: None,
-            screen: None,
-            home: None,
-            is_away: false,
-        })
+        let id = self.free_id(app_id, was_used);
+        self.add(Window { source, ..Window::new(id, app_id, app, rect) })
     }
 
     /// The place farthest from the visible windows, on the diagonal line from the first place to the
@@ -239,6 +265,10 @@ impl Windows {
     }
 
     pub fn close(&mut self, id: &str) -> Result<(), OsError> {
+        if let Some(index) = self.parts.iter().position(|window| window.id == id) {
+            self.parts.remove(index);
+            return Ok(());
+        }
         let index = self.index(id)?;
         self.list.remove(index);
         Ok(())

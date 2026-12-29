@@ -49,7 +49,7 @@ fn work<T>(
 }
 
 pub fn port(office: &Shared) -> Mail {
-    let [act, attach, file, start] = [0; 4].map(|_| office.clone());
+    let [act, attach, file, start, asked] = [0; 5].map(|_| office.clone());
     Mail {
         act: Arc::new(move |action| work(&act, action.clone(), |it| it.answer(action))),
         attach: Arc::new(move |draft, file| {
@@ -67,5 +67,6 @@ pub fn port(office: &Shared) -> Mail {
             })
         }),
         start: Arc::new(move |tell| lock(&start).tell = Some(tell)),
+        is_connected: Arc::new(move || !lock(&asked).accounts.is_empty()),
     }
 }

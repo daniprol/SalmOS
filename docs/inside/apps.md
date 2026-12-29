@@ -148,6 +148,8 @@ and `examples/earth` an example. Nobody can patch such an app.
 ## Second views and cards
 
 - A window can show the same app once more in another way (`desktop/views.rs`). There is still one model, in the main window.
+- **A part is another app in the place of a widget.** `desktop/parts.rs` opens it when the queue is empty and a view has a `Part`. It is in a list of its own in `Windows`, so
+  that nothing that goes through all windows finds it. It closes with its window, and is not saved.
 - **A card is a view of an ordinary window.** `desktop/cards.rs` draws the view `Card` of an app, and `apps/talk.rs` sends what people do in it to
   the window. So undo, permissions and the agent know nothing about cards.
 
