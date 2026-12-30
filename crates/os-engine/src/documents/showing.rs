@@ -47,9 +47,14 @@ impl Runtime {
     /// What a document widget gets: its lines and what is marked in them, or why it has none. `None` for
     /// other widgets.
     fn seen_in_widget(&self, window_id: &str, node: &UiNode) -> Option<Seen> {
-        let UiNode::Document { id, path, look, sheet, find, against, spelling, .. } = node else {
+        let UiNode::Document { id, path, look, sheet, find, against, spelling, seen, .. } = node
+        else {
             return None;
         };
+        // It is open on the computer of the host, which has sent its lines.
+        if seen.is_some() && self.is_visit(window_id) {
+            return None;
+        }
         let opened = |path: &str| {
             let path = plain(&self.whole_path(window_id, path));
             self.documents.opened_by(window_id, &path).ok()

@@ -17,5 +17,5 @@ file documents/Moving plan.md has 4,155
 file documents/Moving plan.md has Priya
 file documents/Moving plan.md has 20 March
 file documents/Moving plan.md has parking
-file documents/Moving plan.md has open | not decided | undecided | unclear
+file documents/Moving plan.md has open | not decided | undecided | unclear | not yet clear
 file documents/Moving plan.md has 47

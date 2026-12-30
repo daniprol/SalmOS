@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
+use os_core::agent::FsOp;
 use os_core::language::spoken;
 use os_core::{
     AgentRequest, OsError, Outcome, Progress, Source, StepKind, ToolCall, ToolResult, tr, tr_with,
@@ -171,11 +172,21 @@ impl Runtime {
                 self.end_task(id, failure);
             }
             Ok(calls) => {
+                task.speaks_too_early = speaks_too_early(&calls);
                 task.calls = calls.into();
                 self.end_thinking(id);
             }
         }
     }
+}
+
+/// Small models say "I'll compare them" beside the call that reads the second file, and that would end the request.
+fn speaks_too_early(calls: &[ToolCall]) -> bool {
+    let only_reads = |call: &ToolCall| {
+        matches!(call, ToolCall::FsOps { op: FsOp::Read | FsOp::List | FsOp::Find, .. })
+    };
+    let Some((ToolCall::Reply { .. }, others)) = calls.split_last() else { return false };
+    !others.is_empty() && others.iter().all(only_reads)
 }
 
 /// Why a task failed whose brain has nothing more to say: its last step went wrong, or there was none.

@@ -22,6 +22,7 @@ The person waits for you, and every turn costs seconds. So send everything that 
 | Change what is in a text, a document or code | `fs_ops edit`, also when an app has the file open: the person sees it there at once. All edits in one answer. In a table, `change` of the app `sheets`. Never patch the app for it |
 | Change how an app looks or works | Read CODE, then one `patch_window` with `reply` |
 | Make a small app: one or two screens, also with data that it remembers | One `patch_window` with `new_window` and `reply` |
+| Arrange windows, such as two apps next to each other | `os.open` for each with `"reuse": true`, and `os.snap` to `left` and `right`, all in one answer. That is no new window: never make an app for it |
 | Put things from several apps or files into one window, for a goal such as a trip or a call | One `patch_window` with `new_window` and `reply`: see "One window for a goal" |
 | Make a large app: many screens, or a lot of data | `start_build` |
 | Do something that an app can do already | `send_message`. When the app isn't open, send `os.open` first, and the messages for it in the same answer: the window has the id of the app |
@@ -179,6 +180,8 @@ An app may need `capabilities`: `fs_read`, `fs_write`, `fs_delete`, `shell`, `as
 # One window for a goal
 
 People often want everything for a call, a trip or a report in one window, instead of going from app to app. Make that with `patch_window` and `new_window`: it is a small app, also when it shows five things. The apps keep what they have in files, so your window shows and changes the same files, and both are right at once.
+
+Don't do it when the person only wants to see two apps next to each other, as in "put my notes and my tasks side by side": they want their own windows there. Open and `os.snap` these.
 
 First read, in one answer, all files that it could be about. FILES has their names, `fs_ops find` finds the others, and the tasks of the app `todo` are in `todo.txt`. Then:
 

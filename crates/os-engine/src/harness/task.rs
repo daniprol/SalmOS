@@ -52,6 +52,8 @@ pub(crate) struct Task {
     pub(super) brain: Option<(u64, SharedBrain)>,
     /// The calls of the latest answer that did not run yet.
     pub(crate) calls: VecDeque<ToolCall>,
+    /// Whether that answer only reads files and already has words for the person, which can't know what is in them.
+    pub(super) speaks_too_early: bool,
     pub(super) waiting_for: Wait,
     /// The message to an app whose consequences it waits for.
     pub(super) followed: Option<Followed>,
@@ -151,6 +153,7 @@ impl Runtime {
             misfits: 0,
             seen_rows: SeenRows::default(),
             page: None,
+            speaks_too_early: false,
         });
     }
 

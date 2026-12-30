@@ -77,9 +77,12 @@ The two sides can have different versions of SalmOS, because nothing updates its
   `Desktop` down to it, and names every field, so a new one needs a decision there.
 - The engine keeps the invitations (`runtime/sharing.rs`), `os-bin/src/sharing.rs` gives them secrets and links, and `net/hub.rs` and `net/connection.rs` check each message against
   them. An invitation ends with its window, and all of them end with SalmOS.
+- **A guest of a part sends no `os.` message**, with one exception: `os.edit` and `os.look` for a document that is in their part (`Scope::allows`). The app says which file
+  that is, and the change goes through the same gate as every other.
 - With **Use it with me** the person also agrees that the app saves what guests change (`question/grants.rs`). All else of a guest asks as before.
 - **A window from another computer runs over there.** `visits/` shows the tree that arrives and sends back what the person does. No widget of it can send an `os.`
-  message here, and it is neither in the session nor in the history.
+  message here, and it is neither in the session nor in the history. A document in it is open only over there: its lines come with the tree, and `Runtime::pass_to_host`
+  sends back what is typed and which lines the screen needs.
 
 ## Workspaces
 

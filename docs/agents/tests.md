@@ -49,6 +49,7 @@ Nearly all of the time is the model. SalmOS itself needs less than half a second
 - **SalmOS tries every change on a copy first**, and uses each widget there. The model repairs what it broke before you see it. Before, you found out.
 - **An error says what to do instead**, and only the wrong part of the code is written again.
 - **Files are moved, copied and searched with one call.** Before, the model clicked through the Files app for that.
+- **An answer needs what was read before it.** A small model says "I'll compare them" beside the call that reads the second file. That ended the request, and now it goes on.
 - **SalmOS accepts what every model gets wrong the same way**, when it is clear what was meant, such as an icon that doesn't exist, or
   [`tonumber` after `gsub`](../apps/rules.md#what-is-there-and-what-is-not).
 
