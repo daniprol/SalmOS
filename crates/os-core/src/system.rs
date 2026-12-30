@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::activity::{Reading, Work};
+use crate::app::PartNames;
 use crate::branch::Branch;
 use crate::build::Build;
 use crate::checks::Check;
@@ -155,6 +156,9 @@ pub struct AppInfo {
     /// See [`crate::App::card`].
     #[serde(default)]
     pub has_card: bool,
+    /// See [`crate::App::parts`].
+    #[serde(default, skip_serializing_if = "PartNames::is_empty")]
+    pub parts: PartNames,
 }
 
 /// An app in the drawer: an agent made it and the person kept it, or it is from somebody else.

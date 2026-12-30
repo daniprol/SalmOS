@@ -16,7 +16,7 @@ use os_core::{App, AppState, OsError};
 use serde_json::{Map, Value};
 
 use crate::apps::size_text;
-use crate::desktop::Window;
+use crate::desktop::{Window, memory_in};
 use crate::effects::safe_write;
 use crate::runtime::Runtime;
 
@@ -154,12 +154,9 @@ impl Runtime {
     }
 
     /// The name of the memory that a new window of an app gets. In each workspace the app remembers something
-    /// else. No app has an `@` in its id.
+    /// else.
     pub(crate) fn memory_name(&self, app_id: &str) -> String {
-        match self.current_space() {
-            Some(space) => format!("{app_id}@{}", space.name),
-            None => app_id.into(),
-        }
+        memory_in(self.current_space(), app_id)
     }
 
     /// The window that keeps the memory of an app. There is only one, because a second one would not

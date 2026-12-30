@@ -16,6 +16,7 @@ pub fn abilities(may: &May) -> String {
         Capability::Web => tr("use the web"),
         Capability::Mail => tr("read and change your mail"),
         Capability::ShowMail => tr("show letters of Mail, without reading them"),
+        Capability::ShowApps => tr("show other apps, without reading them"),
         Capability::Chat => tr("chat with other people"),
         Capability::Desktop => tr("control windows"),
     });
@@ -112,6 +113,12 @@ pub fn permissions(may: &May, services: &[ServiceInfo]) -> Vec<Permission> {
             IconName::Mail,
             tr("Show letters of Mail in its window"),
             tr("you see them there, and the app itself can't read them"),
+        ),
+        (
+            Capability::ShowApps,
+            IconName::Apps,
+            tr("Show other apps in its window"),
+            tr("it says what they show, and gets nothing back"),
         ),
         (
             Capability::Chat,

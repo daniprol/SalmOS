@@ -162,9 +162,10 @@ use crate::runtime::{Cause, Runtime};
 
 pub(crate) use changed::KeptChanges;
 pub(crate) use outlined::Shown;
+pub(crate) use parts::SHOWN;
 pub(crate) use screen::{check_bar, check_view};
 pub(crate) use space_package::{PackedSpace, count_files, may_of_all, programs_in};
-pub(crate) use spaces::folder_of;
+pub(crate) use spaces::{folder_of, memory_in};
 pub(crate) use windows::{Window, Windows, first_size, is_reserved, was_patched};
 
 /// The registry id of the app that draws the taskbar, and the `window_id` for its messages.

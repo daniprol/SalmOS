@@ -1,7 +1,7 @@
 //! What is around the window of a request: the other windows, the apps, and the person's files. With their names
 //! in the request, the agent doesn't have to look for them first.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::desktop::DESKTOP_ID;
 use crate::runtime::Runtime;
@@ -20,6 +20,7 @@ impl Runtime {
         let windows: Vec<&str> = self.windows.iter().map(|window| window.id.as_str()).collect();
         let mut others = json!({ "windows": windows, "apps": self.app_ids() });
         self.add_mail(&mut others);
+        self.add_parts(&mut others);
         others
     }
 
@@ -27,6 +28,17 @@ impl Runtime {
     pub(super) fn add_mail(&self, desktop: &mut Value) {
         if self.mail.as_ref().is_some_and(|mail| (mail.is_connected)()) {
             desktop["mail"] = json!("connected");
+        }
+    }
+
+    /// What the apps in the drawer offer to other windows, as `{ "pulse": { "site": "the name of a site" } }`. The
+    /// instructions know Mail and Viewer.
+    pub(super) fn add_parts(&self, desktop: &mut Value) {
+        let offered = self.drawer.apps().filter(|app| !app.info.parts.is_empty());
+        let offered: Map<_, _> =
+            offered.map(|app| (app.info.id.clone(), json!(app.info.parts))).collect();
+        if !offered.is_empty() {
+            desktop["parts"] = offered.into();
         }
     }
 

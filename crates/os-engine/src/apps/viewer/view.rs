@@ -1,13 +1,22 @@
 //! How the Viewer looks: the list of a folder, or the open file with a toolbar and a line about it.
 
-use os_core::{IconName, PictureFit, UiNode, tr, tr_with};
+use os_core::{IconName, PictureFit, TextStyle, UiNode, tr, tr_with};
 
 use super::{Model, ROOT};
 use crate::apps::widgets::{bitmap, dim, icon_list, page, scroll, text};
 
 impl Model {
     pub(super) fn view(&self) -> UiNode {
-        let content = match (&self.file, &self.picture) {
+        let title = self.file.as_deref().unwrap_or(tr("Viewer"));
+        if self.is_part {
+            return page(title, 720, 540, vec![self.part_toolbar(title), self.content()]);
+        }
+        page(title, 720, 540, vec![self.toolbar(), self.content(), dim(self.status())])
+    }
+
+    fn content(&self) -> UiNode {
+        match (&self.file, &self.picture) {
+            (None, _) if self.is_part => scroll("empty", vec![dim(tr("No file is chosen yet"))]),
             (None, _) if self.entries.is_empty() => {
                 scroll("empty", vec![dim(tr("There are no pictures or PDFs here"))])
             }
@@ -31,9 +40,39 @@ impl Model {
                     _ => shown,
                 }
             }
-        };
-        let title = self.file.as_deref().unwrap_or(tr("Viewer"));
-        page(title, 720, 540, vec![self.toolbar(), content, dim(self.status())])
+        }
+    }
+
+    /// The name of the file, and what one needs to read it. Everything else is one button away.
+    fn part_toolbar(&self, name: &str) -> UiNode {
+        let mut tools = vec![text(name, TextStyle::Strong)];
+        if self.pages > 1 {
+            let (back, forward) = self.page_buttons();
+            tools.extend([back, text(self.where_it_is(), Default::default()), forward]);
+        }
+        if self.picture.is_some() {
+            tools.push(self.fit_button());
+        }
+        let has_file = self.file.is_some();
+        let open = tr("Open in Viewer");
+        tools.push(UiNode::icon_button("open_whole", IconName::Picture, open, has_file));
+        UiNode::Row { gap: None, children: tools }
+    }
+
+    fn page_buttons(&self) -> (UiNode, UiNode) {
+        let has_next = self.page + 1 < self.pages;
+        (
+            UiNode::icon_button("page_back", IconName::Back, tr("Previous page"), self.page > 0),
+            UiNode::icon_button("page_forward", IconName::Forward, tr("Next page"), has_next),
+        )
+    }
+
+    fn fit_button(&self) -> UiNode {
+        let mut fit = UiNode::icon_button("fit", IconName::Fit, tr("As wide as the window"), true);
+        if let UiNode::Button { active, .. } = &mut fit {
+            *active = self.fit == PictureFit::Width;
+        }
+        fit
     }
 
     fn toolbar(&self) -> UiNode {
@@ -46,11 +85,7 @@ impl Model {
         let button = UiNode::icon_button;
         // In a document the arrows turn its pages, and otherwise they go through the files.
         let (back, forward) = if self.pages > 1 {
-            let has_next = self.page + 1 < self.pages;
-            (
-                button("page_back", IconName::Back, tr("Previous page"), self.page > 0),
-                button("page_forward", IconName::Forward, tr("Next page"), has_next),
-            )
+            self.page_buttons()
         } else {
             let (before, after) = (self.neighbor(-1).is_some(), self.neighbor(1).is_some());
             (
@@ -58,10 +93,7 @@ impl Model {
                 button("next", IconName::Forward, tr("Next file"), after),
             )
         };
-        let mut fit = button("fit", IconName::Fit, tr("As wide as the window"), true);
-        if let UiNode::Button { active, .. } = &mut fit {
-            *active = self.fit == PictureFit::Width;
-        }
+        let fit = self.fit_button();
         let list = button("list", IconName::Menu, tr("All files"), true);
         UiNode::Row {
             gap: None,

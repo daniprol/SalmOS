@@ -88,7 +88,13 @@ pub trait App {
         None
     }
 
-    /// Shows one of its views from now on.
+    /// What it offers to the windows of other apps: the name of each part, with a few words about what `show`
+    /// means there, such as `letters: a search`. See [`UiNode::Part`].
+    fn parts(&self) -> PartNames {
+        PartNames::new()
+    }
+
+    /// Shows one of its views or parts from now on.
     fn view_as(&mut self, name: &str) -> Result<(), OsError> {
         Err(OsError::Invalid(format!("the app has no view `{name}`")))
     }
@@ -148,6 +154,9 @@ pub trait App {
     fn observe(&mut self, _system: &SystemInfo) {}
 }
 
+/// The parts of an app, see [`App::parts`].
+pub type PartNames = BTreeMap<String, String>;
+
 /// For a message the names of its fields, each with a few words about what goes there:
 /// `{ "add": { "value": "the text of the task" } }`.
 pub type MessageFields = BTreeMap<String, BTreeMap<String, String>>;
@@ -183,6 +192,8 @@ pub enum Capability {
     Mail,
     /// Have a part of Mail in its window, see [`UiNode::Part`]. The app itself gets nothing of it.
     ShowMail,
+    /// Have parts of other apps in its window, and say what they show. It gets nothing of them either.
+    ShowApps,
     /// Talk with other people in chat networks. Only SalmIRC has it.
     Chat,
     /// Control the desktop with `os.` messages, such as opening apps or changing the theme.

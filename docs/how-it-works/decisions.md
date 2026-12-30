@@ -384,13 +384,15 @@ A list or a search asks the copy here. Threads in the background bring it togeth
 
 **And only you send.** An agent writes drafts. A letter can't be taken back, and it carries your name.
 
-### Other windows can show letters, and not read them
+### Other windows can show an app, and not read it
 
-A window for a call can have the conversation in it. It is a part of Mail, and the code around it never gets a word of it.
+A window for a call can have the conversation in it, the contract as a PDF, and the state of the shop. These are parts of Mail, Viewer and Cloud Status. Each app says which parts it has, and
+the code around them never gets a word of what is in them.
 
 **Why:** the letters belong beside the contract that they are about. But agents write such windows, and anybody can publish one, so their code must not see a mailbox.
+And an app that can already show a PDF or ask Cloudflare doesn't have to be built again for each window. Where the data are files, no part is needed: a window reads and changes the same file.
 
-**Said no to:** giving apps the letters after a question. Nobody can judge that once and for all. **And to** whole web pages inside of other windows: a page wants the width of its own
+**Said no to:** apps that ask each other for data, because then one can send away what another was trusted with. The agent connects them. **To** giving apps the letters after a question. Nobody can judge that once and for all. **And to** whole web pages inside of other windows: a page wants the width of its own
 window, and what a person needs from it are mostly a few facts and the way back to it.
 
 ### In a chat, the agent is a guest

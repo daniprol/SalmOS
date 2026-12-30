@@ -47,7 +47,7 @@ provider (`Provider::key_name` in `os-core`). So another address never gets it, 
   with the servers, and what the person did goes there before anything new comes from there (`mail/sync/`).
 - **Only the person sends mail.** `permissions/mail.rs` refuses it to everybody else, in every mode. An agent has messages of its own (`os-engine/src/apps/mail/agent.rs`) and makes
   drafts, and the window shows every receiver that it wrote.
-- **Mail can be a part of another window, and stays Mail.** An app asks for it with the widget `Part`, and gets nothing back. See [safety](safety.md#a-part-of-mail-in-another-window).
+- **Mail can be a part of another window, and stays Mail.** An app asks for it with the widget `Part`, and gets nothing back. See [safety](safety.md#a-part-of-an-app-in-another-window).
 - What strangers wrote is parsed in `mail/letters/`, drawn without network, and is only ever the text of a widget.
 
 ## Chat

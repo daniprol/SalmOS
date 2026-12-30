@@ -206,6 +206,30 @@ fn a_wrong_date_is_a_mistake_of_whoever_asked() {
 }
 
 #[test]
+fn a_test_can_look_at_a_part_of_the_app() {
+    let code = "function init() return { city = '', count = 0 } end
+        function update(m, msg)
+          if msg.type == 'part' then m.city = msg.show end
+          if msg.type == 'more' then m.count = m.count + 1 end
+          return m
+        end
+        function view(m, name)
+          if name ~= 'city' then return Window('All', { Text('All cities'), Button('more', 'More') }) end
+          return Window('City', { Text(m.city .. ' ' .. m.count), Button('more', 'More') })
+        end";
+    let head = "parts = { city = 'the name of a city' }";
+    let test = "test('it', function(app)
+        app:show_part('city', 'Rome') app:send('more') app:show_part('city', 'Oslo')
+        assert(app:shows('Oslo 1') and not app:shows('All cities'), app:tree())
+        app:reopen() assert(app:shows('All cities'))
+        app:show_part('town', '')
+      end)";
+    let problems = checked(&small(head, code, test)).problems;
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("`app.parts` has no `town`"), "{problems:?}");
+}
+
+#[test]
 fn an_app_hears_that_its_window_opened() {
     let code = "function init() return { times = 0 } end
         function update(m, msg) if msg.type == 'opened' then m.times = m.times + 1 end end

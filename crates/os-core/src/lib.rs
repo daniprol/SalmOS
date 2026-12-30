@@ -92,7 +92,7 @@ pub mod version;
 
 pub use activity::{Gauge, Own, Reading, Share, Work, WorkItem, WorkKind};
 pub use agent::{AgentRequest, Progress, ToolCall, ToolResult};
-pub use app::{App, AppState, CARD, Capability, MessageFields, message_fields};
+pub use app::{App, AppState, CARD, Capability, MessageFields, PartNames, message_fields};
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use calendar::{Date, weekday_names};

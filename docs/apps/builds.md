@@ -137,6 +137,7 @@ Each test has a new window with the practice data.
 | `app:send(id, payload)` | Uses a widget that is on the screen, with the fields that `update` gets: `{ value = "Rome" }`, `{ checked = true }`, `{ index = 1 }`. It also sends what is in `app.messages` |
 | `app:wait(ms)` | Lets time go by, so that timers go off. Nobody really waits |
 | `app:reopen()` | Closes the window and opens a new one, in which the code starts again |
+| `app:show_part(name, show)` | Shows [a part of the app](rules.md#parts-for-other-windows), as another window does |
 | `app:shows(text)`, `app:tree()` | Whether a text is on the screen, and all widgets as text |
 | `app.model`, `app.error` | A copy of the model, and the error that the window shows |
 | `app.notified` | The last [notification](commands.md#notifications), with `title` and `text`, or `nil` |

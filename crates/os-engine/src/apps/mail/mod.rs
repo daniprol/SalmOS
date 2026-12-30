@@ -45,7 +45,7 @@ mod view;
 mod writing;
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode, tr,
+    Actor, App, AppState, Capability, Command, Message, OsError, PartNames, SystemInfo, UiNode, tr,
 };
 use serde_json::Value;
 
@@ -113,6 +113,15 @@ impl App for Mail {
 
     fn restore(&mut self, state: &AppState) -> Result<(), OsError> {
         self.model.restore(&state.model);
+        Ok(())
+    }
+
+    fn parts(&self) -> PartNames {
+        PartNames::from([("letters".into(), "a search in Mail, or \"\" for the inbox".into())])
+    }
+
+    /// The message `part` follows, with what to show.
+    fn view_as(&mut self, _name: &str) -> Result<(), OsError> {
         Ok(())
     }
 

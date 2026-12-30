@@ -30,8 +30,8 @@ const MAX_MISFITS: usize = 2;
 const REPAIR: &str = "Don't write all of it again: call `patch_window` with the part that is wrong in `old`, \
                       copied exactly, and what takes its place in `lua`. The rest of your code is kept";
 
-/// Added when a window has something of Mail in it.
-const ABOUT_PARTS: &str = "`parts` are windows of Mail in this window. Before you are done, look at them with `inspect_ui` and \
+/// Added when a window has a part of Mail in it.
+const ABOUT_LETTERS: &str = "`parts` are windows of Mail in this window. Before you are done, look at them with `inspect_ui` and \
                            these ids, and help there: `sum_up`, and `write_draft` when somebody waits for an answer";
 
 /// What `patch_window` wants.
@@ -157,7 +157,10 @@ impl Runtime {
         let parts = self.parts_in_view(&id);
         if *is_new && !parts.is_empty() {
             answer["parts"] = json!(parts);
-            answer["note"] = json!(ABOUT_PARTS);
+            let app = self.windows.get(&id).map(|window| &window.app);
+            if app.is_some_and(|app| app.capabilities().contains(&Capability::ShowMail)) {
+                answer["note"] = json!(ABOUT_LETTERS);
+            }
         }
         Ok(answer)
     }

@@ -55,6 +55,7 @@ fn window(builds: Vec<Build>) -> Window {
         title: "My trips".into(),
         icon: IconName::Globe,
         has_card: false,
+        parts: Default::default(),
     };
     let saved = SavedApp {
         info,

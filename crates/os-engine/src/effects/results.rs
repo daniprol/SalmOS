@@ -108,8 +108,9 @@ impl Runtime {
     pub(crate) fn announce_changed_files(&mut self) {
         self.renew_documents();
         self.forget_files();
-        let windows = self.windows.iter().filter(|window| window.trial.is_none());
-        let windows = windows.filter(|window| window.wants_files_changed());
+        let windows = self.windows.iter().chain(self.windows.parts());
+        let windows =
+            windows.filter(|window| window.trial.is_none() && window.wants_files_changed());
         let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
         for id in ids {
             if !self.will_refresh(&id) {

@@ -19,6 +19,8 @@ A file from somewhere else may be broken, or made to break the program that open
 reads it, without your keys, with limits for time and memory. If the file is bad, that process ends and
 Viewer says that it can't show it.
 
+A photo or PDF can also be [in a window with other things](../agents/one-window.md), such as a contract beside your notes about it. Ask the agent for that.
+
 An agent can open files in Viewer and go to any page. It learns the name, the size and the number of pages, but
 it can't see the picture or read the text of a PDF.
 

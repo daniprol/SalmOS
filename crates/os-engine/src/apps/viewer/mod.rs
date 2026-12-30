@@ -6,13 +6,13 @@
 
 use os_core::{
     Actor, App, AppState, Capability, Command, Message, MessageFields, OpenedPicture, OsError,
-    Picture, PictureFit, UiNode, message_fields, tr,
+    PartNames, Picture, PictureFit, UiNode, message_fields, tr,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::file_manager::{Entry, ROOT, folder_and_name, listed_entries, parent, within};
-use super::widgets::dismiss_error;
+use super::widgets::{dismiss_error, open_app};
 use super::{VIEWER_ID, patches_only};
 use crate::lua::LuaHooks;
 
@@ -41,6 +41,9 @@ struct Model {
     fit: PictureFit,
     /// The path and page that are on their way.
     loading: Option<(String, usize)>,
+    /// It shows one file in the window of another app, see [`App::parts`].
+    #[serde(skip)]
+    is_part: bool,
     /// An agent finds no use in millions of numbers.
     #[serde(skip)]
     picture: Option<Picture>,
@@ -58,6 +61,7 @@ impl Default for Model {
             height: 0,
             fit: PictureFit::Page,
             loading: None,
+            is_part: false,
             picture: None,
         }
     }
@@ -77,6 +81,10 @@ impl App for Viewer {
     }
 
     fn available_messages(&self) -> Vec<String> {
+        if self.model.is_part {
+            let names = ["page_back", "page_forward", "turn_to", "fit", "files_changed"];
+            return names.map(String::from).to_vec();
+        }
         let names = [
             "open_file",
             "pick",
@@ -129,7 +137,17 @@ impl App for Viewer {
         self.hooks.restore(&state.patches)
     }
 
-    /// `Desktop` is for removing the error of an earlier file.
+    fn parts(&self) -> PartNames {
+        PartNames::from([("file".into(), "the path of a picture or PDF".into())])
+    }
+
+    /// The message `part` follows, with the file.
+    fn view_as(&mut self, _name: &str) -> Result<(), OsError> {
+        self.model.is_part = true;
+        Ok(())
+    }
+
+    /// `Desktop` is for removing the error of an earlier file, and for opening the file of a part.
     fn capabilities(&self) -> Vec<Capability> {
         vec![Capability::FsRead, Capability::Desktop]
     }
@@ -138,6 +156,16 @@ impl App for Viewer {
 impl Model {
     fn update(&mut self, msg: &Message) -> Vec<Command> {
         match msg.msg_type.as_str() {
+            "part" if self.is_part && msg.actor == Actor::System => {
+                return self.show_file(msg.text("show").unwrap_or_default());
+            }
+            "open_whole" if self.is_part => {
+                let path = self.file.as_deref().map(|name| self.path_of(name));
+                let open = |path| open_app(VIEWER_ID, "open_file", json!({ "path": path }), true);
+                return path.map(open).into_iter().collect();
+            }
+            // Which file it is, the window around it says.
+            "open_file" | "pick" | "up" | "list" | "previous" | "next" if self.is_part => {}
             // Only the OS reads files. Anybody else could show a picture that is not there.
             "picture_ready" | "effect_failed" if msg.actor != Actor::System => {}
             "picture_ready" => return self.show(msg),
@@ -150,16 +178,13 @@ impl Model {
             }
             // Somebody deleted the folder.
             "effect_failed" if self.folder != ROOT => return self.go(ROOT.into()),
+            // The folder can be one that the window around it doesn't use.
+            "files_changed" if self.is_part => return self.load(),
             "files_changed" => return vec![self.list()],
             "dir_listed" => return self.show_listing(msg),
 
             "open_file" => {
-                let Some(path) = msg.text("path") else { return Vec::new() };
-                let (folder, name) = folder_and_name(path);
-                self.folder = folder.into();
-                let mut commands = self.open(name.into());
-                commands.push(self.list());
-                return commands;
+                return msg.text("path").map_or(Vec::new(), |path| self.show_file(path));
             }
             "pick" => {
                 let entry = msg.index("index").and_then(|index| self.entries.get(index)).cloned();
@@ -192,8 +217,24 @@ impl Model {
         Vec::new()
     }
 
+    /// Without a path, a part waits for one.
+    fn show_file(&mut self, path: &str) -> Vec<Command> {
+        if path.is_empty() {
+            (self.file, self.picture) = (None, None);
+            return Vec::new();
+        }
+        let (folder, name) = folder_and_name(path);
+        self.folder = folder.into();
+        let mut commands = self.open(name.into());
+        if !self.is_part {
+            commands.push(self.list());
+        }
+        commands
+    }
+
     fn go(&mut self, folder: String) -> Vec<Command> {
-        *self = Model { folder, loading: self.loading.take(), ..Model::default() };
+        let is_part = self.is_part;
+        *self = Model { folder, is_part, loading: self.loading.take(), ..Model::default() };
         vec![self.list()]
     }
 

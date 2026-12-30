@@ -23,7 +23,7 @@ function view(m) return Window("Weather", { Text(m.heard), Button("go", "Go") })
 "#;
 
 impl TestDesk {
-    fn with_weather() -> Self {
+    pub(super) fn with_weather() -> Self {
         let mut desk = TestDesk::new();
         desk.os.fetcher = Some(Arc::new(|address, sites| {
             assert_eq!(sites, ["a.example"]);
