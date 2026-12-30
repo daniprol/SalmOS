@@ -505,6 +505,8 @@ fn a_page_moves_while_somebody_can_see_it() {
     ask(&mut desk, "os.focus", BROWSER_ID);
     assert!(is_moving(&mut desk));
     ask(&mut desk, "view", BROWSER_ID);
+    // The pictures go on until the widgets have come.
+    assert!(desk.os.run_until(Duration::from_secs(20), |os| os.jobs.pending() == os.looks()));
     assert!(!is_moving(&mut desk), "the widgets stand still");
 }
 
