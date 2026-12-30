@@ -1,6 +1,6 @@
 # What it can't do yet
 
-*A short and honest list, for version 0.6.0.*
+*A short and honest list, for version 0.7.0.*
 
 ## What it can't do
 
@@ -34,6 +34,8 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **macOS.** Parts of the code are written for it. There is no download, and nobody has tested it.
 - **Windows, used by hand** for more than a short time. The program isn't signed, so Windows may warn you about it.
 - **Two physical computers.** Sharing and devices were tried between two networks inside of one computer.
+- **Real monitors.** How fast SalmOS draws was measured on Linux, on a screen that exists only in memory.
+- **Letters in a window for a goal** with a real mailbox. We used a mail server of our own.
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
