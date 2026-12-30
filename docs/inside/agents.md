@@ -56,7 +56,7 @@ waits. A run goes around like this:
    far, and earlier requests of this conversation.
 2. It answers with calls. They run in order. The first one that fails ends this round.
 3. A call counts as done when everything that it caused is done.
-4. Back to 1 with the results, until the model uses `reply`. The limit is 30 rounds, or 80 for a build.
+4. Back to 1 with the results, until the model uses `reply`. One beside calls that only read files doesn't count, because it can't know yet what is in them. The limit is 30 rounds, or 80 for a build.
 
 Each step goes into the journal *before* it runs (`agent_steps` in the database). After a crash, a step without a result shows where the
 run was. It isn't repeated: nobody knows how far it got, and doing it twice can be worse than not at all.

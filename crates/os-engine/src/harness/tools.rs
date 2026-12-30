@@ -152,6 +152,13 @@ impl Runtime {
             ToolCall::WorkOnCopy { attempts } => self.start_copy(id, attempts),
             // The step itself says it to the person.
             ToolCall::Reply { text } if text.trim().is_empty() => Err("`text` is empty".into()),
+            ToolCall::Reply { .. }
+                if self.harness.task(id).is_some_and(|task| task.speaks_too_early) =>
+            {
+                Err("the person did not get this, because you wrote it before you saw what you read in the \
+                     same answer. Look at it, and then reply"
+                    .into())
+            }
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
         }
     }

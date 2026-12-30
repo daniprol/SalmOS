@@ -227,6 +227,29 @@ fn files_go_through_the_same_gate() {
 }
 
 #[test]
+fn words_beside_the_call_that_reads_a_file_are_no_answer() {
+    let read = ToolCall::FsOps {
+        op: FsOp::Read,
+        path: "a.txt".into(),
+        content: String::new(),
+        old: String::new(),
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+    };
+    let reply = |text: &str| ToolCall::Reply { text: text.into() };
+    let answers = vec![vec![read, reply("I'll compare them.")], vec![reply("It costs 516 less.")]];
+    let (mut desk, seen) = desk(answers);
+    desk.write("a.txt", "7,308");
+    desk.ask("desktop", "which one costs less?");
+    desk.wait();
+    assert_eq!(desk.latest_run().reply, "It costs 516 less.");
+    let history = requests(&seen)[1].history.clone();
+    assert_eq!(history[0].1.output["content"], "7,308");
+    assert!(!history[1].1.ok, "it hears that nobody got the first words");
+}
+
+#[test]
 fn errors_name_what_would_have_worked() {
     let inspect = ToolCall::InspectUi { window_id: Some("nope".into()), code_lines: None };
     let schedule = |msg_type: &str| ToolCall::ScheduleEvent {

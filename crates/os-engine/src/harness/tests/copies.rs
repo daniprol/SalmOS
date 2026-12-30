@@ -160,7 +160,7 @@ fn a_copy_without_changes_is_gone() {
         to: String::new(),
         words: String::new(),
     };
-    let (mut desk, _) = busy_desk(vec![("look", vec![vec![read, reply("Nothing.")]])]);
+    let (mut desk, _) = busy_desk(vec![("look", vec![vec![read], vec![reply("Nothing.")]])]);
     desk.write("a.txt", "a");
     desk.ask_on_copies("look", 1);
     assert_eq!((desk.latest_run().outcome, desk.copies()), (Outcome::Done, vec![]));
