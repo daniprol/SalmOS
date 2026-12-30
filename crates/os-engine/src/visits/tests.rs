@@ -147,6 +147,31 @@ fn a_window_from_another_computer_is_used_like_any_other() {
 }
 
 #[test]
+fn a_document_of_the_host_shows_and_can_be_written_in() {
+    let (mut desk, lines) = marta();
+    let mut host = answers(&lines);
+    let seen = json!({ "version": 3, "total": 1, "first": 0, "lines": [{ "text": "Dear Ana" }] });
+    host.shows("Letter", json!([{ "type": "document", "id": "text", "path": "a.md", "seen": seen }]));
+    joins(&mut desk);
+    let shown = format!("{:?}", desk.window("joined"));
+    assert!(shown.contains("Dear Ana") && !shown.contains("not open"), "{shown}");
+    host.heard();
+
+    let selection = json!({ "from": { "line": 0, "at": 0 }, "to": { "line": 0, "at": 0 } });
+    let look = json!({ "id": "text", "first": 0, "count": 9, "selection": selection });
+    let edit = json!({ "id": "text", "version": 3, "steps": [] });
+    desk.person("joined", "os.look", look.clone());
+    desk.person("joined", "os.edit", edit.clone());
+    let heard = host.heard();
+    let [NetPacket::Dispatch { message: first }, NetPacket::Dispatch { message: second }] = &heard[..]
+    else {
+        panic!("two messages: {heard:?}")
+    };
+    assert_eq!((first.window_id.as_str(), &first.payload), ("trip", &look));
+    assert_eq!((second.msg_type.as_str(), &second.payload), ("os.edit", &edit));
+}
+
+#[test]
 fn only_the_person_here_joins_and_the_same_link_opens_one_window() {
     let (mut desk, lines) = marta();
     let link = json!({ "link": "quic://dani" });

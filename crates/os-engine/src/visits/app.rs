@@ -35,6 +35,12 @@ impl Shown {
         self.tree = Some(harmless(window));
     }
 
+    /// Whether the widget is a document that is open over there.
+    pub fn has_document(&self, widget: &str) -> bool {
+        let node = self.tree.as_ref().and_then(|tree| tree.find(widget));
+        matches!(node, Some(UiNode::Document { .. }))
+    }
+
     /// Whether the message is only a letter more in an input of the person's own.
     fn keep_draft(&mut self, message: &Message) -> bool {
         let id = match message.text("arg") {

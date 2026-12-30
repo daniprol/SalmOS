@@ -144,6 +144,22 @@ impl Runtime {
         self.visit(window_id).is_some()
     }
 
+    /// Sends what somebody typed or looked at in a document to the host, when it is open over there.
+    pub(crate) fn pass_to_host(&mut self, message: &Message) -> bool {
+        let Some(visit) = self.visit(&message.window_id) else { return false };
+        let joined = visit.windows.iter().find(|window| window.id == message.window_id);
+        let Some(joined) = joined else { return false };
+        let mut shown = joined.shown.borrow_mut();
+        if !message.text("id").is_some_and(|id| shown.has_document(id)) {
+            return false;
+        }
+        if shown.problem.is_none() {
+            let window_id = shown.window.clone();
+            shown.outbox.push(Message { window_id, ..message.clone() });
+        }
+        true
+    }
+
     /// `os.join`: opens the window behind a link, or connects one of them again that has lost its host.
     pub(crate) fn join(&mut self, message: &Message) -> Result<(), OsError> {
         let Some(link) = message.text("link").or_else(|| message.text("arg")).map(str::trim) else {

@@ -251,6 +251,7 @@ impl Runtime {
             "os.remove_space" => self.remove_space(message, by)?,
             "os.close" => self.close(id, by)?,
             "os.focus" => self.focus(id)?,
+            "os.edit" | "os.look" if self.pass_to_host(message) => {}
             "os.edit" => self.type_in_document(message)?,
             "os.copy_lines" => self.copy_lines(message)?,
             "os.learn_word" => self.learn_word(message)?,
