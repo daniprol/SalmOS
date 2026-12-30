@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use os_core::{App, AppInfo, OsError, translation};
+use os_core::{App, AppInfo, OsError, PartNames, translation};
 
 use crate::wall::walled;
 
@@ -41,6 +41,12 @@ impl Registry {
         self.entries.retain(|entry| entry.info.id != id);
     }
 
+    /// The parts that an app offers to the windows of others. `None` when there is no such app.
+    pub fn parts_of(&self, id: &str) -> Option<&PartNames> {
+        let entry = self.entries.iter().find(|entry| entry.info.id == id);
+        entry.map(|entry| &entry.info.parts)
+    }
+
     pub fn has(&self, id: &str) -> bool {
         self.entries.iter().any(|entry| entry.info.id == id)
     }
@@ -55,9 +61,11 @@ impl Registry {
     /// language of the person.
     pub fn infos(&self) -> Vec<AppInfo> {
         let info = |entry: &Entry| {
-            let AppInfo { id, title, icon, has_card } = entry.info.clone();
-            let title = translation(&title).map_or(title, String::from);
-            AppInfo { id, title, icon, has_card }
+            let mut info = entry.info.clone();
+            if let Some(title) = translation(&info.title) {
+                info.title = title.into();
+            }
+            info
         };
         self.entries.iter().filter(|entry| !entry.hidden).map(info).collect()
     }

@@ -358,3 +358,20 @@ fn an_app_says_what_belongs_into_its_messages() {
     let error = with("add = 'how much'").map(drop).unwrap_err().to_string();
     assert!(error.contains("the `app` table: `fields`"), "{error}");
 }
+
+#[test]
+fn an_app_says_what_its_parts_show() {
+    let with = |parts: &str| {
+        let parts = format!("messages = {{ \"reset\" }}, parts = {{ {parts} }}");
+        load("counter", &COUNTER.replace("messages = { \"reset\" }", &parts))
+    };
+    let app = with("total = 'nothing'").unwrap();
+    assert_eq!(app.info().parts, app.parts());
+    assert_eq!(app.parts()["total"], "nothing");
+    assert!(with("").unwrap().parts().is_empty());
+    let long = format!("total = '{}'", "x".repeat(81));
+    for (parts, why) in [("'total'", "`parts` says what each"), (long.as_str(), "at most 80")] {
+        let error = with(parts).map(drop).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    }
+}

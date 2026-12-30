@@ -474,8 +474,11 @@ pub enum UiNode {
     /// widgets of that app in its place, so no renderer ever gets this one. See `os-engine/src/desktop/parts.rs`.
     Part {
         id: String,
-        /// Only `mail` until now.
+        /// The app that it is from, such as `mail`.
         app: String,
+        /// Which of the app's parts, see [`crate::App::parts`]. Empty for an app that has only one.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        part: String,
         /// What it shows, in the words of that app: a search such as `from:ana contract`.
         show: String,
     },

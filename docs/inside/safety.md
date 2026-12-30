@@ -85,16 +85,20 @@ workspace, with an empty home that is gone afterwards, and without the network u
 - **What a person does on the picture of a page is theirs.** `os.touch` goes past every app and the history, because it can be a password.
 - **The words in the agent box** are no event before ++enter++.
 
-## A part of Mail in another window
+## A part of an app in another window
 
-`desktop/parts.rs` opens Mail without a window of its own, as `call/letters` for the part `letters` of the window `call`. The tests are in `apps/tests/mail_part.rs`.
+`desktop/parts.rs` opens an app without a window of its own, as `call/letters` for the part `letters` of the window `call`. The tests are in `apps/tests/parts.rs`,
+`apps/tests/mail_part.rs` and `drawer/tests/parts.rs`.
 
-- **The app around it only says what to search for.** The OS puts the widgets of Mail into the view after the app has made it, with ids such as `os.part:call/letters:send`. No
-  app can make such an id (`check_view`).
-- **A click there is a message to Mail.** `Runtime::for_part` turns it into one before anything else happens, so the permissions, the event bus and the undo of Mail count, and not
-  those of the app around it. That app is not marked as foreign either, because it has nothing foreign.
-- **Only the person uses these widgets.** Agents write to `call/letters` with the messages that Mail has for them. Guests get neither the widgets nor an answer.
-- **No question comes before it shows.** The app learns nothing, and the person sees no more than in Mail. The capability `show_mail` is in the app drawer.
+- **The app around it only says what to show.** The OS puts the widgets of the other app into the view after the first one has made it, with ids such as
+  `os.part:call/letters:send`. No app can make such an id (`check_view`).
+- **A click there is a message to the app of the part.** `Runtime::for_part` turns it into one before anything else happens, so the permissions, the event bus and the marks of that
+  app count, and not those of the app around it. That app is not marked as foreign either, because it has nothing foreign.
+- **What `show` says can come from anybody.** So a part gets the marks of the window around it (`mark_window`). An app from the drawer uses its websites and services without a question only
+  in a window that is saved too (`effects/limits.rs`): otherwise an agent could send something away in an address. Viewer keeps to the `folders` of the window around it.
+- **Only the person uses these widgets.** Agents write to `call/letters` with the messages that the app has for them. Guests see a part, but not of a private app.
+- **No question comes before it shows.** The app learns nothing, and the person sees no more than in the app itself. The capabilities `show_mail` and `show_apps` are in the app drawer.
+- **A part leaves nothing behind.** It reads what its app remembers and doesn't keep it, it is not in the history, and there are no parts in parts.
 - What an agent says about a conversation is kept in Mail (`sum_up`) and not in the app, because it comes from the letters.
 
 ## Files that could be dangerous

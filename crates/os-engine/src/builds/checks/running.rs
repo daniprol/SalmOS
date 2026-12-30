@@ -5,14 +5,14 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::time::Instant;
 
-use os_core::{AppState, Capability, Message, OsError, UiNode};
-use serde_json::Value;
+use os_core::{Actor, AppState, Capability, Message, OsError, UiNode};
+use serde_json::{Value, json};
 
 use super::stage::{Clock, Stage, in_words};
 use super::tested::{Code, Tested};
 use crate::builds::code::{Files, remembered};
 use crate::builds::room::Room;
-use crate::desktop::check_view;
+use crate::desktop::{SHOWN, check_view};
 use crate::drawer::memory;
 
 /// How many messages in a row can lead to each other, and how many can follow from one, as on the
@@ -58,6 +58,8 @@ pub struct Running {
     pub opened: Option<(String, Option<usize>)>,
     /// The documents that it asked for, by their paths.
     pub documents: BTreeSet<String>,
+    /// The name of the part that shows now, and not the whole app.
+    pub part: Option<String>,
     pub troubles: Vec<Trouble>,
     pub view: UiNode,
     /// All views since the caller took them.
@@ -98,6 +100,21 @@ impl Running {
         self.open(Some(data))
     }
 
+    /// Shows a part of the app as another window does. A part opens like a new window, and later it only hears what to
+    /// show.
+    pub fn show_part(&mut self, name: &str, show: &str) -> Result<(), String> {
+        if !self.app.app().parts().contains_key(name) {
+            return Err(format!("`app.parts` has no `{name}`"));
+        }
+        if self.part.as_deref() != Some(name) {
+            self.reopen()?;
+            self.app.app_mut().view_as(name).map_err(|error| error.to_string())?;
+            self.part = Some(name.into());
+        }
+        let shown = json!({ "part": name, "show": show });
+        self.send(Message::new(Actor::System, &self.id, SHOWN, shown))
+    }
+
     /// Runs the code again, so that its variables have their first values.
     pub fn reload(&mut self) -> Result<(), String> {
         let explain = |error: OsError| in_words(&self.files, &self.id, &error.to_string());
@@ -122,6 +139,7 @@ impl Running {
         self.notified = None;
         self.opened = None;
         self.documents.clear();
+        self.part = None;
         self.show(view)?;
         self.announce_changed_files(0);
         self.announce_opened();

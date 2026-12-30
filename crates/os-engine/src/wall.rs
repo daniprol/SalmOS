@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use os_core::{
     App, AppState, Capability, Command, Computer, IconName, Message, MessageFields, OsError,
-    SystemInfo, TextStyle, UiNode, tr, tr_with,
+    PartNames, SystemInfo, TextStyle, UiNode, tr, tr_with,
 };
 use serde_json::Value;
 
@@ -182,6 +182,10 @@ impl App for Walled {
 
     fn card(&self) -> Option<UiNode> {
         self.ask(|app| app.card())
+    }
+
+    fn parts(&self) -> PartNames {
+        self.ask(|app| app.parts())
     }
 
     fn view_as(&mut self, name: &str) -> Result<(), OsError> {

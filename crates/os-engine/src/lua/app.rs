@@ -32,7 +32,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use os_core::{
     App, AppInfo, AppState, CARD, Capability, Command, IconName, May, Message, MessageFields,
-    OsError, TextStyle, UiNode, translation,
+    OsError, PartNames, TextStyle, UiNode, translation,
 };
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
@@ -85,7 +85,13 @@ pub struct Manifest {
     undo: Option<bool>,
     /// The views that `view(m, name)` knows, for a second window on the same data.
     views: Vec<String>,
+    /// What other windows can show of it, see [`App::parts`]. `view(m, name)` knows these names too.
+    #[serde(deserialize_with = "part_names")]
+    parts: PartNames,
 }
+
+/// How long the words about a part can be. Every request to the agent has them.
+const MAX_ABOUT_PART: usize = 80;
 
 /// The fields of one message.
 #[derive(Default, Deserialize)]
@@ -101,6 +107,14 @@ fn names<'de, D: Deserializer<'de>, T: DeserializeOwned>(
         return Ok(BTreeMap::new());
     }
     serde_json::from_value(table).map_err(|error| D::Error::custom(format!("`fields`: {error}")))
+}
+
+fn part_names<'de, D: Deserializer<'de>>(table: D) -> Result<PartNames, D::Error> {
+    let Ok(names) = names(Value::deserialize(table)?) else {
+        let example = "`parts` says what each part shows: { site = \"the name of a site\" }";
+        return Err(D::Error::custom(example));
+    };
+    Ok(names)
 }
 
 fn known_icon<'de, D: Deserializer<'de>>(name: D) -> Result<Option<IconName>, D::Error> {
@@ -120,6 +134,10 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
     if manifest.capabilities.contains(&Capability::Mail) {
         return Err(OsError::Invalid("only the app Mail has the capability `mail`".into()));
     }
+    if manifest.parts.values().any(|about| about.chars().count() > MAX_ABOUT_PART) {
+        let problem = format!("the words in `app.parts` have at most {MAX_ABOUT_PART} letters");
+        return Err(OsError::Lua(problem));
+    }
     let may = May {
         capabilities: std::mem::take(&mut manifest.capabilities),
         services: std::mem::take(&mut manifest.services),
@@ -130,7 +148,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
         .map_err(|problem| OsError::Lua(format!("the `app` table: {problem}")))?;
     let model = script.init()?;
     let view = script.view(&model, None)?;
-    for name in &manifest.views {
+    for name in manifest.views.iter().chain(manifest.parts.keys()) {
         script.view_named(&model, name)?;
     }
     let app = LuaApp {
@@ -139,6 +157,7 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
             title: manifest.title.unwrap_or_else(|| id.into()),
             icon: manifest.icon.unwrap_or(IconName::File),
             has_card: manifest.views.iter().any(|name| name == CARD),
+            parts: manifest.parts,
         },
         may: limit(source, may),
         source: source.into(),
@@ -379,8 +398,14 @@ impl App for LuaApp {
         })
     }
 
+    /// The table `app.parts`.
+    fn parts(&self) -> PartNames {
+        manifest(&self.script).map(|manifest| manifest.parts).unwrap_or_default()
+    }
+
     fn view_as(&mut self, name: &str) -> Result<(), OsError> {
-        if !self.views().is_some_and(|views| views.iter().any(|it| it == name)) {
+        let is_view = self.views().is_some_and(|views| views.iter().any(|it| it == name));
+        if !is_view && !self.parts().contains_key(name) {
             return Err(OsError::Invalid(format!("the app has no view `{name}`")));
         }
         self.kept.forget();

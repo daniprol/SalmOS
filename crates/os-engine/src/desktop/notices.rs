@@ -22,6 +22,9 @@ impl Runtime {
         }
         let window = self.windows.get(id).ok_or_else(|| OsError::UnknownWindow(id.into()))?;
         let (app, icon) = (window.app.title().to_string(), self.icon_of(window));
+        // The person goes to the window that has the part.
+        let id = self.window_around(id).unwrap_or(id).to_string();
+        let id = id.as_str();
         let now = (self.clock)();
         let earlier = self.notices.iter().find(|it| it.window == id).map(|it| it.at_ms);
         let at_ms = earlier.filter(|at| now.saturating_sub(*at) < PAUSE_MS).unwrap_or(now);

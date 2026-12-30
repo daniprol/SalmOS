@@ -64,6 +64,7 @@ impl Stage<'_> {
             notified: None,
             opened: None,
             documents: BTreeSet::new(),
+            part: None,
             troubles: Vec::new(),
             view,
             views: Vec::new(),

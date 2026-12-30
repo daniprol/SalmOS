@@ -102,16 +102,15 @@ pub fn is_tall(node: &UiNode) -> bool {
     }
 }
 
-/// True for a part of another app, before and after the OS put its widgets there. Then its first row has a button
-/// of that app.
+/// True for a part of another app, before and after the OS put its widgets there. Then some of
+/// them have ids that say so.
 fn is_part(node: &UiNode) -> bool {
     match node {
         UiNode::Part { .. } => true,
-        UiNode::Column { children, .. } => children.first().is_some_and(is_part),
-        UiNode::Row { children, .. } => {
-            children.iter().any(|it| it.id().is_some_and(|id| id.starts_with(PART)))
+        UiNode::Column { children, .. } | UiNode::Row { children, .. } => {
+            children.iter().any(is_part)
         }
-        _ => false,
+        _ => node.id().is_some_and(|id| id.starts_with(PART)),
     }
 }
 
@@ -395,6 +394,8 @@ mod tests {
         };
         let column = |id: &str| UiNode::Column { gap: None, children: vec![row(id)] };
         assert!(is_tall(&group(vec![column("os.part:call/letters:part_open")])));
+        let table = UiNode::Row { gap: None, children: vec![column("os.part:a/errors:show")] };
+        assert!(is_tall(&group(vec![UiNode::text("Errors", TextStyle::Strong), table])));
         assert!(!is_tall(&group(vec![column("open")])));
     }
 }

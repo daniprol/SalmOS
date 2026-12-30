@@ -56,7 +56,8 @@ fn shaky(is_system_app: bool) -> Box<dyn App> {
 fn desk() -> TestDesk {
     let mut desk = TestDesk::new();
     let (id, title) = ("shaky".into(), "Shaky".into());
-    let info = AppInfo { id, title, icon: IconName::File, has_card: false };
+    let info =
+        AppInfo { id, title, icon: IconName::File, has_card: false, parts: Default::default() };
     desk.os.registry.add(info, Box::new(|| new(false)), false);
     desk.open("one");
     desk.open("shaky");

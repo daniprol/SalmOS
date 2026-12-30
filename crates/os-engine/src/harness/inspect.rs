@@ -174,6 +174,7 @@ impl Runtime {
             "shortcuts": self.describe_shortcuts(),
         });
         self.add_mail(&mut desktop);
+        self.add_parts(&mut desktop);
         desktop
     }
 }

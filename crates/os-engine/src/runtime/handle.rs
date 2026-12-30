@@ -129,7 +129,9 @@ impl Runtime {
         let Some(step) = step else {
             return Ok(());
         };
-        let undoes_model = self.app(keeper).is_some_and(|app| app.undoes_model());
+        // A part is not saved, so later there may be no app that could take it back.
+        let undoes_model = self.app(keeper).is_some_and(|app| app.undoes_model())
+            && self.window_around(keeper).is_none();
         if !undoes_model || event.message.window_id == BAR_ID {
             return Ok(());
         }

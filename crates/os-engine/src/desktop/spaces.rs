@@ -27,9 +27,15 @@ pub(crate) fn folder_of(space: &Space) -> Option<String> {
     space.host.is_none().then(|| format!("{FOLDER}/{}", space.name))
 }
 
+/// The name of what an app remembers in this workspace. No app has an `@` in its id.
+pub(crate) fn memory_in(space: Option<&Space>, app_id: &str) -> String {
+    space.map_or_else(|| app_id.into(), |space| format!("{app_id}@{}", space.name))
+}
+
 impl Runtime {
-    /// The workspace that a window belongs to.
+    /// The workspace that a window belongs to. A part of a window sees the same files as the window around it.
     pub(crate) fn space_of(&self, window_id: &str) -> Option<&Space> {
+        let window_id = self.window_around(window_id).unwrap_or(window_id);
         self.spaces.iter().find(|space| space.windows.iter().any(|id| id == window_id))
     }
 

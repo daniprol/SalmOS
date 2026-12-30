@@ -12,6 +12,7 @@ Press ++ctrl+k++ and try one of these, with the names of your own files:
 - *Make one window for my trip to Lisbon: my plan, where I can write, what is left of the budget and a field to add what I spent, and my tasks
   for the trip that I can tick off.*
 - *Prepare my call with Nordwind: what they are waiting for, their contract, their open invoices, and an answer to their last letter that I can check and send.*
+- *Show the floor plan of the flat beside my list of furniture, so that I can write down what fits.*
 - *Two tests of the shop fail. Give me one window to repair that: the code where I can edit it, the tests, and a button that runs them and shows me what failed.*
 - *Show my open tasks from the to-do list below the note, so that I can tick them off here.*
 
@@ -50,7 +51,11 @@ The agent looks for the conversation, writes in one or two sentences what they w
 | **[Connected services](../get-started/connections.md)** | Such as the events of today, or your open issues. The window asks for them again when you want, because a service doesn't say when something is new |
 | **Public data from a website** | When the website offers it for programs |
 | **Letters** | One conversation of Mail, or what a search finds. See above |
+| **PDFs and photos** | The Viewer is a part of the window: you turn the pages there |
+| **Apps that offer a part** | Such as [Cloud Status](https://github.com/daniprol/salmos-apps/tree/main/cloud-status): how one of your Workers does, beside your notes. The app runs in there itself, so the window around it gets nothing of your account |
 | **What a web page says** | The few facts that you need, as they were when the agent read the page, and a button that opens the page beside. The window asks you before it opens an address for the first time |
+
+Until you save the window, a part that uses a website or a service asks you once, also when you agreed to that for the app before.
 
 These can't be a part of it: chats of SalmIRC, a whole web page, and a terminal. They keep to their own app, so that no other code sees your sessions. Put their window
 beside it.

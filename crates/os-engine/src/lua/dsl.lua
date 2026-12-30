@@ -422,11 +422,13 @@ define_widget("Document", "document", { "id", "path", "look" }, { id = text, pat
     against = text, spelling = one_of(languages) },
   function(document) with_end(document.show) end)
 
--- A live part of another app, such as a conversation in Mail. `show` is a search in Mail, such as
--- "from:ana contract", or "" for the inbox. The app needs "show_mail" in `app.capabilities`, and gets
--- nothing of what is in the part, not even a message
+-- A live part of another app: letters of "mail", a picture or PDF in "viewer", or what an app in the drawer
+-- offers in its `app.parts`. `show` says what it is about, in the words of that app: a search in Mail, such as
+-- "from:ana contract", or a path for Viewer. `part` is the name of the part, for an app that has several. The
+-- app around it needs "show_mail" in `app.capabilities` for Mail, "fs_read" for Viewer and "show_apps" for all
+-- others. It gets nothing of what is in the part, not even a message
 define_widget("Part", "part", { "id", "app", "show" },
-  { id = text, app = one_of { "mail" }, show = text }, {})
+  { id = text, app = text, show = text }, { part = text })
 
 -- Commands
 define_command("read_file", "read_file", { "path" }, { path = text }, {})

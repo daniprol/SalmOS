@@ -6,6 +6,7 @@ use os_core::{App, Command, Fetched, May, Message, OsError, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::{Outcome, Request, Workspace};
+use crate::apps::VIEWER_ID;
 use crate::drawer::read;
 use crate::lua::pin::pin;
 use crate::permissions::Limits;
@@ -74,8 +75,13 @@ impl Runtime {
             Some(source) => self.saved_as(source, window).is_some(),
             None => !request.code_was_patched,
         };
+        // The person agreed to what this app does by itself, and not to what new code of an agent shows of it.
+        let around = self.window_around(&request.window_id).and_then(|id| self.windows.get(id));
+        let is_agreed = is_agreed && !around.is_some_and(|window| self.is_unsaved(window));
         // In a workspace of the person, they are folders of that workspace, as in the command.
-        let folders = window.app.folders();
+        // Viewer shows whatever the window around it names, so there it has the folders of that window.
+        let keeps_to = around.filter(|_| window.app_id == VIEWER_ID).unwrap_or(window);
+        let folders = keeps_to.app.folders();
         let folders: Vec<String> =
             folders.iter().map(|folder| self.whole_path(&request.window_id, folder)).collect();
         let limits =

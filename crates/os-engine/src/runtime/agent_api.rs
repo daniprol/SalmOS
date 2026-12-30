@@ -75,10 +75,12 @@ impl Runtime {
         let (mut before, old_view) = (app.snapshot(), app.view());
         app.apply_lua_patch(lua)?;
         let view = app.view();
-        let mut checked = check_view(&view, window_id, &app.capabilities(), true);
+        let mut checked = check_view(&view, window_id, &app.capabilities(), true)
+            .and_then(|()| self.check_apps_of_parts(&view));
         if window_id == BAR_ID {
             checked = checked.and_then(|()| check_bar(&view));
         }
+        let app = self.app_mut(window_id)?;
         if let Err(error) = checked {
             app.restore(&before)?;
             return Err(error);
@@ -116,7 +118,9 @@ impl Runtime {
         // Whoever looks at the desktop reads the ids of all windows, so there is no room for a sentence.
         let id = &slug(id, MAX_ID);
         let app = (self.from_source)(id, source)?;
-        check_view(&app.view(), id, &app.capabilities(), true)?;
+        let view = app.view();
+        check_view(&view, id, &app.capabilities(), true)?;
+        self.check_apps_of_parts(&view)?;
         let event = self.log(Message::new(
             by.actor.clone(),
             id,

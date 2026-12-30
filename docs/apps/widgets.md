@@ -236,21 +236,32 @@ end
 
 ### `Part(id, app, show)`
 
-A live part of another app. Only `"mail"` can be one. It fills its place.
+A live part of another app. It fills its place, and the person uses it as in its own app.
 
 ```lua
-app = { title = "Call", capabilities = { "show_mail" } }
+app = { title = "Call", capabilities = { "show_mail", "fs_read", "show_apps" } }
 
 function view(m)
-  return Window("Call", { w = 1100, h = 680, Part("letters", "mail", "from:ana contract") })
+  return Window("Call", { w = 1100, h = 680, SplitPane {
+    Part("letters", "mail", "from:ana contract"),
+    Column { Part("plan", "viewer", m.file), Part { id = "shop", app = "cloud-status", show = "checkout" } },
+  } })
 end
 ```
 
-- `show` is a [search in Mail](../get-started/mail.md), and `""` is the inbox. A single conversation opens by itself. When `show` changes, the part follows.
-- The person reads, answers and sends in it. Your app gets nothing of that: no letter, no message, and not even how many there are.
-- Agents use it like a window of Mail, with the id of the window and of the part: `call/letters`.
-- The `id` has only letters, digits, `-` and `_`. A window has four parts at most.
-- While somebody only tries the app, there is a note instead of letters. Guests get a note too.
+| App | What `show` means | Needs |
+| :-- | :-- | :-- |
+| `mail` | A [search in Mail](../get-started/mail.md), and `""` is the inbox. A single conversation opens by itself | `show_mail` |
+| `viewer` | The path of a photo, another picture or a PDF | `fs_read`, and the file is in your [`folders`](rules.md#the-app-table) |
+| Any app that [offers parts](rules.md#parts-for-other-windows) | What that app says | `show_apps` |
+
+- When `show` changes, the part follows. `part` says which one you want, for an app that has several.
+- Your app says what shows, and gets nothing back: no message, no text, and not even whether something is there.
+- The part has what its app [remembers](rules.md#what-an-app-remembers), and changes nothing of it.
+- Agents use it like a window of that app, with the id of the window and of the part: `call/letters`.
+- The `id` has only letters, digits, `-` and `_`. A window has four parts at most, and a part can't have a `Part` or a `Document` in it.
+- While somebody only tries your app, there is a note instead. Guests see a part and can't use it. Of a private app such as Mail they only see a note.
+- When the app isn't there, the window says which one it needs.
 
 ## Content
 

@@ -36,6 +36,7 @@ mod mail_setup;
 mod mail_writing;
 mod market;
 mod notes;
+mod parts;
 mod people;
 mod pipes;
 mod private;

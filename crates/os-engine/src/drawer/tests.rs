@@ -4,6 +4,7 @@ mod memory;
 mod moved;
 mod one_memory;
 mod packages;
+mod parts;
 mod places;
 mod shared;
 mod sites;

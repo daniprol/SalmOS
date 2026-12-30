@@ -92,7 +92,7 @@ pub(crate) const MAIL_ID: &str = "mail";
 pub(crate) const CHAT_ID: &str = "chat";
 pub const DRAWER_ID: &str = "drawer";
 pub(crate) const TERMINAL_ID: &str = "terminal";
-const VIEWER_ID: &str = "viewer";
+pub(crate) const VIEWER_ID: &str = "viewer";
 pub(crate) const SCHEDULE_ID: &str = "schedule";
 pub(crate) const ACTIVITY_ID: &str = "activity";
 pub(crate) const AGENTS_ID: &str = "agents";
@@ -185,7 +185,8 @@ fn add(
     icon: IconName,
     make: fn() -> Box<dyn App>,
 ) {
-    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false };
+    let parts = make().parts();
+    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts };
     registry.add(
         info,
         Box::new(move || Ok(make())),
