@@ -151,7 +151,10 @@ fn a_document_of_the_host_shows_and_can_be_written_in() {
     let (mut desk, lines) = marta();
     let mut host = answers(&lines);
     let seen = json!({ "version": 3, "total": 1, "first": 0, "lines": [{ "text": "Dear Ana" }] });
-    host.shows("Letter", json!([{ "type": "document", "id": "text", "path": "a.md", "seen": seen }]));
+    host.shows(
+        "Letter",
+        json!([{ "type": "document", "id": "text", "path": "a.md", "seen": seen }]),
+    );
     joins(&mut desk);
     let shown = format!("{:?}", desk.window("joined"));
     assert!(shown.contains("Dear Ana") && !shown.contains("not open"), "{shown}");
@@ -163,7 +166,8 @@ fn a_document_of_the_host_shows_and_can_be_written_in() {
     desk.person("joined", "os.look", look.clone());
     desk.person("joined", "os.edit", edit.clone());
     let heard = host.heard();
-    let [NetPacket::Dispatch { message: first }, NetPacket::Dispatch { message: second }] = &heard[..]
+    let [NetPacket::Dispatch { message: first }, NetPacket::Dispatch { message: second }] =
+        &heard[..]
     else {
         panic!("two messages: {heard:?}")
     };

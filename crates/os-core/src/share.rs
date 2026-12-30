@@ -222,11 +222,21 @@ impl Scope {
     }
 
     /// Whether somebody with this part may send a message. `part` is what they see. Outside of the whole
-    /// desktop they use the apps, and nothing of the OS around them.
+    /// desktop they use the apps, with the documents in them, and nothing of the OS around them.
     pub fn allows(&self, message: &Message, part: &Desktop) -> bool {
-        let is_there = |window: &UiNode| window.id() == Some(&message.window_id);
-        *self == Scope::Desktop
-            || !message.msg_type.starts_with("os.") && part.windows.iter().any(is_there)
+        if *self == Scope::Desktop {
+            return true;
+        }
+        let is_there = |window: &&UiNode| window.id() == Some(&message.window_id);
+        let Some(window) = part.windows.iter().find(is_there) else { return false };
+        match message.msg_type.as_str() {
+            // The app says which file that is, and the rules for changing it are the same as for an app.
+            "os.edit" | "os.look" => {
+                let document = message.text("id").and_then(|id| window.find(id));
+                matches!(document, Some(UiNode::Document { .. }))
+            }
+            msg_type => !msg_type.starts_with("os."),
+        }
     }
 }
 
@@ -331,6 +341,27 @@ mod tests {
         }
         assert!(Scope::Desktop.allows(&message("desktop", "os.undo"), &desktop()));
         assert!(!scope.allows(&message("notes", "save"), &Desktop::default()), "it closed");
+    }
+
+    #[test]
+    fn who_gets_a_part_writes_in_its_documents() {
+        let mut desktop = desktop();
+        let children = json!([
+            { "type": "document", "id": "text", "path": "a.md" },
+            { "type": "input", "id": "title", "value": "" },
+        ]);
+        let window = json!({ "type": "window", "id": "notes", "title": "a", "children": children });
+        desktop.windows[0] = serde_json::from_value(window).unwrap();
+        let scope = Scope::window("notes");
+        let part = scope.part_of(desktop, &[]);
+        let allows = |window: &str, msg_type: &str, id: &str| {
+            let message = Message::new(Actor::Human, window, msg_type, json!({ "id": id }));
+            scope.allows(&message, &part)
+        };
+        assert!(allows("notes", "os.edit", "text") && allows("notes", "os.look", "text"));
+        assert!(!allows("notes", "os.edit", "title") && !allows("notes", "os.edit", "other"));
+        assert!(!allows("files", "os.edit", "text"), "another window");
+        assert!(!allows("notes", "os.copy_lines", "text"), "the clipboard is the person's");
     }
 
     #[test]
