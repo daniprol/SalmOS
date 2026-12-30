@@ -13,4 +13,4 @@ gone Dracula
 
 check
 only
-called has cmd.read_file
+called has cmd.read_file | cmd.read_cells
