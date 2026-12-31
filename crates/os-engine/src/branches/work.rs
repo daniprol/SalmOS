@@ -18,6 +18,9 @@ use crate::harness::Ran;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
+/// How often SalmOS tries to move a copy away.
+const TRIES: usize = 3;
+
 /// What a comparison at the end of a run says.
 pub struct Compared {
     changed: BranchChanges,
@@ -66,8 +69,11 @@ impl Runtime {
         match (task.prompt.copies, open) {
             (Some(0), _) | (None, None) => {}
             (None | Some(1), Some(branch)) if task.prompt.attempt.is_none() => {
-                // Or the person could keep something later that they didn't see.
-                if let Err(error) = settling::unsettle(&self.branches.folder(&branch)) {
+                // What an earlier agent left there could still put links in the way of this one. And without the
+                // second step the person could keep something later that they didn't see.
+                let folder = self.branches.folder(&branch);
+                let is_free = self.check_reach(&branch).and_then(|()| settling::unsettle(&folder));
+                if let Err(error) = is_free {
                     return self.fail_task(id, error.to_string());
                 }
                 let learned = self.branches.get(&branch).map(|it| it.branch.foreign.clone());
@@ -197,10 +203,24 @@ impl Runtime {
         self.forget_old_branches();
     }
 
-    pub(super) fn compare_branch(&mut self, branch: String) {
+    /// Fails when something can still reach a copy that waits for the person, and tries again to move it away.
+    pub(super) fn check_reach(&mut self, branch: &str) -> Result<(), OsError> {
+        let reach = self.branches.out_of_reach(branch);
+        let state = self.branches.get(branch).map(|it| it.branch.state);
+        if reach.is_err() && state == Some(BranchState::Ready) {
+            self.branches.set_state(branch, BranchState::Working)?;
+            self.compare_branch(branch.into());
+        }
+        reach
+    }
+
+    fn compare_branch(&mut self, branch: String) {
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&branch));
         let work = move || {
-            settling::settle(&folder)?;
+            // A file can change just then.
+            (1..TRIES)
+                .find_map(|_| settling::settle(&folder).ok())
+                .map_or_else(|| settling::settle(&folder), Ok)?;
             let comparison = Comparison::new(&workspace, &folder)?;
             let (files, more) = comparison.files(&workspace);
             Ok(Compared { changed: comparison.changes(&files), brief: brief(&files, more) })

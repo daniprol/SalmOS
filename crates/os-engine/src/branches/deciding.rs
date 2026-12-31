@@ -68,11 +68,7 @@ impl Runtime {
             let list = message.payload[name].as_array().into_iter().flatten();
             list.filter_map(|it| it.as_str().map(String::from)).collect::<Vec<_>>()
         };
-        if let Err(error) = self.branches.out_of_reach(&branch.id) {
-            self.branches.set_state(&branch.id, BranchState::Working)?;
-            self.compare_branch(branch.id.clone());
-            return Err(error);
-        }
+        self.check_reach(&branch.id)?;
         let command = Command::KeepBranch {
             branch: branch.id.clone(),
             leave: paths("leave"),

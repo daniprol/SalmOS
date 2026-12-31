@@ -299,3 +299,32 @@ fn all_that_it_did_to_windows_is_one_step_for_undo() {
     desk.person("desktop", "os.undo", json!({}));
     assert_eq!(desk.model("pad")["body"], before);
 }
+
+/// Something that an agent left there may still run, and our own agent opens files with all rights of the person.
+#[test]
+fn nobody_goes_on_in_a_copy_that_could_not_be_moved_away() {
+    let answers = vec![vec![reply("Done.")]];
+    let Some((mut desk, seen)) = toy_desk("echo new > a.txt", answers, Vec::new()) else { return };
+    desk.write("a.txt", "mine");
+    desk.ask_toy();
+    let copy = desk.os.agent_status().branches.pop().unwrap();
+    let folder = desk.os.branches.folder(&copy.id);
+    // As if it had not worked, and something is in the way of the next try.
+    std::fs::remove_file(folder.join("settled")).unwrap();
+    std::fs::write(folder.join("new-files"), "").unwrap();
+    desk.ask_toy();
+    assert!(desk.failure().unwrap().contains("could not read all files"));
+    let kept = desk.send(Actor::Human, "desktop", "os.keep_branch", json!({ "branch": copy.id }));
+    assert!(kept.is_err());
+    desk.wait();
+    assert_eq!((requests(&seen).len(), desk.read("a.txt").as_deref()), (1, Some("mine")));
+
+    std::fs::remove_file(folder.join("new-files")).unwrap();
+    desk.ask_toy();
+    assert_eq!(requests(&seen).len(), 1, "it only tries again");
+    desk.ask_toy();
+    assert_eq!(requests(&seen).len(), 2);
+    desk.person("desktop", "os.keep_branch", json!({ "branch": copy.id }));
+    desk.wait();
+    assert_eq!(desk.read("a.txt").as_deref(), Some("new\n"));
+}

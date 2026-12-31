@@ -2017,7 +2017,7 @@
   "after you connect {name}, and asks you once for all that it reads there": "después de conectar {name}, y te pregunta una vez por todo lo que lee allí",
   "all of your SalmOS folder": "toda tu carpeta de SalmOS",
   "an agent": "un agente",
-  "SalmOS has to look at this copy once more. Try again in a moment": "SalmOS tiene que mirar esta copia otra vez. Inténtalo de nuevo en un momento",
+  "SalmOS could not read all files of this copy yet. Ask the agent once more, or discard the copy": "SalmOS aún no ha podido leer todos los archivos de esta copia. Pídeselo otra vez al agente o descarta la copia",
   "an agent still works on this copy": "un agente sigue trabajando en esta copia",
   "an app can't {what} before it is installed": "una app no puede {what} antes de instalarse",
   "another view": "otra vista",

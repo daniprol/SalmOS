@@ -78,9 +78,9 @@ impl Branches {
         let is_working = entry.branch.state == BranchState::Working;
         let why = match () {
             () if is_working && entry.is_with_program => tr("an agent still works on this copy"),
-            () if !is_working && !is_settled(&self.folder(id)) => {
-                tr("SalmOS has to look at this copy once more. Try again in a moment")
-            }
+            () if !is_working && !is_settled(&self.folder(id)) => tr(
+                "SalmOS could not read all files of this copy yet. Ask the agent once more, or discard the copy",
+            ),
             () => return Ok(()),
         };
         Err(OsError::File(why.into()))
