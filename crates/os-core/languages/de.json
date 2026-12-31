@@ -2962,4 +2962,11 @@
   "with AI": "mit KI",
   "without {names}": "ohne {names}",
   "{subject} ({name})": "{subject} ({name})"
+  "About you": "Über dich",
+  "Such as: I am Ana, I have a bakery. Short letters, please.": "Etwa: Ich bin Ana und habe eine Bäckerei. Kurze Briefe, bitte.",
+  "{count} letters. It can have {most}": "{count} Zeichen. Es dürfen {most} sein",
+  "Nothing here yet": "Hier steht noch nichts",
+  "Saved. Your agent reads it from the next request on": "Gesichert. Dein Agent liest es ab der nächsten Anfrage",
+  "What should your agent always know? Who you are, whom you work with, how you like things done.": "Was soll dein Agent immer wissen? Wer du bist, mit wem du arbeitest, wie du die Dinge gern hast.",
+  "It goes to the company of your model with each request, so write no passwords. Only you write here, never the agent. Requests of guests go without it.": "Es geht mit jeder Anfrage an die Firma deines Modells, also schreib keine Passwörter. Hier schreibst nur du, nie der Agent. Anfragen von Gästen gehen ohne diesen Text hinaus."
 }

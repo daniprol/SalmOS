@@ -287,6 +287,7 @@ mod tests {
             prompt: "help".into(),
             now: String::new(),
             language: Default::default(),
+            about_person: String::new(),
             background: false,
             mode: Mode::default(),
             on_copy: None,

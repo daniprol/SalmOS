@@ -165,6 +165,32 @@ fn settings_come_along_without_keys_and_without_replacing_anything() {
 }
 
 #[test]
+fn the_page_about_the_person_goes_to_their_devices_and_into_no_file() {
+    let written = |words: &str| {
+        let mut desk = desk();
+        desk.person("desktop", "os.setting", json!({ "key": "about_you", "value": words }));
+        desk
+    };
+    let mut old = written("I am Ana");
+    let package = old.os.pack(EVERYTHING);
+    let mut new = TestDesk::new();
+    new.os.unpack(&package, "Desk");
+    assert_eq!(new.os.settings.about_you, "I am Ana");
+    let mut other = written("I am at work here");
+    other.os.unpack(&package, "Desk");
+    assert_eq!(other.os.settings.about_you, "I am at work here");
+
+    old.person("desktop", "os.save_settings", json!({}));
+    let file = old.read("settings.salmos").unwrap();
+    assert!(!file.contains("I am Ana"), "{file}");
+    // Somebody else can write a file by hand.
+    let mut new = TestDesk::new();
+    new.write("mine.salmos", &package.to_file().unwrap());
+    new.person("desktop", "os.use_settings", json!({ "path": "mine.salmos" }));
+    assert_eq!(new.os.settings.about_you, "");
+}
+
+#[test]
 fn settings_go_through_a_file_too() {
     let mut old = desk();
     old.person("desktop", "os.theme", json!({ "arg": "win95" }));

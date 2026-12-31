@@ -2962,4 +2962,11 @@
   "with AI": "com IA",
   "without {names}": "sem {names}",
   "{subject} ({name})": "{subject} ({name})"
+  "About you": "Sobre si",
+  "Such as: I am Ana, I have a bakery. Short letters, please.": "Por exemplo: Sou a Ana, tenho uma padaria. Cartas curtas.",
+  "{count} letters. It can have {most}": "{count} letras. Pode ter {most}",
+  "Nothing here yet": "Ainda não há nada aqui",
+  "Saved. Your agent reads it from the next request on": "Guardado. O seu agente lê-o a partir do próximo pedido",
+  "What should your agent always know? Who you are, whom you work with, how you like things done.": "O que deve o seu agente saber sempre? Quem é, com quem trabalha, como gosta que as coisas sejam feitas.",
+  "It goes to the company of your model with each request, so write no passwords. Only you write here, never the agent. Requests of guests go without it.": "Vai para a empresa do seu modelo com cada pedido, por isso não escreva palavras-passe. Só você escreve aqui, nunca o agente. Os pedidos dos convidados vão sem isto."
 }

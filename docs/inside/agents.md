@@ -68,6 +68,14 @@ selected goes to the model with `os.suggest`, which is not kept in the history, 
 
 **No model is called in the loop.** The brain runs on a background thread, and its answer comes back in `tick`.
 
+**Nothing about the person is learned.** `Settings.about_you` is a page that they write themselves, and `AgentRequest.about_person` has it in each request.
+
+- It counts as the person's own words, so nobody else gets a word into it: `permissions.rs` refuses `os.setting` for it without a question, and
+  the page in Settings ignores what an agent types there.
+- Runs for others go without it (`AgentPrompt.for_guest`, builds, reviews, answers), because their words leave the desktop.
+- It stands right before the request. Further up, GPT-6 Luna forgot it in half of its letters.
+- `system_prompt.md` has the number of the page in Settings, and a test compares both.
+
 ## A run
 
 **Every request is a run.** It belongs to a conversation: a window, the desktop, a scheduled task, or [a work](#work-that-takes-weeks). Everything that follows from a run

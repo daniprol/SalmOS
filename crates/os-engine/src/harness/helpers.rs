@@ -37,6 +37,7 @@ impl Runtime {
                 conversation: Some(parent.conversation.clone()),
                 prompt: goal,
                 background: prompt.background,
+                for_guest: prompt.for_guest,
                 ..AgentPrompt::default()
             };
             let run = self.new_run(&prompt, false);

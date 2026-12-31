@@ -122,6 +122,8 @@ pub struct AgentPrompt {
     pub with_copied: bool,
     /// They asked, also through an app. Everybody else gets the mode Ask.
     pub by_person: bool,
+    /// A guest asked and reads the answer, so the agent doesn't get what the person wrote about themselves.
+    pub for_guest: bool,
     /// Whose words are in it, other than the person's.
     pub foreign: Vec<Source>,
     /// How often the brain may be asked for it, when that is not the usual number.

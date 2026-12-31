@@ -108,6 +108,9 @@ impl Runtime {
                 state[name] = json!(text);
             }
         }
+        if !self.settings.about_you.trim().is_empty() {
+            state["about_person"] = json!(self.about_person());
+        }
         if !seen.is_empty() {
             state["seen"] = json!(seen);
         }
