@@ -211,7 +211,7 @@ fn without_shell(command: &str, title: &str) -> String {
 /// home.
 fn inside(path: &str, folder: &str) -> String {
     let path = Path::new(path);
-    let path = if path.is_absolute() { path.strip_prefix(folder).ok() } else { Some(path) };
+    let path = if path.has_root() { path.strip_prefix(folder).ok() } else { Some(path) };
     let is_plain = |it: &&Path| it.components().all(|part| matches!(part, Component::Normal(_)));
     path.filter(is_plain).map(|it| it.to_string_lossy().into()).unwrap_or_default()
 }
