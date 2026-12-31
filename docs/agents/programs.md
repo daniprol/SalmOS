@@ -173,6 +173,19 @@ A `changes` question comes when the person chooses [Go on with the rest](overvie
 - Otherwise they are in `entries`: messages for the window, each with `msg_type`, `payload` and `unsure`.
 - `unsure` says in a few words what the person should look at. `cant` says why this can't be done, and then the usual `architect` question follows.
 
+## Fill the rest of a column
+
+A `cells` question comes when the person [fills a column](../get-started/sheets.md#fill-the-rest-of-a-column) from a few examples. Rows are `[number, cells]`, and the answer has only new cells:
+
+```json
+{"id": 6, "cant": "", "note": "", "cells": [
+  {"row": 8, "text": ["Food"], "unsure": "They sell food and tools"}
+]}
+```
+
+- `state.columns` has the letters of the columns to fill, and `text` has one value for each of them. `examples` are done, and `rest` are the rows to answer for.
+- An empty text leaves the cell empty. When `text` has a formula, or a row is not one of `rest`, the usual `architect` question follows, as after `cant`.
+
 ## Who the program is
 
 The one who plays the model must not also give the permissions. So the commands of a `--brain stdio`

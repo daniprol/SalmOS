@@ -194,6 +194,11 @@ impl Controller {
         if is_field && !matches!(go, RowsGo::In { fit: Fit::AsText | Fit::ByName { .. }, .. }) {
             return None;
         }
+        // Only the engine knows the names of cells, so what fits isn't sure here.
+        let is_sure = !matches!(known, Some(CopiedRows { what: Copied::Cells { .. }, .. }));
+        let [what, how] = go.words(given.len());
+        let words = if is_sure && !how.is_empty() { format!("{what}, {how}") } else { what };
+        let count = self.view.pasted.as_ref().map_or(0, |(count, _)| *count);
         let payload = match known {
             Some(CopiedRows { window, what: Copied::Rows(rows), .. }) => {
                 json!({ "from": window, "rows": rows })
@@ -203,6 +208,7 @@ impl Controller {
             }
             None => json!({ "text": text }),
         };
+        self.view.pasted = Some((count + 1, words));
         Some(vec![os_message(window, "os.hand_over", payload)])
     }
 }

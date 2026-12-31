@@ -82,7 +82,7 @@ impl Brain for DemoBrain {
         let model = &state["model"];
         let has_words = model["body"].as_str().is_some_and(|body| !body.trim().is_empty());
         let mut ideas = Vec::new();
-        if about == Quick::GoOn {
+        if matches!(about, Quick::GoOn | Quick::Fill) {
             return Err(OsError::Brain("the demo can't do this".into()));
         }
         if about == Quick::Letter {

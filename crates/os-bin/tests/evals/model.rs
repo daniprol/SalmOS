@@ -132,6 +132,7 @@ impl Live {
                 brain.quick(about, &question["state"], &pictures).map(|answer| match answer {
                     QuickAnswer::Ideas(ideas) => json!({ "ideas": ideas }),
                     QuickAnswer::Changes(changes) => json!(changes),
+                    QuickAnswer::Cells(cells) => json!(cells),
                 });
             (brain, answer)
         } else {

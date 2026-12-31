@@ -1,6 +1,6 @@
 use super::*;
 use crate::ui::events::windows::TITLE_LEFT;
-use crate::ui::layout::Parts;
+use crate::ui::layout::{DISMISS, Parts};
 use crate::ui::view_state::{Caret, WINDOW_BODY};
 
 /// The height of the sign on a trial at the usual size.
@@ -261,4 +261,14 @@ fn a_quiet_button_shows_only_in_the_row_under_the_mouse_or_with_the_keyboard() {
     person.controller.view.focus = Some(key("todo", "remove:1"));
     assert_eq!(shown(&mut person), [true, false]);
     assert_sent(&person.clicks("todo", "remove:2"), &[r#"todo remove {"arg":"2"}"#]);
+}
+
+#[test]
+fn the_cross_of_a_notice_sends_it_away_and_leaves_the_windows_alone() {
+    let mut person = notes_and_files();
+    let notice = json!({
+        "window": "files", "app": "Files", "icon": "folder", "title": "Done", "text": "All copied", "at_ms": 5
+    });
+    person.desktop.notices.push(serde_json::from_value(notice).unwrap());
+    assert_sent(&person.clicks("files", DISMISS), &["files os.dismiss_notice {}"]);
 }

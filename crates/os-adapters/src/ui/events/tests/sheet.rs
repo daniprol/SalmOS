@@ -271,11 +271,23 @@ fn the_corner_and_ctrl_d_fill_other_cells() {
     ana.presses_mouse(handle.x + 2, handle.y + 2);
     ana.moves(third.0 + 9, third.1);
     let messages = ana.releases_mouse(third.0 + 9, third.1);
-    let change = json!([{ "change": "fill", "at": "A1:A3", "from": "A1" }]);
-    assert_eq!(messages[0].payload["table"], change);
+    assert_sent(&messages[..1], &[r#"budget os.fill {"at":"A1:A3","from":"A1","id":"doc"}"#]);
     assert_eq!(ana.cells(), "A1:A3");
     let messages = ana.does(Input::Key { key: Key::Char('d'), mods: CTRL });
+    let change = json!([{ "change": "fill", "at": "A1:A3", "from": "A1" }]);
     assert_eq!(messages[0].payload["table"], change);
+}
+
+#[test]
+fn ctrl_e_fills_the_rest_also_while_somebody_writes_an_example() {
+    let mut ana = sheet("tea,\nmilk,\n");
+    ana.hits(Key::Right, PLAIN);
+    ana.writes("drink");
+    let messages = ana.does(Input::Key { key: Key::Char('e'), mods: CTRL });
+    assert_eq!(messages[0].msg_type, "os.edit");
+    assert_sent(&messages[1..], &[r#"budget os.fill {"at":"B1","id":"doc"}"#]);
+    ana.os_does(&messages);
+    assert_eq!((ana.file().as_str(), ana.cells().as_str()), ("tea,drink\nmilk,\n", "B1"));
 }
 
 #[test]

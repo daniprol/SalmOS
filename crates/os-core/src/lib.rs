@@ -5,7 +5,7 @@
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is, and [`system`]: what system apps see of the OS.
 //! 4. [`agent`]: what an AI agent sees and the tools it has, [`quick`]: a question without tools,
-//!    [`changes`]: what it answers with and what the person just did, and [`idea`]: what a model suggests.
+//!    [`changes`] and [`filling`]: what it answers with and what the person just did, and [`idea`]: what a model suggests.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
@@ -66,6 +66,7 @@ pub mod document;
 pub mod doubts;
 pub mod error;
 pub mod event;
+pub mod filling;
 pub mod foreign;
 pub mod found;
 pub mod handing;
@@ -127,6 +128,7 @@ pub use document::{
 };
 pub use error::OsError;
 pub use event::{Actor, Command, EventRecord, Message};
+pub use filling::{Cells, Fill, FilledRow};
 pub use foreign::Source;
 pub use found::Found;
 pub use handing::{

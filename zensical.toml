@@ -24,6 +24,7 @@ nav = [
     { "Screen, scale and sizes" = "get-started/display.md" },
     { "Find things" = "get-started/finding.md" },
     { "Keys and mouse" = "get-started/keys.md" },
+    { "With a screen reader" = "get-started/screen-readers.md" },
     { "The demo in a web page" = "get-started/demo.md" },
     { "Connect a model" = "get-started/models.md" },
     { "Connect services and programs" = "get-started/connections.md" },

@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use os_core::{
-    AgentRequest, Brain, Changes, Idea, OsError, PictureForModel, Progress, Quick, QuickAnswer,
-    Tier, ToolCall, Usage,
+    AgentRequest, Brain, Cells, Changes, Idea, OsError, PictureForModel, Progress, Quick,
+    QuickAnswer, Tier, ToolCall, Usage,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -60,6 +60,12 @@ impl MockBrain {
     /// What it changes when somebody has a quick question for changes. They come in one order with the ideas.
     pub fn with_changes(mut self, changes: Changes) -> Self {
         self.quick.push_back(Ok(QuickAnswer::Changes(changes)));
+        self
+    }
+
+    /// The same with cells for a column.
+    pub fn with_cells(mut self, cells: Cells) -> Self {
+        self.quick.push_back(Ok(QuickAnswer::Cells(cells)));
         self
     }
 

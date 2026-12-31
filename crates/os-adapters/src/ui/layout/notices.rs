@@ -12,7 +12,7 @@ use super::{Parts, Placed, Surface};
 use crate::ui::rect::{Rect, px};
 
 /// Sends the notice of a window away.
-const DISMISS: &str = "os.dismiss_notice";
+pub const DISMISS: &str = "os.dismiss_notice";
 const WIDTH: f32 = 340.0;
 const ICON: f32 = 32.0;
 const PAD: i32 = 12;

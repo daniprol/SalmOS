@@ -154,7 +154,7 @@ fn filled(template: &Value, row: &Values) -> Option<Value> {
 
 /// Where the person should look: what the model says, and what plain code finds.
 pub(super) fn doubts_about(entry: &Entry, words: &str) -> Vec<Unsure> {
-    let doubt = |text: String, why: String| Unsure { path: None, text, why };
+    let doubt = |text: String, why: String| Unsure { path: None, text, beside: Vec::new(), why };
     let said = Some(entry.unsure.trim()).filter(|it| !it.is_empty());
     let mut doubts: Vec<Unsure> =
         said.map(|why| doubt(first_text(&entry.payload), why.into())).into_iter().collect();

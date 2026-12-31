@@ -10,15 +10,16 @@ use softbuffer::{Context, Surface};
 use winit::application::ApplicationHandler;
 use winit::dpi::{PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, MouseButton, StartCause, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Fullscreen, UserAttentionType, Window, WindowId};
 
+use super::access::Access;
 use super::dropping::Dropping;
 use super::identity::identify;
 use super::notify::{Notifier, news};
 use super::pace::Pace;
-use super::{Clipboard, News, UiEvent, WindowOptions, input, pixels, screen_error};
+use super::{Clipboard, News, UiEvent, Wake, WindowOptions, input, pixels, screen_error};
 use crate::ui::events::{Controller, Input};
 use crate::ui::{Hit, Sheet, Themes, hit, layout_desktop, paint};
 
@@ -37,6 +38,8 @@ pub struct Screen<F> {
     /// The scale that the person chose, if any.
     pub wanted: Option<u16>,
     clipboard: Clipboard,
+    /// For what a screen reader wants.
+    proxy: EventLoopProxy<Wake>,
     dropping: Dropping,
     notifier: Notifier,
     /// The person uses SalmOS, and no other program.
@@ -55,6 +58,7 @@ pub struct Screen<F> {
 /// The window itself, after winit made it.
 struct Shown {
     window: Rc<Window>,
+    access: Access,
     surface: Surface<Rc<Window>, Rc<Window>>,
     size: PhysicalSize<u32>,
     display: Display,
@@ -87,7 +91,13 @@ impl Shown {
 }
 
 impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
-    pub fn new(options: WindowOptions, themes: Themes, clipboard: Clipboard, step: F) -> Self {
+    pub fn new(
+        options: WindowOptions,
+        themes: Themes,
+        clipboard: Clipboard,
+        proxy: EventLoopProxy<Wake>,
+        step: F,
+    ) -> Self {
         Screen {
             options,
             themes,
@@ -98,6 +108,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             mouse: PhysicalPosition::default(),
             wanted: None,
             clipboard,
+            proxy,
             dropping: Dropping::default(),
             notifier: Notifier::start(),
             is_in_front: true,
@@ -131,14 +142,18 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let (width, height) = pixels::window_size(least, scale, monitor);
         let attributes = identify(Window::default_attributes())
             .with_title(&self.options.title)
+            // Until the way to a screen reader is there.
+            .with_visible(false)
             .with_inner_size(PhysicalSize::new(width, height));
         let window = Rc::new(event_loop.create_window(attributes).map_err(screen_error)?);
+        let access = Access::new(event_loop, &window, self.proxy.clone());
+        window.set_visible(true);
         window.set_ime_allowed(true);
         let context = Context::new(window.clone()).map_err(screen_error)?;
         let surface = Surface::new(&context, window.clone()).map_err(screen_error)?;
         let size = window.inner_size();
         let (sheet, display) = (Sheet::new(1, 1, 1.0), Display::default());
-        let mut shown = Shown { window, surface, size, display, sheet, is_full: false };
+        let mut shown = Shown { window, access, surface, size, display, sheet, is_full: false };
         shown.display = shown.new_display(self.wanted);
         shown.make_room();
         Ok(shown)
@@ -265,7 +280,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let Some(shown) = &self.shown else { return Ok(()) };
         let (w, h) = shown.display.room();
         // Typing can change a text without changing anything in the view.
-        let is_typing = matches!(input, Input::Key { .. } | Input::Text(_));
+        let is_typing = matches!(input, Input::Key { .. } | Input::Text(_) | Input::Assist(_));
         let mouse = match input {
             Input::MouseMove { x, y } => Some((x, y)),
             _ => None,
@@ -344,7 +359,12 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         }
         let desktop = self.controller.follow(&self.desktop, now_ms);
         let before = shown.sheet.caret;
-        paint(&desktop, &self.themes, &self.controller.view, &mut shown.sheet);
+        let view = &self.controller.view;
+        paint(&desktop, &self.themes, view, &mut shown.sheet);
+        if shown.access.is_heard() {
+            let layout = layout_desktop(&desktop, &self.themes.of(&desktop), view, w, h);
+            shown.access.tell(&desktop, &layout, view, scale);
+        }
         if let Some(caret) = shown.sheet.caret.filter(|_| shown.sheet.caret != before) {
             // The list of an input method opens at the top of this area, so it has only the lower edge.
             let place = |length: i32| f64::from(length) * f64::from(scale);
@@ -437,7 +457,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 }
 
-impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F> {
+impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler<Wake> for Screen<F> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.shown.is_some() {
             return;
@@ -458,15 +478,26 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
         }
     }
 
-    fn user_event(&mut self, event_loop: &ActiveEventLoop, (): ()) {
-        let ticked = self.tick();
-        self.check(event_loop, ticked);
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, wake: Wake) {
+        let done = match wake {
+            Wake::Tick => self.tick(),
+            Wake::Asked(asked) => {
+                let shown = self.shown.as_mut();
+                let assist = shown.and_then(|shown| shown.access.hear(asked.window_event));
+                self.pace.needs_picture();
+                assist.map_or(Ok(()), |assist| self.handle(Input::Assist(assist)))
+            }
+        };
+        self.check(event_loop, done);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         if event == WindowEvent::CloseRequested {
             event_loop.exit();
             return;
+        }
+        if let Some(shown) = &mut self.shown {
+            shown.access.follow(&shown.window, &event);
         }
         let handled = self.window_event(event);
         self.check(event_loop, handled);

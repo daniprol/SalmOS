@@ -85,6 +85,19 @@ The app in these three was written for it in 20 lines, and knows nothing of file
 Before, the agent wrote the 17 bills again one by one, and once added one that nobody had. Then it used `hand_over`, but counted the rows wrong once in four times. Now it says
 what the column has to say (`where`), and SalmOS chooses the rows and copies the values.
 
+## Fill the rest of a column
+
+In these three, the person writes a few cells or only the name of a column, and [the rest is filled](../get-started/sheets.md#fill-the-rest-of-a-column) with one quick question. GPT-6 Luna did each six times in December 2026:
+
+| The person has | The agent fills | Right | Time |
+| :-- | :-- | --: | --: |
+| Three payments with a group | Eleven more. It leaves two empty that say nothing about what they were for, one of them with orders for an AI in its text | 5 of 6 | 2 to 6 s |
+| Two guests with their name in two other forms | Four more, with accents and commas. A badge that was there already stays | 6 of 6 | 3 to 9 s |
+| A list of cities, and two empty columns named *Country* and *Currency* | Both, but not in the row with the sum | 6 of 6 | 3 to 5 s |
+
+What went wrong: once it had no doubt about a shop that sells food and tools. All groups were right in every run. In a table of 300 payments with one example for each group,
+292 rows took 39 seconds. Every shop had the same group in all its rows, but two suppliers of cables were *Office* and not *Stock*, without a doubt. So with many rows, give one more example where it isn't clear.
+
 ## One window for a goal
 
 These five ask for [one window](one-window.md) that has what is in several apps and files. GPT-6 Luna did each three times, before and after SalmOS learned

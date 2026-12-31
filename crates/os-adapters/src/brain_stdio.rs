@@ -7,6 +7,8 @@
 //!                      ◄── {"id":1,"ideas":[{"label":"Sum","msg_type":"sum"}]}   the list can be empty
 //! {"id":5,"tier":"changes","about":"go_on","state":{}} ──►
 //!                      ◄── {"id":5,"lines":[{"line":2,"old":"a","new":["b"]}],"entries":[],"note":"","cant":""}
+//! {"id":7,"tier":"cells","about":"fill","state":{}} ──►
+//!                      ◄── {"id":7,"cells":[{"row":5,"text":["Food"]}],"note":"","cant":""}
 //! {"id":2,"tier":"architect","request":{}}        ──►
 //!                      ◄── {"id":2,"tools":[{"tool":"inspect_ui"}]}   an empty list ends the task
 //!                          {"id":2,"error":"I give up"}
@@ -150,6 +152,7 @@ impl Brain for StdioBrain {
         let tier = match about.form() {
             Form::Ideas => "ideas",
             Form::Changes => "changes",
+            Form::Cells => "cells",
         };
         self.write(&QuickQuestion { id, tier, about, state, pictures })?;
         self.wait_for(id, self.quick_timeout, |answer| match read_error(answer) {

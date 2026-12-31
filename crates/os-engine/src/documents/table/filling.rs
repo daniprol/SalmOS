@@ -85,6 +85,11 @@ fn turn(place: usize, from: &Range<usize>) -> (usize, isize) {
     (offset.rem_euclid(from.len() as isize) as usize, offset)
 }
 
+/// Whether these are numbers with the same step between them.
+pub(super) fn counts_on(words: &[&str], has_comma: bool) -> bool {
+    Series::new(words, has_comma).is_some_and(|series| series.by != 0.0)
+}
+
 impl Series {
     /// One number alone is the same in all cells, but one day is followed by the next.
     fn new(words: &[&str], has_comma: bool) -> Option<Self> {

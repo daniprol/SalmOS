@@ -34,7 +34,7 @@ impl<'a> Question<'a> {
         let form = about.form();
         let usual = config.provider.usual_effort(Tier::Bouncer);
         match about {
-            Quick::Window | Quick::GoOn | Quick::Entries => {
+            Quick::Window | Quick::GoOn | Quick::Entries | Quick::Fill => {
                 // Less than usual only when somebody chose that.
                 let chosen = Some(config.architect_effort.as_str());
                 let effort = chosen.filter(|it| ["none", "minimal"].contains(it)).or(usual);
@@ -87,7 +87,16 @@ pub(super) fn schema(form: Form) -> Value {
                 "payload": text(PAYLOAD),
                 "unsure": text(UNSURE),
             }))),
-            "note": text("One short sentence for the person, or empty."),
+            "note": text(NOTE),
+        })),
+        Form::Cells => object(json!({
+            "cant": text("Why this can't be done from the table. Otherwise empty."),
+            "cells": list(object(json!({
+                "row": { "type": "integer", "description": "The number of the row." },
+                "text": list(text("The new cell, one for each of the `columns`.")),
+                "unsure": text(UNSURE),
+            }))),
+            "note": text(NOTE),
         })),
     }
 }
@@ -96,6 +105,8 @@ const PAYLOAD: &str =
     "A JSON object with the fields of the message, when it has some. Otherwise empty.";
 const UNSURE: &str =
     "Why the person should check this one, in a few words. Empty when it is clear.";
+
+const NOTE: &str = "One short sentence for the person, or empty.";
 
 fn text(about: &str) -> Value {
     json!({ "type": "string", "description": about })

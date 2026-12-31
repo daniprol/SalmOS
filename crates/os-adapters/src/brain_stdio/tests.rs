@@ -83,6 +83,17 @@ fn changes_come_in_their_own_form() {
 }
 
 #[test]
+fn cells_come_in_their_own_form() {
+    let (mut brain, writes, answers) = brain();
+    let cells = json!([{ "row": 5, "text": ["Food"] }]);
+    answers.send(json!({ "id": 1, "cells": cells }).to_string()).unwrap();
+    let cells = brain.quick(Quick::Fill, &json!({}), &[]).unwrap().cells().unwrap();
+    assert_eq!((cells.cells[0].row, cells.cells[0].text.len()), (5, 1));
+    let writes = writes.0.lock().unwrap();
+    assert!(writes[0].starts_with(r#"{"id":1,"tier":"cells","about":"fill""#), "{}", writes[0]);
+}
+
+#[test]
 fn late_answers_are_skipped() {
     let (mut brain, _, answers) = brain();
     brain.quick_timeout = Duration::ZERO;

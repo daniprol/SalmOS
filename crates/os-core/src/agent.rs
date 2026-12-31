@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::app::MessageFields;
 use crate::changes::{JustDid, LineChange};
+use crate::filling::{Fill, FilledRow};
 use crate::language::Language;
 use crate::matter::Round;
 use crate::mode::Mode;
@@ -266,6 +267,9 @@ pub enum ToolCall {
     /// Changes some lines of a file that is open. Only SalmOS itself makes this call, from the answer to
     /// [`crate::Quick::GoOn`], so no model learns about it.
     ChangeLines { path: String, changes: Vec<LineChange> },
+    /// Fills some cells of a table that is open. Only SalmOS itself makes this call too, from the answer to
+    /// [`crate::Quick::Fill`].
+    FillCells { fill: Fill, cells: Vec<FilledRow> },
     /// Ends a round of work that takes days or weeks, as the last call instead of [`ToolCall::Reply`], and says what
     /// wakes the agent again. See [`crate::matter`].
     WaitFor(Round),

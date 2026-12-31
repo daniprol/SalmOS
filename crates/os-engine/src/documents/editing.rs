@@ -119,7 +119,13 @@ impl Runtime {
     }
 
     /// Sends the steps that somebody typed through the gate, as a command of their window.
-    fn submit_edit(&mut self, message: &Message, path: String, steps: Vec<Step>, seen: u64) {
+    pub(super) fn submit_edit(
+        &mut self,
+        message: &Message,
+        path: String,
+        steps: Vec<Step>,
+        seen: u64,
+    ) {
         let window_id = message.window_id.clone();
         let step = crate::history::Step {
             seq: self.last_seq(),

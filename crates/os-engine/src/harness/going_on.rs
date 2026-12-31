@@ -6,45 +6,48 @@
 //! with changes and never with code, and SalmOS checks each of them. When it can't, or when one doesn't fit, the
 //! usual agent goes on with the same request.
 //!
-//! No app knows about this. A window with a file gets new lines (`line_changes`), and every other one the messages
-//! that the person's own hands would have sent.
+//! Filling the rest of a column is the same with another question, see [`cells`]. No app knows about this. A window
+//! with a file gets new lines (`line_changes`), and every other one the messages that the person's own hands would
+//! have sent.
 
+mod cells;
 mod state;
 
 use os_core::{
-    Actor, Changes, LineChange, OsError, Outcome, Quick, QuickAnswer, StepKind, ToolCall, Unsure,
-    tr, tr_with,
+    Actor, Changes, Fill, LineChange, OsError, Outcome, Quick, QuickAnswer, StepKind, ToolCall,
+    Unsure, tr, tr_with,
 };
 use serde_json::Value;
 
+use self::cells::Question;
 use super::cut_line;
-use super::line_changes::{Area, command_for};
+use super::line_changes::command_for;
 use super::task::Wait;
 use crate::builds::build_of;
+use crate::documents::AskedRow;
 use crate::jobs::JobResult;
 use crate::people::answer_of;
-use crate::permissions::paths::is_private;
 use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
 const MAX_DOUBT: usize = 80;
 
 /// How a request goes on with the work of the person.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GoOn {
     /// All that is left to do in the window.
     Rest,
-    /// Only what is selected.
-    Selected,
     /// New entries from files or rows that the person gave, see `entries`.
     Entries,
+    /// Some cells of a table, in a few columns.
+    Cells(Fill),
 }
 
 impl Runtime {
     /// Asks the quick question. Returns false when only the usual agent can do it.
     pub(super) fn go_on(&mut self, id: &str) -> Result<bool, OsError> {
         let Some(task) = self.harness.task(id) else { return Ok(false) };
-        let (window_id, how) = (task.prompt.window_id.clone(), task.prompt.goes_on);
+        let (window_id, how) = (task.prompt.window_id.clone(), task.prompt.goes_on.clone());
         let Some(how) = how.filter(|_| task.turns == 0 && task.history.is_empty()) else {
             return Ok(false);
         };
@@ -57,7 +60,17 @@ impl Runtime {
         if how == GoOn::Entries {
             return self.look_for_entries(id);
         }
-        let Some((state, shown)) = self.state_to_go_on(&window_id, how)? else { return Ok(false) };
+        let (about, question) = match &how {
+            GoOn::Cells(fill) => (Quick::Fill, self.state_to_fill(&window_id, fill)?),
+            _ => {
+                let question = self.state_to_go_on(&window_id, &how)?;
+                (
+                    Quick::GoOn,
+                    question.map(|(state, shown)| Question { state, shown, asked: Vec::new() }),
+                )
+            }
+        };
+        let Some(Question { state, shown, asked }) = question else { return Ok(false) };
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         let foreign = shown.iter().flat_map(|window| self.foreign_in(window)).collect();
@@ -71,63 +84,74 @@ impl Runtime {
             run.outcome = Outcome::Working;
             run.started_ms.get_or_insert(now);
         });
-        self.begin_step(id, StepKind::Think, tr("Looking at what you did").into(), String::new());
+        let doing = match about {
+            Quick::Fill => tr("Looking at your examples"),
+            _ => tr("Looking at what you did"),
+        };
+        self.begin_step(id, StepKind::Think, doing.into(), String::new());
         let task_id = id.to_string();
         self.jobs.spawn(
-            move || brain.call(|brain| (brain.quick(Quick::GoOn, &state, &[]), brain.take_usage())),
+            move || brain.call(|brain| (brain.quick(about, &state, &[]), brain.take_usage())),
             move |answer| {
                 let (answer, usage) =
                     answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
-                let changes = answer.and_then(QuickAnswer::changes);
-                JobResult::WentOn { task_id, window_id, changes, usage }
+                JobResult::WentOn { task_id, window_id, answer, asked, usage }
             },
         );
         Ok(true)
     }
 
-    /// The file in which the person has selected something, first the one that they changed.
-    fn file_selected_in(&self, window_id: &str) -> Option<String> {
-        let main = self.main_of(window_id).unwrap_or_else(|| window_id.into());
-        let opened = self.documents.opened_in(&main).map(String::from);
-        let mut paths = self.file_changed_in(window_id).into_iter().chain(opened);
-        paths
-            .find(|path| !is_private(path) && self.documents.selected_in(window_id, path).is_some())
-    }
-
-    fn area_of(&self, window_id: &str, path: &str, how: GoOn) -> Option<Area> {
-        let selection = self.documents.selected_in(window_id, path)?;
-        (how == GoOn::Selected).then(|| Area::of(selection, path))
-    }
-
     /// The answer to the quick question. When it is no use, the usual agent begins.
-    pub(crate) fn take_changes(&mut self, id: &str, changes: Result<Changes, OsError>) {
+    pub(crate) fn take_quick_answer(
+        &mut self,
+        id: &str,
+        answer: Result<QuickAnswer, OsError>,
+        asked: &[AskedRow],
+    ) {
         self.forget_single_grants(id);
         let Some(task) = self.harness.task(id) else { return };
         task.waiting_for = Wait::Nothing;
-        let (window_id, how) = (task.prompt.window_id.clone(), task.prompt.goes_on);
+        let (window_id, how) = (task.prompt.window_id.clone(), task.prompt.goes_on.clone());
         self.end_thinking(id);
-        let usable = changes.ok().filter(|it| it.cant.trim().is_empty() && !it.is_empty());
-        let Some((changes, how)) = usable.zip(how) else { return };
+        let Some((answer, how)) = answer.ok().zip(how) else { return };
+        let calls = match (&how, answer) {
+            (GoOn::Cells(fill), QuickAnswer::Cells(cells)) if cells.cant.trim().is_empty() => {
+                self.calls_to_fill(&window_id, fill, &cells, asked)
+            }
+            (_, QuickAnswer::Changes(changes)) => self.calls_to_change(&window_id, &how, &changes),
+            _ => None,
+        };
+        let Some((calls, unsure)) = calls else { return };
+        self.change_run(id, |run| run.unsure = unsure);
+        if let Some(task) = self.harness.task(id) {
+            task.calls = calls.into();
+        }
+    }
+
+    /// The calls that make the changes and tell the person about them.
+    fn calls_to_change(
+        &self,
+        window_id: &str,
+        how: &GoOn,
+        changes: &Changes,
+    ) -> Option<(Vec<ToolCall>, Vec<Unsure>)> {
+        if !changes.cant.trim().is_empty() || changes.is_empty() {
+            return None;
+        }
         let path = match how {
-            GoOn::Rest => self.file_changed_in(&window_id),
-            GoOn::Selected => self.file_selected_in(&window_id),
-            GoOn::Entries => return,
+            GoOn::Rest => self.file_changed_in(window_id),
+            GoOn::Cells(_) | GoOn::Entries => return None,
         };
-        let Some((mut calls, unsure)) = self.calls_for(&window_id, path, &changes, how) else {
-            return;
-        };
+        let (mut calls, unsure) = self.calls_for(window_id, path, changes)?;
         let what = unsure.iter().find_map(|it| it.path.clone());
         let what = what.or_else(|| match calls.first() {
             Some(ToolCall::ChangeLines { path, .. }) => Some(path.clone()),
             _ => None,
         });
-        let what = what.unwrap_or_else(|| self.title_of(&window_id));
-        let text = in_words(&what, &changes, &unsure);
-        self.change_run(id, |run| run.unsure = unsure);
+        let what = what.unwrap_or_else(|| self.title_of(window_id));
+        let text = in_words(&what, changes, &unsure);
         calls.push(ToolCall::Reply { text });
-        if let Some(task) = self.harness.task(id) {
-            task.calls = calls.into();
-        }
+        Some((calls, unsure))
     }
 
     /// The calls that make the changes, and where the person should look. `None` when one of them can't be.
@@ -136,7 +160,6 @@ impl Runtime {
         window_id: &str,
         path: Option<String>,
         changes: &Changes,
-        how: GoOn,
     ) -> Option<(Vec<ToolCall>, Vec<Unsure>)> {
         let Some(path) = path else {
             let known = self.app(window_id)?.available_messages();
@@ -157,18 +180,19 @@ impl Runtime {
             let doubts = doubts.map(|it| Unsure {
                 path: None,
                 text: first_text(&it.payload),
+                beside: Vec::new(),
                 why: it.unsure.trim().into(),
             });
             return Some((changes.entries.iter().map(send).collect(), doubts.collect()));
         };
-        let area = self.area_of(window_id, &path, how);
         let lines = self.lines_to_edit(&path)?;
         // Tried now, so that nobody is asked about changes that can't be made.
-        command_for(path.clone(), &lines, &changes.lines, area.as_ref()).ok()?;
+        command_for(path.clone(), &lines, &changes.lines).ok()?;
         let doubts = changes.lines.iter().filter(|it| !it.unsure.trim().is_empty());
         let doubts = doubts.map(|it| Unsure {
             path: Some(path.clone()),
             text: if it.new.is_empty() { it.old.clone() } else { it.new.join("\n") },
+            beside: Vec::new(),
             why: it.unsure.trim().into(),
         });
         let doubts = doubts.collect();
@@ -182,7 +206,9 @@ impl Runtime {
             return;
         }
         // No model knows this call.
-        task.history.retain(|(call, _)| !matches!(call, ToolCall::ChangeLines { .. }));
+        task.history.retain(|(call, _)| {
+            !matches!(call, ToolCall::ChangeLines { .. } | ToolCall::FillCells { .. })
+        });
         self.change_run(id, |run| run.unsure.clear());
         if is_refused {
             let said = tr("Then everything stays as it is.").to_string();
@@ -215,13 +241,11 @@ impl Runtime {
         changes: &[LineChange],
     ) -> Result<os_core::Command, String> {
         let task = self.harness.tasks.iter().find(|task| task.id == id);
-        let prompt = task.map(|task| &task.prompt);
-        let Some((window_id, how)) = prompt.and_then(|it| Some((&it.window_id, it.goes_on?)))
-        else {
+        if task.is_none_or(|task| task.prompt.goes_on != Some(GoOn::Rest)) {
             return Err("only SalmOS itself uses this. Use `fs_ops` with `edit`".into());
-        };
+        }
         let lines = self.lines_to_edit(path).ok_or_else(|| format!("`{path}` is no text"))?;
-        command_for(path.into(), &lines, changes, self.area_of(window_id, path, how).as_ref())
+        command_for(path.into(), &lines, changes)
     }
 }
 
