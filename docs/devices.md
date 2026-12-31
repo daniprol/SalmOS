@@ -61,7 +61,7 @@ Choose this when you add a device, or later with **Bring my settings here…**
 
 | | |
 | :-- | :-- |
-| Theme, sizes and shortcuts | Also the language, the icons and the bookmarks of the browser |
+| Theme, sizes and shortcuts | Also the language, the icons, the bookmarks of the browser and [the page about you](agents/about-you.md) |
 | The apps in the drawer | With what is in them |
 | The files in the SalmOS folder | Up to 40 MB. Not the hidden ones, and none that look private, such as `.env` |
 

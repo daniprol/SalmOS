@@ -32,7 +32,7 @@ use crate::runtime::shortcuts::KeyChange;
 
 use messages::{
     changes_builds, changes_desktop, changes_drawer, decides_about_copies, shares_desktop,
-    switches_tools,
+    switches_tools, writes_about_person,
 };
 pub use messages::{changes_people, changes_servers, is_from_person, is_personal, may_send};
 pub use services::Access;
@@ -348,6 +348,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 }
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
+                }
+                "os.setting" if writes_about_person(payload) => {
+                    Verdict::Deny("only the person writes the page about them".into())
                 }
                 "os.undo" | "os.undo_run" | "os.redo" | "os.travel" | "os.stop" | "os.setting"
                 | "os.scale" | "os.pause_agent" | "os.resume_agent" => Verdict::Ask,

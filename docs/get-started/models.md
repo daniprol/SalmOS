@@ -126,6 +126,7 @@ from environment variables. [All variables](../reference/command-line.md#the-age
     - A request also has what you changed last by hand in that window, at most 12 changes of the last hour, so that the agent knows what "like this" is. When you
       choose [Go on with the rest](../agents/overview.md#go-on-with-the-rest), the model gets the content of up to four other open windows too. Never of Mail, SalmIRC, or files that
       probably have keys or passwords.
+    - What you wrote on [the page about you](../agents/about-you.md) goes along with each request and each suggestion.
     - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
       [The clipboard](#the-clipboard).
 

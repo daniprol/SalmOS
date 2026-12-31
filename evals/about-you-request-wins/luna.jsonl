@@ -1,0 +1,2 @@
+{"tools":[{"content":"Dear Mill,\n\nPlease deliver 40 bags of flour on 2027-03-09.\n\nBest,\nSara\nHarbour Bakery\n","op":"write","path":"mill.txt","tool":"fs_ops"}]}
+{"tools":[{"text":"I wrote the letter to the mill in mill.txt, requesting 40 bags of flour for 2027-03-09 and signing as Sara.","tool":"reply"}]}

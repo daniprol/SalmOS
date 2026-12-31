@@ -450,6 +450,14 @@ there is one, with the list, as when you sign in somewhere with another account.
 
 **Price:** you can't allow the errors and refuse the databases in the question. You can do that in the app drawer, with a box for each tool.
 
+### You write the page about you, and the agent doesn't
+
+The agent reads one page about you with each request. It never adds to it.
+
+**Why:** a memory that learns by itself also learns wrong things, and words of strangers, and nobody checks it. One page you can read in a minute.
+
+**Price:** you copy a sentence when the agent should remember something.
+
 ### A PDF is words for everybody, and a picture only for the agent
 
 An app that reads a text file can read a PDF with the same command, and gets its words page by page. Photos and scans go to the model as pictures.

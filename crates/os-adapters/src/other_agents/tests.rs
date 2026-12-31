@@ -118,6 +118,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         task_id: "t1".into(),
         window_id: "notes".into(),
         prompt: "Tidy up".into(),
+        about_person: String::new(),
         now: String::new(),
         language: Default::default(),
         background: false,

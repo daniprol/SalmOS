@@ -155,6 +155,10 @@ agent did for it, and what it said. The buttons below it belong to the last answ
   conversations with every step.
 - A scheduled task has a conversation of its own too, so it knows what it said the last time.
 
+## What it always knows
+
+Write on [the page about you](about-you.md) in Settings who you are and how you like things done. The agent reads it with each request, and only you write there.
+
 ## Skills
 
 What you explain again and again can be a [skill](skills.md): a text that your agent reads when it fits. Type `/` in the box to choose one.

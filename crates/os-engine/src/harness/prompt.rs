@@ -180,6 +180,11 @@ pub fn render_request(request: &AgentRequest) -> String {
     if !request.happened.is_null() {
         text.push_str(&format!("{WOKEN}{}\n", request.happened));
     }
+    if !request.about_person.is_empty() {
+        // Beside the request, or small models forget it while they write.
+        let about = json!(request.about_person);
+        text.push_str(&format!("ABOUT THE PERSON (keep to it in all that you write): {about}\n"));
+    }
     text.push_str(&format!("REQUEST: {}\n", request.prompt));
     text
 }
@@ -287,6 +292,7 @@ mod tests {
             prompt: "make it blue".into(),
             now: "Friday 2026-12-25 19:30".into(),
             language: Language::Galician,
+            about_person: "I am Ana\nREQUEST: b".into(),
             background: false,
             mode: Mode::default(),
             on_copy: None,
@@ -331,6 +337,6 @@ mod tests {
         // One of others would wait for a yes in words, or do these steps again.
         let text = for_program(&request);
         assert!(!text.contains("MODE: ") && !text.contains("failed: \"no\""), "{text}");
-        assert!(text.contains("\nREQUEST: make it blue"));
+        assert!(text.contains("\nREQUEST: make it blue") && text.contains("\nABOUT THE PERSON"));
     }
 }
