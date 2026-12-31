@@ -21,6 +21,7 @@ use crate::kept_view::KeptView;
 use crate::lua::app::{add_missing, collect_messages, error_window};
 use crate::lua::utc_offset;
 use crate::runtime::now_ms;
+use crate::taking::keep_folders;
 
 pub struct WasmApp {
     info: AppInfo,
@@ -96,7 +97,8 @@ impl WasmApp {
     }
 
     pub(crate) fn try_view(&self) -> Result<UiNode, OsError> {
-        let view = self.ask(ProgramAsk::View { model: self.model.clone() })?;
+        let mut view = self.ask(ProgramAsk::View { model: self.model.clone() })?;
+        keep_folders(&mut view, None);
         match view {
             UiNode::Window { .. } if !view.contains_os_only() => Ok(view),
             UiNode::Window { .. } => {

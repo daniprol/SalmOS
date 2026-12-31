@@ -1,11 +1,13 @@
 //! What the window shows.
 
-use os_core::{IconName, TextStyle, UiNode, tr, tr_with};
+use os_core::{IconName, Takes, TextStyle, UiNode, tr, tr_with};
 
 use super::entry::{Entry, day_text};
 use super::finding::Finding;
 use super::{HOME, Model, ROOT};
-use crate::apps::widgets::{dim, icon_list, input, page, scroll, split, text, with_menus};
+use crate::apps::widgets::{
+    dim, icon_list, input, page, scroll, split, text, with_menus, with_takes,
+};
 
 impl Model {
     pub fn view(&self) -> UiNode {
@@ -18,7 +20,19 @@ impl Model {
         let title = self.folder.rsplit('/').next().filter(|name| *name != ROOT);
         let content = split(0.27, self.places(), content);
         let children = vec![self.toolbar(), content, dim(self.status())];
-        with_menus(page(title.unwrap_or(tr("Files")), 660, 400, children), self.menus())
+        let page = page(title.unwrap_or(tr("Files")), 660, 400, children);
+        with_takes(with_menus(page, self.menus()), vec![self.takes()])
+    }
+
+    /// Whatever the person drops here goes into the folder that they see, and is selected then.
+    fn takes(&self) -> Takes {
+        Takes {
+            id: "show".into(),
+            label: tr("Put it in this folder").into(),
+            endings: vec!["*".into()],
+            folder: self.folder.clone(),
+            folders: true,
+        }
     }
 
     fn toolbar(&self) -> UiNode {

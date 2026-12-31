@@ -301,5 +301,9 @@ impl Runtime {
 /// What may be shown of a window from somewhere else: nothing that would speak to the OS here.
 fn harmless(mut window: UiNode) -> UiNode {
     window.keep_ids(&|id| !id.starts_with("os."));
+    // The files would be here, and its app is there.
+    if let UiNode::Window { takes, .. } = &mut window {
+        takes.clear();
+    }
     window
 }

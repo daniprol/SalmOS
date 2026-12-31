@@ -418,6 +418,7 @@ impl App for LuaApp {
 pub(crate) fn error_window(title: &str, error: &OsError) -> UiNode {
     UiNode::Window {
         menus: Vec::new(),
+        takes: Vec::new(),
         id: String::new(),
         title: title.into(),
         x: 0,
@@ -441,6 +442,10 @@ pub fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
         && let Some(name) = node.id().and_then(|id| id.split(':').next())
     {
         messages.insert(name.into());
+    }
+    if let UiNode::Window { takes, .. } = node {
+        let names = takes.iter().filter_map(|takes| takes.id.split(':').next());
+        messages.extend(names.map(String::from));
     }
     for item in node.menu_items().filter(|item| !item.id.is_empty()) {
         messages.insert(item.id.split(':').next().unwrap_or_default().into());

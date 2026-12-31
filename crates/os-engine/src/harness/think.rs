@@ -51,8 +51,9 @@ impl Runtime {
         task.turns += 1;
         task.waiting_for = Wait::Brain;
         let (task_id, mut history) = (task.id.clone(), task.history.clone());
-        let AgentPrompt { window_id, prompt, target, input, background, with_copied, .. } =
-            task.prompt.clone();
+        let AgentPrompt {
+            window_id, prompt, target, given, input, background, with_copied, ..
+        } = task.prompt.clone();
         if let Some(build) = build_of(&window_id) {
             shorten_steps(self.builds.get(build)?, &mut history);
         }
@@ -81,6 +82,7 @@ impl Runtime {
             mode: self.harness.mode_of(Some(id)),
             on_copy: self.about_copy(id),
             target,
+            given,
             small_model: background && self.must_save(),
             copied,
             state: look.state,

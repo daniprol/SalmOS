@@ -227,7 +227,7 @@ fn write_puts_a_picture_of_the_workspace_into_a_word_file() {
     reply(&mut app, "files_found", json!({ "path": ".", "words": ".jpg", "found": found }));
     let commands = act(&mut app, "pick_picture", Interaction::Pick(1));
     let (path, picture) = ("trip.docx".into(), "photos/Lake.PNG".into());
-    assert_eq!(commands, [Command::InsertPicture { path, picture }]);
+    assert_eq!(commands, [Command::InsertPicture { path, picture, more: vec![] }]);
     assert!(app.view().find("pick_picture").is_none());
 }
 

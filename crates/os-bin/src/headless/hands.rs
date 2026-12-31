@@ -120,7 +120,7 @@ impl Headless {
     }
 
     /// `<window> <widget>`, `<window> <widget> <n>` for an entry of it, or `<x> <y>`.
-    fn find_place(&mut self, place: &str) -> Result<(i32, i32), String> {
+    pub(super) fn find_place(&mut self, place: &str) -> Result<(i32, i32), String> {
         let (first, second) = first_word(place);
         if let (Ok(x), Ok(y)) = (first.parse(), second.parse()) {
             return Ok((x, y));

@@ -16,8 +16,13 @@ impl TestDesk {
     }
 
     fn inserts(&mut self, picture: &str) {
+        self.inserts_all(picture, &[]);
+    }
+
+    fn inserts_all(&mut self, picture: &str, more: &[&str]) {
+        let more = more.iter().map(ToString::to_string).collect();
         let (path, picture) = ("a.toy".into(), picture.into());
-        self.run("one", Command::InsertPicture { path, picture });
+        self.run("one", Command::InsertPicture { path, picture, more });
         self.settles();
     }
 
@@ -67,6 +72,18 @@ fn rows_and_columns_come_and_go_where_the_person_is() {
         (kind.as_str(), payload["error"].as_str()),
         ("effect_failed", Some("invalid data: the caret is in no table"))
     );
+}
+
+#[test]
+fn several_pictures_keep_their_order_and_are_one_step() {
+    let mut desk = TestDesk::with_toy("red|one\n");
+    desk.write("a.png", "a photo");
+    desk.write("b.png", "a photo");
+    desk.looks_at(0, 3);
+    desk.inserts_all("a.png", &["b.png"]);
+    assert!(desk.file().starts_with("red|one*+\n"), "{}", desk.file());
+    desk.undo();
+    assert!(desk.file().starts_with("red|one\n"), "{}", desk.file());
 }
 
 #[test]

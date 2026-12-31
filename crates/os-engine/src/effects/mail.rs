@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use os_core::{Mail, MailAction, MailAnswer, OsError, tr};
+use os_core::{DOWNLOADS, Mail, MailAction, MailAnswer, OsError, tr};
 use serde_json::json;
 
 use super::{Outcome, Request, Workspace};
@@ -15,8 +15,6 @@ use crate::runtime::Runtime;
 pub(crate) const MAIL_ANSWERED: &str = "mail_answered";
 /// So long a letter waits before it leaves, and the person can take it back.
 const SECOND_THOUGHTS_MS: u64 = 10_000;
-/// Where files of letters go in the workspace.
-const DOWNLOADS: &str = "Downloads";
 
 impl Runtime {
     /// Connects the accounts. What comes from there goes to every window of Mail.

@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use os_core::{Desktop, Display, Message, OsError, Renderer};
+use os_core::{Desktop, Display, Held, Message, OsError, Renderer};
 
 use super::ascii::ascii;
 use super::draw::{Sheet, paint};
@@ -61,6 +61,13 @@ impl HeadlessRenderer {
         let desktop = self.controller.follow(&self.desktop, self.now_ms);
         let layout = self.layout(&desktop);
         self.controller.handle(input, &desktop, &layout, self.now_ms)
+    }
+
+    /// The person holds files from another program over this place.
+    pub fn hold_files(&mut self, files: Vec<Held>, (x, y): (i32, i32)) {
+        let desktop = self.controller.follow(&self.desktop, self.now_ms);
+        let layout = self.layout(&desktop);
+        self.controller.hold_files(files, Some((x, y)), &desktop, &layout);
     }
 
     /// The middle of a widget on the screen. The agent box and the Ask button are in the window

@@ -96,6 +96,10 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 | `right-click <place>` | Open the menu for what is there |
 | `drag <place> to <place>` | Press at the first place, move, and let go at the second |
 
+| `drop <files> to <place>` | Drop files from outside of the workspace there, as from another program. Put commas between several. The place can also be just a window |
+| `hold-files <files> to <place>` | The same without letting go. Prints what would happen, and a screenshot shows it |
+| `paste-files <files>` | Paste them where the keyboard is |
+
 A place is one of these:
 
 - `<window> <widget>`: the middle of a widget. `desktop <id>` is an icon.

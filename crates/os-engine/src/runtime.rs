@@ -136,6 +136,10 @@ pub struct Runtime {
     pub(crate) copying: usize,
     /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
     pub(crate) to_copy: Option<String>,
+    /// See [`Runtime::files_to_copy`].
+    pub(crate) files_to_copy: Option<Vec<String>>,
+    /// See [`Runtime::files_for_agent`].
+    pub(crate) for_agent: Option<Vec<String>>,
     pub(crate) schedule: Schedule,
     /// The workspaces, see [`crate::desktop`], and the id of the one on the screen.
     pub(crate) spaces: Vec<Space>,

@@ -7,6 +7,7 @@
 //! - [`history`]: undo, redo and time travel.
 //! - [`permissions`]: who may do what.
 //! - `origin`: which content is not from the person, and where it went.
+//! - `taking`: files that the person drops or pastes.
 //! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
@@ -48,6 +49,7 @@ pub mod search;
 pub mod services;
 pub mod skills;
 mod spelling;
+mod taking;
 mod visits;
 mod wall;
 pub mod wasm;

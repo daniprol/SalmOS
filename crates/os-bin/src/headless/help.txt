@@ -33,6 +33,11 @@ With the keyboard and the mouse, as in the window. <place> is `<window> <widget>
                                      the other clicks
   drag <place> to <place>            press, move and let go
   copy <text>                        copy a text, as in another program
+Files from outside of the workspace, with commas between several
+  drop <files> to <place>            drop them there, as from another program. <place> can also be a
+                                     window
+  hold-files <files> to <place>      the same without letting go, to see what would happen
+  paste-files <files>                paste them where the keyboard is
 Agent
   ask <window> <request>             ask the agent. `desktop` is about all windows
   start <window> <request>           the same, but the next commands don't wait for the agent.

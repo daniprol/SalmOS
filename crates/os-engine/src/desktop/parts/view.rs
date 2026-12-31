@@ -1,7 +1,7 @@
 //! What a window shows where it has a part of another app: the widgets of that app, or why there are none.
 
 use os_core::ui::PART;
-use os_core::{Capability, OsError, TextStyle, UiNode, tr, tr_with};
+use os_core::{Capability, OsError, Takes, TextStyle, UiNode, tr, tr_with};
 
 use super::{needed_for, part_id};
 use crate::apps::MAIL_ID;
@@ -17,11 +17,15 @@ impl Runtime {
         is_shared: bool,
         view: &mut UiNode,
     ) {
+        let mut taken = Vec::new();
         view.each(&mut |node| {
             let UiNode::Part { id, app, part: name, show } = node else { return };
             let part = part_id(&window.id, id);
             let children = match self.why_empty(window, is_shared, app, name, &part) {
-                None => self.widgets_of_part(&part),
+                None => {
+                    taken.extend(self.taken_by_part(&part));
+                    self.widgets_of_part(&part)
+                }
                 Some(words) => {
                     let title = self.title_of_app(app);
                     let title = if show.is_empty() { title } else { format!("{title}: {show}") };
@@ -36,6 +40,18 @@ impl Runtime {
                 }
             });
         });
+        // What the window itself takes comes first.
+        if let UiNode::Window { takes, .. } = view {
+            takes.extend(taken);
+        }
+    }
+
+    /// The files that a part takes, for the window that it is in.
+    fn taken_by_part(&self, part: &str) -> Vec<Takes> {
+        let Some(shown) = self.windows.get(part) else { return Vec::new() };
+        let UiNode::Window { mut takes, .. } = window_view(shown, false) else { return Vec::new() };
+        takes.iter_mut().for_each(|it| it.id = format!("{PART}:{part}:{}", it.id));
+        takes
     }
 
     /// Why a part shows only a few words.

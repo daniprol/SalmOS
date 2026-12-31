@@ -241,6 +241,10 @@ fn mistakes_are_explained() {
             "Steps \"s\" is wrong: `items` has a wrong item 1: it needs the field `stage`",
         ),
         ("Feed { id = 'f' }", "Feed \"f\" needs the field `rows`"),
+        (
+            "Window('T', { takes = { { id = 'add', label = 'Add' } } })",
+            "`takes` has a wrong item 1: it needs the field `endings`",
+        ),
         ("Feed('f', { { line = 'a' } })", "needs the field `title`"),
         ("Row { 'hi' }", "Row is wrong: its children must be widgets, not the text \"hi\""),
         ("Row { Separator }", "not a function (are the brackets missing?)"),

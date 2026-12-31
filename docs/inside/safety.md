@@ -64,6 +64,18 @@ file. The marks last over a restart.
 - **What the person has in their folder without a mark counts as theirs.** This is the weak place of the idea, and
   [the page for people](../agents/modes.md#the-limits-honestly) says so.
 
+## Files from outside
+
+A person drops files on a window or pastes them, and an app gets them. `os-engine/src/taking.rs` is the only way in.
+
+- **Only the screen can start it.** `Runtime::take_in` is a function and not a message. A message with a path outside of the workspace would let an
+  agent or a guest read every file of the person.
+- **Nothing remembers the path outside.** The app and the history get the path of the copy, and the event only says how many files came.
+- **The copies are foreign**, because others can have written what is in them.
+- **An app doesn't choose where they go.** Only an app of SalmOS itself can name a folder, as Files does. A script has no word for it, and what a patch or
+  a compiled app says about it is thrown away (`keep_folders`).
+- **The second line of the label is from SalmOS.** The first one is a text of the app, so the other has the names of the files and of the window.
+
 ## Shell commands
 
 **Only the person's own commands are free.** Every other shell command, also after a yes, runs in `effects/confine`. Linux keeps it in the

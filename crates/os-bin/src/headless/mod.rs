@@ -4,6 +4,7 @@
 //! - [`input`]: reads stdin on its own thread and decides what each line is.
 //! - [`commands`]: what the commands do.
 //! - [`hands`]: the commands that use the keyboard and the mouse.
+//! - [`giving`]: files from outside of the workspace.
 //! - [`film`]: pictures of a whole session.
 //!
 //! Every command waits until the work that it caused is done, so a script always gives the same
@@ -13,6 +14,7 @@
 
 mod commands;
 mod film;
+mod giving;
 mod hands;
 mod input;
 mod widgets;
@@ -209,6 +211,10 @@ impl Headless {
             if let Some(found) = self.runtime.new_found().filter(|_| !self.devices.is_away()) {
                 let desktop = self.desktop();
                 self.renderer.controller.show_found(found, &desktop);
+            }
+            if let Some(files) = self.runtime.files_for_agent() {
+                let desktop = self.desktop();
+                self.renderer.controller.give_files(files, &desktop);
             }
             if self.runtime.version() != last_news.0 {
                 last_news = (self.runtime.version(), Instant::now());

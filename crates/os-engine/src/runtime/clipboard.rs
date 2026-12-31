@@ -3,6 +3,8 @@
 //! The text is only in memory. The event `os.copied` says how long it is, and nothing else, so it is
 //! never in the event log. It goes to the model with what the person asks, also when they ask for ideas. Guests and scheduled tasks don't get it.
 
+use std::path::PathBuf;
+
 use os_core::{Actor, Message, OsError};
 use serde_json::json;
 
@@ -36,6 +38,14 @@ impl Runtime {
     /// The text that the person put on the clipboard with a button of an app, once.
     pub fn text_to_copy(&mut self) -> Option<String> {
         self.to_copy.take()
+    }
+
+    /// The files that the person copied in Files, once, so that other programs can have them too. After a paste of
+    /// what they cut, there are none.
+    pub fn files_to_copy(&mut self) -> Option<Vec<PathBuf>> {
+        let paths = self.files_to_copy.take()?;
+        let full = |path: &String| self.workspace.resolve(path).ok();
+        Some(paths.iter().filter_map(full).collect()).filter(|paths: &Vec<_>| !paths.is_empty())
     }
 
     /// What the agent may see of it now.

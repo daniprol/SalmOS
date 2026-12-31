@@ -1,12 +1,16 @@
 //! Files of the workspace for a letter that the person writes.
 
-use os_core::{Command, MailAction, Message};
+use os_core::{Command, MailAction, Message, Takes, tr};
 use serde_json::Value;
 
-use super::model::{Model, mail};
+use super::model::{Model, Page, mail};
 
 /// How many files are offered.
 const MAX_FOUND: usize = 50;
+
+/// What the person dropped on the window or pasted. The number of the letter is behind it, because the copies can
+/// arrive when another letter is on the screen.
+pub const ATTACH_FILES: &str = "attach_files";
 
 /// Choosing a file of the workspace.
 #[derive(Default)]
@@ -18,20 +22,41 @@ pub struct FilePicker {
 }
 
 impl Model {
-    /// The person chose a file for the letter on the screen.
-    pub fn attach(&mut self, path: &str) -> Vec<Command> {
+    /// The person chose files for the letter on the screen.
+    pub fn attach(&mut self, paths: &[String]) -> Vec<Command> {
         let Some(writing) = self.writing() else { return Vec::new() };
         (writing.files, writing.is_untouched) = (None, false);
         match writing.draft.id {
             0 => {
-                writing.waits = Some(path.into());
+                writing.waits.extend_from_slice(paths);
                 writing.save()
             }
-            draft => vec![mail(MailAction::AttachFile { draft, path: path.into() })],
+            draft => {
+                let attach = |path: &String| MailAction::AttachFile { draft, path: path.clone() };
+                paths.iter().map(attach).map(mail).collect()
+            }
         }
     }
 
-    /// The same for an agent. What follows from a save has the rights of whoever caused it, so the file of
+    /// While somebody writes, every file goes into the letter.
+    pub fn takes(&self) -> Vec<Takes> {
+        let Page::Write(writing) = &self.page else { return Vec::new() };
+        let id = format!("{ATTACH_FILES}:{}", writing.number);
+        let label = tr("Attach to the letter").into();
+        vec![Takes { id, label, endings: vec!["*".into()], ..Takes::default() }]
+    }
+
+    pub fn attach_brought(&mut self, msg: &Message) -> Vec<Command> {
+        let number = msg.text("arg").and_then(|number| number.parse().ok());
+        if self.writing().map(|writing| writing.number) != number {
+            return Vec::new();
+        }
+        let paths: Vec<String> =
+            serde_json::from_value(msg.payload["paths"].clone()).unwrap_or_default();
+        self.attach(&paths)
+    }
+
+    /// Attaches a file for an agent. What follows from a save has the rights of whoever caused it, so the file of
     /// an agent must not wait for a save of the person.
     pub fn attach_for_agent(&mut self, path: &str) -> Result<Vec<Command>, String> {
         let writing = self.writing().ok_or("no letter is open for writing")?;
@@ -39,7 +64,7 @@ impl Model {
         if writing.draft.id == 0 && !is_ready {
             return Err("the letter is being saved for the first time. Try again".into());
         }
-        Ok(self.attach(path))
+        Ok(self.attach(&[path.into()]))
     }
 
     /// Files whose names have these words.

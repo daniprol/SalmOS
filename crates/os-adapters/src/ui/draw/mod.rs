@@ -8,6 +8,7 @@
 //! - [`composing`]: the letters that an input method, such as one for Japanese, has not finished.
 //! - [`bar`], [`agent_box`], [`notices`]: what only the OS shows.
 //! - [`shortcuts`]: the window switcher, and the keys of the shortcuts.
+//! - [`holding`]: files from the computer around SalmOS, while the person holds them.
 //! - [`overlay`]: what is on top: menus, tips, and the stripes of the permission question.
 
 mod agent_box;
@@ -19,6 +20,7 @@ mod controls;
 mod diff;
 mod document;
 mod feed;
+mod holding;
 mod inputs;
 mod notices;
 mod outlines;
@@ -228,6 +230,9 @@ impl Painter<'_> {
         }
         if let Some(tooltip) = &layout.tooltip {
             self.ui.tip(tooltip.rect.into(), &tooltip.text);
+        }
+        if let Some(held) = &self.view.held {
+            self.held(held, layout);
         }
     }
 

@@ -42,6 +42,7 @@
 //! 38. [`skill`]: how to do one kind of work, written down for an agent.
 //! 39. [`memory_store`]: an event store in memory, for tests and demos.
 //! 40. [`version`]: the number of a SalmOS.
+//! 41. [`taking`]: files that a person drops or pastes, and what a window does with them.
 
 pub mod activity;
 pub mod agent;
@@ -84,6 +85,7 @@ pub mod shortcut;
 pub mod skill;
 pub mod spelling;
 pub mod system;
+pub mod taking;
 pub mod terminal;
 pub mod typing;
 pub mod ui;
@@ -153,6 +155,7 @@ pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use skill::{NearbySkill, SavedSkill, SkillFile, SkillHead};
 pub use spelling::{Dictionary, Speller, WordHere};
 pub use system::{AppInfo, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo};
+pub use taking::{DOWNLOADS, Handed, Held, Takes, Taking, Target, what_happens};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{

@@ -227,6 +227,6 @@ fn remember(paths: Vec<String>, cut: bool) -> Command {
     send("os.copy_files", json!({ "paths": paths, "cut": cut }))
 }
 
-fn name_of(path: &str) -> &str {
+pub fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }

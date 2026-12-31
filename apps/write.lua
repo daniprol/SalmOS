@@ -464,8 +464,21 @@ function on.insert_picture(m, msg)
   if m.path ~= "" and msg.path then return { cmd.insert_picture(m.path, msg.path) } end
 end
 
+-- Those that the person dropped here or pasted, into the document that was open then.
+function on.insert_pictures(m, msg)
+  if msg.arg == m.path then
+    return { cmd.insert_picture(m.path, msg.paths[1], { table.unpack(msg.paths, 2) }) }
+  end
+end
+
 function on.picture_inserted(m, msg)
   if msg.path == m.path then m.show = msg.selection end
+end
+
+-- What the window does with files that the person drops on it or pastes.
+function takes(m)
+  if not is_word(m.path) or not m.about or m.about.problem or m.about.read_only then return {} end
+  return { { id = "insert_pictures:" .. m.path, label = tr("Put it into the text"), endings = PICTURES } }
 end
 
 function on.document_styled(m, msg)
@@ -699,6 +712,7 @@ function view(m)
     shows_contents and SplitPane { ratio = 0.24, contents(m), text } or text,
     Text(status(m), "dim"),
     menus = menus(m),
+    takes = takes(m),
   })
 end
 

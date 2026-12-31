@@ -77,3 +77,17 @@ fn guests_do_not_get_what_was_copied() {
     desk.wait();
     assert_eq!(requests(&seen)[0].copied, None);
 }
+
+#[test]
+fn files_come_with_the_question_of_the_person_and_nobody_else_can_name_one() {
+    let (mut desk, seen) = desk(vec![vec![], vec![]]);
+    desk.write("a.pdf", "a");
+    let ask = json!({ "prompt": "Read it", "files": ["a.pdf", "gone.pdf", "../b.pdf"] });
+    desk.person("pad", "os.ask", ask.clone());
+    desk.wait();
+    assert_eq!(requests(&seen)[0].given, ["a.pdf"]);
+    let guest = Actor::Remote("Marta".into());
+    let _ = desk.send(guest, "pad", "os.ask", ask);
+    desk.wait();
+    assert!(requests(&seen).iter().skip(1).all(|request| request.given.is_empty()));
+}

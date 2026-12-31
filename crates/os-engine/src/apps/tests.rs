@@ -48,6 +48,7 @@ mod shortcuts_page;
 mod skills;
 mod spaces;
 mod system_apps;
+mod taking;
 mod terminal;
 mod themes;
 mod updates;

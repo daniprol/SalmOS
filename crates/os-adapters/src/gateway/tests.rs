@@ -45,6 +45,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         mode: Mode::default(),
         on_copy: None,
         target: None,
+        given: Vec::new(),
         small_model: false,
         input: None,
         copied: None,

@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use super::app::{collect_messages, error_text, manifest};
 use super::script::Script;
+use crate::taking::keep_folders;
 
 /// What the hooks do without a patch. It also lets a patch extend an earlier one with
 /// `local old = view`, just like in a Lua app.
@@ -64,7 +65,13 @@ impl LuaHooks {
     /// The patched window. When the patch fails, the Rust app's own window with the error in it.
     pub fn view(&self, model: &Value, default: UiNode) -> UiNode {
         let Some(script) = &self.script else { return default };
-        script.view(model, Some(&default)).unwrap_or_else(|error| with_error(default, &error))
+        match script.view(model, Some(&default)) {
+            Ok(mut view) => {
+                keep_folders(&mut view, Some(&default));
+                view
+            }
+            Err(error) => with_error(default, &error),
+        }
     }
 
     /// The commands to run instead of the Rust app's `update`, or `None` to let it run. A patch

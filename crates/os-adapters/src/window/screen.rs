@@ -14,6 +14,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
 use winit::window::{CursorIcon, Fullscreen, UserAttentionType, Window, WindowId};
 
+use super::dropping::Dropping;
 use super::identity::identify;
 use super::notify::{Notifier, news};
 use super::pace::Pace;
@@ -36,6 +37,7 @@ pub struct Screen<F> {
     /// The scale that the person chose, if any.
     pub wanted: Option<u16>,
     clipboard: Clipboard,
+    dropping: Dropping,
     notifier: Notifier,
     /// The person uses SalmOS, and no other program.
     is_in_front: bool,
@@ -96,6 +98,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             mouse: PhysicalPosition::default(),
             wanted: None,
             clipboard,
+            dropping: Dropping::default(),
             notifier: Notifier::start(),
             is_in_front: true,
             modifiers: ModifiersState::empty(),
@@ -150,7 +153,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 
     fn tell(&mut self, event: UiEvent) -> Result<(), OsError> {
-        let News { desktop, found, scale, next_tick } = (self.step)(event)?;
+        let News { desktop, found, for_agent, scale, next_tick } = (self.step)(event)?;
         if let Some(wait) = next_tick {
             self.pace.tick_after(Instant::now(), wait);
         }
@@ -163,6 +166,10 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             if let Some(found) = found {
                 self.controller.show_found(found, &self.desktop);
             }
+            self.pace.needs_picture();
+        }
+        if let Some(files) = for_agent {
+            self.controller.give_files(files, &self.desktop);
             self.pace.needs_picture();
         }
         if scale == self.wanted {
@@ -251,6 +258,9 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
     }
 
     fn handle(&mut self, input: Input) -> Result<(), OsError> {
+        if input == Input::paste() && self.paste_files()? {
+            return Ok(());
+        }
         let now_ms = self.now_ms();
         let Some(shown) = &self.shown else { return Ok(()) };
         let (w, h) = shown.display.room();
@@ -284,6 +294,40 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             return self.handle(Input::paste());
         }
         self.controller.new_search().map_or(Ok(()), |words| self.tell(UiEvent::Search(words)))
+    }
+
+    /// Files or a picture on the clipboard go the same way as those that the person drops. Returns whether there
+    /// were some.
+    fn paste_files(&mut self) -> Result<bool, OsError> {
+        let desktop = self.controller.follow(&self.desktop, self.now_ms());
+        let target = self.controller.paste_target(&desktop).filter(|_| self.options.takes_files);
+        let Some(target) = target else { return Ok(false) };
+        let files = self.clipboard.files();
+        if files.is_empty() {
+            return Ok(false);
+        }
+        self.tell(UiEvent::Files { target, files }).map(|()| true)
+    }
+
+    /// Shows what would happen with the files that the person holds here, or lets them in.
+    fn look_at_files(&mut self) -> Result<(), OsError> {
+        let Some(held) = self.dropping.held(Instant::now()) else { return Ok(()) };
+        let Some(shown) = &self.shown else { return Ok(()) };
+        let scale = f64::from(shown.display.factor());
+        let at = self.dropping.pointer().and_then(|pointer| pointer.on(&shown.window));
+        let at = at.map(|at| ((at.x / scale).floor() as i32, (at.y / scale).floor() as i32));
+        let (w, h) = shown.display.room();
+        let before = self.controller.view.held.clone();
+        let desktop = self.controller.follow(&self.desktop, self.now_ms());
+        let theme = &*self.themes.of(&desktop);
+        let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
+        self.controller.hold_files(held, at, &desktop, &layout);
+        let files = self.dropping.take();
+        let target = if files.is_empty() { None } else { self.controller.let_go() };
+        if self.controller.view.held != before {
+            self.pace.needs_picture();
+        }
+        target.map_or(Ok(()), |target| self.tell(UiEvent::Files { target, files }))
     }
 
     fn draw(&mut self) -> Result<(), OsError> {
@@ -335,6 +379,20 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             }
             WindowEvent::Focused(is_in_front) => {
                 self.is_in_front = is_in_front;
+                return Ok(());
+            }
+            WindowEvent::HoveredFile(path) if self.options.takes_files => {
+                self.dropping.hover(path);
+                return Ok(());
+            }
+            WindowEvent::DroppedFile(path) if self.options.takes_files => {
+                self.dropping.drop(path);
+                return Ok(());
+            }
+            WindowEvent::HoveredFileCancelled => {
+                self.dropping.leave();
+                self.controller.let_go();
+                self.pace.needs_picture();
                 return Ok(());
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -415,6 +473,8 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let looked = self.look_at_files();
+        self.check(event_loop, looked);
         let now = Instant::now();
         if self.looks_due().any(|due| due <= now) {
             self.pace.needs_picture();
@@ -423,7 +483,11 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> ApplicationHandler for Screen<F
         if let Some(shown) = self.shown.as_ref().filter(|_| picture.is_some_and(|due| due <= now)) {
             shown.window.request_redraw();
         }
-        let next = self.looks_due().chain(picture).filter(|due| *due > now);
+        let next = self
+            .looks_due()
+            .chain(picture)
+            .chain(self.dropping.looks_at())
+            .filter(|due| *due > now);
         event_loop
             .set_control_flow(ControlFlow::WaitUntil(next.fold(self.pace.next_tick, Instant::min)));
     }

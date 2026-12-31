@@ -111,6 +111,7 @@ impl App for TestApp {
         }
         UiNode::Window {
             menus: Vec::new(),
+            takes: Vec::new(),
             id: String::new(),
             title: "Test".into(),
             x: 0,

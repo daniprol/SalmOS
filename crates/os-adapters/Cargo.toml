@@ -7,7 +7,7 @@ license.workspace = true
 
 [features]
 default = []
-gui = ["dep:winit", "dep:softbuffer", "dep:arboard", "dep:notify-rust", "os-look/threads"]
+gui = ["dep:winit", "dep:softbuffer", "dep:arboard", "dep:notify-rust", "dep:x11rb", "dep:mouse_position", "os-look/threads"]
 
 [dependencies]
 os-core.workspace = true
@@ -65,7 +65,11 @@ zip.workspace = true
 [target.'cfg(all(unix, not(target_family = "wasm")))'.dependencies]
 rustix.workspace = true
 
+[target.'cfg(all(unix, not(any(target_os = "macos", target_family = "wasm"))))'.dependencies]
+x11rb = { workspace = true, optional = true }
+
 [target.'cfg(windows)'.dependencies]
+mouse_position = { workspace = true, optional = true }
 sysinfo = { workspace = true, features = ["disk"] }
 
 # The other end of `online`.

@@ -96,6 +96,8 @@ pub struct AgentPrompt {
     pub prompt: String,
     /// The widget that the person pointed at.
     pub target: Option<String>,
+    /// The files that they gave along with it.
+    pub given: Vec<String>,
     /// Nobody waits for it, such as when a timer of an app asked.
     pub background: bool,
     /// What it is about, such as the output of a command. Nobody checked what is in it, so the agent

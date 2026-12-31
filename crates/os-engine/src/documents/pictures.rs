@@ -5,13 +5,13 @@
 use std::sync::Arc;
 
 use os_core::document::objects::Object;
-use os_core::document::put;
+use os_core::document::{PictureAdder, put};
 use os_core::{ChangeKind, Command, Line, OsError, PictureInText, Selection, Spot, Step, tr};
 use serde_json::json;
 
 use super::original::Original;
 use super::plain;
-use crate::effects::{Outcome, Request};
+use crate::effects::{Outcome, Request, Workspace};
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
 
@@ -28,14 +28,30 @@ pub struct FoundPictures {
     pictures: Vec<PictureInText>,
 }
 
-/// The bytes of a document that has one more picture, which is in none of its lines yet.
+/// The bytes of a document that has some more pictures, which are in none of its lines yet.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AddedPicture {
-    /// The bytes without it, and that of the picture. The document can have others by now.
+    /// The bytes without them, and those of the pictures. The document can have others by now.
     before: Arc<Vec<u8>>,
-    picture: Vec<u8>,
+    pictures: Vec<Vec<u8>>,
     bytes: Vec<u8>,
-    letter: char,
+    /// One for each picture.
+    letters: String,
+}
+
+/// Puts one picture after the other into a file. Returns the file, and a letter for each of them.
+fn add_all(
+    add: &PictureAdder,
+    before: &[u8],
+    pictures: &[Vec<u8>],
+) -> Result<(Vec<u8>, String), OsError> {
+    let mut all = (before.to_vec(), String::new());
+    for picture in pictures {
+        let (bytes, letter) = add(&all.0, picture)?;
+        all.0 = bytes;
+        all.1.push(letter);
+    }
+    Ok(all)
 }
 
 impl Runtime {
@@ -44,7 +60,7 @@ impl Runtime {
         &self,
         request: &Request,
     ) -> Result<impl FnOnce() -> Result<Outcome, OsError> + Send + 'static, OsError> {
-        let Command::InsertPicture { path, picture } = &request.command else {
+        let Command::InsertPicture { path, picture, more } = &request.command else {
             return Err(OsError::Invalid("this command has no picture".into()));
         };
         let document = self.documents.opened_by(&request.window_id, &plain(path))?;
@@ -54,12 +70,18 @@ impl Runtime {
         let no_place = || OsError::File(tr("only a Word file can have pictures").into());
         let (add, before) = found.ok_or_else(no_place)?;
         document.can_change()?;
-        let (workspace, inside) = self.place_of(picture)?;
-        let (workspace, inside) = (workspace.clone(), inside.to_string());
+        let place = |picture: &String| {
+            self.place_of(picture)
+                .map(|(workspace, inside)| (workspace.clone(), inside.to_string()))
+        };
+        let places: Vec<_> =
+            std::iter::once(picture).chain(more).map(place).collect::<Result<_, _>>()?;
         Ok(move || {
-            let picture = workspace.read_whole_document(&inside)?;
-            let (bytes, letter) = add(&before, &picture)?;
-            let added = AddedPicture { before, picture, bytes, letter };
+            let read =
+                |(workspace, inside): &(Workspace, String)| workspace.read_whole_document(inside);
+            let pictures: Vec<_> = places.iter().map(read).collect::<Result<_, _>>()?;
+            let (bytes, letters) = add_all(&add, &before, &pictures)?;
+            let added = AddedPicture { before, pictures, bytes, letters };
             Ok(Outcome { picture: Some(Box::new(added)), ..Outcome::default() })
         })
     }
@@ -75,7 +97,7 @@ impl Runtime {
         else {
             return Ok(outcome);
         };
-        let AddedPicture { before, picture, mut bytes, mut letter } = *added;
+        let AddedPicture { before, pictures, mut bytes, mut letters } = *added;
         let (window, path) = (&request.window_id, plain(path));
         let document = self.documents.opened_by(window, &path)?;
         document.can_change()?;
@@ -84,12 +106,12 @@ impl Runtime {
             && let Some(add) = &original.format.add_picture
         {
             // Another picture was faster, or another program.
-            (bytes, letter) = add(&original.bytes, &picture)?;
+            (bytes, letters) = add_all(add, &original.bytes, &pictures)?;
         }
         let selection = self.documents.selected_by(window, &path, &request.actor);
         let lines = document.lines();
         let end = Selection::caret(Spot { line: lines.len() - 1, letter: 0 });
-        let place = |selection| put(lines, 0, selection, &letter.to_string());
+        let place = |selection| put(lines, 0, selection, &letters);
         let gone = || OsError::Invalid("the document has no lines".into());
         let (step, caret) = place(selection).or_else(|| place(end)).ok_or_else(gone)?;
         if let Some(original) =

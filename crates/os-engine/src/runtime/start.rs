@@ -215,6 +215,8 @@ impl Runtime {
             copied_files: Default::default(),
             copying: 0,
             to_copy: None,
+            files_to_copy: None,
+            for_agent: None,
             schedule: Schedule::default(),
             spaces: Vec::new(),
             in_space: None,

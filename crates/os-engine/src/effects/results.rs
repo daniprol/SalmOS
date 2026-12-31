@@ -148,6 +148,7 @@ impl Runtime {
                 self.branch_made(&branch, ticket, result);
             }
             JobResult::BranchCompared { branch, result } => self.branch_compared(&branch, result),
+            JobResult::Brought { arrival, result } => self.brought(*arrival, result),
             JobResult::Deleted => {}
             JobResult::Joined { number, result } => self.joined(number, result),
             JobResult::Checked { agent, result } => self.note_connection(agent, result),

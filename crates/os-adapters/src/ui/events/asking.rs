@@ -7,9 +7,9 @@ use serde_json::json;
 use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, os_message};
 use crate::ui::agent_box::{
-    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FOUND, GROW, IDEA, IDEAS, KEEP, LEAVE_FULL_SCREEN,
-    MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES,
-    SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of,
+    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FILE, FILES, FOUND, GROW, IDEA, IDEAS, KEEP,
+    LEAVE_FULL_SCREEN, MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP,
+    SHOW_CHANGES, SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of,
     conversation_id, number_of, shown,
 };
 use crate::ui::at_work::working;
@@ -186,6 +186,10 @@ impl Controller {
         if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
         }
+        let files = std::mem::take(&mut self.view.agent_box.files);
+        if !files.is_empty() {
+            payload["files"] = json!(files);
+        }
         self.view.agent_box.draft.clear();
         (self.view.agent_box.choosing, self.view.agent_box.ideas) = (None, None);
         // A second request after an answer is a conversation.
@@ -275,6 +279,13 @@ impl Controller {
                 (self.view.pointed, self.view.agent_box.ideas) = (None, None);
             }
             WIDGET => self.view.pointed = None,
+            FILES => self.view.agent_box.files.clear(),
+            other if let Some(at) = number_of(FILE, other) => {
+                let files = &mut self.view.agent_box.files;
+                if at < files.len() {
+                    files.remove(at);
+                }
+            }
             POINT => {
                 self.view.agent_box.is_pointing = !self.view.agent_box.is_pointing;
                 (self.view.pointed, self.view.agent_box.ideas) = (None, None);

@@ -142,7 +142,7 @@ id of the copy.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.ask` | `prompt`, `target?`, `copies?` | Asks the agent. `target` is the id of a widget. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person, here or at [another computer of theirs](../devices.md), can choose that. Neither an agent nor its code can send this |
+| `os.ask` | `prompt`, `target?`, `files?`, `copies?` | Asks the agent. `target` is the id of a widget. `files` are paths in the workspace that go along with the question, and only the person can give some. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person, here or at [another computer of theirs](../devices.md), can choose that. Neither an agent nor its code can send this |
 | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 | `os.mode` | `id`, `mode`, `understood?` | Sets the mode `ask`, `auto` or `yolo` of a conversation, or of the one run with this id. `yolo` needs `understood`, which says that the person read the warning. Only the person at this computer. See [Ask, Auto and YOLO](../agents/modes.md) |

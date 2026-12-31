@@ -4,7 +4,7 @@ use os_core::{
     ButtonKind, Command, IconName, MailAction, Message, TextStyle, Tone, UiNode, tr, tr_with,
 };
 
-use super::files::FilePicker;
+use super::files::{ATTACH_FILES, FilePicker};
 use super::model::{Model, Page, mail};
 use super::reader::size_in_words;
 use super::writing::{TEXT, Writing};
@@ -137,6 +137,7 @@ impl Model {
             "send" => return self.send_now(),
             "send_later" => return self.send_later(index.unwrap_or(usize::MAX)),
             "throw_away" => return self.throw_away(),
+            ATTACH_FILES => return self.attach_brought(msg),
             "find_file" => return self.look_for_files(msg),
             "close_draft" => return self.leave_for(Page::Letters),
             _ => {}
@@ -181,7 +182,7 @@ impl Model {
             "file" => {
                 let picker = writing.files.as_ref();
                 let path = picker.zip(index).and_then(|(it, index)| it.paths.get(index).cloned());
-                return path.map_or(Vec::new(), |path| self.attach(&path));
+                return path.map_or(Vec::new(), |path| self.attach(&[path]));
             }
             "detach" => {
                 let file = msg.text("arg").and_then(|at| at.parse().ok());

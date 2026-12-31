@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::diff::DiffLine;
 use crate::document::{DocumentLook, Seen, Selection};
 use crate::language::Language;
+use crate::taking::Takes;
 use crate::terminal::Cursor;
 pub use chat_log::{ChatKind, ChatLine, ChatMark, MarkLook};
 pub use desktop::{
@@ -68,6 +69,9 @@ pub enum UiNode {
         /// What a right click on its widgets offers.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         menus: Vec<WidgetMenu>,
+        /// What the window does with files that the person drops on it or pastes.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        takes: Vec<Takes>,
         #[serde(default)]
         children: Vec<UiNode>,
     },

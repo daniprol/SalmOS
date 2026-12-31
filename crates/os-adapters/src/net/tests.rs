@@ -47,6 +47,7 @@ fn desktop(text: &str) -> Desktop {
     };
     let window = UiNode::Window {
         menus: Vec::new(),
+        takes: Vec::new(),
         id: "notes".into(),
         title: "Notes".into(),
         x: 10,

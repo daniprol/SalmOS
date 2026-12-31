@@ -2,8 +2,8 @@
 
 use os_core::ui::StepItem;
 use os_core::{
-    ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, TextAlign, TextStyle,
-    Tone, UiNode, WidgetMenu, fill, tr, tr_with,
+    ButtonKind, Command, IconName, Message, Picture, PictureFit, SystemInfo, Takes, TextAlign,
+    TextStyle, Tone, UiNode, WidgetMenu, fill, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -22,6 +22,7 @@ pub fn window(title: impl Into<String>, w: i32, h: i32, children: Vec<UiNode>) -
         modal: false,
         flush: false,
         menus: Vec::new(),
+        takes: Vec::new(),
         children,
     }
 }
@@ -39,6 +40,14 @@ pub fn page(title: &str, w: i32, h: i32, children: Vec<UiNode>) -> UiNode {
 pub fn with_menus(mut window: UiNode, items: Vec<WidgetMenu>) -> UiNode {
     if let UiNode::Window { menus, .. } = &mut window {
         *menus = items;
+    }
+    window
+}
+
+/// The same window, for files that the person drops on it or pastes.
+pub fn with_takes(mut window: UiNode, all: Vec<Takes>) -> UiNode {
+    if let UiNode::Window { takes, .. } = &mut window {
+        *takes = all;
     }
     window
 }

@@ -8,7 +8,7 @@ use super::model::{Model, Page, TimeFor};
 use crate::apps::SETTINGS_ID;
 use crate::apps::settings::PRIVACY;
 use crate::apps::widgets::{
-    button, column, dim, input, open_app, page, row, scroll, spaced, split, text,
+    button, column, dim, input, open_app, page, row, scroll, spaced, split, text, with_takes,
 };
 
 /// What the menu for the whole window can do.
@@ -25,7 +25,8 @@ enum Act {
 impl Model {
     pub fn view(&self) -> UiNode {
         if self.part.is_some() {
-            return page(tr("Mail"), 480, 480, vec![self.view_part()]);
+            let part = page(tr("Mail"), 480, 480, vec![self.view_part()]);
+            return with_takes(part, self.takes());
         }
         let content = match (&self.page, self.accounts.is_empty()) {
             _ if !self.is_ready => dim(""),
@@ -42,7 +43,7 @@ impl Model {
         if has_tools {
             parts.push(dim(self.status()));
         }
-        self.with_row_menu(page(tr("Mail"), 1100, 700, parts))
+        with_takes(self.with_row_menu(page(tr("Mail"), 1100, 700, parts)), self.takes())
     }
 
     fn view_page(&self, page: &Page) -> UiNode {

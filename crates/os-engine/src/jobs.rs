@@ -22,10 +22,11 @@ use crate::branches::{Compared, Made};
 use crate::builds::Report;
 use crate::builds::checks::rehearsal::Tried;
 use crate::documents::{FoundPictures, ReadFile, WrittenFile};
-use crate::effects::{Latest, Outcome, Request};
+use crate::effects::{Brought, Latest, Outcome, Request};
 use crate::harness::{AppChange, News};
 use crate::people::PeopleNews;
 use crate::search::files::{FileHit, FileName};
+use crate::taking::Arrival;
 use crate::wall::{crashed, guard};
 
 /// What a job hands to the runtime when it has finished.
@@ -60,6 +61,8 @@ pub enum JobResult {
     BranchMade { branch: String, ticket: u64, result: Result<Made, OsError> },
     /// What the agents changed in a copy.
     BranchCompared { branch: String, result: Result<Compared, OsError> },
+    /// The files that the person dropped or pasted are in the workspace.
+    Brought { arrival: Box<Arrival>, result: Result<Vec<Brought>, OsError> },
     /// Nobody needed it any more.
     Deleted,
     /// Whether the agent of this number can be reached.

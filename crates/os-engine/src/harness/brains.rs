@@ -262,6 +262,7 @@ mod tests {
             mode: Mode::default(),
             on_copy: None,
             target: None,
+            given: Vec::new(),
             small_model: false,
             input: None,
             copied: None,

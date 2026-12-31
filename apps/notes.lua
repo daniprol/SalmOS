@@ -33,6 +33,7 @@ function init()
     files = {},      -- the names in the notes folder, such as "ideas.txt"
     loaded = false,  -- true when `files` is known
     path = "",       -- the file on the page, or "" for a new note
+    again = nil,     -- the last file that was read once more, because files changed
     title = "",
     body = "",
     changed = false, -- true while the page has something that is not saved
@@ -79,6 +80,8 @@ function update(m, msg)
     -- Which names are free? A window that just opened waits in line until it knows.
     if not m.loaded then return m, { cmd.send("write", note) } end
     return m, leave_for(m, note)
+  elseif msg.type == "file_read" and msg.path == m.again and msg.path ~= m.path then
+    -- Another file came on the page in the meantime.
   elseif msg.type == "file_read" and not m.changed then
     if msg.path ~= m.path then m.title, m.status = title_of(msg.path), "" end
     m.path, m.body = msg.path, msg.content
@@ -130,7 +133,10 @@ function show_folder(m, msg)
       table.insert(m.files, entry.name)
     end
     -- Somebody else may have changed the open file. What the person wrote is never replaced.
-    if path == m.path and not m.changed then table.insert(commands, cmd.read_file(path)) end
+    if path == m.path and not m.changed then
+      m.again = path
+      table.insert(commands, cmd.read_file(path))
+    end
   end
   return commands
 end
@@ -219,6 +225,7 @@ function go_on(m)
   local next = m.next
   m.next = nil
   if not next then return {} end
+  if next.path == m.again then m.again = nil end
   if next.path then return { cmd.read_file(next.path) } end
   clear(m)
   if not next.body then return {} end

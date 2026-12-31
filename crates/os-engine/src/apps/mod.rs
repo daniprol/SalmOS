@@ -86,7 +86,7 @@ use terminal::Terminal;
 use usage::Usage;
 use viewer::Viewer;
 
-const FILES_ID: &str = "files";
+pub(crate) const FILES_ID: &str = "files";
 pub(crate) const BROWSER_ID: &str = "browser";
 pub(crate) const MAIL_ID: &str = "mail";
 pub(crate) const CHAT_ID: &str = "chat";

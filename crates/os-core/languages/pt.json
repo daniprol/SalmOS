@@ -2860,5 +2860,15 @@
   "{name} has another version of SalmOS. Update both to see everything": "{name} tem outra versão do SalmOS. Atualizem ambos para ver tudo",
   "another version of SalmOS": "outra versão do SalmOS",
   "It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first": "Precisa do SalmOS {needs} ou mais recente, e este é o SalmOS {own}. Atualize primeiro o SalmOS",
-  "This is for a newer SalmOS": "Isto é para um SalmOS mais recente"
+  "This is for a newer SalmOS": "Isto é para um SalmOS mais recente",
+  "A copy goes to {folder}": "Uma cópia fica em {folder}",
+  "Ask about {files}": "Perguntar sobre {files}",
+  "Attach to the letter": "Anexar à mensagem",
+  "Files from here can't go to the other computer": "Os ficheiros daqui não podem ir para o outro computador",
+  "Open {files}": "Abrir {files}",
+  "Put it in this folder": "Pôr nesta pasta",
+  "Put it into the text": "Pôr no texto",
+  "Put {files} in {folder}": "Pôr {files} em {folder}",
+  "Put {files} on the desktop": "Pôr {files} no ambiente de trabalho",
+  "They show in Files": "Aparecem em Ficheiros"
 }

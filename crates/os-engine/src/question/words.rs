@@ -178,8 +178,17 @@ impl Question {
                 tr_with("save {path} as {new_path}", &[("path", path), ("new_path", new_path)]),
                 tr("Undo takes it away again.").into(),
             ),
-            Command::InsertPicture { path, picture } => (
-                tr_with("put {picture} into {path}", &[("picture", picture), ("path", path)]),
+            Command::InsertPicture { path, picture, more } => (
+                tr_with(
+                    "put {picture} into {path}",
+                    &[
+                        (
+                            "picture",
+                            &[std::slice::from_ref(picture), &more[..]].concat().join(", "),
+                        ),
+                        ("path", path),
+                    ],
+                ),
                 tr("Undo brings the old version back.").into(),
             ),
             Command::RestorePath { item } => {

@@ -71,9 +71,10 @@ impl Runtime {
                 whole(path);
                 whole(new_path);
             }
-            Command::InsertPicture { path, picture } => {
+            Command::InsertPicture { path, picture, more } => {
                 whole(path);
                 whole(picture);
+                more.iter_mut().for_each(whole);
             }
             Command::RenamePath { path, new_path } => {
                 if !is_moved(path, new_path) {

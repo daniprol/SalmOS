@@ -39,6 +39,9 @@ pub struct AgentRequest {
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The files that the person gave along with the request, by their paths in the workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<String>,
     /// What the person copied last, in any program. Only when they allowed the agent to see it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copied: Option<String>,
