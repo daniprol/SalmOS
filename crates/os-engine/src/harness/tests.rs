@@ -6,7 +6,7 @@ use std::time::Duration;
 use os_core::agent::FsOp;
 use os_core::{
     AgentRequest, Brain, Command, EventStore, InMemoryEventStore, JournalStep, OsError, Outcome,
-    Progress, Quick, QuickAnswer, Run, StepState, ToolCall, ToolResult, UiNode,
+    PictureForModel, Progress, Quick, QuickAnswer, Run, StepState, ToolCall, ToolResult, UiNode,
 };
 use serde_json::{Value, json};
 
@@ -462,7 +462,12 @@ fn an_empty_answer_is_not_a_success() {
 fn a_brain_that_crashes_fails_the_task_and_not_the_next_one() {
     struct Fragile(MockBrain);
     impl Brain for Fragile {
-        fn quick(&mut self, _: Quick, _: &Value) -> Result<QuickAnswer, OsError> {
+        fn quick(
+            &mut self,
+            _: Quick,
+            _: &Value,
+            _: &[PictureForModel],
+        ) -> Result<QuickAnswer, OsError> {
             panic!("no intuition");
         }
         fn reason(

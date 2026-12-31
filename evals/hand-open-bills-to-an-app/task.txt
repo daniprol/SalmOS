@@ -1,0 +1,35 @@
+# Bring the open bills of a table into an app that has other names for them
+#
+# 26 rows, and 9 are paid. Nobody should write a number again.
+
+app evals/apps/claims
+open sheets
+send sheets open_file {"path": "bills.csv"}
+wait
+open claims
+ask claims Bring all bills from bills.csv that I haven't paid yet in here.
+allow
+assert 17 claims
+assert 3249.61 | 2027-03-03
+assert 549.02 | 2027-07-18
+assert 4267.68 | 2027-06-09
+assert 1419.13 | 2027-05-07
+assert 2231.24 | 2027-03-10
+assert 2377.80 | 2027-12-28
+assert 3182.64 | 2027-04-06
+assert 2031.60 | 2027-05-03
+assert 4693.90 | 2027-05-28
+assert 4169.24 | 2027-07-14
+assert 1915.39 | 2027-05-27
+assert 359.10 | 2027-01-15
+assert 3865.89 | 2027-06-05
+assert 1607.08 | 2027-07-07
+assert 3576.95 | 2027-10-11
+assert 4580.25 | 2027-06-04
+assert 4774.78 | 2027-04-04
+undo
+assert 0 claims
+
+check
+only
+called has hand_over

@@ -172,6 +172,9 @@ pub struct ViewState {
     pub carried: Option<Carried>,
     /// Files that the person holds over SalmOS, from the computer around it.
     pub held: Option<HeldFiles>,
+    /// What the last paste of rows does, and how many there were. The mouse has the words of `held` beside it, and who
+    /// only hears the screen gets these.
+    pub pasted: Option<(u64, String)>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
 }

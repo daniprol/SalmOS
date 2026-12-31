@@ -135,6 +135,7 @@ impl Finding {
         UiNode::Table {
             selected: None,
             drops: Vec::new(),
+            gives: Vec::new(),
             id: "hit".into(),
             headers: [tr("Name"), tr("Folder"), tr("Line")].map(String::from).to_vec(),
             rows: self.hits.iter().map(row).collect(),

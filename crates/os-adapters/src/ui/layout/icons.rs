@@ -153,6 +153,8 @@ pub fn carried<'a>(
 ) -> Option<CarriedPart<'a>> {
     let Carried { at: (x, y), what } = view.carried.as_ref()?;
     match what {
+        // The words about its new place say it already.
+        Cargo::Rows { .. } if view.held.is_some() => None,
         Cargo::Rows { rows, label, .. } => {
             let (w, h) = cargo_size(theme, label, rows.len());
             let (w, h) = (px(w), px(h));

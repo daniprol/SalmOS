@@ -85,3 +85,26 @@ fn a_list_beside_the_keyboard_tells_its_choice_only_in_words() {
     it.controller.view.focus = Some(crate::ui::WidgetKey::new("app", "rows"));
     assert!(it.hear().contains("> ListBoxOption \"one\" (selected, 1 of 2)"), "{}", it.hear());
 }
+
+#[test]
+fn where_pasted_rows_go_is_said_each_time() {
+    let mut it = listener(json!([{ "type": "text", "content": "Nothing yet" }]));
+    if let UiNode::Window { takes, .. } = &mut it.desktop.windows[0] {
+        let entries = json!([{ "id": "add", "entries": true, "fields": ["shop", "total"] }]);
+        *takes = serde_json::from_value(entries).unwrap();
+    }
+    it.hear();
+    it.controller.clipboard = "Shop\tTotal\tPhone\nRuiz\t3,50\t91\nPaz\t007\t92".into();
+    let paste = || Input::Key { key: Key::Char('v'), mods: Mods { ctrl: true, ..Mods::default() } };
+    let said = "Add 2 entries, App · without Phone";
+    let sent = it.input(paste());
+    assert_eq!(sent[0].msg_type, "os.hand_over");
+    assert_eq!(it.news().as_deref(), Some(said));
+    let of_news = |it: &Listener| {
+        it.told().nodes.iter().find(|(_, node)| node.live().is_some()).map(|(id, _)| *id)
+    };
+    let first = of_news(&it);
+    it.input(paste());
+    assert_eq!(it.news().as_deref(), Some(said));
+    assert_ne!(of_news(&it), first);
+}

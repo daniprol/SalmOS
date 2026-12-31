@@ -40,7 +40,7 @@ pub(super) use self::by_example::named;
 use self::changes::steps_for;
 pub(super) use self::finding::{mark_cells, places_in, replace_in};
 use self::reading::Part;
-pub(super) use self::reading::{Table, sheet_in};
+pub(crate) use self::reading::{Table, sheet_in};
 pub(super) use self::styling::check_large_cells;
 use super::Document;
 
@@ -101,7 +101,7 @@ impl Document {
     }
 
     /// The steps for what somebody wants from this table. Names of cells without a sheet are about `home`.
-    pub(super) fn steps_for(
+    pub(crate) fn steps_for(
         &self,
         home: &str,
         changes: &[TableChange],

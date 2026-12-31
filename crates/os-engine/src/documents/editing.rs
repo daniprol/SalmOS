@@ -189,12 +189,12 @@ impl Runtime {
     }
 
     /// The document behind a path that a window has open.
-    pub(super) fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
+    pub(crate) fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
         self.documents.opened_by(window_id, &plain(&self.whole_path(window_id, path)))
     }
 
     /// The document that a widget shows, as its app calls it, the sheet of a book, and how it shows it.
-    pub(super) fn shown_in(
+    pub(crate) fn shown_in(
         &self,
         window_id: &str,
         widget: &str,

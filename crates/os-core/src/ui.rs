@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::diff::DiffLine;
 use crate::document::{DocumentLook, Seen, Selection};
+use crate::handing::Values;
 use crate::language::Language;
 use crate::taking::Takes;
 use crate::terminal::Cursor;
@@ -392,6 +393,13 @@ pub enum UiNode {
         /// See `Table`.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         drops: Vec<usize>,
+        /// See `Table`.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::handing::all_given"
+        )]
+        gives: Vec<Values>,
     },
     Table {
         id: String,
@@ -417,6 +425,14 @@ pub enum UiNode {
         /// [`Interaction::Drop`].
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         drops: Vec<usize>,
+        /// What each row has, by name, for other windows, when that is more or something else than what it shows. See
+        /// [`crate::handing`]. One per row, or none at all.
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::handing::all_given"
+        )]
+        gives: Vec<Values>,
     },
     /// Lines with a sign for how far each one is, such as the steps of an agent.
     Steps {

@@ -39,6 +39,7 @@ pub fn quick_prompt(about: Quick) -> String {
     match about {
         Quick::Window | Quick::Letter => include_str!("ideas_prompt.md").into(),
         Quick::GoOn => include_str!("going_on_prompt.md").into(),
+        Quick::Entries => include_str!("entries_prompt.md").into(),
         Quick::Fill => include_str!("filling_prompt.md").into(),
     }
 }
@@ -59,7 +60,7 @@ fn mode_line(request: &AgentRequest) -> String {
 /// prompt and no tool schemas any other way.
 pub fn program_prompt() -> String {
     format!(
-        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Ideas\n\n{}\n# Going on\n\n{}\n# Filling cells\n\n{}\n{}",
+        "{}\n# The tools\n\n```json\n{:#}\n```\n\n{}\n# Ideas\n\n{}\n# Going on\n\n{}\n# Entries\n\n{}\n# Filling cells\n\n{}\n{}",
         system_prompt(),
         tool_schemas(),
         concat!(
@@ -71,6 +72,7 @@ pub fn program_prompt() -> String {
         ),
         quick_prompt(Quick::Window),
         quick_prompt(Quick::GoOn),
+        quick_prompt(Quick::Entries),
         quick_prompt(Quick::Fill),
         include_str!("program_prompt.md"),
     )

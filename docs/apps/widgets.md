@@ -453,6 +453,31 @@ end
 - `drops` lists the rows that take something, such as folders. When a person drags the selected rows of a list in the
   same window onto one, `msg.dropped` is the id of that list, and `msg.index` the row that took them.
 
+## Rows for another window
+
+People can [drag or copy rows](../get-started/files.md#from-one-app-to-another) of a `List`, a `Table` or a `Feed` to another window, and tasks: a `Checkbox` with
+`done_style`. An app does nothing for that. A table gives its cells with the `headers` as names.
+
+`gives` says it better, when a row has more than what shows, with one table for each row:
+
+```lua
+List { id = "bills", items = m.lines, gives = m.bills } -- { { shop = "Ruiz", amount = "3.50" }, ... }
+```
+
+- Choose names that others would choose too. `text` is how the row reads in one line, for a window that wants only a text.
+- Give only what the person can see in your window or expects in it.
+
+And your app gets rows without a line of code, when it has a message `add` and says in `app.fields` what belongs into it:
+
+```lua
+app = { title = "Claims", fields = { add = { shop = "the name", amount = "such as 12.50" } } }
+```
+
+- Each row is an `add` of its own, as if somebody had typed it. All of them are one step for undo.
+- Columns with these names go there as they are, also when one is written `Due date` and the other `due_date`. Without them, a model says what goes
+  where. A message with one field gets the whole row as a text.
+- With another name than `add`, use `takes = { { id = "new_bill", entries = true } }`.
+
 ## A tree
 
 `depths` has a number for each item of a `List`, from 0, and moves the item that far to the right. So a list can show folders with
@@ -518,6 +543,17 @@ end
 - `takes` is a part of the view, so it can change: leave it out while nothing in your window can use a file.
 - As in a button, `id` can have more behind a colon: `add_receipts:7` gives you `msg.arg == "7"`. Use this to know what was open when they
   let go, because a large copy takes a moment.
+
+An app that collects things can leave the reading to SalmOS:
+
+```lua
+Window { title = "Claims", takes = { { id = "add", entries = true } }, ... }
+```
+
+- The agent of the person [reads the files](../get-started/files.md#files-that-become-entries), and your app gets an `add` for each entry that is in them, with what
+  `app.fields.add` says. Describe the fields well, because the model learns from it what you want.
+- It needs no `label`. Without `endings` it is for PDFs, pictures, tables and texts.
+- Your app gets no `paths`. When it wants the files themselves, leave `entries` out.
 
 ## From edge to edge
 

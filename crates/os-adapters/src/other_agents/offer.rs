@@ -42,9 +42,10 @@ const GUIDE: &str = "guide";
 /// The tools that such a program gets. It has its own ones for files, commands, plans and helpers, and what it says
 /// at the end is its reply. `fs_ops` must never be here: SalmOS would open files with all rights of the person in a
 /// folder where the program can put a link in the way at any moment.
-const OFFERED: [&str; 10] = [
+const OFFERED: [&str; 11] = [
     "inspect_ui",
     "send_message",
+    "hand_over",
     "patch_window",
     "schedule_event",
     "use_service",

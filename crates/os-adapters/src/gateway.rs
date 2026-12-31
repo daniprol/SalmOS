@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use os_core::agent::with_reply;
 use os_core::{
-    AgentRequest, Brain, CallStatus, OsError, Progress, Quick, QuickAnswer, Tier, ToolCall,
-    ToolResult, Usage,
+    AgentRequest, Brain, CallStatus, OsError, PictureForModel, Progress, Quick, QuickAnswer, Tier,
+    ToolCall, ToolResult, Usage,
 };
 use serde_json::Value;
 
@@ -154,8 +154,13 @@ impl Brain for Gateway {
         Ok(())
     }
 
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
-        let question = Question::new(&self.config, about, state);
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
+        let question = Question::new(&self.config, about, state, pictures);
         let body = self.config.provider.quick_body(&self.config, &question);
         let model = question.model.to_string();
         quick::read(about, &self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)

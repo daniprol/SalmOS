@@ -11,6 +11,10 @@ use crate::apps::is_viewable;
 use crate::harness::is_cut;
 use crate::runtime::Runtime;
 
+/// Reads a file: its words, and its pictures.
+pub(crate) type Content =
+    Box<dyn FnOnce() -> Result<(String, Vec<PictureForModel>), OsError> + Send>;
+
 /// Whether the name says that it is a PDF or a picture that is no text. Mostly others made what is in them.
 pub(crate) fn is_paper(path: &str) -> bool {
     is_viewable(path)
@@ -93,6 +97,26 @@ impl Runtime {
             }
             Ok(Outcome { payload, pictures: named(paper, &path), ..Outcome::default() })
         });
+    }
+
+    /// What is in a file, as words and pictures for a model. For a background thread.
+    pub(crate) fn content_of(&self, path: &str) -> Result<Content, OsError> {
+        let path = path.to_string();
+        if is_paper(&path) {
+            let (read, full) = (self.paper_reader()?, self.workspace.existing(&path)?);
+            return Ok(Box::new(move || {
+                let paper = read(&full, Want::WordsOrPictures)?;
+                let pictures = named(paper.clone(), &path);
+                let pictures = pictures.into_iter().map(Arc::unwrap_or_clone).collect();
+                Ok((in_words(&paper, true), pictures))
+            }));
+        }
+        if self.has_format(&path) {
+            let text = self.text_of(self.workspace.clone(), &path)?;
+            return Ok(Box::new(move || Ok((text()?, Vec::new()))));
+        }
+        let workspace = self.workspace.clone();
+        Ok(Box::new(move || Ok((workspace.read(&path)?, Vec::new()))))
     }
 
     fn paper_reader(&self) -> Result<PaperReader, OsError> {

@@ -23,6 +23,8 @@ pub enum Quick {
     Letter,
     /// The person did the first few by hand, and wants the rest done in the same way.
     GoOn,
+    /// What is in a file or in some rows, as entries for a window. The pages of a scan come as pictures.
+    Entries,
     /// The person filled the first cells of a column in a table, and wants the others filled in the same way.
     Fill,
 }
@@ -53,7 +55,7 @@ impl Quick {
     pub fn form(self) -> Form {
         match self {
             Quick::Window | Quick::Letter => Form::Ideas,
-            Quick::GoOn => Form::Changes,
+            Quick::GoOn | Quick::Entries => Form::Changes,
             Quick::Fill => Form::Cells,
         }
     }

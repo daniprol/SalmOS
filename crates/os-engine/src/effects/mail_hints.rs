@@ -69,7 +69,7 @@ fn ask(brain: &mut dyn Brain, letter: &Letter) -> Result<Option<HintAction>, OsE
         },
         "messages": STEPS.map(|(name, _)| name),
     });
-    let ideas = brain.quick(Quick::Letter, &state)?.ideas();
+    let ideas = brain.quick(Quick::Letter, &state, &[])?.ideas();
     let step = |name: &str| STEPS.iter().find(|(known, _)| *known == name).map(|(_, step)| *step);
     Ok(ideas.first().and_then(|idea| step(&idea.msg_type)))
 }

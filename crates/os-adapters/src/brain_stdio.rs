@@ -20,7 +20,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use os_core::agent::with_reply;
-use os_core::{AgentRequest, Brain, Form, OsError, Progress, Quick, QuickAnswer, ToolCall};
+use os_core::{
+    AgentRequest, Brain, Form, OsError, PictureForModel, Progress, Quick, QuickAnswer, ToolCall,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -44,6 +46,8 @@ struct QuickQuestion<'a> {
     tier: &'static str,
     about: Quick,
     state: &'a Value,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pictures: &'a [PictureForModel],
 }
 
 #[derive(Serialize)]
@@ -138,14 +142,19 @@ impl Brain for StdioBrain {
         "a program on this computer".into()
     }
 
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         let id = self.next_id();
         let tier = match about.form() {
             Form::Ideas => "ideas",
             Form::Changes => "changes",
             Form::Cells => "cells",
         };
-        self.write(&QuickQuestion { id, tier, about, state })?;
+        self.write(&QuickQuestion { id, tier, about, state, pictures })?;
         self.wait_for(id, self.quick_timeout, |answer| match read_error(answer) {
             Some(reason) => Ok(Err(reason)),
             None => about.read(answer).map(Ok),

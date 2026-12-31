@@ -75,7 +75,7 @@ pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
             "text": (config.quick_prompt)(question.about),
             "cache_control": { "type": "ephemeral" }
         }],
-        "messages": [{ "role": "user", "content": question.text }]
+        "messages": [{ "role": "user", "content": question.content(Provider::Anthropic) }]
     })
 }
 

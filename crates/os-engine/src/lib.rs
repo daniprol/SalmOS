@@ -35,6 +35,7 @@ pub mod desktop;
 pub mod documents;
 mod drawer;
 pub mod effects;
+mod handing;
 pub mod harness;
 pub mod history;
 pub mod jobs;

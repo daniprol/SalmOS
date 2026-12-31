@@ -32,7 +32,7 @@ impl Controller {
         if let Some(carried) = self.view.carried.take()
             && !self.is_still_a_click(&carried, scene)
         {
-            return self.drop_carried(carried, scene).into_iter().collect();
+            return self.drop_carried(carried, scene);
         }
         let hit = hit(scene.layout, x, y);
         let sent = match press.grab {

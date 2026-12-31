@@ -78,6 +78,23 @@ A person drops files on a window or pastes them, and an app gets them. `os-engin
   a compiled app says about it is thrown away (`keep_folders`).
 - **The second line of the label is from SalmOS.** The first one is a text of the app, so the other has the names of the files and of the window.
 
+### From one window to another
+
+A person drags rows, tasks or letters to another window, or copies them there. `os_core::handing` has the rules, `os-engine/src/handing.rs` acts by them.
+
+- **Only what the hand holds goes over.** There is no way for an app to read another one. The target gets a message with its own fields and doesn't hear
+  where it is from. The source hears nothing.
+- **Only the person sends `os.hand_over`.** Guests and agents are refused. Its rows are not on the event bus and not in the history, because they
+  can be a letter. Only their number is.
+- **Mail and chats give only by the hand of the person.** The tool `hand_over` of an agent refuses them. What others wrote in a chat doesn't go to a
+  model either when the names don't fit.
+- **Foreign stays foreign.** The target gets the sources of the window that it is from, and those of each file. Text that somebody drops into a text field is
+  the exception: it counts as typed, like every paste.
+- **The name of the target is from SalmOS.** An app can choose the first line of the label, and never the second.
+- **A model can only fill in fields.** For entries it answers one question without tools. Everything else than the one message with its fields is refused.
+- **Entries that save a file several times are one question.** It shows the end. For an agent, the yes counts for exactly the texts that were in it, and only until
+  the model is asked again. When it reads something foreign in between, all other permissions of the run end.
+
 ## Shell commands
 
 **Only the person's own commands are free.** Every other shell command, also after a yes, runs in `effects/confine`. Linux keeps it in the

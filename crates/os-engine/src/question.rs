@@ -29,9 +29,12 @@ pub use self::grants::Grant;
 pub struct Question {
     pub id: u64,
     pub request: Request,
-    /// More texts that the same answer of the agent writes, or files that the same step deletes. A yes counts
+    /// More texts that the same answer of the agent writes, or what else came of the same click. A yes counts
     /// for them too.
     also: Vec<Request>,
+    /// What is in `also` came of the same click and waits for the answer, so it happens with a yes. Otherwise the
+    /// agent writes it later.
+    is_joined: bool,
     /// What was in the files when the person was asked.
     before: Vec<Option<String>>,
     /// What the person sees of the files.
@@ -91,8 +94,10 @@ impl Runtime {
         }
         // The person may have edited a file while the question was open.
         if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-            let Question { request, also, foreign, asks_only_for_foreign, .. } = question;
+            let Question { request, also, foreign, asks_only_for_foreign, is_joined, .. } =
+                question;
             let question = self.question(request, also, foreign, asks_only_for_foreign);
+            let question = Question { is_joined, ..question };
             self.questions.push_front(question);
             return Ok(());
         }
@@ -118,7 +123,8 @@ impl Runtime {
             // The other files that the agent's answer overwrites don't change now. The agent writes
             // them next, and each one may then go through once, with exactly the text that the
             // person saw.
-            question.also.iter().filter_map(|it| self.single_grant(it)).collect()
+            let later = question.also.iter().filter(|_| !question.is_joined);
+            later.filter_map(|it| self.single_grant(it)).collect()
         };
         self.grants.extend(grants);
         if message.payload["trust"] == true
@@ -135,10 +141,10 @@ impl Runtime {
             *ask_first = true;
         }
         self.execute(question.request);
-        // The other deletes of the same click happen now, as the person's own. The writes in
-        // `also` wait for the agent, see the grants above.
+        // What else came of the same click happens now, as the person's own. The writes of an agent in
+        // `also` wait for it, see the grants above.
         for other in question.also {
-            if is_delete(&other) {
+            if question.is_joined {
                 self.execute(Request { actor: Actor::Human, code_was_patched: false, ..other });
             }
         }
@@ -155,7 +161,7 @@ impl Runtime {
             return self.refuse_answer(&talk.clone());
         }
         for other in &question.also {
-            if is_delete(other) {
+            if question.is_joined {
                 self.report_failure(other, &refusal());
             }
         }
@@ -185,12 +191,12 @@ impl Runtime {
         foreign: Vec<Source>,
         asks_only_for_foreign: bool,
     ) {
-        if let Some(last) = self.questions.pop_back_if(|last| is_same_delete(last, &request)) {
+        if let Some(last) = self.questions.pop_back_if(|last| is_of_same_click(last, &request)) {
             let Question { request: first, mut also, foreign, asks_only_for_foreign, .. } = last;
             also.push(request);
             // It has a new id, so an answer to the shorter list does not count for this one.
             let question = self.question(first, also, foreign, asks_only_for_foreign);
-            self.questions.push_back(question);
+            self.questions.push_back(Question { is_joined: true, ..question });
             return;
         }
         let mut also = self.next_writes(&request, asks_only_for_foreign);
@@ -214,6 +220,7 @@ impl Runtime {
             id,
             request,
             also,
+            is_joined: false,
             before,
             diff,
             foreign,
@@ -366,12 +373,17 @@ fn is_delete(request: &Request) -> bool {
     matches!(request.command, Command::DeletePath { .. })
 }
 
-/// Whether an app wants to delete one more thing because of the same click.
-fn is_same_delete(question: &Question, request: &Request) -> bool {
+/// Whether an app wants one more thing because of the same click: to delete something else, or to write the same file
+/// again, because it saves after each of several new entries.
+fn is_of_same_click(question: &Question, request: &Request) -> bool {
     let first = &question.request;
     let step = |request: &Request| request.step.as_ref().map(|step| step.seq);
-    is_delete(first)
-        && is_delete(request)
+    let is_next = match path_to_write(first) {
+        Some(path) => path_to_write(request) == Some(path),
+        None => is_delete(first) && is_delete(request),
+    };
+    is_next
+        && (question.is_joined || question.also.is_empty())
         && request.ticket.is_none()
         && step(request).is_some()
         && step(first) == step(request)

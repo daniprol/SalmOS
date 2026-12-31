@@ -46,8 +46,9 @@
 //! 41. [`marks`]: what an agent did in a window, and what the person should look at, and [`doubts`]:
 //!     what plain code finds odd in it.
 //! 42. [`taking`]: files that a person drops or pastes, and what a window does with them.
-//! 43. [`paper`]: what an app or a model can read in PDFs, scans and photos.
-//! 44. [`matter`]: work of the agent that takes days or weeks, and what it waits for.
+//! 43. [`handing`]: rows, tasks and letters that go from one window to another.
+//! 44. [`paper`]: what an app or a model can read in PDFs, scans and photos.
+//! 45. [`matter`]: work of the agent that takes days or weeks, and what it waits for.
 
 pub mod activity;
 pub mod agent;
@@ -68,6 +69,7 @@ pub mod event;
 pub mod filling;
 pub mod foreign;
 pub mod found;
+pub mod handing;
 pub mod history;
 pub mod idea;
 pub mod language;
@@ -130,6 +132,10 @@ pub use event::{Actor, Command, EventRecord, Message};
 pub use filling::{Cells, Fill, FilledRow};
 pub use foreign::Source;
 pub use found::Found;
+pub use handing::{
+    Fit, GivenRow, HeldRows, RowsGo, Values, as_text, how_many, is_same_name, rows_given,
+    rows_in_table, rows_in_text, where_rows_go,
+};
 pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
     ViewOf,
@@ -176,7 +182,9 @@ pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use skill::{NearbySkill, SavedSkill, SkillFile, SkillHead};
 pub use spelling::{Dictionary, Speller, WordHere};
 pub use system::{AppInfo, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo};
-pub use taking::{DOWNLOADS, Handed, Held, Takes, Taking, Target, what_happens};
+pub use taking::{
+    DOWNLOADS, Handed, Held, READABLE, Takes, Taking, Target, is_table, what_happens,
+};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{

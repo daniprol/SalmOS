@@ -177,6 +177,7 @@ fn input_of(call: &ToolCall) -> String {
             format!("{msg_type} {payload}")
         }
         ToolCall::SendMessage { msg_type, .. } => msg_type.clone(),
+        ToolCall::HandOver { from, widget, .. } => format!("{from} {widget}"),
         ToolCall::ScheduleEvent { msg_type, delay_ms, .. } => tr_with(
             "{message} in {count} seconds",
             &[("message", &msg_type), ("count", &(delay_ms / 1000))],

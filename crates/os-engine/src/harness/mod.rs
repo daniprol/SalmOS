@@ -9,7 +9,7 @@
 //! Start reading in `task`, which leads every request from its first question to its end. `think`
 //! asks the model, `calls` carries out what it answers with the `tools`, and `follow` waits for what
 //! an app does with a message, and `helpers` for the agents that an agent starts. `queue` decides whose turn it is and stops requests, and `pause` lets
-//! them wait. `just_did` knows what the person did by hand, and `going_on` does the rest of it. `seen` keeps two of them from overwriting each other's work.
+//! them wait. `just_did` knows what the person did by hand, and `going_on` does the rest of it. `entries` finds in a file what belongs into a window. `seen` keeps two of them from overwriting each other's work.
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
@@ -32,9 +32,14 @@ mod conversation;
 mod costs;
 pub mod demo;
 mod edits;
+mod entries;
 mod follow;
 mod foreseen;
+mod found;
 mod going_on;
+mod handed_names;
+mod handed_rows;
+mod handing;
 mod helpers;
 mod ideas;
 mod inspect;
@@ -66,6 +71,8 @@ use os_core::{Actor, Attempt, Brain, Capability, Connection, Conversation, Run, 
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
+pub use entries::Wanted;
+pub(crate) use found::Found;
 pub use going_on::GoOn;
 pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;
@@ -130,6 +137,8 @@ pub struct AgentPrompt {
     pub attempt: Option<Attempt>,
     /// The person did the first part by hand, and this goes on with it, see `going_on`.
     pub goes_on: Option<GoOn>,
+    /// The entries that it should find, with [`GoOn::Entries`].
+    pub wanted: Option<Wanted>,
 }
 
 /// The state of the harness.

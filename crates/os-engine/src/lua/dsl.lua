@@ -236,6 +236,13 @@ local icons = {
   "salmos",
 }
 
+local takes_entries = check.record({ id = text, entries = flag }, { label = text, endings = texts })
+local takes_files = check.record({ id = text, label = text, endings = texts }, { entries = flag })
+local function takes(value)
+  if type(value) == "table" and value.entries then return takes_entries(value) end
+  return takes_files(value)
+end
+
 -- Containers
 define_widget("Window", "window", { "title" }, { title = text }, {
   id = text, x = whole, y = whole, w = size, h = size, modal = flag, children = widgets,
@@ -245,11 +252,15 @@ define_widget("Window", "window", { "title" }, { title = text }, {
                 -- without it. An item sends its `id` like a button, and its `keys`, such as "f2",
                 -- "delete" or "ctrl+d", do the same. The label "-" is a line. A right click on a
                 -- row of a List or Table selects it first, so the items are about what is selected
-  takes = list_of(check.record({ id = text, label = text, endings = texts }, {})),
+  takes = list_of(takes),
                 -- files that the person drops on the window or pastes, such as { id = "add_photos",
                 -- label = "Add the photos", endings = { "png", "jpg" } }, or { "*" } for every file. The
                 -- app gets the message `id` with `msg.paths`, which are copies that it can use. The first one
-                -- that all files fit counts, and without one SalmOS opens them in another app
+                -- that all files fit counts, and without one SalmOS opens them in another app.
+                -- `{ id = "add", entries = true }` is for a window that collects things: SalmOS reads the files
+                -- (invoices, photos of receipts, a CSV) and sends one `add` for each entry, with what
+                -- `app.fields.add` says. The app does nothing for it, and with `entries` needs no label and no
+                -- `endings`. Rows that people drag or paste from another window come as the same `add`
   flush = flag, -- the content reaches the edges. A `Row` at the top is then a toolbar, a `Text`
                 -- at the bottom a status line, and a `List` at the left of a `SplitPane` a sidebar
 })
@@ -343,18 +354,21 @@ define_widget("Menu", "menu", { "id", "label", "items" },
   { icons = list_of(one_of(icons)) }) -- the item "-" is a dividing line, and needs an icon too
 define_widget("List", "list", { "id", "items" }, { id = text, items = texts },
   { icons = list_of(one_of(icons)), notes = texts, depths = list_of(size), tones = list_of(tone), selected_index = position,
-    selected = list_of(position), drops = list_of(position) }) -- `notes` are short texts at the right,
--- one for each item, such as how many messages are new. `depths` move items to the right, one number from 0
+    selected = list_of(position), drops = list_of(position), gives = list_of(fields) }) -- `notes` are short texts
+-- at the right, one for each item, such as how many messages are new. `depths` move items to the right, one number from 0
 -- for each, such as the files in an open folder. `tones` color the notes, or the items when there are none,
 -- with "neutral" for those without a color.
 -- With `selected`, also when it is empty, people can select several rows, and `msg.selected` has all of
 -- them. `msg.index` is the row of the click, and nil for a click beside the rows. They can also drag the
 -- selected rows onto those in `drops` of the same or another List or Table. Then that one sends
--- `msg.index` and `msg.dropped`, the id of the widget that they come from
+-- `msg.index` and `msg.dropped`, the id of the widget that they come from.
+-- People can also drag or copy rows to another window, with no work for the app. `gives` says for each row what goes
+-- along when it is more than what shows, by name: `{ { text = "Buy milk", date = "2027-03-01" }, ... }`
 define_widget("Table", "table", { "id", "headers", "rows" },
   { id = text, headers = texts, rows = list_of(texts) },
   { icons = list_of(one_of(icons)), tones = list_of(tone), tone_column = position, selected_index = position,
-    selected = list_of(position), drops = list_of(position) }) -- like those of a List. `tones` has one for each
+    selected = list_of(position), drops = list_of(position), gives = list_of(fields) }) -- like those of a List,
+-- but a row gives its cells by the names in `headers` without `gives`. `tones` has one for each
 -- row, and `tone_column` is the column that shows it as a colored label, such as "Paid". Without it the whole
 -- row has the color
 -- Lines with a sign for how far each one is: the steps of an agent, or a plan. `detail` is short
@@ -379,7 +393,8 @@ define_widget("ChatLog", "chat_log", { "id", "lines" },
 define_widget("Feed", "feed", { "id", "rows" },
   { id = text, rows = list_of(check.record({ title = text },
     { line = text, start = text, note = text, icons = list_of(one_of(icons)), strong = flag,
-      marked = flag, hint = text })) }, -- `strong` is new, and `hint` a suggestion that Tab accepts
+      marked = flag, hint = text, gives = fields })) }, -- `strong` is new, and `hint` a suggestion that Tab
+  -- accepts. `gives` is like that of a List
   { first = position, total = size, selected_index = position },
   function(feed)
     feed.first = feed.first or 1

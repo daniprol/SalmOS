@@ -8,7 +8,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use os_core::{
-    AgentRequest, Brain, OsError, Progress, Quick, QuickAnswer, Started, ToolCall, ToolResult, tr,
+    AgentRequest, Brain, OsError, PictureForModel, Progress, Quick, QuickAnswer, Started, ToolCall,
+    ToolResult, tr,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -274,7 +275,12 @@ impl ProgramBrain {
 
 impl Brain for ProgramBrain {
     /// These programs work on requests, and nobody asks them for ideas.
-    fn quick(&mut self, _: Quick, _: &Value) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        _: Quick,
+        _: &Value,
+        _: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         Err(self.problem("it has no quick answers"))
     }
 

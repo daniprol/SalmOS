@@ -1,0 +1,3 @@
+{"tools":[{"from":"bills.csv","names":{"Amount":"Amount","Due":"Due","Payee":"Payee"},"to":"claims","tool":"hand_over","where":{"Paid":["","no"]}}]}
+{"tools":[{"content":"","op":"read","path":"bills.csv","tool":"fs_ops"}]}
+{"tools":[{"from":"bills.csv","names":{"amount":"Total","due":"Pay until","payee":"Supplier"},"to":"claims","tool":"hand_over","where":{"Paid":[""]}},{"text":"Imported all unpaid bills from bills.csv into Claims.","tool":"reply"}]}

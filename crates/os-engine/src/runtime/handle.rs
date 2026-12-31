@@ -20,6 +20,8 @@ impl Runtime {
         match message.msg_type.as_str() {
             "os.type" => return self.type_in_program(&message),
             "os.touch" => return self.touch_page(&message),
+            // It can be a letter.
+            "os.hand_over" => return self.hand_over(&message),
             settings::SECRET => return self.keep_secret(message),
             _ => {}
         }
@@ -39,6 +41,7 @@ impl Runtime {
         if message.msg_type.starts_with("os.") {
             let run = match origin {
                 Cause::Action(run) => run,
+                Cause::Handed(step) => step.run,
                 Cause::PartOf(step) => step.and_then(|step| step.run),
                 Cause::Timer => None,
             };
@@ -52,7 +55,12 @@ impl Runtime {
             self.check_moment(&message.actor)?;
         }
         // Before the app has it: another agent can look at the window while a question is open.
-        let run = if let Cause::Action(run) = &origin { run.as_deref() } else { None };
+        let run = match &origin {
+            Cause::Action(run) => run.as_deref(),
+            Cause::Handed(step) => step.run.as_deref(),
+            Cause::Timer | Cause::PartOf(_) => None,
+        };
+        let is_new = matches!(origin, Cause::Action(_) | Cause::Handed(_));
         self.mark_written(message, run);
         let run_of_agent = run.map(String::from);
         let code_was_patched = self.runs_agent_code(&message.window_id);
@@ -84,7 +92,7 @@ impl Runtime {
             self.windows.grow(&keeper);
             self.work_went_on(&keeper, message, moment);
         }
-        if is_action {
+        if is_new {
             self.after_action(message, changed);
         }
         self.submit_all(commands, message, code_was_patched, step, &capabilities);
@@ -117,6 +125,7 @@ impl Runtime {
                 Some(Step { why, run: by.run, ..Step::new(event, title, false) })
             }
             Cause::Timer => Some(self.history.timer_step(event, title)),
+            Cause::Handed(step) => Some(step),
             Cause::PartOf(step) => step,
         }
     }

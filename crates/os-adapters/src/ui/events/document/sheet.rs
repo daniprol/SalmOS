@@ -102,6 +102,9 @@ impl Controller {
                 let copied = it.copy();
                 self.remember_copied(copied.as_ref(), key == Key::Char('x'), it);
                 let copied = copied.map(|(shown, _)| shown);
+                if let Some(text) = &copied {
+                    self.remember_cells(id, selection.block().left, text);
+                }
                 let mut messages = self.copy_in_document(id, selection, open, copied);
                 if key == Key::Char('x') {
                     messages.extend(self.finish(id, open, it.put(""), scene));

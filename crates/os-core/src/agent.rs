@@ -1,5 +1,6 @@
 //! What an AI agent receives and what it can do.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -134,6 +135,24 @@ pub enum ToolCall {
         msg_type: String,
         #[serde(default)]
         payload: Value,
+    },
+    /// Copies rows of a window or a file into another window, see [`crate::handing`].
+    HandOver {
+        /// A window, or the path of a CSV file.
+        from: String,
+        /// The list, the table or the document with the rows. Not for a file.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        widget: String,
+        /// Which ones. All of them when it is empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        rows: Vec<usize>,
+        /// Only those with one of these values in the column with this name.
+        #[serde(default, rename = "where", skip_serializing_if = "BTreeMap::is_empty")]
+        only: BTreeMap<String, Vec<String>>,
+        to: String,
+        /// The names at the target, each with the column that it gets, where they are not the same.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        names: BTreeMap<String, String>,
     },
     /// Changes a running app with Lua, or opens a new app when `new_window` is true.
     PatchWindow {

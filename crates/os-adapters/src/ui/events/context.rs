@@ -282,7 +282,8 @@ impl Controller {
                 };
                 let key = Key::Char(letter);
                 let done = self.document_key(key, CTRL, scene);
-                done.or_else(|| self.text_key(key, CTRL, scene))?.pop()
+                let done = done.or_else(|| self.text_key(key, CTRL, scene));
+                done.or_else(|| self.copy_rows(key, CTRL, scene))?.pop()
             }
         }
     }
@@ -309,7 +310,8 @@ fn about_widget(key: &WidgetKey, scene: Scene) -> About {
     let is_unselected = node.and_then(find::selected_rows).is_some_and(<[usize]>::is_empty);
     let has_menu = menu_of(scene.desktop, &key.window, &key.widget).is_some() && !is_unselected;
     let is_icon = key.window.is_empty();
-    if has_menu || is_icon || node.is_some_and(is_text) {
+    let is_task = matches!(node, Some(UiNode::Checkbox { done_style: true, .. }));
+    if has_menu || is_icon || is_task || node.is_some_and(is_text) {
         About::Widget(key.clone())
     } else {
         About::Place(key.clone())

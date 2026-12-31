@@ -96,7 +96,7 @@ impl Runtime {
         if add_all(&mut foreign, sources) {
             self.change_run(id, |run| run.foreign = foreign);
             self.store_run(id);
-            self.forget_grants(id);
+            self.forget_lasting_grants(id);
             self.mark_reports();
         }
     }

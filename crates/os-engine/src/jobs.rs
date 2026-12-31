@@ -24,7 +24,7 @@ use crate::builds::Report;
 use crate::builds::checks::rehearsal::Tried;
 use crate::documents::{AskedRow, FoundPictures, ReadFile, WrittenFile};
 use crate::effects::{Brought, Latest, Outcome, Request};
-use crate::harness::{AppChange, News};
+use crate::harness::{AppChange, Found, News};
 use crate::people::PeopleNews;
 use crate::search::files::{FileHit, FileName};
 use crate::taking::Arrival;
@@ -54,6 +54,8 @@ pub enum JobResult {
         asked: Vec<AskedRow>,
         usage: Vec<Usage>,
     },
+    /// What there is to add to a window, for each file.
+    Found { task_id: String, window_id: String, found: Vec<Found>, usage: Vec<Usage> },
     /// The ideas for a window. `number` says which question this answers.
     Ideas { number: u64, window_id: String, ideas: Result<Vec<Idea>, OsError>, usage: Vec<Usage> },
     /// The small model looked at a letter for a window, and maybe it could not.

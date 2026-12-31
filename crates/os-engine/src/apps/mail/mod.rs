@@ -24,6 +24,7 @@ mod changes;
 mod editor;
 mod files;
 mod folders;
+mod giving;
 mod guests;
 mod invite;
 mod keys;

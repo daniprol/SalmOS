@@ -18,6 +18,7 @@ impl Runtime {
             ToolCall::SendMessage { window_id, msg_type, .. } if !msg_type.starts_with("os.") => {
                 self.foreign_in(window_id)
             }
+            ToolCall::HandOver { to, .. } => self.foreign_in(to),
             ToolCall::ReadPage { .. } => {
                 let site = result.output["url"].as_str().and_then(site_of);
                 site.map(|site| Source::Page { site }).into_iter().collect()

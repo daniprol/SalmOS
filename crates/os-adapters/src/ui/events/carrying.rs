@@ -1,10 +1,11 @@
-//! Dragging: selected rows onto a row that takes them, and icons to another place among the icons.
+//! Dragging: rows onto a row that takes them or to another window (see [`super::handing`]), and icons to another place among the icons.
 
 use std::borrow::Cow;
 
 use os_core::{Desktop, Interaction, Message, UiNode};
 use serde_json::json;
 
+use super::handing::{label_of, rows_in_hand};
 use super::{Controller, PATIENCE_MS, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit};
 use crate::ui::layout::{is_icon_of, window_of_button};
@@ -27,7 +28,7 @@ impl Controller {
     pub(super) fn carry_rows(&mut self, key: &WidgetKey, index: usize, scene: Scene) {
         let (x, y) = self.mouse;
         let node = find::node(scene.desktop, key);
-        let rows = node.and_then(find::selected_rows).filter(|rows| rows.contains(&index));
+        let rows = node.and_then(|node| rows_in_hand(node, index));
         let (Some(node), Some(rows)) = (node, rows) else { return };
         let target = match hit(scene.layout, x, y) {
             Some(Hit::Item { key: onto, index: row }) if onto.window == key.window => {
@@ -37,13 +38,9 @@ impl Controller {
             }
             _ => None,
         };
-        let label = match node {
-            UiNode::List { items, .. } => items.get(index),
-            UiNode::Table { rows, .. } => rows.get(index).and_then(|cells| cells.first()),
-            _ => None,
-        };
-        let label = label.cloned().unwrap_or_default();
-        let what = Cargo::Rows { from: key.clone(), rows: rows.to_vec(), label, target };
+        let label = label_of(node, index);
+        self.hold_rows(key, &rows, scene);
+        let what = Cargo::Rows { from: key.clone(), rows, label, target };
         self.view.hovered_item = None;
         self.view.carried = Some(Carried { at: (x, y), what });
     }
@@ -94,19 +91,24 @@ impl Controller {
         !scene.layout.dock.is_empty() && to.is_some() && *to == position(scene.desktop, id)
     }
 
-    pub(super) fn drop_carried(&mut self, carried: Carried, scene: Scene) -> Option<Message> {
+    pub(super) fn drop_carried(&mut self, carried: Carried, scene: Scene) -> Vec<Message> {
+        let held = self.view.held.take();
         match carried.what {
-            Cargo::Rows { from, target, .. } => {
-                let (onto, index) = target?;
-                let drop = Interaction::Drop { index, from: from.widget };
-                Some(message(scene.desktop, &onto, drop))
-            }
+            Cargo::Rows { from, rows, target, .. } => match (target, held) {
+                (Some((onto, index)), _) => {
+                    let drop = Interaction::Drop { index, from: from.widget };
+                    vec![message(scene.desktop, &onto, drop)]
+                }
+                (None, Some(held)) => self.drop_rows(&from, &rows, held, scene),
+                (None, None) => Vec::new(),
+            },
             Cargo::Icon { id, to, .. } => {
-                let to = to.filter(|to| Some(*to) != position(scene.desktop, &id))?;
+                let to = to.filter(|to| Some(*to) != position(scene.desktop, &id));
+                let Some(to) = to else { return Vec::new() };
                 let pin = os_message(DESKTOP, "os.pin", json!({ "arg": id, "at": to }));
                 let before = ids(scene.desktop);
                 self.moved_icon = Some(MovedIcon { id, to, before, at_ms: scene.now_ms });
-                Some(pin)
+                vec![pin]
             }
         }
     }
@@ -114,6 +116,7 @@ impl Controller {
     /// Escape, or something came in between.
     pub(super) fn drop_nothing(&mut self) {
         if self.view.carried.take().is_some() {
+            self.view.held = None;
             self.press = None;
         }
     }
@@ -121,8 +124,11 @@ impl Controller {
     /// What is carried can be gone, or the app selected something else.
     pub(super) fn follow_carried(&mut self, desktop: &Desktop) {
         let is_there = match self.view.carried.as_ref().map(|carried| &carried.what) {
-            Some(Cargo::Rows { from, rows, .. }) => {
-                find::node(desktop, from).and_then(find::selected_rows) == Some(rows)
+            Some(Cargo::Rows { from, rows, label, .. }) => {
+                find::node(desktop, from).is_some_and(|node| match find::selected_rows(node) {
+                    Some(selected) => selected == rows,
+                    None => rows.iter().any(|row| label_of(node, *row) == *label),
+                })
             }
             Some(Cargo::Icon { id, .. }) => position(desktop, id).is_some(),
             None => return,

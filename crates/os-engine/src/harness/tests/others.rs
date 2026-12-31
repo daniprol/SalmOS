@@ -5,8 +5,8 @@ use std::io::{BufRead, BufReader};
 
 use os_core::agent::OwnStep;
 use os_core::{
-    Actor, AgentProgram, BranchState, CallStatus, HowToStart, OtherAgent, OtherState, Source,
-    Started, StepKind, Tier, UiNode, Usage,
+    Actor, AgentProgram, BranchState, CallStatus, HowToStart, OtherAgent, OtherState,
+    PictureForModel, Source, Started, StepKind, Tier, UiNode, Usage,
 };
 
 use super::together::reply;
@@ -22,8 +22,13 @@ struct Toy {
 }
 
 impl Brain for Toy {
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
-        self.inner.quick(about, state)
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
+        self.inner.quick(about, state, pictures)
     }
 
     fn reason(

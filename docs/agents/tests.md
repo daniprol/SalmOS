@@ -72,6 +72,19 @@ SalmOS 0.7 got a similar request, "go on like this with the rest", right in 4 of
 
 What went wrong: somebody who had just turned 18 got the fee for children, and once the price for the customer was gone from the offer. The answer asked to look at the price, but not at the fee. The question shows both before they happen, so read what it changes before you say yes.
 
+## Bring things from one place to another
+
+The app in these three was written for it in 20 lines, and knows nothing of files. GPT-6 Luna did them in December 2026, with the last version of the instructions:
+
+| The person does | What has to arrive | Right | Time |
+| :-- | :-- | --: | --: |
+| Drops three invoices as PDFs and the photo of a fourth on the app | Who, the total and the last day to pay, all in one form | 4 of 4 | 8 s |
+| Pastes rows from a table with other names, and a name in two columns | Every value to the letter, such as `1.204,00` | 5 of 5 | 3 to 4 s |
+| Asks for "all bills that I haven't paid yet" from 26 rows | The 17 open ones | 6 of 6 | 4 to 7 s |
+
+Before, the agent wrote the 17 bills again one by one, and once added one that nobody had. Then it used `hand_over`, but counted the rows wrong once in four times. Now it says
+what the column has to say (`where`), and SalmOS chooses the rows and copies the values.
+
 ## Fill the rest of a column
 
 In these three, the person writes a few cells or only the name of a column, and [the rest is filled](../get-started/sheets.md#fill-the-rest-of-a-column) with one quick question. GPT-6 Luna did each six times in December 2026:
