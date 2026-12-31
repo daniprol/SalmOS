@@ -199,6 +199,10 @@ impl Runtime {
                 payload: self.read_theme(source),
                 ..Outcome::default()
             }),
+            // The program does it itself.
+            Command::LetProgram { .. } => {
+                Ok(Outcome { payload: json!("allowed"), ..Outcome::default() })
+            }
             // These are slow, and [`Runtime::start_in_background`] took them already.
             Command::RunShell { .. }
             | Command::Browse { .. }

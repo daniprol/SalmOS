@@ -8,6 +8,13 @@ use crate::runtime::Runtime;
 /// How much another agent gets to read of what changed, in bytes.
 const MAX_BRIEF: usize = 4_000;
 
+/// For a program of others, which has the copy as its folder and the windows through the tools of SalmOS.
+const FOR_OTHERS: &str = "Your folder is a copy of the person's files, and nothing outside of it can change. \
+    The windows show the real files, not the copy. So change a file that is open in a window through that window, \
+    with `send_message`, and all other files in your folder. The person sees what you change in a window at once. \
+    At the end they look at what you changed in your folder, and keep it or not. Say in your last answer what \
+    to look at first, and not that it is done in their files.";
+
 impl Runtime {
     /// Fails for what an agent can't do on a copy, because it would change something else.
     pub(crate) fn check_on_copy(&self, id: &str, call: &ToolCall) -> Result<(), String> {
@@ -27,7 +34,10 @@ impl Runtime {
             | ToolCall::StartBuild { .. } => false,
             _ => true,
         };
-        if only_reads || self.branch_of(Some(id)).is_none() {
+        // The copy is there because of what a program of others does by itself. What it does to a window goes
+        // through the gate like all else, and Undo takes it back.
+        let is_other = self.harness.run(id).is_some_and(|run| !run.program.is_empty());
+        if only_reads || is_other || self.branch_of(Some(id)).is_none() {
             return Ok(());
         }
         Err("you work on a copy of the person's files, and there is no copy of anything else. Do \
@@ -39,13 +49,16 @@ impl Runtime {
     pub(crate) fn about_copy(&mut self, id: &str) -> Option<String> {
         let branch = self.branch_of(Some(id))?;
         let Branch { left_out, attempt, .. } = &self.branches.get(branch)?.branch;
-        let mut text = String::from(
+        let is_other = self.harness.run(id).is_some_and(|run| !run.program.is_empty());
+        let mut text = String::from(if is_other {
+            FOR_OTHERS
+        } else {
             "You work on a copy of the person's files. `fs_ops` and `run_command` see and change only \
              the copy, so nothing there needs a question. The windows show the real files. Nobody sees \
              what you did until you are done: then the person looks at the changes and keeps them or \
              not. Say in `reply` what is different and what to look at first, and not that it is done \
-             in their files.",
-        );
+             in their files."
+        });
         if !left_out.is_empty() {
             text +=
                 &format!(" These private or large files are not in it: {}.", left_out.join(", "));

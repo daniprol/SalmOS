@@ -11,7 +11,8 @@ use crate::language::Language;
 use crate::matter::Round;
 use crate::mode::Mode;
 use crate::paper::PictureForModel;
-use crate::run::{Outcome, PlanItem};
+use crate::run::{Outcome, PlanItem, StepKind};
+use crate::usage::Usage;
 
 /// Tier 3, architect: one question to a large model.
 ///
@@ -246,6 +247,15 @@ pub enum ToolCall {
     /// Ends a round of work that takes days or weeks, as the last call instead of [`ToolCall::Reply`], and says what
     /// wakes the agent again. See [`crate::matter`].
     WaitFor(Round),
+    /// A program of others, see [`crate::OtherAgent`], asks whether it may take a step of its own. Only SalmOS
+    /// itself makes this call.
+    LetProgram {
+        /// The name of the program, for people.
+        name: String,
+        /// The command, or the step in the words of the program.
+        what: String,
+        is_command: bool,
+    },
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
 }
@@ -292,6 +302,25 @@ pub enum Progress {
     Calling { tool: String, input: String },
     /// Its words to the person.
     Saying(String),
+    /// A program of others begins a step of its own. The engine only hears about it.
+    Doing(String),
+    /// Such a step is over.
+    Did(OwnStep),
+    /// How such a program wants to do a long job, and how far it is.
+    Planned(Vec<PlanItem>),
+    /// A call to a model is over that such a program made, and this is what it cost.
+    Used(Usage),
+}
+
+/// What a program of others did by itself, for the person.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnStep {
+    pub kind: StepKind,
+    pub what: String,
+    /// What went into it, such as the command.
+    pub input: String,
+    pub output: String,
+    pub ok: bool,
 }
 
 /// What a tool call returned to the agent.

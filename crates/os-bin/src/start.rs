@@ -94,6 +94,7 @@ pub fn start_runtime(
         gauge: Some(gauge::connect(options.workspace.clone())),
         secrets: agent.secrets,
         services: agent.services,
+        other_agents: agent.programs,
         online: agent
             .keys
             .clone()

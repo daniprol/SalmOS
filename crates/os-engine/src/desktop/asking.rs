@@ -30,6 +30,8 @@ impl Runtime {
         let foreign = asked_by(&message.actor, &prompt);
         // Only the person decides about copies of their files.
         let copies = message.index("copies").filter(|_| message.actor.is_owner());
+        // The same goes for a program of others.
+        let with = message.text("with").filter(|_| message.actor.is_owner() && goes_on.is_none());
         // They came in through the box of the person, see `taking`.
         let given: Vec<String> =
             serde_json::from_value(message.payload["files"].clone()).unwrap_or_default();
@@ -43,6 +45,7 @@ impl Runtime {
             copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
+            with: with.map(String::from),
             foreign,
             goes_on,
             ..AgentPrompt::default()

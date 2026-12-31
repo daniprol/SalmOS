@@ -206,6 +206,9 @@ impl Runtime {
         let result = result.and_then(|outcome| self.put_picture(&request, outcome));
         self.mark_answer(&request, &result);
         let touched = self.program_ended(&request);
+        if matches!(request.command, Command::RunShell { .. }) && request.ticket.is_none() {
+            self.look_at_other_agents();
+        }
         // Before some of it is left out of the history: the files are there all the same.
         if let Ok(Outcome { change: Some(change), .. }) = &result {
             self.mark_changed_files(&request, change);

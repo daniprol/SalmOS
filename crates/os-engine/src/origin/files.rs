@@ -94,7 +94,8 @@ impl Runtime {
         vec![output_of(command)]
     }
 
-    pub(super) fn foreign_output(&self, command: &str) -> Vec<Source> {
+    /// What the output of a command has that is not from the person.
+    pub(crate) fn foreign_output(&self, command: &str) -> Vec<Source> {
         let folders = RefCell::new(Vec::new());
         let is_own = |path: &str| {
             let real = self.workspace.real(self.workspace.from_root(path));

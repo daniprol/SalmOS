@@ -18,6 +18,13 @@ const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and 
 /// For a new round of a work.
 const WOKEN: &str = "WOKEN: Nobody typed this just now. You wait for this work, and something of it happened, so go on \
     with it. The person may not be there. What happened: ";
+/// What is different for programs of others.
+const OTHERS: &str = "You work inside SalmOS, a desktop where every window is live data. The person asks from there. \
+    The MCP server `salmos` has the tools for its windows: use them for all that is on the screen, and your own ones \
+    for the files in your folder. Read its tool `guide` before you change or make an app. It is written for an agent \
+    that has only these tools, so `reply` is your last answer there, and `run_command` is your own shell. If the \
+    folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Your last answer is shown in a \
+    small box: a few plain sentences.";
 const DSL: &str = include_str!("../lua/dsl.lua");
 const PARTS: &str = include_str!("../lua/parts.lua");
 
@@ -32,6 +39,12 @@ pub fn quick_prompt(about: Quick) -> String {
         Quick::Window | Quick::Letter => include_str!("ideas_prompt.md").into(),
         Quick::GoOn => include_str!("going_on_prompt.md").into(),
     }
+}
+
+/// A request for a program of others, such as Codex. It has tools and habits of its own, and reads
+/// [`system_prompt`] only when it needs it.
+pub fn for_program(request: &AgentRequest) -> String {
+    format!("{OTHERS}\n\n{}", render_request(request))
 }
 
 /// Everything for a model that answers the JSON lines of `--brain stdio`. Such a model gets no

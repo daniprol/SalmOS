@@ -46,6 +46,9 @@ impl Runtime {
         if self.go_on(id)? {
             return Ok(());
         }
+        if let Some(with) = self.harness.task(id).and_then(|task| task.prompt.with.clone()) {
+            self.start_other(id, &with)?;
+        }
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         self.note_windows(id);
@@ -134,7 +137,7 @@ impl Runtime {
 
     /// Whether a task may ask the brain once more. Calls that are under way are not counted yet, so
     /// a few agents at once can go over a limit by what they are asking now.
-    pub(super) fn check_limits(&mut self, id: &str) -> Result<(), String> {
+    pub(crate) fn check_limits(&mut self, id: &str) -> Result<(), String> {
         let (used, limit) = (self.tokens_of(id), self.settings.budget.request_tokens);
         let result = match self.check_budget() {
             Ok(()) if limit > 0 && used >= limit => Err(tr_with(
@@ -158,7 +161,10 @@ impl Runtime {
             return;
         }
         for progress in news.take() {
-            self.show_progress(id, progress);
+            // It may have reached a limit just now.
+            if self.harness.task(id).is_some() {
+                self.show_progress(id, progress);
+            }
         }
     }
 

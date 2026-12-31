@@ -21,7 +21,7 @@ use rustix::thread::{CapabilitySet, CapabilitySets, set_capabilities};
 use seccompiler::apply_filter;
 use tempfile::TempDir;
 
-use super::{calls, places};
+use super::{calls, family, places};
 
 /// Linux 5.19. In older ones no file can move from one folder to another, which breaks many tools.
 const OLDEST: ABI = ABI::V2;
@@ -46,6 +46,8 @@ pub struct Confinement {
     /// A folder that it can only read.
     skills: PathBuf,
     network: bool,
+    /// More places that it can read or change, for a program that the person chose.
+    more: [Vec<PathBuf>; 2],
     /// The newest rules for files to use. Only the tests have others than `NEWEST`.
     pub(super) newest: ABI,
     /// Its home and the place for its temporary files.
@@ -65,7 +67,19 @@ impl Confinement {
             }
         }
         let (workspace, skills) = (workspace.into(), skills.into());
-        Ok(Confinement { workspace, skills, network, newest: NEWEST, private })
+        let more = Default::default();
+        Ok(Confinement { workspace, skills, network, more, newest: NEWEST, private })
+    }
+
+    /// Lets it read and change these places too.
+    pub fn with(mut self, reads: &[PathBuf], changes: &[PathBuf]) -> Self {
+        self.more = [reads.into(), changes.into()];
+        self
+    }
+
+    /// Ends the program with this number, which has these limits, and everything that it started.
+    pub fn end_family(&self, id: u32) {
+        family::end(id, self.private.path());
     }
 
     /// The variables that are different for this command.
@@ -102,7 +116,10 @@ impl Confinement {
             readable.extend(places::in_home(self.network).map(|folder| home.join(folder)));
         }
         readable.push(self.skills.clone());
-        let writable = [self.workspace.as_path(), self.private.path()];
+        let [reads, changes] = &self.more;
+        readable.extend(reads.iter().cloned());
+        let mut writable = vec![self.workspace.as_path(), self.private.path()];
+        writable.extend(changes.iter().map(PathBuf::as_path));
         let (read, all) = (AccessFs::from_read(self.newest), AccessFs::from_all(self.newest));
         let status = Ruleset::default()
             .set_compatibility(CompatLevel::HardRequirement)

@@ -42,6 +42,8 @@ pub enum Source {
         #[serde(default)]
         text: u64,
     },
+    /// What a program of others found with steps that SalmOS doesn't see into, such as a web page.
+    Program { name: String },
 }
 
 impl Source {
@@ -124,6 +126,9 @@ impl fmt::Display for Source {
             }
             Source::Service { name, .. } => write!(f, "{}", short(name)),
             Source::Suggestion { .. } => f.write_str(tr("a suggestion")),
+            Source::Program { name } => {
+                f.write_str(&tr_with("what {name} found", &[("name", &short(name))]))
+            }
         }
     }
 }

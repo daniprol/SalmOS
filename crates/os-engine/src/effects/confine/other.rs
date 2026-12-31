@@ -1,7 +1,7 @@
 //! For systems where SalmOS can't confine a command.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn is_possible() -> bool {
     false
@@ -13,6 +13,14 @@ pub enum Confinement {}
 impl Confinement {
     pub fn new(_: &Path, _: &Path, _: bool) -> io::Result<Self> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+
+    pub fn with(self, _: &[PathBuf], _: &[PathBuf]) -> Self {
+        self
+    }
+
+    pub fn end_family(&self, _: u32) {
+        match *self {}
     }
 
     pub fn environment(&self) -> [(&'static str, &Path); 2] {

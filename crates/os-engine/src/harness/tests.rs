@@ -26,6 +26,8 @@ mod keeping;
 mod lasting;
 mod live;
 mod modes;
+#[cfg(target_os = "linux")]
+mod others;
 mod pages;
 mod papers;
 mod pause;

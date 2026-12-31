@@ -18,6 +18,7 @@
 //! - [`lua`]: apps and live patches written in Lua.
 //! - [`wasm`]: apps that are WebAssembly programs.
 //! - [`harness`]: the AI agent and its tools.
+//! - `other_agents`: agents of others, such as Codex, that do a request instead.
 //! - [`services`]: outside services with an account of the person, such as GitHub.
 //! - [`drawer`]: the saved apps.
 //! - `reviews`: what the agent finds in the code of somebody else's app.
@@ -41,6 +42,7 @@ mod kept_view;
 pub mod lua;
 mod marking;
 mod origin;
+mod other_agents;
 mod people;
 pub mod permissions;
 mod question;

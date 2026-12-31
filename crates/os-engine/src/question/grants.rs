@@ -22,6 +22,8 @@ pub struct Grant {
 enum What {
     /// Overwrite the file with this path, or change it.
     File(String),
+    /// Let a program of others take steps of its own, in the copy that it has.
+    OwnSteps,
     /// Read with this tool of an outside service.
     Tool(String),
     /// Get data from this website, which the code of the app lists.
@@ -51,6 +53,7 @@ impl Runtime {
             Command::WriteFile { path, .. } | Command::EditDocument { path, .. } => {
                 What::File(path.clone())
             }
+            Command::LetProgram { .. } => What::OwnSteps,
             // What changes something at a service asks each time. And an agent chooses what it asks
             // for as it goes, so nobody could know what they agree to.
             Command::UseService { tool, .. }
@@ -158,7 +161,7 @@ impl Runtime {
             let goes_on = match &grant.what {
                 What::Tool(id) => self.is_from(id, sources),
                 What::Site(site) => *sources == [Source::Page { site: site.clone() }],
-                What::File(_) => false,
+                What::File(_) | What::OwnSteps => false,
             };
             grant.window_id != window_id || !is_its_code || goes_on
         });
