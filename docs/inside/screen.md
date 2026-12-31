@@ -9,7 +9,8 @@ them.*
 Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (window, PNG)
                             ├─────────► hit      (what is under the mouse?)
                             ├─────────► ascii    (for agents and tests)
-                            └─────────► fits     (what is cut off?)
+                            ├─────────► fits     (what is cut off?)
+                            └─────────► access   (for screen readers)
 ```
 
 | Place | What it does |
@@ -19,6 +20,7 @@ Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (
 | `os-adapters/src/ui/draw/` | Goes through the boxes and calls the painters |
 | `os-adapters/src/ui/hit.rs`, `events/` | From the mouse and the keyboard to messages |
 | `os-adapters/src/ui/outline.rs` | The desktop as text, in few tokens. The headless command `tree` prints it |
+| `os-adapters/src/ui/access/` | The desktop for a screen reader: names, roles and the keyboard. The headless command `hear` prints it |
 | `os-adapters/src/ui/headless.rs` | The renderer without a screen |
 | `os-adapters/src/window/` | The real window, with winit. It knows nothing about the OS behind it |
 | `os-look/` | Themes, fonts, icons, wallpapers, and one painter for each widget |
@@ -58,6 +60,24 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
 - **An app can tell something, but not as somebody else.** `cmd.notify` becomes a `Notice` with the name and icon of the app, which only the OS writes. Because it needs
   no permission, it is kept quiet: one for each window, three on the screen, and the computer is told again only after ten seconds
   (`os-engine/src/desktop/notices.rs`). It is not stored, and a guest who sees only a part of the desktop doesn't get it.
+
+## For a screen reader
+
+`ui/access/` describes the screen with nodes of [AccessKit](https://accesskit.dev), and `window/access.rs` hands them to the computer. They come from the same boxes as the
+picture, so no app has to do anything. As long as no screen reader asks, nothing is described.
+
+- **What only the eye gets has words** (`names.rs`): a tone, a stage, a line that is new or gone, a picture that says something. A widget without a name gets the text before it.
+- **There is one keyboard.** `Writer::claim` finds out where it is, in the same order in which the keys go: a question, the window switcher, a menu, a widget, the window.
+- **Only the widget with the keyboard says `selected`.** Orca follows each new choice, and would leave the text that somebody writes for a list beside it.
+  The others say it in their description.
+- **A text must not change when only the caret moves.** Orca then takes the step for a correction and says nothing. So a page has its Markdown signs in every line here, although they are
+  hidden on the screen.
+- **What a screen reader does is an `Input` like all others** (`Input::Assist`, in `events/assisting.rs`). It leads to the functions of the mouse and the keys, so a question can't be
+  answered earlier or by another way.
+- **News go through one node** (`news.rs`), and not through each list that grows. Otherwise a window that opens would be read from its first line to its last.
+- **AccessKit always gets the whole screen**, and finds out what is new. With only the changes, a screen reader that starts again in that moment would miss the rest.
+
+To hear it on Linux, start SalmOS and then `orca`. With `orca --debug-file=heard.txt`, the lines with `SPEECH OUTPUT` have what it said.
 
 ## Themes from others
 

@@ -41,7 +41,7 @@ out like those of a live agent, with the same permissions.
 - **Your files.** The demo has its own, in memory. Closing the page forgets everything.
 - **Some keys.** The web browser keeps a few for itself, such as Ctrl+W and Alt+Tab.
 
-The desktop is one picture in the page, so screen readers can't read it. It needs a keyboard and a screen
+The desktop is one picture in the page, so [screen readers](screen-readers.md) can't read it. They can read SalmOS on your computer. It needs a keyboard and a screen
 that is at least 960 pixels wide. On a phone it is small, and you can't type.
 
 ## How it works

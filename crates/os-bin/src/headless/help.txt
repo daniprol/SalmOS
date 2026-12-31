@@ -1,5 +1,6 @@
 Look
   tree                               all widgets as an outline, with their ids
+  hear                               what a screen reader gets: names, roles, the keyboard
   ascii                              the screen drawn with characters
   json                               the whole desktop as JSON
   windows                            the open windows, back to front

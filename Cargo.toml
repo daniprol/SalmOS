@@ -86,6 +86,11 @@ rustix = { version = "1", features = ["fs", "process", "thread"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 winit = "0.30"
 softbuffer = "0.4"
+# What a screen reader gets to know. `accesskit` is only the data, and `accesskit_winit` hands it to the computer.
+accesskit = "0.25"
+accesskit_winit = "0.34"
+# Reads what we say like a screen reader does. Only for tests.
+accesskit_consumer = "0.39"
 notify-rust = "4.19"
 arboard = { version = "3.7", default-features = false, features = ["image-data", "wayland-data-control"] }
 x11rb = "0.13"

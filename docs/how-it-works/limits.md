@@ -14,6 +14,7 @@
 | **Show a Word file as Word does** | Write shows the text, its styles, tables, pictures and comments. The rest [stays in the file](../get-started/write.md#word-files) |
 | **Check your spelling everywhere** | [Write](../get-started/write.md#spelling) does it in seven languages. Notes, Mail and the other apps don't yet, and nothing checks grammar |
 | **Show long notes fast** | From about 500,000 letters, Notes needs a moment for each one. Code and Write don't |
+| **Read everything aloud** | [Screen readers](../get-started/screen-readers.md#what-doesnt-work-well-yet) get every app, but tables only as rows, and documents without their headings |
 | **Draw freely** | No games, no photo editor, no video |
 | **Take a dropped file on Wayland** | Copy it and press ++ctrl+v++, which [does the same](../get-started/files.md#bring-files-in) |
 | **Give a file to another computer** by dropping it | A window that shows another computer takes no files from this one, and neither does the demo in a web page |
@@ -35,6 +36,8 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 
 - **macOS.** Parts of the code are written for it. There is no download, and nobody has tested it.
 - **Windows, used by hand** for more than a short time. The program isn't signed, so Windows may warn you about it.
+- **Screen readers.** Orca on Linux with X11 reads SalmOS, and we listened to it. Nobody who uses one every day has tried it, and nobody has listened on Windows, macOS
+  or Wayland.
 - **Two physical computers.** Sharing and devices were tried between two networks inside of one computer.
 - **Dropping files on Windows.** It was tried by hand on Linux with X11 only.
 - **Real monitors.** How fast SalmOS draws was measured on Linux, on a screen that exists only in memory.
