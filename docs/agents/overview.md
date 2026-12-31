@@ -40,6 +40,7 @@ Begin a job yourself, and let the agent finish it. Type three rows into a table,
 - It works in every app, also in one that you or an agent made, because it does what your hands would do. It does not work in Mail, in SalmIRC and with
   files that probably have keys or passwords.
 - The row is there after you changed something in the window in front, for an hour. When you type something else, it is gone.
+- For one column of a table there is a shorter way: [++ctrl+e++](../get-started/sheets.md#fill-the-rest-of-a-column).
 
 You can also say it in your own words, such as "do the others like this, but leave out Greta". The agent knows then too what "like this" is. That takes longer, because it can use all of its [tools](tools.md).
 
@@ -204,7 +205,7 @@ Models are slow and cost money, so SalmOS asks as little as possible:
 | Tier | Who | When | What it can do |
 | :-- | :-- | :-- | :-- |
 | 1. Reflexes | The app's own code | Always, at once | Whatever `update` does |
-| 2. One quick question | The large model, with little thinking | When you [ask for suggestions](#suggestions), or let it [go on with the rest](#go-on-with-the-rest) | Offer up to three ideas, or make changes like yours |
+| 2. One quick question | The large model, with little thinking | When you [ask for suggestions](#suggestions), or let it [go on with the rest](#go-on-with-the-rest) or [fill a column](../get-started/sheets.md#fill-the-rest-of-a-column) | Offer up to three ideas, or make changes like yours |
 | 3. Architect | The large model | When you ask, or choose an idea | Use the [tools](tools.md) |
 
 An agent never starts to work in your windows without your request. A small, cheap model has the small tasks: a step for

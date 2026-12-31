@@ -2939,5 +2939,21 @@
   "parts|{count} notes": "{count} notas",
   "parts|1 to look at": "1 por revisar",
   "parts|{count} to look at": "{count} por revisar",
-  "this can't be put back alone. Undo takes back all of it": "esto no se puede deshacer por separado. Deshacer lo quita todo"
+  "this can't be put back alone. Undo takes back all of it": "esto no se puede deshacer por separado. Deshacer lo quita todo",
+  "{count} rows stay empty.": "{count} filas se quedan vacías.",
+  "{count} rows have changed in the meantime, so they stay as they are.": "{count} filas han cambiado mientras tanto, así que se quedan como están.",
+  "{count} more rows are left. Press Ctrl+E to go on.": "Quedan {count} filas más. Pulsa Ctrl+E para seguir.",
+  "1 more row is left. Press Ctrl+E to go on.": "Queda 1 fila más. Pulsa Ctrl+E para seguir.",
+  "1 row has changed in the meantime, so it stays as it is.": "1 fila ha cambiado mientras tanto, así que se queda como está.",
+  "1 row stays empty.": "1 fila se queda vacía.",
+  "Copy the cells instead": "Copiar las celdas en su lugar",
+  "Fill the rest of the column": "Rellenar el resto de la columna",
+  "Fill {cells} like the examples": "Rellenar {cells} como los ejemplos",
+  "Filled 1 row like your examples.": "1 fila rellenada como tus ejemplos.",
+  "Filled {count} rows like your examples.": "{count} filas rellenadas como tus ejemplos.",
+  "Looking at your examples": "Mirando tus ejemplos",
+  "only the agent can find out what belongs here, and it can't be asked now": "solo el agente puede averiguar qué va aquí, y ahora no se le puede preguntar",
+  "there is no empty cell to fill in this column": "no hay ninguna celda vacía que rellenar en esta columna",
+  "write the first one or two by hand, and then the rest can be filled like them": "escribe a mano la primera o las dos primeras, y el resto se podrá rellenar igual",
+  "the table has changed in the meantime": "la tabla ha cambiado mientras tanto"
 }

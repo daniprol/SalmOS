@@ -14,6 +14,7 @@
 //!   document keeps of such a file.
 //! - [`as_text`]: the same files for agents, and new ones.
 //! - [`comparing`]: what is different from another version, such as an agent's copy.
+//! - [`filling`]: the rest of a column, like its first cells.
 //! - [`page_tables`]: rows and columns in the tables of a page.
 //! - [`pictures`]: those of such a file.
 //! - [`keeping`]: reading, saving, and what happens when another program changes a file.
@@ -38,6 +39,7 @@ mod describing;
 mod document;
 mod editing;
 mod exporting;
+mod filling;
 mod finding;
 #[cfg(test)]
 mod format_tests;
@@ -74,6 +76,7 @@ pub(crate) use formats::{ReadFile, WrittenFile};
 pub(crate) use keeping::in_copy;
 pub use pictures::AddedPicture;
 pub(crate) use pictures::FoundPictures;
+pub(crate) use table::AskedRow;
 
 /// This message tells an app about a document that it has open, whenever something about it changes:
 /// `{ path, lines, version, saved, problem?, selection? }`
@@ -154,6 +157,11 @@ impl Documents {
     fn opened_by(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
         let document = self.loaded.get(path).filter(|_| self.may_use(window_id, path));
         document.ok_or_else(|| OsError::Invalid(tr("This document is not open").into()))
+    }
+
+    /// The document at a whole path that a window has open.
+    pub(crate) fn shown_to(&self, window_id: &str, path: &str) -> Option<&Document> {
+        self.opened_by(window_id, path).ok().filter(|it| it.problem.is_empty())
     }
 
     /// The lines at a whole path, when a window has it open.

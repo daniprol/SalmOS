@@ -56,8 +56,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.put_back" | "os.is_right" => actor.is_owner(),
         // Nobody else says which words are right.
         "os.learn_word" => actor.is_owner(),
-        "os.edit" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo" | "os.undo_run"
-        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+        "os.edit" | "os.fill" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo"
+        | "os.undo_run" | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
@@ -174,6 +174,7 @@ pub fn is_personal(msg_type: &str) -> bool {
             | "os.type"
             | "os.touch"
             | "os.edit"
+            | "os.fill"
             | "os.look"
             | "os.copy_lines"
             | "os.learn_word"

@@ -42,6 +42,7 @@ In a table, `letter` is the column.
 | Message | Fields | |
 | :-- | :-- | :-- |
 | `os.edit` | `id`, `version`, `steps`, `selection?`, `put?`, `table?` | What somebody typed: steps with `at`, `old` and `new`, for the version that they saw. `put` has a `text` for the place of a `selection` that is longer than what the screen has, and the `look` of the widget. `table` has [changes of a table](../apps/commands.md#documents). Only a person |
+| `os.fill` | `id`, `at`, `from?`, `copy?`, `instead_of?` | [Fills cells](../get-started/sheets.md#fill-the-rest-of-a-column) of a table. With `from`, such as `D2:D4`, they go on over `at`, such as `D2:D9`. Without it, the empty cells of the column of `at` are filled like the others. What needs a model is a request to the agent, and with `copy` nothing does. `instead_of` is a run that is taken back first. Only a person, and for a guest it only copies |
 | `os.look` | `id`, `first`, `count`, `selection` | Which lines a screen needs, and what is selected. Only a person. It is never stored |
 | `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person, here or at another computer of theirs |
 | `os.copy_lines` | `id`, `selection`, `look` | Copies lines that the screen doesn't have. Only the person, here or at another computer of theirs |
@@ -248,7 +249,7 @@ The person can also send these from another device:
 | `os.find_servers` | `words` | Looks in the public list of MCP servers. Without words it reads the own ones again. Only the person at this computer |
 | `os.secret` | `name`, `value` | Keeps a key for the agent or for a service, or forgets it when `value` is empty. Only the person at this computer. The key is never stored with the event |
 
-No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.look`, `os.copy_lines`, `os.learn_word`, `os.suggest` or `os.accept_idea`, or show a button that does. Code from an
+No app can send `os.permit`, `os.deny`, `os.type`, `os.touch`, `os.edit`, `os.fill`, `os.look`, `os.copy_lines`, `os.learn_word`, `os.suggest` or `os.accept_idea`, or show a button that does. Code from an
 agent has to ask before it changes a setting, and can never ask for a key. Guests on another computer can't send them
 either.
 

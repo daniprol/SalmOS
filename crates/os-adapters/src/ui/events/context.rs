@@ -198,6 +198,7 @@ impl Controller {
             Does::Cut | Does::Copy | Does::Paste | Does::SelectAll => {
                 self.edit_from_menu(does, &key, scene)
             }
+            Does::FillRest => self.fill_rest(&key, scene),
             Does::Spell(word) => self.spell_word(&key, word, scene),
             Does::Learn { word, forget } => {
                 let payload = json!({ "word": word, "forget": forget });

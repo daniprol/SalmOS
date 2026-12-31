@@ -2939,5 +2939,21 @@
   "parts|{count} notes": "{count} notas",
   "parts|1 to look at": "1 a rever",
   "parts|{count} to look at": "{count} a rever",
-  "this can't be put back alone. Undo takes back all of it": "isto não pode ser reposto sozinho. Anular desfaz tudo"
+  "this can't be put back alone. Undo takes back all of it": "isto não pode ser reposto sozinho. Anular desfaz tudo",
+  "{count} rows stay empty.": "{count} linhas ficam vazias.",
+  "{count} rows have changed in the meantime, so they stay as they are.": "{count} linhas mudaram entretanto, por isso ficam como estão.",
+  "{count} more rows are left. Press Ctrl+E to go on.": "Faltam mais {count} linhas. Prima Ctrl+E para continuar.",
+  "1 more row is left. Press Ctrl+E to go on.": "Falta mais 1 linha. Prima Ctrl+E para continuar.",
+  "1 row has changed in the meantime, so it stays as it is.": "1 linha mudou entretanto, por isso fica como está.",
+  "1 row stays empty.": "1 linha fica vazia.",
+  "Copy the cells instead": "Copiar antes as células",
+  "Fill the rest of the column": "Preencher o resto da coluna",
+  "Fill {cells} like the examples": "Preencher {cells} como os exemplos",
+  "Filled 1 row like your examples.": "1 linha preenchida como os seus exemplos.",
+  "Filled {count} rows like your examples.": "{count} linhas preenchidas como os seus exemplos.",
+  "Looking at your examples": "A ver os seus exemplos",
+  "only the agent can find out what belongs here, and it can't be asked now": "só o agente pode descobrir o que pertence aqui, e agora não se lhe pode perguntar",
+  "there is no empty cell to fill in this column": "não há nenhuma célula vazia para preencher nesta coluna",
+  "write the first one or two by hand, and then the rest can be filled like them": "escreva à mão a primeira ou as duas primeiras, e o resto poderá ser preenchido da mesma forma",
+  "the table has changed in the meantime": "a tabela mudou entretanto"
 }

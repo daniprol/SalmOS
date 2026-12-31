@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::filling::Fill;
 use crate::foreign::Source;
 use crate::language::{Language, spoken, tr, tr_with};
 use crate::matter::MATTER;
@@ -94,6 +95,9 @@ pub struct Run {
     /// It goes on with what the person began by hand.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub goes_on: bool,
+    /// The cells that it fills, when that is what goes on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Fill>,
     /// What it did and is not sure about, for the person to look at.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsure: Vec<Unsure>,
@@ -112,6 +116,9 @@ pub struct Unsure {
     pub path: Option<String>,
     /// The line or the value that the agent put there. It can have moved since then.
     pub text: String,
+    /// Other values of the same row, because the same text can be in several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<String>,
     pub why: String,
 }
 

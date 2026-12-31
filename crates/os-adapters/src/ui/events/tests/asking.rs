@@ -1,11 +1,11 @@
 //! The agent box and the Ask button.
 
-use os_core::{NeededService, NeededState, Outcome, Run, RunStep, StepKind, StepState};
+use os_core::{Fill, NeededService, NeededState, Outcome, Run, RunStep, StepKind, StepState};
 
 use super::*;
 use crate::ui::agent_box::{
-    ASK, CLOSE_ANSWER, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, UNDO, WIDGET, WINDOW,
-    WORK_STEPS,
+    ASK, CLOSE_ANSWER, COPY_CELLS, POINT, RETRY, SAVE, SETUP, SHOW_CHANGES, STEPS, STOP, UNDO,
+    WIDGET, WINDOW, WORK_STEPS,
 };
 use crate::ui::view_state::{BOX_INPUT, DESKTOP};
 
@@ -208,6 +208,33 @@ fn what_the_agent_changed_can_be_looked_at_before_undo() {
     let open = format!(r#"desktop os.open {{"app":"history","message":{show},"reuse":true}}"#);
     assert_sent(&sent, &[&open]);
     assert!(person.has(UNDO), "the answer stays, so that undo is still there");
+}
+
+#[test]
+fn cells_that_were_dragged_can_be_copied_instead_or_tried_again() {
+    let mut person = notes_and_files();
+    person.controller.view.agent_box.can_search = true;
+    let fill = |from: Option<&str>| Fill {
+        id: "table".into(),
+        path: "a.csv".into(),
+        at: "B2:B7".into(),
+        from: from.map(String::from),
+    };
+    person.agent_says(Run { fill: Some(fill(None)), ..run("1", "Done.", Outcome::Done) });
+    assert!(!person.has(COPY_CELLS), "nobody dragged anything");
+    let dragged = fill(Some("B2:B4"));
+    person.agent_says(Run { fill: Some(dragged.clone()), ..run("2", "Done.", Outcome::Done) });
+    let sent = person.clicks(DESKTOP, COPY_CELLS);
+    let payload = r#""from":"B2:B4","id":"table""#;
+    let copies =
+        format!(r#"{{"at":"B2:B7","copy":true,{payload},"instead_of":"2","path":"a.csv"}}"#);
+    assert_sent(&sent, &[&format!("notes os.fill {copies}")]);
+    assert!(!person.box_is_open());
+
+    let failed = Outcome::Failed("No connection.".into());
+    person.agent_says(Run { fill: Some(dragged), ..run("3", "", failed) });
+    let sent = person.clicks(DESKTOP, RETRY);
+    assert_sent(&sent, &[&format!(r#"notes os.fill {{"at":"B2:B7",{payload},"path":"a.csv"}}"#)]);
 }
 
 #[test]

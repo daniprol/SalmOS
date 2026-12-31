@@ -19,7 +19,7 @@ impl Runtime {
         let goes_on = is_true("go_on")
             .then(|| if is_true("in_selection") { GoOn::Selected } else { GoOn::Rest });
         let prompt = message.text("prompt").or_else(|| message.text("value"));
-        let prompt = prompt.or(goes_on.map(|_| tr("Go on with the rest")));
+        let prompt = prompt.or(goes_on.as_ref().map(|_| tr("Go on with the rest")));
         let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
         if self.ask_about_build(message, &prompt)? {

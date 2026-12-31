@@ -1,9 +1,9 @@
-//! Going on with cells in others, by dragging the corner of what is selected or with Ctrl+D and Ctrl+R, and
+//! Going on with cells in others, by dragging the corner of what is selected or with Ctrl+E, Ctrl+D and Ctrl+R, and
 //! columns that get wider or narrower. The width is only on this screen when the file has no place for it, like CSV.
 
 use os_core::document::{Block, column_name};
 use os_core::{Message, Selection, Spot, TableChange};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::cells::Cells;
 use super::{open_document, part_of};
@@ -86,7 +86,8 @@ impl Controller {
         self.stays_there(id);
     }
 
-    /// The corner is let go: the OS fills the cells, because it has all rows.
+    /// The corner is let go: the OS fills the cells, because it has all rows. Numbers and formulas go on at once, and
+    /// different words are a question to the agent.
     pub(in crate::ui::events) fn drop_handle(
         &mut self,
         id: &WidgetKey,
@@ -94,7 +95,24 @@ impl Controller {
         scene: Scene,
     ) -> Option<Message> {
         let selection = self.view.document(&id.window, &id.widget).selection;
-        if selection.block() == from { None } else { self.fill(id, selection, from, scene) }
+        if selection.block() == from {
+            return None;
+        }
+        let seen = open_document(scene, id)?.seen;
+        let cells = Cells::new(seen, selection);
+        let (at, from) = (cells.name(selection)?, cells.name(selection_of(from))?);
+        Some(fill_message(id, json!({ "at": at, "from": from })))
+    }
+
+    /// Ctrl+E: the empty cells of this column, or those that are selected, get something like the others.
+    pub(in crate::ui::events) fn fill_rest(
+        &mut self,
+        id: &WidgetKey,
+        scene: Scene,
+    ) -> Option<Message> {
+        let selection = self.view.document(&id.window, &id.widget).selection;
+        let at = Cells::new(open_document(scene, id)?.seen, selection).name(selection)?;
+        Some(fill_message(id, json!({ "at": at })))
     }
 
     /// Ctrl+D and Ctrl+R: the other selected cells go on with the first row, or with the first column. With one
@@ -145,6 +163,11 @@ impl Controller {
         });
         Some(os_message(&id.window, "os.edit", payload))
     }
+}
+
+fn fill_message(id: &WidgetKey, mut payload: Value) -> Message {
+    payload["id"] = json!(id.widget);
+    os_message(&id.window, "os.fill", payload)
 }
 
 fn selection_of(block: Block) -> Selection {

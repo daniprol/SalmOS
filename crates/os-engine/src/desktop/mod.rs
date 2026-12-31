@@ -63,6 +63,7 @@
 //! | `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person here |
 //! | `os.copy_lines` | `id` of a widget, `selection` | Copies lines of a long document that the screen doesn't have. Only the person here |
 //! | `os.edit` | `id` of a widget, `version`, `steps`, `selection?`, `put?` | What somebody typed in a document. It goes through the gate as a command of the window. Only a person, here or remote |
+//! | `os.fill` | `id` of a widget, `at`, `from?`, `copy?`, `instead_of?` | Fills cells of a table like the examples in `from`, or like the others in their column. Formulas and numbers count on, and for the rest the agent gets one quick question. With `copy` it only copies, and `instead_of` is a run to take back first. Only a person, here or remote. A remote one never asks the agent |
 //! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
 //! | `os.touch` | `touch`, an [`os_core::page::Touch`] | A click, a turn of the wheel or a key on the picture of a web page. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
@@ -260,8 +261,9 @@ impl Runtime {
             "os.close" => self.close(id, by)?,
             "os.focus" if self.works_alone(by) => {}
             "os.focus" => self.focus(id)?,
-            "os.edit" | "os.look" if self.pass_to_host(message) => {}
+            "os.edit" | "os.look" | "os.fill" if self.pass_to_host(message) => {}
             "os.edit" => self.type_in_document(message)?,
+            "os.fill" => self.fill_cells(message)?,
             "os.copy_lines" => self.copy_lines(message)?,
             "os.learn_word" => self.learn_word(message)?,
             "os.look" => self.look_at_document(message)?,

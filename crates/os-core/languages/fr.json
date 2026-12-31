@@ -2939,5 +2939,21 @@
   "parts|{count} notes": "{count} notes",
   "parts|1 to look at": "1 à vérifier",
   "parts|{count} to look at": "{count} à vérifier",
-  "this can't be put back alone. Undo takes back all of it": "ceci ne peut pas être rétabli seul. Annuler défait tout"
+  "this can't be put back alone. Undo takes back all of it": "ceci ne peut pas être rétabli seul. Annuler défait tout",
+  "{count} rows stay empty.": "{count} lignes restent vides.",
+  "{count} rows have changed in the meantime, so they stay as they are.": "{count} lignes ont changé entre-temps, elles restent donc telles quelles.",
+  "{count} more rows are left. Press Ctrl+E to go on.": "Il reste {count} lignes. Appuyez sur Ctrl+E pour continuer.",
+  "1 more row is left. Press Ctrl+E to go on.": "Il reste 1 ligne. Appuyez sur Ctrl+E pour continuer.",
+  "1 row has changed in the meantime, so it stays as it is.": "1 ligne a changé entre-temps, elle reste donc telle quelle.",
+  "1 row stays empty.": "1 ligne reste vide.",
+  "Copy the cells instead": "Copier plutôt les cellules",
+  "Fill the rest of the column": "Remplir le reste de la colonne",
+  "Fill {cells} like the examples": "Remplir {cells} comme les exemples",
+  "Filled 1 row like your examples.": "1 ligne remplie comme vos exemples.",
+  "Filled {count} rows like your examples.": "{count} lignes remplies comme vos exemples.",
+  "Looking at your examples": "Lecture de vos exemples",
+  "only the agent can find out what belongs here, and it can't be asked now": "seul l'agent peut trouver ce qui va ici, et on ne peut pas l'interroger maintenant",
+  "there is no empty cell to fill in this column": "il n'y a aucune cellule vide à remplir dans cette colonne",
+  "write the first one or two by hand, and then the rest can be filled like them": "écrivez la première ou les deux premières à la main, et le reste pourra être rempli de la même façon",
+  "the table has changed in the meantime": "le tableau a changé entre-temps"
 }

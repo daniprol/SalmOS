@@ -143,6 +143,7 @@ language of the spelling, and ++ctrl+p++ makes a PDF. In a [Word file](write.md#
 | ++escape++ | Leave the cell as it was |
 | Arrows | Go to another cell. With ++shift++ they select, and with ++ctrl++ they go to the edge |
 | ++ctrl+d++, ++ctrl+r++ | Fill the selected cells down, or to the right |
+| ++ctrl+e++ | [Fill the rest of the column](sheets.md#fill-the-rest-of-a-column) like the cells that are there |
 | ++delete++ | Empty the selected cells |
 | ++ctrl+c++, ++ctrl+x++, ++ctrl+v++ | Also work with cells of other spreadsheets. Formulas move along |
 | ++ctrl+b++, ++ctrl+i++, ++ctrl+u++ | Bold, italic and underlined, in an Excel file |

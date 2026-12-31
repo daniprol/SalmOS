@@ -16,7 +16,7 @@ use crate::permissions::paths::is_private;
 use crate::runtime::Runtime;
 
 /// What the question can be, in bytes. A longer file is a job for an agent that reads it in parts.
-const MOST_BYTES: usize = 80_000;
+pub(super) const MOST_BYTES: usize = 80_000;
 /// How much of each window beside it, in letters.
 const MOST_BESIDE: usize = 20_000;
 const MOST_WINDOWS: usize = 4;
@@ -50,13 +50,14 @@ impl Runtime {
     pub(super) fn state_to_go_on(
         &mut self,
         window_id: &str,
-        how: GoOn,
+        how: &GoOn,
     ) -> Result<Option<(Value, Vec<String>)>, OsError> {
         let did = self.just_did(window_id);
         let path = match how {
             GoOn::Rest if did.is_empty() => return Ok(None),
             GoOn::Rest => self.file_changed_in(window_id),
             GoOn::Selected => self.file_selected_in(window_id),
+            GoOn::Cells(_) => return Ok(None),
         };
         let mut state = json!({ "window": self.title_of(window_id), "did": did });
         if let Some(path) = &path {
@@ -74,7 +75,7 @@ impl Runtime {
                     state["area"]["columns"] = json!({ "from": from, "to": to });
                 }
             }
-        } else if how == GoOn::Selected {
+        } else if *how == GoOn::Selected {
             return Ok(None);
         } else {
             let look = self.look_at(window_id)?;
@@ -88,12 +89,19 @@ impl Runtime {
         if !spoken().is_default() {
             state["language"] = json!(format!("{:?}", spoken()));
         }
-        let mut room = MOST_BYTES.saturating_sub(state.to_string().len());
+        let room = MOST_BYTES.saturating_sub(state.to_string().len());
         if room == 0 {
             return Ok(None);
         }
-        let mut shown = vec![window_id.to_string()];
-        let mut beside = Vec::new();
+        let (beside, mut shown) = self.beside(window_id, room);
+        state["beside"] = beside;
+        shown.push(window_id.into());
+        Ok(Some((state, shown)))
+    }
+
+    /// The windows next to this one as far as there is `room`, and their ids.
+    pub(super) fn beside(&self, window_id: &str, mut room: usize) -> (Value, Vec<String>) {
+        let (mut shown, mut beside) = (Vec::new(), Vec::new());
         for (window, seen) in self.windows_beside(window_id) {
             let size = seen.to_string().len();
             if size <= room {
@@ -102,8 +110,7 @@ impl Runtime {
                 beside.push(seen);
             }
         }
-        state["beside"] = beside.into();
-        Ok(Some((state, shown)))
+        (beside.into(), shown)
     }
 
     /// What the person sees next to a window, the front one first.

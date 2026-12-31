@@ -1,0 +1,19 @@
+# Write names in another way in two columns, like two examples, with Ctrl+E
+#
+# The cells have commas, one has letters with accents, and one badge is there already and has to stay.
+
+open sheets
+send sheets open_file {"path": "guests.csv"}
+wait
+send sheets os.fill {"id": "table", "at": "C2:D7"}
+allow
+
+check
+only guests.csv
+file guests.csv has Marta Oliver Pons,1,"OLIVER PONS, Marta",M. Oliver Pons (1)
+file guests.csv has Jon Rivas,1,"RIVAS, Jon",J. Rivas (1)
+file guests.csv has "BAUMANN,
+file guests.csv has Baumann (2)
+file guests.csv has "VIDAL NÚÑEZ, Tomás",T. Vidal Núñez (2)
+file guests.csv has Lena Brandt,3,"BRANDT, Lena",Lena (by the door)
+file guests.csv has "SERRA I COLL, Pau",P. Serra i Coll (3)
