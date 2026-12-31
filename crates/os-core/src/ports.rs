@@ -22,10 +22,10 @@ use crate::agent::{AgentRequest, Progress, ToolCall};
 use crate::error::OsError;
 use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
-use crate::idea::{Idea, IdeasAbout};
 use crate::language::tr;
 use crate::package::Package;
 use crate::picture::Picture;
+use crate::quick::{Quick, QuickAnswer};
 use crate::remote::{PictureName, Welcome};
 use crate::run::Run;
 use crate::share::Baggage;
@@ -89,10 +89,8 @@ pub trait EventStore {
 
 /// The AI. Calls may take seconds, so the engine makes them on a background thread.
 pub trait Brain: Send {
-    /// What the person could do next, best first. Nothing at all is a good answer too. `state` has what
-    /// `ideas_prompt.md` in the engine describes: the window's model, the message types that it
-    /// understands, what belongs into them, and more.
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError>;
+    /// A question without tools, see [`crate::quick`]. The instructions for it in the engine describe `state`.
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError>;
     /// `tell` may be called with news while the answer is on its way. The answer itself is only the
     /// result.
     fn reason(

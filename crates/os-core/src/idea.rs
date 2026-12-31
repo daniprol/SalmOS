@@ -6,16 +6,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// What a brain should have ideas for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum IdeasAbout {
-    /// The person waits for a few ideas for a window, or for what they selected in it.
-    Window,
-    /// The next step for a new letter in the mailbox. A small model is enough for that.
-    Letter,
-}
-
 /// Something that the person could do next.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Idea {
@@ -69,7 +59,8 @@ impl Idea {
     }
 }
 
-fn read_payload(payload: &Value) -> Result<Value, String> {
+/// An object, or the text of one.
+pub(crate) fn read_payload(payload: &Value) -> Result<Value, String> {
     let payload = match payload {
         Value::Null => json!({}),
         Value::String(text) if text.trim().is_empty() => json!({}),

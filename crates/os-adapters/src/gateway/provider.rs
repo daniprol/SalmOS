@@ -224,11 +224,11 @@ impl Provider {
         (self == Provider::Anthropic).then_some(Duration::from_secs(2 * 60))
     }
 
-    pub(super) fn ideas_body(self, config: &GatewayConfig, question: &Question) -> Value {
+    pub(super) fn quick_body(self, config: &GatewayConfig, question: &Question) -> Value {
         match self {
-            Provider::Anthropic => anthropic::ideas_body(config, question),
-            Provider::OpenAi => responses::ideas_body(config, question),
-            _ => chat::ideas_body(config, question),
+            Provider::Anthropic => anthropic::quick_body(config, question),
+            Provider::OpenAi => responses::quick_body(config, question),
+            _ => chat::quick_body(config, question),
         }
     }
 

@@ -1,6 +1,6 @@
 //! The JSON of all providers, without a network.
 
-use super::ideas::Question;
+use super::quick::Question;
 use super::*;
 use crate::gateway::conversation::{Call, from_history};
 
@@ -198,7 +198,7 @@ fn arguments_that_are_not_json_are_reported_and_not_repeated() {
 }
 
 #[test]
-fn every_provider_gets_the_same_schema_for_ideas() {
+fn every_provider_gets_the_same_schema_for_quick_questions() {
     let schemas = [
         (Provider::Anthropic, "/output_config/format/schema"),
         (Provider::OpenAi, "/text/format/schema"),
@@ -207,15 +207,18 @@ fn every_provider_gets_the_same_schema_for_ideas() {
     ]
     .map(|(provider, place)| {
         let config = config(provider);
-        let [window, letter] = [IdeasAbout::Window, IdeasAbout::Letter]
-            .map(|about| provider.ideas_body(&config, &Question::new(&config, about, &json!({}))));
+        let [window, letter] = [Quick::Window, Quick::Letter]
+            .map(|about| provider.quick_body(&config, &Question::new(&config, about, &json!({}))));
         assert_eq!((&window["model"], &letter["model"]), (&json!("large"), &json!("small")));
         window.pointer(place).cloned().unwrap()
     });
     assert!(schemas.iter().all(|schema| *schema == schemas[0]));
     // OpenAI and Azure refuse a schema with a field that can be missing, or an object with free fields.
-    let idea = &schemas[0]["properties"]["ideas"]["items"];
-    for object in [&schemas[0], idea] {
+    let changes = quick::schema(Quick::GoOn.form());
+    let inside = |schema: &Value, list: &str| schema["properties"][list]["items"].clone();
+    let [idea, line] = [inside(&schemas[0], "ideas"), inside(&changes, "lines")];
+    let entry = inside(&changes, "entries");
+    for object in [&schemas[0], &changes, &idea, &line, &entry] {
         let fields = object["properties"].as_object().unwrap();
         let required = object["required"].as_array().unwrap();
         assert_eq!(
@@ -228,12 +231,13 @@ fn every_provider_gets_the_same_schema_for_ideas() {
 
 #[test]
 fn ideas_can_have_text_around_them() {
-    let ideas = ideas::read(
+    let ideas = quick::read(
+        Quick::Window,
         "Sure!\n```json\n{\"ideas\":[{\"label\":\"Fix it\",\"msg_type\":\"fix\",\"payload\":\"\"}]}\n```",
     );
-    assert_eq!(ideas.unwrap()[0].label, "Fix it");
+    assert_eq!(ideas.unwrap().ideas()[0].label, "Fix it");
     for bad in ["", "}{", "NONE", r#"{"ideas":[{"label":"","msg_type":"a"}]}"#] {
-        assert!(ideas::read(bad).is_err(), "{bad}");
+        assert!(quick::read(Quick::Window, bad).is_err(), "{bad}");
     }
 }
 

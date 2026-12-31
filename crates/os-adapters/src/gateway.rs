@@ -5,7 +5,7 @@
 //! - `provider`: the providers, their models, and what they have in common.
 //! - `anthropic`, `responses`, `chat`: the three JSON formats, as pure functions.
 //! - `conversation`: what was said in the current task, and the tool calls in it.
-//! - `ideas`: the short question for what the person could do next.
+//! - `quick`: the questions without tools.
 //! - `transport`: sends a request, and tries again when the server is busy. `failure` says when.
 //! - `stream`: reads an answer while it arrives, and tells what is new.
 //! - `prices`: what the tokens cost.
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use os_core::agent::with_reply;
 use os_core::{
-    AgentRequest, Brain, CallStatus, Idea, IdeasAbout, OsError, Progress, Tier, ToolCall,
+    AgentRequest, Brain, CallStatus, OsError, Progress, Quick, QuickAnswer, Tier, ToolCall,
     ToolResult, Usage,
 };
 use serde_json::Value;
@@ -24,19 +24,19 @@ mod chat;
 mod config;
 mod conversation;
 mod failure;
-mod ideas;
 mod prices;
 mod provider;
+mod quick;
 mod responses;
 mod stream;
 mod transport;
 
 pub use config::{GatewayConfig, ReadKey};
 use conversation::Conversation;
-use ideas::Question;
 pub use prices::PRICES_CHECKED;
 pub use provider::Provider;
 use provider::{Answer, Tokens};
+use quick::Question;
 use stream::Listener;
 use transport::Transport;
 
@@ -45,8 +45,8 @@ use crate::http::is_this_computer;
 /// How often one answer may be asked again because its tool calls can't be read.
 const MAX_CORRECTIONS: usize = 2;
 
-/// Nobody waits longer than this for ideas.
-const IDEAS_TIMEOUT: Duration = Duration::from_secs(60);
+/// Nobody waits longer than this for a quick answer.
+const QUICK_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// The connection to one provider.
 pub struct Gateway {
@@ -64,8 +64,8 @@ impl Gateway {
         Gateway { config, transport, conversation: None, usage: Vec::new() }
     }
 
-    /// Sends one question and writes down what it cost. Ideas are no use before all of them
-    /// are there, so they come in one piece.
+    /// Sends one question and writes down what it cost. A quick answer is no use before
+    /// all of it is there, so it comes in one piece.
     fn ask(
         &mut self,
         tier: Tier,
@@ -80,7 +80,7 @@ impl Gateway {
         let start = Instant::now();
         let response = match tier {
             Tier::Architect => self.transport.post(key, body, timeout, &mut listener),
-            Tier::Bouncer => self.transport.post_once(key, body, timeout.min(IDEAS_TIMEOUT), None),
+            Tier::Bouncer => self.transport.post_once(key, body, timeout.min(QUICK_TIMEOUT), None),
         };
         let since_start = |at: Instant| at.duration_since(start).as_millis() as u64;
         let latency_ms = since_start(Instant::now());
@@ -148,11 +148,11 @@ impl Brain for Gateway {
         Ok(())
     }
 
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
         let question = Question::new(&self.config, about, state);
-        let body = self.config.provider.ideas_body(&self.config, &question);
+        let body = self.config.provider.quick_body(&self.config, &question);
         let model = question.model.to_string();
-        ideas::read(&self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
+        quick::read(about, &self.ask(Tier::Bouncer, &model, &body, &mut |_| {})?.text)
     }
 
     /// A tool call that can't be read goes straight back to the model with an explanation, so

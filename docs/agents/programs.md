@@ -23,6 +23,7 @@ one JSON object:
 | :-- | :-- |
 | `{"id":1,"tier":"architect","request":{...}}` | `{"id":1,"tools":[...]}`, with `reply` or an empty list when the task is done. Or `{"id":1,"error":"..."}` to give up |
 | `{"id":2,"tier":"ideas","about":"window","state":{...}}` | `{"id":2,"ideas":[...]}`, best first. The list can be empty. Or `{"id":2,"error":"..."}` |
+| `{"id":2,"tier":"changes","about":"go_on","state":{...}}` | `{"id":2,"lines":[...],"entries":[...],"note":"","cant":""}`: changes for a file or messages for an app, or in `cant` why it needs an agent. Or `{"id":2,"error":"..."}` |
 | `{"id":2,"error":"..."}` | The answer again. This one could not be read, and the text says why |
 | `{"output":"..."}` | None. This is what a command printed |
 

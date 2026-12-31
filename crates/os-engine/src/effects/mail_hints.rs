@@ -5,7 +5,7 @@
 //! letter can't put a text on a button, and the worst they reach is a silly suggestion.
 
 use os_core::mail::{HintAction, Letter, plain_text};
-use os_core::{Brain, IdeasAbout, Mail, MailAction, MailAnswer, OsError, tr};
+use os_core::{Brain, Mail, MailAction, MailAnswer, OsError, Quick, tr};
 use serde_json::json;
 
 use super::mail::answered;
@@ -69,7 +69,7 @@ fn ask(brain: &mut dyn Brain, letter: &Letter) -> Result<Option<HintAction>, OsE
         },
         "messages": STEPS.map(|(name, _)| name),
     });
-    let ideas = brain.suggest(IdeasAbout::Letter, &state)?;
+    let ideas = brain.quick(Quick::Letter, &state)?.ideas();
     let step = |name: &str| STEPS.iter().find(|(known, _)| *known == name).map(|(_, step)| *step);
     Ok(ideas.first().and_then(|idea| step(&idea.msg_type)))
 }

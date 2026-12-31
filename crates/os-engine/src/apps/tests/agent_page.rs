@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use os_core::{
-    AgentRequest, AgentSettings, Idea, IdeasAbout, OsError, Progress, Provider, Secrets, ToolCall,
+    AgentRequest, AgentSettings, OsError, Progress, Provider, Quick, QuickAnswer, Secrets, ToolCall,
 };
 
 use super::*;
@@ -15,8 +15,8 @@ const PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
 struct Named(String);
 
 impl Brain for Named {
-    fn suggest(&mut self, _: IdeasAbout, _: &Value) -> Result<Vec<Idea>, OsError> {
-        Ok(Vec::new())
+    fn quick(&mut self, _: Quick, _: &Value) -> Result<QuickAnswer, OsError> {
+        Ok(QuickAnswer::Ideas(Vec::new()))
     }
     fn reason(
         &mut self,
