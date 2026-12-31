@@ -1,6 +1,7 @@
 //! A document as a table: what a widget has to know about the whole file, and what is selected in it.
 //!
 //! - [`by_example`]: the rest of a column, filled the way the person began it.
+//! - [`without_model`]: the cells of it that plain code can do.
 //! - [`changes`]: the steps for new rows, for columns that go away, and so on.
 //! - [`finding`]: words in cells.
 //! - [`charts`]: the charts of an Excel file.
@@ -23,6 +24,7 @@ mod reading;
 mod shifting;
 mod sorting;
 mod styling;
+mod without_model;
 
 use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::content::{Content, has_comma, meaning};

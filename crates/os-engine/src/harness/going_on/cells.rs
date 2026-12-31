@@ -14,6 +14,15 @@ use crate::harness::edits::edit_all;
 use crate::permissions::paths::is_private;
 use crate::runtime::Runtime;
 
+/// What the model gets, and what SalmOS has to remember about it.
+pub(super) struct Question {
+    pub state: Value,
+    /// The windows that it is from.
+    pub shown: Vec<String>,
+    /// The rows as they are now, when it is about cells.
+    pub asked: Vec<AskedRow>,
+}
+
 impl Runtime {
     /// Whether the agent can be asked about a file in this window now.
     pub(crate) fn can_ask_about_file(&self, window_id: &str, path: &str) -> bool {
@@ -23,12 +32,12 @@ impl Runtime {
             && !is_private(path)
     }
 
-    /// What the model gets, the windows that it is from, and the rows as they are now.
+    /// The question about the empty cells.
     pub(super) fn state_to_fill(
         &mut self,
         window_id: &str,
         fill: &Fill,
-    ) -> Result<Option<(Value, Vec<String>, Vec<AskedRow>)>, OsError> {
+    ) -> Result<Option<Question>, OsError> {
         let Some(document) = self.documents.shown_to(window_id, &fill.path) else {
             return Ok(None);
         };
@@ -46,7 +55,7 @@ impl Runtime {
         let (beside, mut shown) = self.beside(window_id, room);
         state["beside"] = beside;
         shown.push(window_id.into());
-        Ok(Some((state, shown, asked)))
+        Ok(Some(Question { state, shown, asked }))
     }
 
     /// What the answer changes, and what the person hears about it. `None` when it is no use.

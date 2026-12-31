@@ -6,8 +6,9 @@
 //! with changes and never with code, and SalmOS checks each of them. When it can't, or when one doesn't fit, the
 //! usual agent goes on with the same request.
 //!
-//! Filling the rest of a column is the same with another question, see [`cells`]. No app knows about this. A window with a file gets new lines (`line_changes`), and every other one the messages
-//! that the person's own hands would have sent.
+//! Filling the rest of a column is the same with another question, see [`cells`]. No app knows about this. A window
+//! with a file gets new lines (`line_changes`), and every other one the messages that the person's own hands would
+//! have sent.
 
 mod cells;
 mod state;
@@ -18,6 +19,7 @@ use os_core::{
 };
 use serde_json::Value;
 
+use self::cells::Question;
 use super::cut_line;
 use super::line_changes::{Area, command_for};
 use super::task::Wait;
@@ -60,10 +62,13 @@ impl Runtime {
             GoOn::Cells(fill) => (Quick::Fill, self.state_to_fill(&window_id, fill)?),
             _ => {
                 let question = self.state_to_go_on(&window_id, &how)?;
-                (Quick::GoOn, question.map(|(state, shown)| (state, shown, Vec::new())))
+                (
+                    Quick::GoOn,
+                    question.map(|(state, shown)| Question { state, shown, asked: Vec::new() }),
+                )
             }
         };
-        let Some((state, shown, asked)) = question else { return Ok(false) };
+        let Some(Question { state, shown, asked }) = question else { return Ok(false) };
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         let foreign = shown.iter().flat_map(|window| self.foreign_in(window)).collect();

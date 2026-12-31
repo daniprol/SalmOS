@@ -5,24 +5,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use os_core::document::cells::{BREAK, cells_of, with_cell};
+use os_core::document::column_name;
 use os_core::document::content::{Content, has_comma, meaning};
 use os_core::document::sheets::split_sheet;
-use os_core::document::{Block, column_name};
 use os_core::{Fill, FilledRow, OsError, Step, TableChange, tr};
 use serde_json::{Value, json};
 
 use super::changes::Work;
-use super::filling::counts_on;
 use super::reading::{Part, Table};
 use super::sorting::{ROWS_TO_COMPARE, block_around, has_names};
+use super::without_model::{dragged, empty_ones};
 use crate::documents::Document;
 
 /// So many rows at once. Whoever has more fills them in several times, and can look at each part.
 const MOST_ROWS: usize = 400;
 /// More examples say nothing new.
 const MOST_EXAMPLES: usize = 100;
-/// From so many numbers on, they count on also when nobody dragged them.
-const LEAST_NUMBERS: usize = 3;
 
 /// What has to happen for a [`Fill`]. Rows and columns count from 0.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -32,9 +30,9 @@ pub(crate) struct ToFill {
     /// The columns for a model. None when there is nothing to ask.
     pub columns: Vec<usize>,
     /// The row above, or the first one, when it looks as if it had the names of the columns.
-    names: Option<usize>,
-    examples: Vec<usize>,
-    rest: Vec<usize>,
+    pub(super) names: Option<usize>,
+    pub(super) examples: Vec<usize>,
+    pub(super) rest: Vec<usize>,
     /// How many rows wait for another time.
     pub left: usize,
 }
@@ -47,32 +45,32 @@ pub struct AskedRow {
 }
 
 /// All rows of a table as words.
-struct Words {
-    rows: Vec<Vec<String>>,
-    has_comma: bool,
+pub(super) struct Words {
+    pub(super) rows: Vec<Vec<String>>,
+    pub(super) has_comma: bool,
 }
 
 impl Words {
-    fn of(table: &Table) -> Self {
+    pub(super) fn of(table: &Table) -> Self {
         let rows = table.rows().iter().map(|row| table.cells(row)).collect();
         Words { rows, has_comma: has_comma(table.separator) }
     }
 
-    fn at(&self, row: usize, column: usize) -> &str {
+    pub(super) fn at(&self, row: usize, column: usize) -> &str {
         self.rows.get(row).and_then(|row| row.get(column)).map_or("", String::as_str)
     }
 
     /// Whether the other cells of the row say anything.
-    fn has_others(&self, row: usize, columns: &Range<usize>) -> bool {
+    pub(super) fn has_others(&self, row: usize, columns: &Range<usize>) -> bool {
         let cells = self.rows.get(row).into_iter().flatten().enumerate();
         cells.into_iter().any(|(at, cell)| !columns.contains(&at) && !cell.trim().is_empty())
     }
 
-    fn is_number(&self, words: &str) -> bool {
+    pub(super) fn is_number(&self, words: &str) -> bool {
         matches!(meaning(words, self.has_comma).0, Content::Number(_))
     }
 
-    fn may_be_names(&self, rows: Range<usize>) -> bool {
+    pub(super) fn may_be_names(&self, rows: Range<usize>) -> bool {
         let first = self.rows.get(rows).unwrap_or_default().iter().take(ROWS_TO_COMPARE);
         let first = first.map(|row| row.iter().map(|it| meaning(it, self.has_comma).0).collect());
         has_names(&first.collect::<Vec<_>>())
@@ -200,119 +198,6 @@ impl Document {
         })?;
         Ok(work.steps())
     }
-}
-
-/// The corner of a selection was dragged over other cells. All columns are copied as always, and those with
-/// different words in them are for a model.
-fn dragged(words: &Words, at: &Part, from: &Part, name: &str, from_name: String) -> ToFill {
-    let changes = vec![TableChange::Fill { at: name.into(), from: from_name }];
-    let rest: Vec<usize> = at.rows.clone().filter(|row| !from.rows.contains(row)).collect();
-    let goes_down = at.columns == from.columns;
-    let rest: Vec<usize> =
-        rest.into_iter().filter(|row| goes_down && words.has_others(*row, &at.columns)).collect();
-    if rest.is_empty() {
-        return ToFill { changes, ..ToFill::default() };
-    }
-    let needs_model = |column: &usize| {
-        let cells: BTreeSet<&str> = from.rows.clone().map(|row| words.at(row, *column)).collect();
-        cells.len() > 1 && !cells.iter().all(|it| it.starts_with('=') || words.is_number(it))
-    };
-    let columns: Vec<usize> = at.columns.clone().filter(needs_model).collect();
-    let names = from.rows.start.checked_sub(1);
-    ToFill { changes, columns, names, examples: from.rows.clone().collect(), rest, left: 0 }
-}
-
-/// The empty cells in some columns. `around` are the rows of the table that the first cell is in.
-fn empty_ones(
-    words: &Words,
-    at: &Part,
-    around: Range<usize>,
-    sheet: &str,
-) -> Result<ToFill, OsError> {
-    let end = at.rows.end.min(words.rows.len());
-    let rows = if at.rows.len() > 1 { at.rows.start.min(end)..end } else { around.clone() };
-    let around = around.start.min(rows.start)..around.end.max(rows.end);
-    let names = words.may_be_names(around.clone()).then_some(around.start);
-    let is_usual = |row: &usize| Some(*row) != names;
-    let mut it = ToFill { names, ..ToFill::default() };
-    let (mut rest, mut has_empty) = (BTreeSet::new(), false);
-    for column in at.columns.clone() {
-        let is_empty = |row: &usize| words.at(*row, column).trim().is_empty();
-        let empty: Vec<usize> = rows
-            .clone()
-            .filter(is_usual)
-            .filter(|row| is_empty(row) && words.has_others(*row, &at.columns))
-            .collect();
-        if empty.is_empty() {
-            continue;
-        }
-        has_empty = true;
-        let filled: Vec<usize> =
-            around.clone().filter(is_usual).filter(|row| !is_empty(row)).collect();
-        if filled.is_empty() && names.is_none_or(|row| is_empty(&row)) {
-            let text =
-                tr("write the first one or two by hand, and then the rest can be filled like them");
-            return Err(OsError::File(text.into()));
-        }
-        match without_model(words, column, &filled, &empty, sheet) {
-            Some(changes) => it.changes.extend(changes),
-            None => {
-                it.columns.push(column);
-                rest.extend(empty);
-            }
-        }
-    }
-    if !has_empty {
-        let text = tr("there is no empty cell to fill in this column");
-        return Err(OsError::File(text.into()));
-    }
-    let is_filled = |row: &usize| it.columns.iter().all(|at| !words.at(*row, *at).is_empty());
-    it.examples = around.filter(is_usual).filter(is_filled).collect();
-    it.rest = rest.into_iter().collect();
-    Ok(it)
-}
-
-/// Formulas are copied from the row next to them, and numbers count on when they come right after others.
-fn without_model(
-    words: &Words,
-    column: usize,
-    filled: &[usize],
-    empty: &[usize],
-    sheet: &str,
-) -> Option<Vec<TableChange>> {
-    let name = |rows: Range<usize>| {
-        let block = Block { top: rows.start, bottom: rows.end - 1, left: column, right: column };
-        named(sheet, &block.name())
-    };
-    let (first, last) = (*filled.first()?, *filled.last()?);
-    if filled.iter().all(|row| words.at(*row, column).starts_with('=')) {
-        let from_nearest = |run: Range<usize>| {
-            let above = filled.iter().rfind(|row| **row < run.start);
-            let from = *above.or(filled.iter().find(|row| **row > run.start))?;
-            let at = name(run.start.min(from)..run.end.max(from + 1));
-            Some(TableChange::Fill { at, from: name(from..from + 1) })
-        };
-        return runs(empty).into_iter().map(from_nearest).collect();
-    }
-    let numbers: Vec<&str> = filled.iter().map(|row| words.at(*row, column)).collect();
-    let is_list = numbers.len() >= LEAST_NUMBERS
-        && last - first + 1 == filled.len()
-        && runs(empty) == [last + 1..last + 1 + empty.len()]
-        && counts_on(&numbers, words.has_comma);
-    let at = first..last + 1 + empty.len();
-    is_list.then(|| vec![TableChange::Fill { at: name(at), from: name(first..last + 1) }])
-}
-
-/// Rows that follow each other.
-fn runs(rows: &[usize]) -> Vec<Range<usize>> {
-    let mut runs: Vec<Range<usize>> = Vec::new();
-    for row in rows {
-        match runs.last_mut().filter(|run| run.end == *row) {
-            Some(run) => run.end += 1,
-            None => runs.push(*row..row + 1),
-        }
-    }
-    runs
 }
 
 /// When there are too many examples, one of each kind counts more than the others.
