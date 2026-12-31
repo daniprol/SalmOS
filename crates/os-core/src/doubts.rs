@@ -51,6 +51,15 @@ pub fn two_readings(value: &str, source: &str) -> Option<String> {
     Some(tr_with("It says {words}. That can also be {date}", &[("words", &words), ("date", &day)]))
 }
 
+/// An address for letters that was not there before. A letter with somebody else among its receivers can't come back.
+pub fn new_address(before: &str, now: &str) -> Option<String> {
+    let ends = |letter: char| letter.is_whitespace() || ",;<>()\"".contains(letter);
+    let mut words = now.split(ends).filter(|word| word.trim_matches('@').contains('@'));
+    let is_known = |word: &str| before.split(ends).any(|it| it.eq_ignore_ascii_case(word));
+    let address = words.find(|word| !is_known(word))?;
+    Some(tr_with("This address was not here before: {address}", &[("address", &address)]))
+}
+
 /// Whether amounts add up to a total, such as the net amount and the tax of an invoice. Nothing is odd when one of them
 /// is no amount.
 pub fn wrong_sum(parts: &[&str], total: &str) -> Option<String> {
@@ -143,6 +152,15 @@ mod tests {
         assert_eq!(wrong_account("ES91 2100 0418 4502 0005 1332"), None);
         assert!(wrong_account("ES91 2100 0418 4502 0005 1323").is_some());
         assert_eq!(wrong_account("Ruiz, 385,00"), None);
+    }
+
+    #[test]
+    fn a_new_receiver_stands_out() {
+        let before = "Ana <ana@example.org>, eva@example.org";
+        assert_eq!(new_address(before, "ANA@example.org"), None);
+        assert_eq!(new_address(before, "Eva without an address, me @ home"), None);
+        let odd = new_address(before, "ana@example.org, va@example.org,").unwrap();
+        assert_eq!(odd, "This address was not here before: va@example.org");
     }
 
     #[test]

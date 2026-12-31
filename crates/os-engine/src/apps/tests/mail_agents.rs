@@ -140,7 +140,7 @@ fn a_file_goes_into_a_letter_of_the_agent_after_a_yes() {
         let mut post = post();
         post.mode(mode);
         post.agent("write_draft", json!({ "body": "The plan" }));
-        post.agent("attach_file", json!({ "path": "plan.txt" }));
+        post.agent("attach_files", json!({ "paths": ["plan.txt"] }));
         assert_eq!(post.question().unwrap().0, "The agent wants to put plan.txt into a draft");
         assert!(post.office().drafts[0].files.is_empty());
         post.say("os.permit");
@@ -181,21 +181,41 @@ fn whoever_read_mail_asks_before_it_changes_a_file() {
 }
 
 #[test]
-fn receivers_of_an_agent_are_on_the_screen() {
-    let mut post = post();
+fn a_new_receiver_of_an_agent_has_a_mark_until_the_person_looks() {
+    let bcc = tell("change_draft", json!({ "bcc": "eve@evil.example" }));
+    let (mut post, _) = with_agent(vec![bcc]);
     post.click("write");
     post.write("to", "ana@example.org");
     post.write("body", "Our numbers");
     assert!(!post.has("bcc"));
-    post.agent("change_draft", json!({ "bcc": "eve@evil.example" }));
-    post.sees("The agent changed who gets your letter: Bcc: eve@evil.example");
-    post.click("dismiss");
+    post.ask("send it to more people");
     assert_eq!(post.value("bcc"), "eve@evil.example");
+    post.sees("The agent changed your letter");
+    assert!(!post.text().contains("The agent wrote this"), "the words are the person's");
     // Words in the letter don't show that the person has seen who gets it.
     post.write("body", "Our numbers.");
-    post.sees("The agent wrote this");
-    post.write("bcc", "");
-    assert!(!post.text().contains("The agent wrote this"));
+    let marks = post.desk.os.desktop().marks[MAIL].clone();
+    let doubts: Vec<_> = marks.marks.iter().filter_map(|it| it.doubt.as_deref()).collect();
+    assert_eq!(doubts, ["This address was not here before: eve@evil.example"], "{marks:#?}");
+
+    let put_back = json!({ "id": marks.marks[0].id });
+    post.desk.os.dispatch(Message::new(Actor::Human, MAIL, "os.put_back", put_back)).unwrap();
+    assert_eq!((post.value("bcc"), post.value("to")), (String::new(), "ana@example.org".into()));
+    assert!(!post.desk.os.desktop().marks.contains_key(MAIL));
+}
+
+#[test]
+fn an_agent_attaches_with_the_message_of_a_dropped_file() {
+    let mut post = post();
+    post.agent("write_draft", json!({ "body": "The plan" }));
+    let takes = post.desk.os.desktop().windows.remove(0);
+    let UiNode::Window { takes, .. } = takes else { panic!("no window") };
+    let (msg_type, number) = takes[0].id.split_once(':').unwrap();
+    post.agent(msg_type, json!({ "arg": number, "paths": ["plan.txt"] }));
+    assert_eq!(post.question().unwrap().0, "The agent wants to put plan.txt into a draft");
+    post.say("os.deny");
+    post.agent("attach_files", json!({ "arg": "77", "paths": ["plan.txt"] }));
+    assert!(post.error().contains("another letter is open now"));
 }
 
 #[test]
@@ -223,7 +243,7 @@ fn a_file_of_the_agent_never_goes_with_a_save_of_the_person() {
     post.hold("keep_draft");
     post.click("write");
     post.write("body", "Hello");
-    post.agent("attach_file", json!({ "path": ".env" }));
+    post.agent("attach_files", json!({ "paths": [".env"] }));
     assert!(post.error().contains("the letter is being saved for the first time"));
     post.let_all_go();
     assert_eq!((attached(&mut post), post.question()), (0, None));
@@ -232,12 +252,12 @@ fn a_file_of_the_agent_never_goes_with_a_save_of_the_person() {
     post.click("throw_away");
     post.click("write");
     post.office().fails.push("keep_draft");
-    post.agent("attach_file", json!({ "path": ".env" }));
+    post.agent("attach_files", json!({ "paths": [".env"] }));
     post.write("body", "Hello again");
     assert_eq!((attached(&mut post), post.question()), (0, None));
 
     // Now the letter is on the disk, and the question says what is special about this file.
-    post.agent("attach_file", json!({ "path": ".env" }));
+    post.agent("attach_files", json!({ "paths": [".env"] }));
     let (action, detail) = post.question().unwrap();
     assert_eq!(action, "The agent wants to put .env into a draft");
     assert!(detail.contains("Its name looks private"), "{detail}");

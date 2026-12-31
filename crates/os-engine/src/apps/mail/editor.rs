@@ -7,7 +7,7 @@ use os_core::{
 use super::files::{ATTACH_FILES, FilePicker};
 use super::model::{Model, Page, mail};
 use super::reader::size_in_words;
-use super::writing::{TEXT, Writing};
+use super::writing::Writing;
 use crate::apps::file_icon;
 use crate::apps::widgets::{checkbox, dim, input, row, spaced, text};
 use crate::question::capitalized;
@@ -98,6 +98,7 @@ impl Model {
         }));
         parts.extend(writing.files.iter().flat_map(view_picker));
         parts.push(self.view_send(writing));
+        parts.extend(self.explain_silence(writing));
         spaced(6, parts)
     }
 
@@ -122,6 +123,7 @@ impl Model {
                 items: times.chain(another).collect(),
                 icons: Vec::new(),
             },
+            self.view_if_silent(writing),
             UiNode::icon_button("attach", IconName::Attach, tr("Add a file"), true),
             UiNode::icon_button("throw_away", IconName::Trash, tr("Throw it away"), true),
         ];
@@ -136,6 +138,7 @@ impl Model {
             "people" => return self.take_person(index),
             "send" => return self.send_now(),
             "send_later" => return self.send_later(index.unwrap_or(usize::MAX)),
+            "if_silent" => return self.use_if_silent(msg),
             "throw_away" => return self.throw_away(),
             ATTACH_FILES => return self.attach_brought(msg),
             "find_file" => return self.look_for_files(msg),
@@ -158,9 +161,8 @@ impl Model {
                     return self.send_now();
                 }
                 *text = value.into();
-                if !is_guest {
-                    writing.is_read(TEXT);
-                }
+                // Whoever writes on has read it.
+                writing.draft.by_agent &= is_guest;
                 (writing.doubt, writing.finding.people) = (None, Vec::new());
                 if sends {
                     return self.send_now();

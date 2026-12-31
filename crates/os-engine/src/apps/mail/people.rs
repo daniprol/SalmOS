@@ -33,7 +33,6 @@ impl Model {
     /// The person typed in one of these lines, or pressed a key in it.
     pub fn use_line(&mut self, msg: &Message) -> Vec<Command> {
         let line = LINES.into_iter().find(|line| *line == msg.msg_type).unwrap_or("to");
-        let is_guest = self.is_guest;
         let Some(writing) = self.writing() else { return Vec::new() };
         let last = writing.finding.people.len().saturating_sub(1);
         match msg.text("key") {
@@ -55,9 +54,6 @@ impl Model {
         *line_of(&mut writing.draft, line) = value.into();
         (writing.finding.line, writing.finding.chosen) = (line, 0);
         (writing.doubt, writing.shows_copies) = (None, writing.shows_copies || line != "to");
-        if !is_guest {
-            writing.is_read(line);
-        }
         let saves = writing.save();
         [saves, self.find_people()].concat()
     }

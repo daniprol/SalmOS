@@ -124,6 +124,24 @@ impl Times {
         if local.year == self.now.year { date } else { format!("{date} {}", local.year) }
     }
 
+    /// Such as `24 Dec`, also for yesterday.
+    pub fn date_at(&self, at_ms: u64) -> String {
+        self.date(self.at(at_ms))
+    }
+
+    /// Such as `2026-12-25`.
+    pub fn tomorrow(&self) -> String {
+        let (year, month, day) = date_of(self.now.day + 1);
+        format!("{year}-{month:02}-{day:02}")
+    }
+
+    /// The morning of a day after today, such as `2027-01-07`.
+    pub fn typed_day(&self, day: &str) -> Option<Later> {
+        let day = read(&format!("{} 00:00", day.trim()))?.day;
+        let days = u64::try_from(day - self.now.day).ok().filter(|days| *days > 0)?;
+        Some(in_the_morning(days))
+    }
+
     /// The usual moments for later, that fit to this one.
     pub fn choices(&self) -> Vec<Later> {
         let today = weekday(self.now.day) as u64;
@@ -167,8 +185,7 @@ impl Times {
 
     /// What the person could type: tomorrow at nine.
     pub fn example(&self) -> String {
-        let (year, month, day) = date_of(self.now.day + 1);
-        format!("{year}-{month:02}-{day:02} 09:00")
+        format!("{} 09:00", self.tomorrow())
     }
 
     /// What the person typed: `2026-12-28 09:00`, or only the time. `None` when it is over or no moment.
@@ -187,6 +204,10 @@ impl Times {
         };
         (later.days > 0 || later.minutes > self.now.minutes).then_some(later)
     }
+}
+
+pub fn in_the_morning(days: u64) -> Later {
+    Later { days, minutes: MORNING }
 }
 
 pub const TOMORROW: Later = Later { days: 1, minutes: MORNING };
@@ -230,6 +251,8 @@ mod tests {
         for text in ["2026-12-26 09:00", "2026-12-25 11:00", "soon", "25:00", "2026-13-01 10:00"] {
             assert_eq!(read(text), None, "{text}");
         }
+        let day = |text| times.typed_day(text).map(|later| (later.days, later.minutes));
+        assert_eq!((day("2027-01-02"), day("2026-12-26"), day("")), (Some((7, 480)), None, None));
         assert_eq!(self::times("2026-12-31 10:00").example(), "2027-01-01 09:00");
     }
 }

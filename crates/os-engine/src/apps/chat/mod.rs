@@ -28,7 +28,9 @@ mod setup;
 mod typing;
 mod view;
 
-use os_core::{Actor, App, AppState, Capability, Command, Message, OsError, SystemInfo, UiNode};
+use os_core::{
+    Actor, App, AppState, Capability, Command, Message, MessageFields, OsError, SystemInfo, UiNode,
+};
 use serde_json::Value;
 
 use super::CHAT_ID;
@@ -86,6 +88,10 @@ impl App for Chat {
 
     fn available_messages(&self) -> Vec<String> {
         MESSAGES.iter().chain(&agent::FOR_AGENTS).map(ToString::to_string).collect()
+    }
+
+    fn message_fields(&self) -> MessageFields {
+        agent::fields_for_agents()
     }
 
     /// Each sender has a method of its own, as in every private app: see [`super::private_app`].

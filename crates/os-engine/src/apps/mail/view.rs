@@ -158,6 +158,7 @@ impl Model {
 
     pub fn view_time_question(&self) -> Option<UiNode> {
         let label = match self.asks_time? {
+            TimeFor::Answer => return Some(self.view_day_question()),
             TimeFor::Snooze => tr("Snooze"),
             TimeFor::Send => tr("Send"),
         };
