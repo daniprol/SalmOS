@@ -2860,5 +2860,12 @@
   "{name} has another version of SalmOS. Update both to see everything": "{name} tiene otra versión de SalmOS. Actualizad los dos para verlo todo",
   "another version of SalmOS": "otra versión de SalmOS",
   "It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first": "Necesita SalmOS {needs} o más nuevo, y este es SalmOS {own}. Actualiza SalmOS primero",
-  "This is for a newer SalmOS": "Esto es para un SalmOS más nuevo"
+  "This is for a newer SalmOS": "Esto es para un SalmOS más nuevo",
+  "Go on with the rest": "Seguir con el resto",
+  "In the same way as what you just did here": "Igual que lo que acabas de hacer aquí",
+  "Looking at what you did": "Mirando lo que has hecho",
+  "Then everything stays as it is.": "Entonces todo se queda como está.",
+  "Went on in {what}: 1 change.": "He seguido en {what}: 1 cambio.",
+  "Went on in {what}: {count} changes.": "He seguido en {what}: {count} cambios.",
+  "Please look at this:": "Mira esto, por favor:"
 }

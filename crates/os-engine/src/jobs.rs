@@ -14,7 +14,8 @@ use std::time::Duration;
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
 use os_core::{
-    Check, FoundServer, Heard, Idea, Language, OsError, SignInPage, ToolCall, Transport, Usage,
+    Changes, Check, FoundServer, Heard, Idea, Language, OsError, SignInPage, ToolCall, Transport,
+    Usage,
 };
 use serde_json::Value;
 
@@ -41,6 +42,13 @@ pub enum JobResult {
         task_id: String,
         window_id: String,
         answer: Result<Vec<ToolCall>, OsError>,
+        usage: Vec<Usage>,
+    },
+    /// How a job goes on that the person began by hand.
+    WentOn {
+        task_id: String,
+        window_id: String,
+        changes: Result<Changes, OsError>,
         usage: Vec<Usage>,
     },
     /// The ideas for a window. `number` says which question this answers.

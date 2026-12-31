@@ -3,13 +3,13 @@
 //! | Tier | Where | What it does |
 //! | :-- | :-- | :-- |
 //! | 1, reflexes | an app's own `update` | Code. The harness has no part in it |
-//! | 2, quick questions | `ideas` | A model answers one question without tools, such as what the person could do next |
+//! | 2, quick questions | `ideas` | A model answers one question without tools, such as what the person could do next, or how a job goes on that they began by hand |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
 //! Start reading in `task`, which leads every request from its first question to its end. `think`
 //! asks the model, `calls` carries out what it answers with the `tools`, and `follow` waits for what
 //! an app does with a message, and `helpers` for the agents that an agent starts. `queue` decides whose turn it is and stops requests, and `pause` lets
-//! them wait. `seen` keeps two of them from overwriting each other's work.
+//! them wait. `just_did` knows what the person did by hand, and `going_on` does the rest of it. `seen` keeps two of them from overwriting each other's work.
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
@@ -33,9 +33,13 @@ mod costs;
 pub mod demo;
 mod edits;
 mod follow;
+mod foreseen;
+mod going_on;
 mod helpers;
 mod ideas;
 mod inspect;
+mod just_did;
+mod line_changes;
 mod memory;
 mod modes;
 pub(crate) mod pages;
@@ -61,6 +65,7 @@ use os_core::{Actor, Attempt, Brain, Capability, Connection, Conversation, Run, 
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
+pub use going_on::GoOn;
 pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;
 pub use think::News;
@@ -116,6 +121,8 @@ pub struct AgentPrompt {
     pub copies: Option<usize>,
     /// It is one of several attempts.
     pub attempt: Option<Attempt>,
+    /// The person did the first part by hand, and this goes on with it, see `going_on`.
+    pub goes_on: Option<GoOn>,
 }
 
 /// The state of the harness.
@@ -202,11 +209,14 @@ pub(crate) fn cut_middle(text: &str, max: usize) -> String {
     format!("{start}\n... ({missing} more bytes) ...\n{end}")
 }
 
+/// How a text ends that [`cut`] made shorter.
+pub(crate) const CUT_END: &str = " more characters)";
+
 /// The first `max` characters of a text, with a note about the rest.
 pub(crate) fn cut(text: &str, max: usize) -> String {
     match text.char_indices().nth(max) {
         Some((end, _)) => {
-            format!("{}... ({} more characters)", &text[..end], text[end..].chars().count())
+            format!("{}... ({}{CUT_END}", &text[..end], text[end..].chars().count())
         }
         None => text.into(),
     }

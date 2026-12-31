@@ -86,6 +86,9 @@ pub struct Run {
     /// A service that the agent wanted to use, when it didn't work. The person gets a button for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs: Option<NeededService>,
+    /// It goes on with what the person began by hand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub goes_on: bool,
     /// What it did and is not sure about, for the person to look at.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsure: Vec<Unsure>,

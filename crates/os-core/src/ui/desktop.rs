@@ -125,6 +125,10 @@ pub struct AgentStatus {
     /// What to do next, after the person asked for ideas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ideas: Option<Ideas>,
+    /// The window in front, when the person just changed something there by hand that `os.ask` with `go_on` could
+    /// go on with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub can_go_on: Option<String>,
 }
 
 impl AgentStatus {

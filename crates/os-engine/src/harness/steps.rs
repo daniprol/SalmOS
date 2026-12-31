@@ -214,6 +214,12 @@ impl Runtime {
                 tr("Started to build {what}"),
                 name.clone(),
             ),
+            ToolCall::ChangeLines { path, .. } => Words::new(
+                StepKind::File,
+                tr("Changing {what}"),
+                tr("Changed {what}"),
+                path.clone(),
+            ),
             ToolCall::CheckApp {} => Words::new(
                 StepKind::Use,
                 tr("Testing the app"),

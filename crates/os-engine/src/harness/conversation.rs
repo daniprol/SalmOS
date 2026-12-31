@@ -45,6 +45,7 @@ impl Runtime {
         }
         let paused = self.harness.paused.clone();
         let (connected, confined) = (self.has_agent(), self.confines);
+        let front = self.windows.front().map(|window| window.id.clone());
         AgentStatus {
             connected,
             confined,
@@ -53,6 +54,7 @@ impl Runtime {
             runs,
             branches: self.branches.all(),
             ideas: self.ideas_now(),
+            can_go_on: front.filter(|front| connected && self.can_go_on(front)),
         }
     }
 
@@ -132,6 +134,7 @@ impl Runtime {
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             mode: (!prompt.by_person).then_some(Mode::Ask),
             foreign: prompt.foreign.clone(),
+            goes_on: prompt.goes_on.is_some(),
             ..Run::default()
         }
     }
@@ -165,6 +168,7 @@ impl Runtime {
             answer = run.reply.clone();
         });
         self.store_run(id);
+        self.join_steps_of(id);
         // A helper gives its answer to the run that it helps.
         if let Some(parent) = self.harness.run(id).and_then(|run| run.parent.clone()) {
             let sources = self.harness.foreign_of(id);

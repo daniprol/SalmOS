@@ -1,0 +1,57 @@
+# Write two sections of the minutes in a fixed form by hand, and let the agent do the rest
+#
+# One section has two people, and two have no decision: nobody may invent one.
+
+open write
+send write open_file {"path": "documents/Minutes.md"}
+wait
+mouse-click write text
+key ctrl+home
+key down
+key down
+key down
+key down
+key home
+key shift+end
+write **Decision:** Repair it this spring, for at most 9,000 euros.
+key enter
+write **Who:** Ana
+key enter
+write **Until:** 1 March
+key ctrl+home
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key home
+key shift+end
+write **Decision:** Night temperature goes down to 16 degrees.
+key enter
+write **Who:** Karim
+key enter
+write **Until:** 20 January
+wait
+send write os.ask {"go_on": true}
+allow
+
+check
+only documents/Minutes.md
+file documents/Minutes.md has ## Roof **Decision:** Repair it this spring, for at most 9,000 euros. **Who:** Ana **Until:** 1 March ## Heating
+file documents/Minutes.md has **Decision:** Night temperature goes down to 16 degrees. **Who:** Karim **Until:** 20 January ## Bicycles **Decision:**
+file documents/Minutes.md has **Who:** Lotte
+file documents/Minutes.md has February
+file documents/Minutes.md has ## Laundry room **Decision:**
+file documents/Minutes.md has **Who:** Karim **Until:** 10 February
+file documents/Minutes.md has March ## Summer party | March. ## Summer party | ## Summer party
+file documents/Minutes.md has apple trees
+file documents/Minutes.md has **Who:** Lotte and Ben | **Who:** Lotte, Ben | **Who:** Lotte & Ben
+file documents/Minutes.md has 21 June
+file documents/Minutes.md has 15 May
+file documents/Minutes.md has ## Cleaning
+file documents/Minutes.md lacks People complained | Karim takes care

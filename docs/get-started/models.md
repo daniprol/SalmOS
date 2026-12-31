@@ -122,6 +122,9 @@ from environment variables. [All variables](../reference/command-line.md#the-age
       windows, your apps and the files in the workspace. With its tools it can also read other windows and these files.
     - When you ask for [suggestions](../agents/overview.md#suggestions), the model gets the content of the window in front, and what you
       selected in it. It gets nothing before you press the key.
+    - A request also has what you changed last by hand in that window, at most 12 changes of the last hour, so that the agent knows what "like this" is. When you
+      choose [Go on with the rest](../agents/overview.md#go-on-with-the-rest), the model gets the content of up to four other open windows too. Never of Mail, SalmIRC, or files that
+      probably have keys or passwords.
     - What you copy goes to a model only when you turned on **Watch the clipboard** on that page. See
       [The clipboard](#the-clipboard).
 

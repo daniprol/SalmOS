@@ -36,6 +36,8 @@ pub const GROW: &str = "box.grow";
 pub const IDEAS: &str = "box.ideas";
 /// One of them, with its number, such as `box.idea:0`.
 pub const IDEA: &str = "box.idea";
+/// Lets the agent go on with what the person began by hand.
+pub const GO_ON: &str = "box.go_on";
 /// A result of the search, with its number, such as `box.found:0`. A click opens it.
 pub const FOUND: &str = "box.found";
 /// The row that asks the agent instead of opening a result.

@@ -198,6 +198,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::FindTools { query } => query.clone(),
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
+        | ToolCall::ChangeLines { .. }
         | ToolCall::CheckApp {}
         | ToolCall::WorkOnCopy { .. }
         | ToolCall::Reply { .. } => String::new(),
