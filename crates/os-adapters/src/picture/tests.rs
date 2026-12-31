@@ -5,21 +5,22 @@ use image::{ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use super::decode::decode;
 use super::in_text::shown;
 
-fn encoded(image: impl Into<image::DynamicImage>, format: ImageFormat) -> Vec<u8> {
+pub(crate) fn encoded(image: impl Into<image::DynamicImage>, format: ImageFormat) -> Vec<u8> {
     let mut file = std::io::Cursor::new(Vec::new());
     image.into().write_to(&mut file, format).unwrap();
     file.into_inner()
 }
 
 /// A PDF with a page for each content stream, each 200 by 100 points.
-fn pdf(contents: &[&str]) -> Vec<u8> {
+pub(crate) fn pdf(contents: &[&str]) -> Vec<u8> {
     let mut objects = vec!["<< /Type /Catalog /Pages 2 0 R >>".to_string()];
     let kids: Vec<String> = (0..contents.len()).map(|n| format!("{} 0 R", 3 + n * 2)).collect();
     let count = contents.len();
     objects.push(format!("<< /Type /Pages /Count {count} /Kids [{}] >>", kids.join(" ")));
     for (n, content) in contents.iter().enumerate() {
         objects.push(format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents {} 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] \
+             /Resources << /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents {} 0 R >>",
             4 + n * 2
         ));
         objects.push(format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()));

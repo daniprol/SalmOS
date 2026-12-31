@@ -36,6 +36,7 @@ pub(super) fn file(op: FsOp, path: &str, old: &str, content: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 

@@ -9,6 +9,7 @@ use super::trying::AppChange;
 use super::{AGENT_CAPABILITIES, agent};
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
+use crate::effects::paper::{is_paper, reading};
 use crate::history::Author;
 use crate::people::answer_of;
 use crate::permissions::may_send;
@@ -16,6 +17,9 @@ use crate::reviews::review_of;
 use crate::runtime::Runtime;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::shortcuts::KeyChange;
+
+/// Of one request. Some providers refuse a question that is larger than 20 to 32 MB.
+const MAX_PICTURES: usize = 40;
 
 /// How a tool call went that a special run handles first, such as the one of a build or of an answer to
 /// somebody else's agent.
@@ -89,7 +93,10 @@ impl Runtime {
             }
             ToolCall::PatchWindow { window_id, lua, new_window, old } => self
                 .change_app(AppChange { run: id.into(), window_id, lua, old, is_new: new_window }),
-            ToolCall::FsOps { op, path, content, old, lines, to, words } => {
+            ToolCall::FsOps { op, path, content, old, lines, to, words, page } => {
+                if matches!(op, FsOp::Read | FsOp::Look) && is_paper(&path) {
+                    self.check_pictures(id)?;
+                }
                 let missing = match op {
                     FsOp::Move | FsOp::Copy if to.is_empty() => Some("the new path in `to`"),
                     FsOp::Find if words.trim().is_empty() => Some("what to look for in `words`"),
@@ -100,7 +107,14 @@ impl Runtime {
                 }
                 let command = match op {
                     FsOp::List => Command::ListDir { path },
-                    FsOp::Read => Command::ReadFile { path, lines },
+                    FsOp::Read => reading(path, lines),
+                    FsOp::Look if !is_paper(&path) => {
+                        return Err("only a picture or a PDF can be looked at. Use `read`".into());
+                    }
+                    FsOp::Look => {
+                        let page = page.unwrap_or(1).saturating_sub(1);
+                        Command::OpenPicture { path, page }
+                    }
                     FsOp::Write => Command::WriteFile { path, content },
                     FsOp::Edit => self.edit_of_file(id, path, &old, &content)?,
                     FsOp::Delete => Command::DeletePath { path },
@@ -161,6 +175,18 @@ impl Runtime {
             }
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
         }
+    }
+
+    /// Every picture goes to the model again with each question, and a provider takes only so many.
+    fn check_pictures(&mut self, id: &str) -> Result<(), String> {
+        let history = self.harness.task(id).map_or(&[][..], |task| &task.history);
+        if history.iter().map(|(_, result)| result.pictures.len()).sum::<usize>() < MAX_PICTURES {
+            return Ok(());
+        }
+        Err(format!(
+            "you have seen {MAX_PICTURES} pictures in this request, and more don't fit. Finish what you know \
+             now, and let helpers look at the others with `start_agents`"
+        ))
     }
 
     pub(crate) fn start_command(

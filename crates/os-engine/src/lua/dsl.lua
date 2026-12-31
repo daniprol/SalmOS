@@ -23,6 +23,7 @@
 --
 -- COMMANDS
 --   `update` returns the model and a list of these. Results come back as messages.
+--     (of a PDF, cmd.read_file gives the words, page by page. A scan or a photo has none: that is an error)
 --     cmd.read_file(path)                  -> file_read { path, content }
 --     cmd.write_file(path, content)        -> file_written { path }. With "" for a name with .xlsx or .docx it
 --                                             makes a new Excel or Word file

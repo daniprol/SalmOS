@@ -25,7 +25,9 @@ impl Runtime {
                 self.remember_private(&request);
                 match request.ticket {
                     Some(ticket) => {
-                        self.results.push_back((ticket, ToolResult::ok(outcome.payload)));
+                        let result = ToolResult::ok(outcome.payload);
+                        let result = ToolResult { pictures: outcome.pictures, ..result };
+                        self.results.push_back((ticket, result));
                     }
                     None if outcome.msg_type.is_empty() => {}
                     None => self.reply(&request, outcome.msg_type, outcome.payload),

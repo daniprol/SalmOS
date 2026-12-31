@@ -112,6 +112,9 @@ impl Runtime {
                     self.note_rows(id, &plain(path));
                 }
                 let text = result.output["content"].as_str().filter(|_| result.ok);
+                // Those words are not what is in the file.
+                let has_own_text = !self.has_format(path) && !self.has_words_of_paper(path);
+                let text = text.filter(|_| has_own_text);
                 let target = Target::File(self.place(path));
                 // A part says nothing about the rest, so what the run knew of the whole file still counts.
                 if lines.is_some() {

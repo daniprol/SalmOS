@@ -427,6 +427,15 @@ there is one, with the list, as when you sign in somewhere with another account.
 
 **Price:** you can't allow the errors and refuse the databases in the question. You can do that in the app drawer, with a box for each tool.
 
+### A PDF is words for everybody, and a picture only for the agent
+
+An app that reads a text file can read a PDF with the same command, and gets its words page by page. Photos and scans go to the model as pictures.
+
+**Why:** with one way to read them, every app and every task gets it, also those that were written before. And words cost less than pictures and are
+exact: a model never misreads a number that it gets as text.
+
+**Said no to, for now:** a program of our own that finds the letters in a photo. The models see well enough, and it would be another large part.
+
 ## The code
 
 ### Two halves that don't know each other

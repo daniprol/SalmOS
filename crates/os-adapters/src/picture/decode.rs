@@ -3,6 +3,7 @@
 use std::io::Cursor;
 
 use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_syntax::page::Page;
 use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
@@ -18,9 +19,13 @@ const MAX_PHOTO_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// The error is a sentence for the person.
 pub fn decode(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
-    // Some programs write a few bytes before the actual start.
+    if is_pdf(&file) { pdf(file, page) } else { photo(&file) }
+}
+
+/// Some programs write a few bytes before the actual start.
+pub fn is_pdf(file: &[u8]) -> bool {
     let start = &file[..file.len().min(1024)];
-    if start.windows(5).any(|bytes| bytes == b"%PDF-") { pdf(file, page) } else { photo(&file) }
+    start.windows(5).any(|bytes| bytes == b"%PDF-")
 }
 
 fn photo(file: &[u8]) -> Result<OpenedPicture, String> {
@@ -66,21 +71,30 @@ fn on_white([red, green, blue, alpha]: [u8; 4]) -> u32 {
     u32::from_be_bytes([0, mix(red), mix(green), mix(blue)])
 }
 
-fn pdf(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
-    let pdf = Pdf::new(file).map_err(|error| match error {
-        LoadPdfError::Decryption(_) => tr("this PDF needs a password").to_string(),
+pub fn open_pdf(file: Vec<u8>) -> Result<Pdf, String> {
+    Pdf::new(file).map_err(|error| match error {
+        LoadPdfError::Decryption(_) => tr("this PDF needs a password").into(),
         _ => tr("this PDF is broken").into(),
-    })?;
+    })
+}
+
+fn pdf(file: Vec<u8>, page: usize) -> Result<OpenedPicture, String> {
+    let pdf = open_pdf(file)?;
     let pages = pdf.pages().len();
     let page = page.min(pages.saturating_sub(1));
     let sheet = pdf.pages().get(page).ok_or(tr("this PDF has no pages"))?;
     let (width, height) = sheet.render_dimensions();
-    let scale = MAX_SIDE as f32 / width.max(height).max(1.0);
+    let (width, height) = (width.round() as u32, height.round() as u32);
+    Ok(OpenedPicture { picture: draw_page(sheet, MAX_SIDE), page, pages, width, height })
+}
+
+/// A page on white paper, whose longest side has so many pixels.
+pub fn draw_page(sheet: &Page<'_>, longest: u32) -> Picture {
+    let (width, height) = sheet.render_dimensions();
+    let scale = longest as f32 / width.max(height).max(1.0);
     let size = PixmapSettings { x_scale: scale, y_scale: scale, bg_color: WHITE };
     let (cache, settings) = (RenderCache::new(), InterpreterSettings::default());
     let drawn = hayro::render(sheet, &cache, &settings, &RenderSettings::default(), &size);
     let pixels = drawn.data().iter().map(|it| u32::from_be_bytes([0, it.r, it.g, it.b])).collect();
-    let picture = Picture { w: drawn.width().into(), h: drawn.height().into(), pixels };
-    let (width, height) = (width.round() as u32, height.round() as u32);
-    Ok(OpenedPicture { picture, page, pages, width, height })
+    Picture { w: drawn.width().into(), h: drawn.height().into(), pixels }
 }

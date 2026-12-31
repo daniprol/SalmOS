@@ -17,6 +17,7 @@ fn delete(path: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 
@@ -159,6 +160,7 @@ fn a_copy_without_changes_is_gone() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let (mut desk, _) = busy_desk(vec![("look", vec![vec![read], vec![reply("Nothing.")]])]);
     desk.write("a.txt", "a");

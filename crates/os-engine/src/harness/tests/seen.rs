@@ -19,6 +19,7 @@ pub(super) fn read(path: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 
@@ -31,6 +32,7 @@ fn delete(path: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 
@@ -80,6 +82,7 @@ fn an_edit_keeps_what_the_person_wrote_elsewhere_in_the_file() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let steps = vec![edit("two", "2"), edit("one", "1"), write("a.txt", "all mine")];
     let first = gated(vec![read("a.txt")], vec![steps, vec![reply("Done.")]]);

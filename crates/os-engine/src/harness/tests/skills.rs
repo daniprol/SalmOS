@@ -93,6 +93,7 @@ fn somebody_elses_skill_gives_no_right_and_its_words_count_as_theirs() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let asks = |address: Option<&str>, trusts: bool| {
         let answers = vec![vec![use_skill("weekly-report", None)], vec![write()]];

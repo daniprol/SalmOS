@@ -8,8 +8,8 @@ use os_core::language::spoken;
 use os_core::{
     AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, EventStore,
     Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError,
-    PackageReader, People, PictureReader, Printer, Provider, Secrets, Services, Settings, Speller,
-    ThemeShelf,
+    PackageReader, PaperReader, People, PictureReader, Printer, Provider, Secrets, Services,
+    Settings, Speller, ThemeShelf,
 };
 
 use super::Runtime;
@@ -77,6 +77,8 @@ pub struct RuntimeConfig {
     pub fetcher: Option<Fetcher>,
     /// Opens photos and PDFs.
     pub pictures: Option<PictureReader>,
+    /// Reads PDFs and photos for apps and agents.
+    pub papers: Option<PaperReader>,
     /// Works out the formulas of tables.
     pub calculator: Option<Calculator>,
     /// Makes PDFs from documents.
@@ -129,6 +131,7 @@ impl RuntimeConfig {
             package_reader: None,
             fetcher: None,
             pictures: None,
+            papers: None,
             calculator: None,
             printer: None,
             formats: Vec::new(),
@@ -191,6 +194,7 @@ impl Runtime {
             checks: Checks::default(),
             reviews: Reviews::default(),
             pictures: config.pictures,
+            papers: config.papers,
             calculator: config.calculator,
             printer: config.printer,
             formats: config.formats,

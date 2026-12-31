@@ -11,6 +11,7 @@
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`apart`]: reads files from anywhere in a program of its own.
 //! - [`picture`]: photos and PDFs, read by a program of their own.
+//! - [`paper`]: the words of PDFs, and pictures for a model that can see.
 //! - [`table`]: the results of formulas, by a program of its own.
 //! - [`gauge`]: how busy the computer is.
 //! - [`gateway`]: the only way to the providers of language models.
@@ -47,6 +48,8 @@ pub mod office;
 pub mod online;
 #[cfg(not(target_family = "wasm"))]
 pub mod package;
+#[cfg(not(target_family = "wasm"))]
+pub mod paper;
 #[cfg(not(target_family = "wasm"))]
 pub mod picture;
 #[cfg(not(target_family = "wasm"))]

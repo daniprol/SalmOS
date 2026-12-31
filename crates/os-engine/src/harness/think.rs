@@ -186,7 +186,10 @@ impl Runtime {
 /// Small models say "I'll compare them" beside the call that reads the second file, and that would end the request.
 fn speaks_too_early(calls: &[ToolCall]) -> bool {
     let only_reads = |call: &ToolCall| {
-        matches!(call, ToolCall::FsOps { op: FsOp::Read | FsOp::List | FsOp::Find, .. })
+        matches!(
+            call,
+            ToolCall::FsOps { op: FsOp::Read | FsOp::Look | FsOp::List | FsOp::Find, .. }
+        )
     };
     let Some((ToolCall::Reply { .. }, others)) = calls.split_last() else { return false };
     !others.is_empty() && others.iter().all(only_reads)

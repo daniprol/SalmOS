@@ -10,7 +10,7 @@
 pub(crate) mod decode;
 pub mod in_text;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

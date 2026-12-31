@@ -25,9 +25,10 @@ impl Runtime {
             ToolCall::UseSkill { name, .. } => self.foreign_in_skill(name),
             ToolCall::AskPeople { .. } => self.foreign_in_answers(&result.output),
             ToolCall::PatchWindow { window_id, .. } if !result.ok => self.foreign_in(window_id),
-            ToolCall::FsOps { op: FsOp::Read | FsOp::List, path, .. } if result.ok => {
-                self.foreign_file(path)
+            ToolCall::FsOps { op: FsOp::Read | FsOp::Look, path, .. } if result.ok => {
+                self.foreign_words(path)
             }
+            ToolCall::FsOps { op: FsOp::List, path, .. } if result.ok => self.foreign_file(path),
             ToolCall::FsOps { op: FsOp::Find, .. } if result.ok => {
                 let found = result.output["found"].as_array().into_iter().flatten();
                 let paths = found.filter_map(|hit| hit["path"].as_str());

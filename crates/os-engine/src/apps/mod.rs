@@ -69,7 +69,7 @@ use bin::Bin;
 use browser::Browser;
 use chat::Chat;
 use drawer::Drawer;
-pub(crate) use file_kinds::{file_icon, opens_path};
+pub(crate) use file_kinds::{file_icon, is_viewable, opens_path};
 use file_manager::FileManager;
 pub(crate) use file_manager::size_text;
 use history::History;

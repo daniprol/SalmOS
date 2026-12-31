@@ -130,9 +130,8 @@ impl Runtime {
         let sources = match &request.command {
             _ if request.ticket.is_some() => return,
             Command::RunShell { command, .. } => self.foreign_output(command),
-            Command::ReadFile { path, .. } | Command::OpenDocument { path } => {
-                self.foreign_file(path)
-            }
+            Command::ReadFile { path, .. } => self.foreign_words(path),
+            Command::OpenDocument { path } => self.foreign_file(path),
             Command::Compute { files, .. } => {
                 let mut sources = Vec::new();
                 for path in files {

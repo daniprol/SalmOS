@@ -62,6 +62,10 @@ impl Runtime {
                 let action = action.clone();
                 self.use_mail(request, action);
             }
+            Command::OpenPicture { path, page } if request.ticket.is_some() => {
+                let (path, page) = (path.clone(), *page);
+                self.look_at_paper(request, path, page);
+            }
             Command::OpenPicture { path, page } => {
                 let (path, page) = (path.clone(), *page);
                 self.open_picture(request, path, page);
@@ -127,6 +131,10 @@ impl Runtime {
                     Ok(work) => self.run_in_background(request, work),
                     Err(error) => self.finish(request, Err(error)),
                 }
+            }
+            Command::ReadFile { path, lines } if self.has_words_of_paper(path) => {
+                let (path, lines) = (path.clone(), *lines);
+                self.read_paper(request, path, lines);
             }
             Command::ReadBranch { .. } | Command::KeepBranch { .. } => {
                 match self.branch_work(&request.command) {

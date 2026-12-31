@@ -112,6 +112,7 @@ impl Runtime {
         if result.output != SKIPPED {
             self.show_result(&id, &call, &result);
         }
+        result.pictures.clear();
         let kept = self.call_without_words(&call);
         let stored = self.store.put_step(&JournalStep { call: kept, result: Some(result), ..step });
         if !is_open {

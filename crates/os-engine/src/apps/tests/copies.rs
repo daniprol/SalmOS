@@ -10,7 +10,16 @@ const PATIENCE: Duration = Duration::from_secs(20);
 
 fn files(op: FsOp, path: &str, content: &str) -> ToolCall {
     let (path, content, old) = (path.into(), content.into(), String::new());
-    ToolCall::FsOps { op, path, content, old, lines: None, to: String::new(), words: String::new() }
+    ToolCall::FsOps {
+        op,
+        path,
+        content,
+        old,
+        lines: None,
+        to: String::new(),
+        words: String::new(),
+        page: None,
+    }
 }
 
 fn reply(text: &str) -> ToolCall {
