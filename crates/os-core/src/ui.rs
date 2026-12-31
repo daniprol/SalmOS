@@ -394,7 +394,11 @@ pub enum UiNode {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         drops: Vec<usize>,
         /// See `Table`.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::handing::all_given"
+        )]
         gives: Vec<Values>,
     },
     Table {
@@ -423,7 +427,11 @@ pub enum UiNode {
         drops: Vec<usize>,
         /// What each row has, by name, for other windows, when that is more or something else than what it shows. See
         /// [`crate::handing`]. One per row, or none at all.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[serde(
+            default,
+            skip_serializing_if = "Vec::is_empty",
+            deserialize_with = "crate::handing::all_given"
+        )]
         gives: Vec<Values>,
     },
     /// Lines with a sign for how far each one is, such as the steps of an agent.

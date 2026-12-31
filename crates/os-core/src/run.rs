@@ -94,6 +94,9 @@ pub struct Run {
     /// It goes on with what the person began by hand.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub goes_on: bool,
+    /// It looks for entries in what the person brought to the window. Words can't ask for that again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub brings: bool,
     /// What it did and is not sure about, for the person to look at.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsure: Vec<Unsure>,

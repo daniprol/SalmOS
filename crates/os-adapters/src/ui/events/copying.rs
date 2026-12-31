@@ -58,7 +58,7 @@ impl Controller {
     pub(super) fn ask_again(&mut self, run: &Run) -> Message {
         self.view.agent_box.answer = None;
         let mut request = self.request(&run.request, &run.conversation);
-        if run.goes_on {
+        if run.goes_on && !run.brings {
             request["go_on"] = true.into();
         }
         os_message(&run.window_id, "os.ask", request)

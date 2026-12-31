@@ -8,7 +8,8 @@
 
 mod cells;
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::language::{tr, tr_with};
@@ -67,19 +68,38 @@ impl GivenRow {
     }
 }
 
+/// An empty table in Lua could also be a list.
+pub(crate) fn given<'de, D: Deserializer<'de>>(from: D) -> Result<Values, D::Error> {
+    named(Value::deserialize(from)?).map_err(D::Error::custom)
+}
+
+pub(crate) fn all_given<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Values>, D::Error> {
+    let all = Vec::<Value>::deserialize(from)?;
+    all.into_iter().map(named).collect::<Result<_, _>>().map_err(D::Error::custom)
+}
+
+fn named(value: Value) -> Result<Values, &'static str> {
+    match value {
+        Value::Object(values) => Ok(values),
+        Value::Array(empty) if empty.is_empty() => Ok(Values::new()),
+        _ => Err("`gives` needs a table of named values for each row"),
+    }
+}
+
 /// The rows of a widget that can go somewhere else. `None` for a widget that has none. A task is the only row of itself.
 pub fn rows_given(node: &UiNode, rows: &[usize]) -> Option<Vec<GivenRow>> {
+    let said = |all: &[Values], at: usize| all.get(at).filter(|it| !it.is_empty()).cloned();
     let row = |at: usize| -> Option<GivenRow> {
         match node {
             UiNode::List { items, gives, .. } => {
                 let text = items.get(at)?;
                 let plain = || Map::from_iter([(LINE.to_string(), json!(text))]);
-                Some(GivenRow::new(text.clone(), gives.get(at).cloned().unwrap_or_else(plain)))
+                Some(GivenRow::new(text.clone(), said(gives, at).unwrap_or_else(plain)))
             }
             UiNode::Table { headers, rows, gives, .. } => {
                 let row = GivenRow::of_cells(headers, rows.get(at)?);
-                match gives.get(at) {
-                    Some(values) => Some(GivenRow::new(row.line, values.clone())),
+                match said(gives, at) {
+                    Some(values) => Some(GivenRow::new(row.line, values)),
                     None => Some(row),
                 }
             }

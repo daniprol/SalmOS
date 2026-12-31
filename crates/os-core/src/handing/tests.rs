@@ -84,8 +84,8 @@ fn the_words_say_what_stays_behind_and_when_a_model_looks_at_it() {
         where_rows_go(&Target::Window("bills".into()), &desktop(connected), &rows).words(2)
     };
     let named = words(&["Payee", "Amount", "Phone"], false);
-    assert_eq!(named, ["Add 2 entries", "2 entries · Bills · without Phone"]);
-    assert_eq!(words(&["Who", "Amount"], true)[1], "2 entries · Bills · with AI");
+    assert_eq!(named, ["Add 2 entries", "Bills · without Phone"]);
+    assert_eq!(words(&["Who", "Amount"], true)[1], "Bills · with AI");
     assert!(words(&["Who", "Amount"], false)[0].starts_with("This needs an agent"));
 }
 
