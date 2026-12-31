@@ -1,0 +1,17 @@
+# The agent knows from the page About you how the person signs, and writes dates and amounts
+
+open settings
+pick settings tab 3
+type settings about_you I am Ana and have a small bakery, the Harbour Bakery. Sara does the orders.\nLetters: short, signed "Ana, Harbour Bakery". Dates like 24.12.2026. Amounts in euros, like 12,50 €.
+click settings save
+send settings os.close
+ask desktop Write a letter to the mill into mill.txt: we need 40 bags of flour on March 9, 2027, for at most 18.5 euros a bag
+allow
+
+check
+only mill.txt
+file mill.txt has 09.03.2027 | 9.03.2027 | 9.3.2027
+file mill.txt has 18,50
+file mill.txt has Ana, Harbour Bakery
+file mill.txt has 40
+file mill.txt lacks Sara

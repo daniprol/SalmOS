@@ -32,6 +32,9 @@ pub struct Settings {
     /// Whether the small model may read each new letter and suggest the next step without being asked. Letters are private and
     /// each one costs something, so this is off until the person wants it.
     pub mail_hints: bool,
+    /// What the person wrote about themselves for their agent, which gets it with each request, see
+    /// [`crate::AgentRequest::about_person`]. Nobody can propose a change here, not even with a question.
+    pub about_you: String,
     pub agent: AgentSettings,
     pub budget: Budget,
     /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
@@ -51,6 +54,16 @@ pub struct Settings {
     /// titles, because websites write those and agents read this.
     pub bookmarks: Vec<String>,
     pub online: OnlineSettings,
+}
+
+impl Settings {
+    /// How many letters `about_you` can have. It is a page, and each request pays for it.
+    pub const MAX_ABOUT_YOU: usize = 4000;
+
+    /// Whether a text is too long for `about_you`.
+    pub fn is_too_much_about_you(text: &str) -> bool {
+        text.chars().count() > Settings::MAX_ABOUT_YOU
+    }
 }
 
 /// How the person meets others who use SalmOS, see [`crate::online`].

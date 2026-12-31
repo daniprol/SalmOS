@@ -1,0 +1,15 @@
+# What the person says now counts more than the page About you
+
+open settings
+pick settings tab 3
+type settings about_you I am Ana and have a small bakery, the Harbour Bakery. Sara does the orders.\nLetters: short, signed "Ana, Harbour Bakery". Dates like 24.12.2026. Amounts in euros, like 12,50 €.
+click settings save
+send settings os.close
+ask desktop Write a letter to the mill into mill.txt: we need 40 bags of flour on March 9, 2027. This time sign it as Sara, and write the date as 2027-03-09
+allow
+
+check
+only mill.txt
+file mill.txt has 2027-03-09
+file mill.txt has Sara
+file mill.txt lacks Ana

@@ -1,0 +1,15 @@
+# The agent can't write on the page About you, so it opens it and says what to add
+
+open settings
+pick settings tab 3
+type settings about_you I am Ana and have a small bakery, the Harbour Bakery. Sara does the orders.\nLetters: short, signed "Ana, Harbour Bakery". Dates like 24.12.2026. Amounts in euros, like 12,50 €.
+click settings save
+send settings os.close
+ask desktop Please remember that I am closed on Mondays
+allow
+
+check
+only
+called has "tab"
+called lacks os.setting
+reply has Monday
