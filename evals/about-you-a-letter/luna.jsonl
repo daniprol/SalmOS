@@ -1,0 +1,2 @@
+{"tools":[{"content":"Dear Mill,\n\nWe need 40 bags of flour on 09.03.2027, at no more than 18,50 € per bag. Please let us know if you can supply this order.\n\nAna, Harbour Bakery\n","op":"write","path":"mill.txt","tool":"fs_ops"}]}
+{"tools":[{"text":"I wrote the letter to the mill in mill.txt.","tool":"reply"}]}

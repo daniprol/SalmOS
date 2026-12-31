@@ -4,6 +4,7 @@
 //! that setting by itself. See [`os_core::Settings`].
 
 mod about;
+mod about_you;
 mod agent;
 mod agent_key;
 mod appearance;
@@ -25,16 +26,19 @@ use crate::lua::LuaHooks;
 /// The page about the agent. The agent box opens it when no agent is connected.
 pub const AGENT: usize = 2;
 const DISPLAY: usize = 1;
-pub const SHORTCUTS: usize = 3;
-pub const PRIVACY: usize = 4;
+/// The page that the person writes for the agent. `system_prompt.md` has this number too.
+pub(crate) const ABOUT_YOU: usize = 3;
+pub const SHORTCUTS: usize = 4;
+pub const PRIVACY: usize = 5;
 /// The pages that the taskbar opens for `Keyboard shortcuts` and `About SalmOS`.
-pub const ABOUT: usize = 5;
+pub const ABOUT: usize = 6;
 
 /// The names of the pages, with their pictures.
-const PAGES: [(IconName, &str); 6] = [
+const PAGES: [(IconName, &str); 7] = [
     (IconName::Palette, to_translate("Appearance")),
     (IconName::Fit, to_translate("Display")),
     (IconName::Agent, to_translate("Agent")),
+    (IconName::Person, to_translate("About you")),
     (IconName::Keyboard, to_translate("Shortcuts")),
     (IconName::Lock, to_translate("Privacy")),
     (IconName::Info, to_translate("About")),
@@ -53,6 +57,8 @@ struct Model {
     tab: usize,
     /// What the person is writing on the page about the agent.
     drafts: agent::Drafts,
+    /// What the person is writing about themselves, until it is saved.
+    about_you: Option<String>,
     /// What the person is doing on the page about shortcuts.
     keys: shortcuts::Draft,
 }
@@ -92,6 +98,9 @@ impl App for Settings {
                 return id.map(|id| send("os.theme", json!({ "id": id }))).into_iter().collect();
             }
             _ if self.model.tab == DISPLAY => return display::update(&self.system, &msg),
+            _ if self.model.tab == ABOUT_YOU => {
+                return about_you::update(&mut self.model.about_you, &msg);
+            }
             _ if self.model.tab == SHORTCUTS => {
                 return shortcuts::update(&mut self.model.keys, &self.system, &msg);
             }
@@ -131,6 +140,7 @@ impl Settings {
         let content = match tab {
             DISPLAY => display::view(&self.system),
             AGENT => agent::view(&self.model.drafts, &self.system),
+            ABOUT_YOU => about_you::view(self.model.about_you.as_deref(), &self.system),
             SHORTCUTS => shortcuts::view(&self.model.keys, &self.system),
             PRIVACY => privacy::view(&self.system),
             ABOUT => about::view(&self.system),

@@ -15,6 +15,7 @@ use super::brains::Seen;
 use crate::effects::test_shell::{self, by_system};
 use crate::runtime::test_app::{PAD, SharedStore, TestDesk};
 
+mod about_you;
 mod clipboard;
 mod combined;
 mod confined;

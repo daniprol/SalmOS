@@ -2939,5 +2939,12 @@
   "parts|{count} notes": "{count} notas",
   "parts|1 to look at": "1 por revisar",
   "parts|{count} to look at": "{count} por revisar",
-  "this can't be put back alone. Undo takes back all of it": "isto non se pode desfacer por separado. Desfacer quítao todo"
+  "this can't be put back alone. Undo takes back all of it": "isto non se pode desfacer por separado. Desfacer quítao todo",
+  "About you": "Sobre ti",
+  "Such as: I am Ana, I have a bakery. Short letters, please.": "Por exemplo: Son Ana, teño unha panadaría. Cartas curtas.",
+  "{count} letters. It can have {most}": "{count} letras. Pode ter {most}",
+  "Nothing here yet": "Aínda non hai nada",
+  "Saved. Your agent reads it from the next request on": "Gardado. O teu axente leo desde a próxima petición",
+  "What should your agent always know? Who you are, whom you work with, how you like things done.": "Que debería saber sempre o teu axente? Quen es, con quen traballas, como che gusta que se fagan as cousas.",
+  "It goes to the company of your model with each request, so write no passwords. Only you write here, never the agent. Requests of guests go without it.": "Vai á empresa do teu modelo con cada petición, así que non escribas contrasinais. Aquí só escribes ti, nunca o axente. As peticións dos convidados van sen isto."
 }

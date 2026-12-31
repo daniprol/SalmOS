@@ -1,0 +1,1 @@
+{"tools":[{"msg_type":"os.open","payload":{"app":"settings","message":{"msg_type":"tab","payload":{"index":3}},"reuse":true},"tool":"send_message","window_id":"desktop"},{"text":"To remember: “Harbour Bakery is closed on Mondays.” Add this on the Personal page in Settings.","tool":"reply"}]}

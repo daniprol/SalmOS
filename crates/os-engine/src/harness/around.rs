@@ -12,6 +12,11 @@ const MAX_NAMES: usize = 60;
 const MAX_IN_FOLDER: usize = 12;
 
 impl Runtime {
+    /// What the person wrote about themselves in Settings. A run for somebody else must not get it.
+    pub(super) fn about_person(&self) -> String {
+        self.settings.about_you.trim().into()
+    }
+
     /// The ids of the open windows and of the apps. Nothing for a request about the desktop, whose state has
     /// them.
     pub(super) fn others_in_brief(&self, window_id: &str) -> Value {

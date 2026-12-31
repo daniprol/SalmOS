@@ -47,6 +47,8 @@ A question is shown by the OS (`question.rs`). It says in one sentence who wants
 - **Only the person can answer.** Guests see the question without its id and buttons.
 - **A no ends it.** After it, the window can't ask again until the person uses it.
 - **Files that belong together are one question** and one step in the history, with a command each.
+- **The page about the person isn't even a question.** Whatever stands in `Settings.about_you` speaks to every later request as the person, so only
+  their own hands write it. A file with settings can't bring one either.
 - **What the person must know about a window is a sign.** `Desktop.signs` has a strip for it below the title, such as who else uses the window. The
   OS draws it and not the app, so that no app can leave it out or fake it.
 - **A shared theme can't hide a question.** `ui/shared_themes.rs` refuses one whose texts or buttons could disappear.

@@ -63,6 +63,7 @@ impl Runtime {
             background,
             with_copied,
             by_person,
+            for_guest,
             ..
         } = task.prompt.clone();
         if let Some(build) = build_of(&window_id) {
@@ -89,6 +90,8 @@ impl Runtime {
             input,
             now: local_time(now)?,
             language: spoken(),
+            // An app of a build can be published, and with it all that its agent knew.
+            about_person: if is_apart || for_guest { String::new() } else { self.about_person() },
             background: self.harness.request_of(id).is_some_and(|it| it.scheduled().is_some()),
             mode: self.harness.mode_of(Some(id)),
             on_copy: self.about_copy(id),

@@ -157,5 +157,9 @@ pub(super) fn with_setting(
     let new: Settings = serde_json::from_value(all)
         .map_err(|error| OsError::Invalid(format!("`{key}`: {error}")))?;
     check_sizes(&new)?;
+    if Settings::is_too_much_about_you(&new.about_you) {
+        let most = Settings::MAX_ABOUT_YOU;
+        return Err(OsError::Invalid(format!("`{key}` can have {most} letters")));
+    }
     Ok(new)
 }

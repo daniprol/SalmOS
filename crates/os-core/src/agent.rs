@@ -32,6 +32,10 @@ pub struct AgentRequest {
     /// What the person reads best. An agent answers in it.
     #[serde(default, skip_serializing_if = "Language::is_default")]
     pub language: Language,
+    /// What the person wrote about themselves on the page About you, in their own words. Empty when they wrote nothing, and
+    /// when the answer is for somebody else.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub about_person: String,
     /// Nobody typed this just now: it is a task for this time, and nobody may be there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub background: bool,
