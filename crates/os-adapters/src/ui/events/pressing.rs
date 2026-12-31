@@ -109,6 +109,10 @@ impl Controller {
             Hit::Window { window } => {
                 self.view.focus.take_if(|focus| focus.window != window);
             }
+            Hit::Given(key) => {
+                self.view.focus.take_if(|focus| focus.window != key.window);
+                self.hold(Grab::Row { key, index: 0, collapses: false });
+            }
             Hit::PopupItem { .. } | Hit::Answer(_) | Hit::Tile(_) | Hit::Blocked => {}
             Hit::FeedRow { .. } => {}
         }

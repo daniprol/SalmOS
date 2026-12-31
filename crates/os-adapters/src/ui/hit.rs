@@ -1,7 +1,7 @@
 //! What is under the mouse. It looks only at the boxes from the layout, so it always agrees
 //! with what is drawn.
 
-use os_core::{ButtonKind, Spot, UiNode};
+use os_core::{ButtonKind, GIVING_ROW, Spot, UiNode};
 use os_look::widgets::Act;
 
 use super::agent_box::ANSWER;
@@ -102,6 +102,8 @@ pub enum Hit {
         spot: FeedSpot,
     },
     Slider(WidgetKey),
+    /// A `Row` that has something for other windows, beside its buttons.
+    Given(WidgetKey),
     /// An input, and the caret position closest to the mouse.
     Input {
         key: WidgetKey,
@@ -200,7 +202,7 @@ pub fn hit(layout: &ScreenLayout, x: i32, y: i32) -> Option<Hit> {
     }
     Some(
         found
-            .filter_map(|placed| hit_widget(placed, x, y))
+            .filter_map(|placed| hit_widget(placed, x, y).or_else(|| given_row(frame, placed)))
             .next()
             .unwrap_or(Hit::Window { window }),
     )
@@ -432,6 +434,15 @@ fn hit_widget(placed: &Placed, x: i32, y: i32) -> Option<Hit> {
         }
         _ => None,
     }
+}
+
+fn given_row(frame: &Placed, placed: &Placed) -> Option<Hit> {
+    if !matches!(&*placed.node, UiNode::Row { gives, .. } if !gives.is_empty()) {
+        return None;
+    }
+    let rows = frame.node.giving_rows();
+    let number = rows.iter().position(|row| std::ptr::eq(*row, &*placed.node))?;
+    Some(Hit::Given(WidgetKey::new(placed.window, format!("{GIVING_ROW}{number}"))))
 }
 
 fn line_at(placed: &Placed, x: i32, y: i32) -> Option<Hit> {

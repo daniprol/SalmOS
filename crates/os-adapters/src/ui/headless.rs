@@ -4,13 +4,15 @@
 use std::path::Path;
 use std::time::Duration;
 
-use os_core::{Desktop, Display, Held, Message, OsError, Renderer};
+use os_core::{Desktop, Display, GIVING_ROW, Held, Message, OsError, Renderer};
 
 #[cfg(not(target_family = "wasm"))]
 use super::access::{Heard, describe, spoken};
 use super::ascii::ascii;
 use super::draw::{Sheet, paint};
+use super::events::find::placed;
 use super::events::{Controller, Input};
+use super::hit::{Hit, hit};
 use super::layout::{Parts, ScreenLayout, layout_desktop};
 use super::outline::{outline, with_visible_rows};
 use super::themes::Themes;
@@ -76,6 +78,14 @@ impl HeadlessRenderer {
     /// `desktop`.
     pub fn place_of(&self, window: &str, widget: &str) -> Option<(i32, i32)> {
         let layout = self.layout(&self.desktop);
+        // Where nothing else can be pressed, because the middle of a row can be a button.
+        if widget.starts_with(GIVING_ROW) {
+            let row = placed(&layout, &WidgetKey::new(window, widget))?;
+            let rect = row.rect.intersect(row.clip);
+            let y = rect.y + rect.h / 2;
+            let is_free = |x: &i32| matches!(hit(&layout, *x, y), Some(Hit::Given(_)));
+            return (rect.x..rect.right()).find(is_free).map(|x| (x, y));
+        }
         let shown = layout.find(window, widget)?;
         let rect = shown.rect.intersect(shown.clip);
         (rect.w > 0 && rect.h > 0).then_some((rect.x + rect.w / 2, rect.y + rect.h / 2))

@@ -291,8 +291,8 @@ pub fn tool_schemas() -> Value {
                         "required": ["what"],
                     },
                 },
-                "title": text("What the work is called for the person, such as `Water damage claim`. Only the first \
-                               time"),
+                "title": text("What the work is called for the person, in two to four words such as `Water damage \
+                               claim`. Only the first time counts"),
                 "steps": {
                     "type": "array",
                     "description": "The whole work as a person sees it: what is done and what is still to come",
@@ -310,7 +310,7 @@ pub fn tool_schemas() -> Value {
                                are not disturbed"),
                 "window_id": text("The window that you made for this work, if there is one"),
             }),
-            &["waits", "steps", "note", "needs"],
+            &["title", "waits", "steps", "note", "needs"],
         ),
         tool(
             "use_skill",

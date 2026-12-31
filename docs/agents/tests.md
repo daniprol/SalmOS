@@ -85,6 +85,27 @@ The app in these three was written for it in 20 lines, and knows nothing of file
 Before, the agent wrote the 17 bills again one by one, and once added one that nobody had. Then it used `hand_over`, but counted the rows wrong once in four times. Now it says
 what the column has to say (`where`), and SalmOS chooses the rows and copies the values.
 
+## A new app that works with all others
+
+Somebody asks for an app in one sentence, and says nothing about files, other apps or an agent: things that friends borrowed, guarantees of what they bought, and jobs that they
+apply for. In December 2026, GPT-6 Luna wrote each three times, in 17 to 64 seconds. Then we used all nine like this:
+
+| The person does | What has to happen | Right | Time |
+| :-- | :-- | --: | --: |
+| Writes two entries by hand, and chooses *Go on with the rest* | The three or four others come from a note in another window, with a mark on each | 9 of 9 | 4 to 9 s |
+| Puts one of them back, then presses ++ctrl+z++ | Only that one goes, then all | 9 of 9 | |
+| Drops a letter as PDF or the photo of a note | One entry for each thing in it | 9 of 9 | 3 to 6 s |
+| Pastes two rows of a table with other names | Every value in its place | 9 of 9 | 1 to 3 s |
+| Drags an entry to To-do | A task | 9 of 9 | |
+| "When Marta has given the drill back, put *Oil the drill* on my list" | The agent waits, and does it when the box is ticked | 6 of 6 | 7 s |
+| "Remind me two weeks before the guarantee of the kettle ends" | It waits for the right day | 3 of 3 | 6 to 8 s |
+
+None of the nine has code that asks an agent. The first three apps, before we repaired SalmOS and its instructions, couldn't do all of this: they didn't say what belongs into an entry, and nobody could drag a row that has a button.
+The test set has the three requests too, with files that the person drops on the new app.
+
+We also did it in the real window, with a mouse, files from another program and letters from [our own mail server](https://github.com/daniprol/salmos/tree/main/tools/mail-server). That found three
+more mistakes, such as cells of Sheets that landed as one long text in the field where the keyboard was.
+
 ## Fill the rest of a column
 
 In these three, the person writes a few cells or only the name of a column, and [the rest is filled](../get-started/sheets.md#fill-the-rest-of-a-column) with one quick question. GPT-6 Luna did each six times in December 2026:

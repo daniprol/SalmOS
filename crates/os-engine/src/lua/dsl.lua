@@ -264,7 +264,9 @@ define_widget("Window", "window", { "title" }, { title = text }, {
   flush = flag, -- the content reaches the edges. A `Row` at the top is then a toolbar, a `Text`
                 -- at the bottom a status line, and a `List` at the left of a `SplitPane` a sidebar
 })
-define_widget("Row", "row", {}, {}, { gap = size, children = widgets })
+define_widget("Row", "row", {}, {}, { gap = size, children = widgets, gives = fields })
+-- `gives` is for a row about one thing, such as a bill with its buttons: the values that it has, by name, as in
+-- `Row { gives = bill, Text(bill.shop), Text(bill.amount), Button { ... } }`. Then people can drag it to another window
 define_widget("Column", "column", {}, {}, { gap = size, children = widgets })
 define_widget("Flow", "flow", {}, {}, { children = widgets }) -- wraps, like words on a page
 define_widget("SplitPane", "split_pane", { "left", "right" }, { left = widget, right = widget },

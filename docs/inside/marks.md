@@ -27,7 +27,7 @@ its last one, and compares.
   undo, a filter or another page, it isn't shown.
 - **Another page is no change.** What shows is only new when the model of the app has it more often than before.
 - **Put back is a change by the person.** A field is typed again, a file gets one step, and for the model of an app
-  `reversing.rs` tries on a second copy which of its changes brings the old view back. When none does, the mark doesn't offer it. No app has code for it.
+  `reversing.rs` tries on a second copy which of its changes brings the old view back. Among boxes of the same name, the other words of the row say which one it was. When none does, the mark doesn't offer it. No app has code for it.
 - **Private apps keep nothing.** Of Mail only the fields that the person writes in are compared, and nothing of it is stored. A field that comes with another page has no mark, but a line that was
   empty beside others that were not has one. A new address in a line, such as Bcc, is a doubt, so it stays until the person has looked.
 - **They move nothing.** They are drawn over the finished window, and what is gone shows only where there is free room.

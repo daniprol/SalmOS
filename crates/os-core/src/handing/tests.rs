@@ -40,6 +40,22 @@ fn an_app_can_say_better_what_a_row_has() {
 }
 
 #[test]
+fn a_row_with_values_has_the_words_that_people_read() {
+    let row = |gives: serde_json::Value| -> UiNode {
+        serde_json::from_value(json!({ "type": "row", "gives": gives, "children": [
+            { "type": "checkbox", "id": "back:1", "label": "Returned", "checked": false },
+            { "type": "text", "content": "Marta Ruiz" },
+            { "type": "text", "content": "Due 2027-01-10" },
+            { "type": "text", "content": "late", "style": "badge" }] }))
+        .unwrap()
+    };
+    let lent = row(json!({ "who": "Marta Ruiz", "day": "2027-01-10" }));
+    assert_eq!(rows_given(&lent, &[0]).unwrap()[0].line, "Marta Ruiz, Due 2027-01-10");
+    assert_eq!(as_text(&lent, &[0]), "Marta Ruiz\t2027-01-10");
+    assert_eq!(rows_given(&row(json!({})), &[0]), None);
+}
+
+#[test]
 fn a_task_can_go_and_a_switch_can_not() {
     let task = |done_style| UiNode::Checkbox {
         id: "toggle:1".into(),

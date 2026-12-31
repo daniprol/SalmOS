@@ -1,0 +1,22 @@
+# A new app whose entries have a state, and other apps hear when it changes
+
+ask desktop Make an app for the jobs that I apply for: the company, the position, the day I applied, and how it stands: open, interview, no or offer.
+allow
+install
+wait
+paste-files files/letter.pdf, files/note.jpg
+allow
+wait
+assert Hafen Logistik
+assert Route Planner
+assert 2026-12-20
+assert City Library
+undo
+gone Hafen Logistik
+
+check
+only
+called has gives =
+called has cmd.tell
+called lacks ask_agent
+called lacks cmd.ask

@@ -342,7 +342,7 @@ pub fn natural_size(node: &UiNode, width: i32, theme: &Theme) -> Size {
             let w = if is_wide(node) { width } else { widths.into_iter().max().unwrap_or(0) };
             Size { w, h: total(&heights, gap_or_default(*gap, theme)) }
         }
-        UiNode::Row { gap, children } => {
+        UiNode::Row { gap, children, .. } => {
             let gap = gap_or_default(*gap, theme);
             let sizes = row_sizes(children, width, gap, theme);
             let widths: Vec<_> = sizes.iter().map(|size| size.w).collect();
@@ -389,12 +389,17 @@ mod tests {
     fn a_part_of_another_app_makes_its_frame_tall() {
         let group = |children| UiNode::Group { label: "Letters".into(), children };
         let row = |id: &str| UiNode::Row {
+            gives: Default::default(),
             gap: None,
             children: vec![UiNode::button(id, "Open", ButtonKind::Normal)],
         };
         let column = |id: &str| UiNode::Column { gap: None, children: vec![row(id)] };
         assert!(is_tall(&group(vec![column("os.part:call/letters:part_open")])));
-        let table = UiNode::Row { gap: None, children: vec![column("os.part:a/errors:show")] };
+        let table = UiNode::Row {
+            gives: Default::default(),
+            gap: None,
+            children: vec![column("os.part:a/errors:show")],
+        };
         assert!(is_tall(&group(vec![UiNode::text("Errors", TextStyle::Strong), table])));
         assert!(!is_tall(&group(vec![column("open")])));
     }

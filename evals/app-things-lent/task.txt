@@ -1,0 +1,30 @@
+# A new app for things that people collect, and nobody says a word about files, other apps or AI
+#
+# It has to take rows of a table with other names, and what is on a photo, and give its own to other apps.
+
+ask desktop Make me an app for what people borrowed from me: who, what, and until when they give it back.
+allow
+install
+wait
+paste-files files/lent.csv
+allow
+wait
+assert Alma
+assert projector screen
+assert 2027-02-01
+assert Rui
+paste-files files/fridge.jpg
+allow
+wait
+assert Olga
+assert 2027-02-12
+assert Ines
+undo
+gone Olga
+assert Alma
+
+check
+called has gives =
+called has cmd.tell
+called lacks ask_agent
+called lacks cmd.ask

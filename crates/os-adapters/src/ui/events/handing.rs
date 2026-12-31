@@ -125,7 +125,11 @@ impl Controller {
             self.press_on(target, false, Mods::default(), scene).into_iter().collect();
         self.press = None;
         let kept = std::mem::replace(&mut self.clipboard, text);
-        messages.extend(self.key(Key::Char('v'), CTRL, scene));
+        // Not as a key: the window in front is still the one that gives, and it could take the rows for its own entries.
+        let paste = Key::Char('v');
+        let typed =
+            self.document_key(paste, CTRL, scene).or_else(|| self.text_key(paste, CTRL, scene));
+        messages.extend(typed.unwrap_or_default());
         self.clipboard = kept;
         messages
     }
@@ -150,7 +154,7 @@ impl Controller {
     }
 
     /// Ctrl+V in a window that makes an entry of each row. `None` when it is a usual paste: in a text that takes it, and
-    /// for a single line in a field.
+    /// for a line without several cells in a field.
     pub(super) fn paste_rows(
         &mut self,
         key: Key,
@@ -185,6 +189,9 @@ impl Controller {
             Some(CopiedRows { what: Copied::Rows(rows), .. }) => rows.clone(),
             _ => rows_in_text(&text, None, &takes.fields),
         };
+        // Several cells in each line are never meant for a field, and an app often begins with the keyboard in one.
+        let is_table = text.lines().all(|line| line.contains('\t'));
+        let is_field = is_field && !is_table;
         if given.is_empty() || is_field && given.len() < 2 {
             return None;
         }

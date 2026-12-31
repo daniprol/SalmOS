@@ -10,7 +10,7 @@ fn task(at: usize, label: &str, checked: bool) -> UiNode {
     let id = format!("toggle:{at}");
     let done = UiNode::Checkbox { id, label: label.into(), checked, done_style: true };
     let remove = UiNode::button(&format!("remove:{at}"), "Remove", ButtonKind::Quiet);
-    UiNode::Row { gap: None, children: vec![done, remove] }
+    UiNode::Row { gives: Default::default(), gap: None, children: vec![done, remove] }
 }
 
 fn todo(tasks: &[(&str, bool)]) -> (UiNode, Value) {

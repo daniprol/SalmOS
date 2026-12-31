@@ -178,10 +178,15 @@ impl Wait {
                 if let ("mail", "letter", Some(from)) = (app.as_str(), event.as_str(), from) {
                     return tr_with("a letter from {sender} comes", &[("sender", &from)]);
                 }
-                let fields: Vec<String> =
-                    fields.iter().map(|(name, it)| format!("{name}: {}", value(it))).collect();
-                let told = format!("{event} ({})", fields.join(", "));
-                tr_with("{app} tells: {event}", &[("app", &title), ("event", &told)])
+                // The names are for code. The values are what the person wrote there.
+                let fields: Vec<String> = fields.values().map(value).collect();
+                let event = event.replace(['_', '-'], " ");
+                let told = if fields.is_empty() {
+                    event
+                } else {
+                    format!("{event} ({})", fields.join(", "))
+                };
+                tr_with("{app} says: {event}", &[("app", &title), ("event", &told)])
             }
         }
     }

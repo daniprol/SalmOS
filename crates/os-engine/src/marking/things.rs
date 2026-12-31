@@ -18,6 +18,8 @@ pub struct Thing {
     pub is_on: bool,
     /// Its widget is only for this one text, so another text there took its place.
     pub is_field: bool,
+    /// Everything in the `Row` that it is in. It says which one of several boxes named `Returned` this is.
+    pub around: String,
 }
 
 impl Thing {
@@ -44,7 +46,8 @@ fn see(node: &UiNode, path: &mut Vec<usize>, things: &mut Vec<Thing>) {
     let mut add = |widget: &str, row: Option<usize>, cells: Vec<String>| {
         let (is_on, is_field) = (false, false);
         let widget = widget.to_string();
-        things.push(Thing { path: path.clone(), widget, row, cells, is_on, is_field });
+        let around = String::new();
+        things.push(Thing { path: path.clone(), widget, row, cells, is_on, is_field, around });
     };
     match node {
         UiNode::Text { content, .. } => add("text", None, vec![content.clone()]),
@@ -95,10 +98,16 @@ fn see(node: &UiNode, path: &mut Vec<usize>, things: &mut Vec<Thing>) {
     {
         thing.is_field = true;
     }
+    let first = things.len();
     for (index, child) in node.children().into_iter().enumerate() {
         path.push(index);
         see(child, path, things);
         path.pop();
+    }
+    if matches!(node, UiNode::Row { .. }) {
+        let words: Vec<String> = things[first..].iter().map(Thing::text).collect();
+        let is_free = |thing: &&mut Thing| thing.around.is_empty();
+        things[first..].iter_mut().filter(is_free).for_each(|it| it.around = words.join(" · "));
     }
 }
 

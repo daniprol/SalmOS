@@ -59,12 +59,14 @@ adds what is in it: one entry for each bill, one for each line of a statement.
 - Each new entry has a [mark](../agents/marks.md) that says which file it is from. What the agent couldn't read well has a doubt on it. Compare amounts and
   accounts with the paper before you use them.
 - ++ctrl+z++ takes back all entries and the copies of the files in one step.
-- An app that you made needs [one line](../apps/widgets.md#files-from-outside) for it.
+- It works in your own apps too, when they [say what an entry has](../apps/widgets.md#files-from-outside). The agent writes that into each new app that collects
+  something.
 
 ## From one app to another
 
 Drag rows out of a table or a list, a task out of To-do, or a letter out of Mail, and let go over another window. Or press
-++ctrl+c++, go there, and press ++ctrl+v++. In Sheets, select cells and copy them.
+++ctrl+c++, go there, and press ++ctrl+v++. In Sheets, select cells and copy them. They become entries
+also when the keyboard is in a field of the other window.
 
 | Take | To | What happens |
 | :-- | :-- | :-- |

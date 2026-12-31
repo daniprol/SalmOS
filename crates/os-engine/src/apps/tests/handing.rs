@@ -226,6 +226,64 @@ fn an_agent_sees_what_goes_where_and_the_values_stay_as_they_are() {
 }
 
 #[test]
+fn the_names_in_the_first_row_of_another_program_are_no_entry() {
+    let pattern = json!({ "shop": "{Tienda}", "amount": "{Total} €", "day": "" });
+    let entry = Entry { msg_type: "add".into(), payload: pattern, unsure: String::new() };
+    let brain =
+        MockBrain::new(vec![]).with_changes(Changes { entries: vec![entry], ..Changes::default() });
+    let mut desk = desk_with(&[], Some(Box::new(brain)));
+    desk.start_app("claims", CLAIMS);
+    let text = "Tienda\tTotal\nRuiz\t3,50\nPaz\t007";
+    let paste = Message::new(Actor::Human, "claims", "os.hand_over", json!({ "text": text }));
+    desk.os.dispatch(paste).unwrap();
+    desk.wait();
+    assert_eq!(desk.model("claims")["rows"], json!([["Ruiz", "3,50 €", ""], ["Paz", "007 €", ""]]));
+}
+
+/// Without an answer that can be used, the usual agent does it. It hears nothing of what the person did before.
+#[test]
+fn the_usual_agent_knows_what_the_person_brought() {
+    let other =
+        Entry { msg_type: "remove".into(), payload: json!({ "arg": "1" }), ..Entry::default() };
+    let brain =
+        MockBrain::new(vec![]).with_changes(Changes { entries: vec![other], ..Changes::default() });
+    let seen = brain.seen();
+    let mut desk = desk_with(&[], Some(Box::new(brain)));
+    desk.start_app("claims", CLAIMS);
+    let own = json!({ "shop": "Sol", "amount": "1", "day": "" });
+    desk.os.dispatch(Message::new(Actor::Human, "claims", "add", own)).unwrap();
+    let text = "Ruiz\t3,50\nPaz\t007";
+    let paste = Message::new(Actor::Human, "claims", "os.hand_over", json!({ "text": text }));
+    desk.os.dispatch(paste).unwrap();
+    desk.wait();
+    let request = seen.lock().unwrap().requests[0].clone();
+    assert!(request.just_did.is_empty() && request.input.unwrap().contains("Paz"));
+    assert!(request.prompt.contains("nothing else"), "{}", request.prompt);
+}
+
+/// A list whose rows have buttons is no `Table`, and gives its rows all the same.
+#[test]
+fn a_row_with_buttons_goes_to_another_app() {
+    const LENT: &str = r#"
+app = { title = "Lent" }
+function init() return { things = { { what = "Drill", who = "Marta" }, { what = "Tent", who = "Jon" } } } end
+function update(m, msg) return m end
+function view(m)
+  local rows = {}
+  for i, it in ipairs(m.things) do
+    table.insert(rows, Row { gives = it, Text(it.what), Text("late", "badge"), Text("with " .. it.who), Button { id = "back:" .. i, label = "Back" } })
+  end
+  return Window { title = "Lent", Column(rows) }
+end
+"#;
+    let mut desk = desk_with(&[], None);
+    desk.start_app("lent", LENT);
+    desk.open("todo");
+    desk.carry(("lent", "os.row:1"), &[0], "todo");
+    assert_eq!(desk.todo_list(), ["Tent, with Jon"]);
+}
+
+#[test]
 fn without_an_agent_rows_that_do_not_fit_stay_where_they_are() {
     let mut desk = desk(&[]);
     desk.start_app("claims", CLAIMS);
