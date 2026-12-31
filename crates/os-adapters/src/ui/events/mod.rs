@@ -63,6 +63,7 @@ mod item_keys;
 mod key;
 mod keys;
 mod making;
+mod marking;
 mod mouse;
 mod news;
 mod outlining;
@@ -194,6 +195,8 @@ pub struct Controller {
     /// The button that the mouse is on, if it has a tip.
     rest: Option<Rest>,
     outlining: Outlining,
+    /// The mark of an agent that the person looked at last, by its id.
+    seen_mark: Option<u64>,
     /// The windows that this person minimized, and when. They will come back, so their scroll
     /// positions are kept.
     minimized: HashMap<String, u64>,

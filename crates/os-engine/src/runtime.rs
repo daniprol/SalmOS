@@ -52,6 +52,7 @@ use crate::effects::{Chats, Computing, Hands, Program, Workspace};
 use crate::harness::Harness;
 use crate::history::{History, Step};
 use crate::jobs::{JobResult, Jobs};
+use crate::marking::Marking;
 use crate::origin::Marks;
 use crate::people::Post;
 use crate::permissions::is_personal;
@@ -191,6 +192,8 @@ pub struct Runtime {
     pub(crate) kept_changes: KeptChanges,
     /// What the screens outline.
     pub(crate) shown: Shown,
+    /// What agents did, see [`crate::marking`].
+    pub(crate) marking: Marking,
     pub(crate) builds: Projects,
     pub(crate) branches: Branches,
     pub(crate) fits: Option<FitCheck>,

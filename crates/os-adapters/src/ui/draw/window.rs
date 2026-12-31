@@ -8,6 +8,7 @@ use os_look::widgets::Title;
 use super::Painter;
 use crate::ui::icons::app_picture;
 use crate::ui::layout::{Parts, Placed, ScreenLayout, ScrollArea};
+use crate::ui::rect::Rect;
 
 impl Painter<'_> {
     /// The first box is the frame. The others are cut at the round corners of the window.
@@ -19,16 +20,21 @@ impl Painter<'_> {
         };
         let icon = app_picture(icon);
         let hovered = self.view.hovered_title.as_ref();
-        let mark = content.iter().find(|placed| placed.parts == Parts::TitleMark);
+        let mut marks = content.iter().filter_map(|placed| match placed.parts {
+            Parts::TitleMark(star) => Some(star),
+            _ => None,
+        });
+        let mark = marks.next();
         let strength = self.view.outlined.get(frame.window).copied();
         let outlined = self.outlined.get(frame.window).zip(strength);
+        let marked = self.marks.words.get(frame.window).map(|it| (it.words.as_slice(), 1.0));
         let title = Title {
             text: title,
             icon,
             color: APPS.iter().position(|app| *app == icon).unwrap_or(title.len()),
             hovered: hovered.filter(|(window, _)| window == frame.window).map(|(_, act)| *act),
-            mark: mark.map(|placed| placed.rect.into()),
-            news: outlined.map(|(outlined, strength)| (outlined.words.as_slice(), strength)),
+            mark: mark.map(Rect::into),
+            news: outlined.map(|(it, strength)| (it.words.as_slice(), strength)).or(marked),
         };
         self.ui.window(frame.rect.into(), &part.boxes, title);
         if let Some(sign) = &part.sign {
@@ -36,6 +42,7 @@ impl Painter<'_> {
         }
         self.ui.inside(part.below_title().into());
         self.boxes(content);
+        self.marks_in(frame.window);
         self.moving_line(content);
         if let Some((outlined, strength)) = outlined {
             self.outlines(outlined, strength, (frame, part), content);

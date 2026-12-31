@@ -132,6 +132,7 @@ impl Runtime {
         match kind {
             ChangeKind::Reverted { change, .. } => self.apply_change(window_id, change, !back),
             ChangeKind::App { before, after } => {
+                self.forget_work_in(window_id, false);
                 self.app_mut(window_id)?.restore(if back { before } else { after })?;
                 self.forget_ideas(window_id);
                 Ok(())
@@ -251,6 +252,7 @@ impl Runtime {
         let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
         let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
         let run = request.run().or_else(|| self.history.run_of_latest(seq)).map(String::from);
+        self.file_work_goes_on(run.as_deref(), request, &kind);
         let by = Author { actor, run };
         if is_slow_change(&request.command) {
             let change = self.change(seq, &by, &request.window_id, label, kind);

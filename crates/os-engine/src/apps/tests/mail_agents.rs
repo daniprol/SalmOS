@@ -288,3 +288,27 @@ fn a_letter_that_opens_the_window_gets_the_account_later() {
     assert!(matches!(window.find("body"), Some(UiNode::Input { value, .. }) if value == "Hello"));
     assert_eq!(post.office().drafts[0].account, "me-home-example");
 }
+
+#[test]
+fn the_words_that_an_agent_changed_in_a_letter_have_marks() {
+    let before = "Dear Ana,\nwe come in March.\nIt costs 1,900 euros.\nBye";
+    let after = "Dear Ana,\nwe come on 3 March.\nBye";
+    let note = json!({ "value": "3 March", "words": "It was a Tuesday", "is_doubt": true });
+    let (mut post, _) =
+        with_agent(vec![tell("change_draft", json!({ "body": after })), tell("os.remark", note)]);
+    post.click("write");
+    post.write("subject", "Offer");
+    post.write("body", before);
+    post.ask("shorter");
+
+    let marks = post.desk.os.desktop().marks[MAIL].clone();
+    let doubts: Vec<&str> = marks.marks.iter().filter_map(|it| it.doubt.as_deref()).collect();
+    assert_eq!(doubts, ["It was a Tuesday", "An amount is gone: 1,900 euros"], "{marks:#?}");
+
+    // The person types nothing and gets the sentence back, and the rest of the change stays.
+    let gone = marks.marks.iter().find(|it| matches!(it.kind, os_core::MarkKind::Gone { .. }));
+    let put_back = json!({ "id": gone.unwrap().id });
+    post.desk.os.dispatch(Message::new(Actor::Human, MAIL, "os.put_back", put_back)).unwrap();
+    assert_eq!(post.value("body"), "Dear Ana,\nwe come on 3 March.\nIt costs 1,900 euros.\nBye");
+    assert_eq!(post.desk.os.desktop().marks[MAIL].marks.len(), 1);
+}
