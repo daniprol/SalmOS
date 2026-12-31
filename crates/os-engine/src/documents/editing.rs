@@ -289,7 +289,12 @@ impl Runtime {
         self.tell_about_document(window_id, path);
     }
 
-    pub(super) fn edit_document(
+    /// See [`ChangeKind::Edited`].
+    pub(crate) fn file_number(&self, path: &str) -> Option<u64> {
+        self.documents.loaded.get(path).and_then(Document::file)
+    }
+
+    pub(crate) fn edit_document(
         &mut self,
         path: &str,
         by: &os_core::Actor,
@@ -311,6 +316,7 @@ impl Runtime {
                 }
             }
         }
+        self.move_marks(path, &done);
         self.announce_document(path);
         Ok(done)
     }

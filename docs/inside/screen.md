@@ -39,6 +39,7 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
   `os-engine`), and `Desktop.outlined` has the ways to the parts. Each screen decides by itself when the outlines come and go (`events/outlining.rs`), and
   draws them over the finished window (`draw/outlines.rs`), so nothing in it moves. There is no general system for animations: `view.outlined`
   has one number for each window, and only while it changes the window is drawn 30 times a second. In High Contrast they come and go at once.
+- **What an agent wrote has marks, in every app.** They stay until the person goes on. [The marks](marks.md) has the rules.
 - **Layout is in logical pixels, drawing in real ones.** `os_core::Display` says how many pixels the screen has, and the scale in percent. Only
   `os_look::Canvas` multiplies by it, and it rounds edges to real pixels, so any scale is sharp. Whoever draws makes the `Display` and tells the OS with
   `Runtime::set_display`. The wish of the person is in `Settings.scale`.

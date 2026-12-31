@@ -16,6 +16,7 @@
 //! - [`tooltip`]: what a button does, next to it.
 //! - [`taskbar`], [`agent_box`], [`talk`], [`card`], [`permission`], [`switcher`],
 //!   [`shortcut_list`], [`notices`]: what only the OS shows.
+//! - [`marks`], [`mark_card`]: what an agent did, and what there is to say about it.
 //! - [`key_caps`]: the keys of a shortcut.
 //! - [`icons`]: the icons on the desktop and in the dock, and what the mouse carries.
 //! - [`screen`]: the whole desktop.
@@ -34,6 +35,8 @@ mod flush;
 mod grid;
 mod icons;
 pub mod key_caps;
+mod mark_card;
+mod marks;
 mod notices;
 mod permission;
 mod place;
@@ -73,6 +76,8 @@ pub use document::{
 pub use feed::{FeedPart, FeedPlace, FeedSpot};
 pub use flow::Fragment;
 pub use icons::{CarriedPart, is_icon_of};
+pub use mark_card::{MarkCard, file_name};
+pub use marks::{MarkBox, MarkShape, joined, placed_at};
 pub use notices::NoticePart;
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
@@ -151,8 +156,8 @@ pub enum Parts {
     MenuBar,
     /// The lines of a `Text`, as byte ranges.
     Lines(Vec<Range<usize>>),
-    /// The mark behind the title of an app that an agent changed.
-    TitleMark,
+    /// The mark behind the title of an app that an agent changed. Its star is here, and its box is the whole label.
+    TitleMark(Rect),
     /// The clock of the bar.
     Clock,
     /// The Ask button, with the keys on it.

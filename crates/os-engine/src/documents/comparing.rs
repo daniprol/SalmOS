@@ -15,12 +15,12 @@ const MOST_OLD: usize = 200;
 
 /// Lines of the older version, and what stands in their place now.
 #[derive(Debug, Clone, PartialEq)]
-struct Change {
-    old: Range<usize>,
-    new: Range<usize>,
+pub(crate) struct Change {
+    pub old: Range<usize>,
+    pub new: Range<usize>,
 }
 
-fn changes(old: &[Line], new: &[Line]) -> Vec<Change> {
+pub(crate) fn changes(old: &[Line], new: &[Line]) -> Vec<Change> {
     let texts = |lines| <[Line]>::iter(lines).map(|line| &*line.text).collect::<Vec<&str>>();
     let (old, new) = (texts(old), texts(new));
     let diff = TextDiff::configure().timeout(TIME_LIMIT).diff_slices(&old, &new);

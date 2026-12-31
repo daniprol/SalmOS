@@ -48,6 +48,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.copy_files" | "os.copy_lines" => actor.is_owner(),
         // They see what is in the box, and it costs something.
         "os.suggest" | "os.accept_idea" => actor.is_owner(),
+        // Nobody else says that the work of an agent is right.
+        "os.put_back" | "os.is_right" => actor.is_owner(),
         // Nobody else says which words are right.
         "os.learn_word" => actor.is_owner(),
         "os.edit" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo" | "os.undo_run"

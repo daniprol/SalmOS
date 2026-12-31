@@ -8,7 +8,7 @@ use super::agent_box::ANSWER;
 use super::draw::picture_place;
 use super::events::find::selected_rows;
 use super::layout::{
-    ALLOW, ALWAYS, DENY, DocumentPart, FeedSpot, Parts, Placed, ScreenLayout, ScrollArea,
+    ALLOW, ALWAYS, DENY, DocumentPart, FeedSpot, MarkBox, Parts, Placed, ScreenLayout, ScrollArea,
     WindowPart, numbers_of,
 };
 use super::rect::Rect;
@@ -285,6 +285,12 @@ pub fn scroll_at<'l>(
             (area.max > 0 && area.view.contains(x, y)).then(|| (scroll_key(placed), area))
         },
     )
+}
+
+/// The mark of an agent under the mouse. One with a doubt comes before the one around it.
+pub fn mark_at<'l, 'a>(layout: &'l ScreenLayout<'a>, x: i32, y: i32) -> Option<&'l MarkBox<'a>> {
+    let (frame, _) = window_of(layer_at(layout, x, y)?)?;
+    layout.marks.iter().rev().find(|mark| mark.window == frame.window && mark.has(x, y))
 }
 
 /// The innermost widget with an id under the mouse, for pointing the agent at it.

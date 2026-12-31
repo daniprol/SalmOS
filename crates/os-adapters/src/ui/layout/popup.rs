@@ -5,7 +5,7 @@ use os_look::Theme;
 use os_look::widgets::{MENU_RULE, MenuRow};
 
 use super::calendar::{CalendarPart, calendar_of};
-use super::{Placed, ScreenLayout};
+use super::{MarkBox, MarkCard, Placed, ScreenLayout};
 use crate::ui::context_menu::{About, ContextMenu, Does, Entry, entries};
 use crate::ui::rect::{Rect, px};
 use crate::ui::view_state::{ViewState, WidgetKey};
@@ -24,6 +24,8 @@ pub struct Popup {
     pub highlighted: Option<usize>,
     /// It is from a right click.
     pub is_context: bool,
+    /// What it says about a mark, above its items.
+    pub card: Option<MarkCard>,
     /// Its items are the days of a month.
     pub calendar: Option<CalendarPart>,
 }
@@ -78,6 +80,7 @@ pub fn popup_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect) -
         items: rows_of(entries, Rect::new(x, y, w, h), &rows),
         highlighted: view.popup_item.or(selected),
         is_context: false,
+        card: None,
         calendar: None,
     })
 }
@@ -100,20 +103,31 @@ pub fn context_popup(
     layout: &ScreenLayout,
     theme: &Theme,
 ) -> Option<Popup> {
-    let entries = entries(&menu.about, desktop, view, layout);
-    if entries.is_empty() {
+    let entries = entries(menu, desktop, view, layout);
+    let mark = menu.mark.and_then(|id| layout.marks.iter().find(|it| it.mark.id == id));
+    let card = mark.and_then(|it| MarkCard::new(it.mark, theme));
+    if entries.is_empty() && card.is_none() {
         return None;
     }
     let rows = Heights::new(&entries, theme, layout.height);
-    let (w, h) = (width_of(&entries, theme), rows.all);
+    let card_h = card.as_ref().map_or(0, |card| card.h);
+    let card_w = card.as_ref().map_or(0, |_| MarkCard::width(theme));
+    let (w, h) = (width_of(&entries, theme).max(card_w), rows.all + card_h);
     let place = |at: i32, size: i32, end: i32| {
         let other_side = if at - size >= EDGE { at - size } else { end - size - EDGE };
         let is_beyond = at + size + EDGE > end;
         (if is_beyond { other_side } else { at }).max(1)
     };
-    let rect =
-        Rect::new(place(menu.at.0, w, layout.width), place(menu.at.1, h, layout.height), w, h);
-    let items = rows_of(entries, rect, &rows);
+    let (x, y) = match (&menu.about, mark.and_then(first_area)) {
+        // Beside what it is about, so that the person sees both.
+        (About::Mark { .. }, Some(area)) => {
+            beside(area, (w, h), theme, Rect::new(0, 0, layout.width, layout.height))
+        }
+        _ => (place(menu.at.0, w, layout.width), place(menu.at.1, h, layout.height)),
+    };
+    let rect = Rect::new(x, y, w, h);
+    let items = rows_of(entries, Rect { y: y + card_h, ..rect }, &rows);
+    let card = card.map(|card| card.at(x, y));
     let highlighted = match &menu.picked {
         Some(picked) => items.iter().position(|item| item.does == *picked && item.can_choose()),
         None if menu.by_keys => items.iter().position(PopupItem::can_choose),
@@ -121,9 +135,13 @@ pub fn context_popup(
     };
     let owner = match &menu.about {
         About::Widget(key) | About::Place(key) => key.clone(),
-        About::Window { id, .. } => WidgetKey::new(id, ""),
+        About::Window { id, .. } | About::Mark { window: id } => WidgetKey::new(id, ""),
     };
-    Some(Popup { owner, rect, items, highlighted, is_context: true, calendar: None })
+    Some(Popup { owner, rect, items, highlighted, is_context: true, card, calendar: None })
+}
+
+fn first_area(mark: &MarkBox) -> Option<Rect> {
+    mark.areas.first().copied()
 }
 
 /// How high a menu is, and its rows.

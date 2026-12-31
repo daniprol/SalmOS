@@ -76,6 +76,12 @@ impl Runtime {
                     tr("Closed {what}"),
                     title(window_id),
                 ),
+                "os.remark" => Words::new(
+                    StepKind::Use,
+                    tr("Leaving a note in {what}"),
+                    tr("Left a note in {what}"),
+                    title(window_id),
+                ),
                 name if name.starts_with("os.") => Words::new(
                     StepKind::Use,
                     tr("Arranging {what}"),
