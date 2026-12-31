@@ -5,8 +5,9 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use super::store_error;
 
-/// Goes up by one whenever the tables change.
-const VERSION: i64 = 2;
+/// Goes up by one when an older SalmOS could no longer work with the file. It refuses the file then, so what only adds
+/// something goes into `ADDED`.
+const VERSION: i64 = 1;
 
 const SCHEMA: &str = "
 CREATE TABLE accounts (
@@ -166,9 +167,9 @@ CREATE VIRTUAL TABLE people_words USING fts5 (
 );
 ";
 
-/// New in version 2. A new file gets it together with `SCHEMA`.
-const REMINDERS: &str = "
-CREATE TABLE reminders (
+/// What came after 0.7.0. Older versions don't look at it, so people can go back to them.
+const ADDED: &str = "
+CREATE TABLE IF NOT EXISTS reminders (
     letter  INTEGER PRIMARY KEY,           -- one that the person sent
     due_ms  INTEGER NOT NULL,              -- when it comes back if nobody has answered
     is_back INTEGER NOT NULL DEFAULT 0     -- it is in the inbox again
@@ -182,23 +183,20 @@ pub fn create(db: &mut Connection) -> Result<(), OsError> {
     let version: i64 = transaction
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(store_error)?;
-    let changes: &[&str] = match version {
-        0 => &[SCHEMA, REMINDERS],
-        1 => &[REMINDERS],
-        VERSION => &[],
+    match version {
+        0 => {
+            transaction.execute_batch(SCHEMA).map_err(store_error)?;
+            transaction.pragma_update(None, "user_version", VERSION).map_err(store_error)?;
+        }
+        VERSION => {}
         _ => {
             return Err(OsError::Store(format!(
                 "the mail was made by a newer SalmOS (its schema is {version}, and this version \
                  understands {VERSION}). Please update SalmOS"
             )));
         }
-    };
-    for change in changes {
-        transaction.execute_batch(change).map_err(store_error)?;
     }
-    if version != VERSION {
-        transaction.pragma_update(None, "user_version", VERSION).map_err(store_error)?;
-    }
+    transaction.execute_batch(ADDED).map_err(store_error)?;
     transaction.commit().map_err(store_error)
 }
 
@@ -207,7 +205,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_mail_of_an_older_version_stays() {
+    fn older_versions_and_this_one_can_share_the_file() {
         let mut db = Connection::open_in_memory().unwrap();
         db.execute_batch(SCHEMA).unwrap();
         let account = "INSERT INTO accounts (id, position, account) VALUES ('me', 0, '{}')";
@@ -220,6 +218,8 @@ mod tests {
                 db.query_row(&sql, [], |row| row.get(0)).unwrap()
             };
             assert_eq!((count("accounts"), count("reminders")), (1, 0));
+            let version = db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+            assert_eq!(version.unwrap(), 1, "0.7.0 refuses every other number");
         }
         db.pragma_update(None, "user_version", VERSION + 1).unwrap();
         assert!(create(&mut db).unwrap_err().to_string().contains("newer SalmOS"));
