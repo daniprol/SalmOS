@@ -13,7 +13,7 @@
 //!
 //! What people see of it is a [`Run`] for each request: `conversation` keeps them, `progress` shows their
 //! steps while they happen and `steps` says them in words, `memory` stores them and tells the model about the earlier ones, and `undo`
-//! takes one back. `modes` knows how much each of them may do. `inspect` describes windows in few words, `code` what they are made
+//! takes one back. `visiting` has the tasks of agents outside of SalmOS. `modes` knows how much each of them may do. `inspect` describes windows in few words, `code` what they are made
 //! from, and `around` what else is there. `trying` tries a change of an app before the person sees it, and
 //! [`prompt`] is the text that teaches a model this OS. `connection` gets the brain that the person
 //! chose, and `costs` adds up what its calls cost and stops it at the limits. [`brains`] and [`demo`]
@@ -64,6 +64,7 @@ mod think;
 mod tools;
 mod trying;
 mod undo;
+mod visiting;
 
 use std::collections::VecDeque;
 
@@ -84,7 +85,7 @@ pub(crate) use conversation::cut_line;
 use costs::Ledger;
 use ideas::Asked;
 use task::{Task, Wait};
-pub(crate) use tools::{Ran, ToolAnswer};
+pub(crate) use tools::{Ran, ToolAnswer, name_of};
 
 /// The agent appears in the history and in questions as `agent:salmos`.
 pub const AGENT_NAME: &str = "salmos";

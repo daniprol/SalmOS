@@ -36,6 +36,9 @@ pub struct Settings {
     /// [`crate::AgentRequest::about_person`]. Nobody can propose a change here, not even with a question.
     pub about_you: String,
     pub agent: AgentSettings,
+    /// Whether agents outside of SalmOS may ask for windows, see [`crate::Door`]. Off until the person wants it, and nobody
+    /// can propose a change here either.
+    pub outside: bool,
     pub budget: Budget,
     /// The keyboard shortcuts that are not the usual ones, by action. See [`crate::shortcut`].
     pub shortcuts: ChangedKeys,

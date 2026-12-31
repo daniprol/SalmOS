@@ -14,7 +14,7 @@ use std::time::Duration;
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
 use os_core::{
-    Check, FoundServer, Heard, Idea, Language, OsError, QuickAnswer, SignInPage, ToolCall,
+    CallerNews, Check, FoundServer, Heard, Idea, Language, OsError, QuickAnswer, SignInPage, ToolCall,
     Transport, Usage,
 };
 use serde_json::Value;
@@ -81,6 +81,8 @@ pub enum JobResult {
     Checked { agent: u64, result: Result<(), OsError> },
     /// The way to somebody else's desktop is there, or not. `number` says for which window.
     Joined { number: u64, result: Result<Box<dyn Transport>, OsError> },
+    /// An agent outside of SalmOS wants something, or is gone.
+    Caller(CallerNews),
     /// A key was kept, or forgotten when `is_there` is false.
     Secret { name: String, is_there: bool, result: Result<(), OsError> },
     /// The person can sign in at this page now. It comes before [`JobResult::SignedIn`].
@@ -224,7 +226,11 @@ impl Jobs {
             result,
             JobResult::Output { .. } | JobResult::Progress { .. } | JobResult::SignInOpened { .. }
         );
-        if !is_ahead && !matches!(result, JobResult::News { .. } | JobResult::LetterRead { .. }) {
+        let is_no_job = matches!(
+            result,
+            JobResult::News { .. } | JobResult::LetterRead { .. } | JobResult::Caller(_)
+        );
+        if !is_ahead && !is_no_job {
             self.pending -= 1;
         }
         result

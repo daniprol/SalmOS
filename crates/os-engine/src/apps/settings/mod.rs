@@ -10,6 +10,7 @@ mod agent_key;
 mod appearance;
 mod display;
 mod other_agents;
+mod outside;
 mod privacy;
 mod shortcuts;
 

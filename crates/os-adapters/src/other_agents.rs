@@ -15,7 +15,7 @@ mod brain;
 mod known;
 mod lines;
 mod news;
-mod offer;
+pub(crate) mod offer;
 #[cfg(test)]
 mod tests;
 

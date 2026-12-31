@@ -52,6 +52,9 @@ impl Runtime {
         if key.starts_with("agent") {
             self.try_agent();
         }
+        if key.starts_with("outside") {
+            self.follow_door();
+        }
         if key.starts_with("online") {
             self.go_online();
         }

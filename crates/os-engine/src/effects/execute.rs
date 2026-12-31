@@ -8,6 +8,7 @@ use os_core::{Change, Command, OsError};
 use serde_json::json;
 
 use super::{CHANGES_READ, Outcome, Request, THEME_READ, files, is_slow_change, looks_at_files};
+use crate::callers::scope_of;
 use crate::compare::compare_changes;
 use crate::history::revert::is_work_of;
 use crate::jobs::JobResult;
@@ -199,6 +200,11 @@ impl Runtime {
                 payload: self.read_theme(source),
                 ..Outcome::default()
             }),
+            Command::LetIn { caller, window, space, all, .. } => {
+                let scope = scope_of(window.clone(), space.clone(), *all);
+                let payload = self.let_in(caller, scope)?;
+                Ok(Outcome { payload, ..Outcome::default() })
+            }
             // The program does it itself.
             Command::LetProgram { .. } => {
                 Ok(Outcome { payload: json!("allowed"), ..Outcome::default() })

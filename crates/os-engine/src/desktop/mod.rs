@@ -57,6 +57,7 @@
 //! | `os.ask` | `prompt` or `value`, `target?`, `files?`, `copies?`, `go_on?` | Asks the agent something about the window. `files` are paths in the workspace that come with it, and only the person can give some. With `go_on` it does the rest of what the person began there by hand, and needs no `prompt`. It is only for the person, see [`Actor::is_owner`]. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
+//! | `os.end_caller` | `id` or `arg` | An agent outside of SalmOS loses the windows that it got, see [`os_core::Caller`]. Only the person, see [`Actor::is_owner`] |
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 //! | `os.stop` | `id?` | Stops the shell commands that the window runs, or the one with this number. Only a person, here or remote |
 //! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
@@ -352,6 +353,7 @@ impl Runtime {
                 Some(conversation) => self.undo_yolo(conversation, &by.actor)?,
                 None => self.undo_run(text(message, "arg")?, &by.actor)?,
             },
+            "os.end_caller" => self.end_caller(text(message, "id")?)?,
             "os.mode" => self.change_mode(message)?,
             msg_type if changes_servers(msg_type) => self.change_servers(message)?,
             "os.sign_in" => self.sign_in(text(message, "service")?)?,

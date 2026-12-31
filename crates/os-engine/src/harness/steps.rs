@@ -206,6 +206,12 @@ impl Runtime {
                 "{what}",
                 cut_line(what, MAX_COMMAND),
             ),
+            ToolCall::LetIn { .. } => Words::new(
+                StepKind::Use,
+                tr("Asking for windows"),
+                tr("Asked for windows"),
+                String::new(),
+            ),
             ToolCall::FindTools { query } => Words::new(
                 StepKind::Look,
                 tr("Looking for {what}"),

@@ -4,7 +4,7 @@
 use os_core::page::FieldValue;
 use os_core::{
     Actor, ChatAction, Circle, Command, Display, MarketAction, PageAction, Said, Settings,
-    Shortcuts, UiNode, to_translate, tr, tr_with,
+    Shortcuts, Space, UiNode, to_translate, tr, tr_with,
 };
 
 use super::mail::mail_question;
@@ -30,6 +30,7 @@ pub(super) struct Chosen<'a> {
     pub spelling: &'a Spelling,
     /// The skills that they added.
     pub skills: &'a SkillShelf,
+    pub spaces: &'a [Space],
 }
 
 impl Question {
@@ -46,6 +47,11 @@ impl Question {
     ) -> UiNode {
         if let Command::AnswerPerson { talk, text, sources } = &self.request.command {
             return self.answer_view(chosen.circle, talk, text, sources);
+        }
+        if let Command::LetIn { name, window, space, .. } = &self.request.command {
+            let space = chosen.spaces.iter().find(|it| Some(&it.id) == space.as_ref());
+            let space = space.map(|it| it.name.as_str());
+            return self.caller_view(name, window.as_deref(), space, windows);
         }
         let (what, detail) = self.what_and_detail(windows, schedule, chosen, links);
         let actor = self.request.acting_as();
@@ -89,6 +95,9 @@ impl Question {
     pub(super) fn sentence(&self, what: &str, windows: &Windows) -> String {
         let who = match &self.request.command {
             Command::LetProgram { name, .. } => Some(name.clone()),
+            _ if !self.outside.is_empty() && self.request.acting_as() == agent() => {
+                Some(self.outside.clone())
+            }
             _ => self.who(&self.request.acting_as(), windows),
         };
         match who {
@@ -419,6 +428,7 @@ mod tests {
                 foreign: Vec::new(),
                 asks_only_for_foreign: true,
                 is_private: false,
+                outside: String::new(),
             };
             let view = question.view(
                 true,
@@ -431,6 +441,7 @@ mod tests {
                     display: &desk.os.display,
                     circle: &desk.os.circle,
                     skills: &desk.os.skill_shelf,
+                    spaces: &[],
                 },
                 &desk.os.links,
                 "",

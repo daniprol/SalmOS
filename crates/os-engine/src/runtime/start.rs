@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentProgram, AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display,
+    AgentProgram, AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, Door,
     EventStore, Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings,
     OsError, PackageReader, PaperReader, People, PictureReader, Printer, Provider, Secrets,
     Services, Settings, Speller, ThemeShelf,
@@ -19,6 +19,7 @@ use super::matters::Matters;
 use super::schedule::Schedule;
 use crate::branches::Branches;
 use crate::builds::Projects;
+use crate::callers::Callers;
 use crate::desktop::{BAR_ID, Windows};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
@@ -72,6 +73,8 @@ pub struct RuntimeConfig {
     pub agents: Option<Agents>,
     /// Agents of others that can do a request instead, see [`AgentProgram`].
     pub other_agents: Vec<AgentProgram>,
+    /// Lets agents outside of SalmOS use windows, when the person wants it.
+    pub door: Option<Door>,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
     /// Reads an app that somebody shares as a link.
@@ -131,6 +134,7 @@ impl RuntimeConfig {
             brain: None,
             agents: None,
             other_agents: Vec::new(),
+            door: None,
             browser: None,
             package_reader: None,
             fetcher: None,
@@ -218,6 +222,7 @@ impl Runtime {
             agents: config.agents,
             other_programs: config.other_agents,
             other_agents: Vec::new(),
+            callers: Callers::new(config.door),
             theme: String::new(),
             settings: Settings::default(),
             display: Display::default(),
@@ -299,6 +304,7 @@ impl Runtime {
         runtime.load_people()?;
         runtime.announce_changed_files();
         runtime.start_mail();
+        runtime.follow_door();
         runtime.announce_opened();
         // Whatever an app does wrong here, the person must get their desktop back.
         runtime.settle_and_show_errors();

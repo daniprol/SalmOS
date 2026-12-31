@@ -9,6 +9,7 @@ use crate::app::PartNames;
 use crate::branch::Branch;
 use crate::build::Build;
 use crate::checks::Check;
+use crate::caller::Outside;
 use crate::circle::Circle;
 use crate::display::Display;
 use crate::event::{Actor, EventRecord};
@@ -109,6 +110,9 @@ pub struct SystemInfo {
     /// The agents of others, such as Codex, also when they are not ready.
     #[serde(default)]
     pub other_agents: Vec<OtherAgent>,
+    /// The agents outside of SalmOS that use windows. `None` where there is no way in.
+    #[serde(default)]
+    pub outside: Option<Outside>,
     /// Why the small model gave no answer the last time.
     #[serde(default)]
     pub suggestion_problem: Option<String>,

@@ -1,6 +1,7 @@
 //! The question that a person must answer before something destructive happens. It says who
 //! wants what in one sentence, such as `The agent wants to run a shell command`.
 
+mod callers;
 mod desktop;
 mod grants;
 mod mail;
@@ -17,6 +18,7 @@ use os_core::{Actor, Command, DiffKind, DiffLine, Message, OsError, Source, Step
 
 use self::grants::Until;
 use self::words::Chosen;
+use crate::callers::caller_of;
 use crate::compare;
 use crate::desktop::text;
 use crate::effects::Request;
@@ -45,6 +47,8 @@ pub struct Question {
     asks_only_for_foreign: bool,
     /// It is about a file that probably has keys or passwords.
     is_private: bool,
+    /// The name of the agent outside of SalmOS that wants it, see [`crate::callers`]. Usually empty.
+    outside: String,
 }
 
 impl Question {
@@ -103,6 +107,9 @@ impl Runtime {
         }
         if always && let Some((app, site)) = self.site_to_add(&question.request) {
             self.add_site(message, &app, &site)?;
+        }
+        if always && let Command::LetIn { all, .. } = &mut question.request.command {
+            *all = true;
         }
         // From now on, this tool of an added server counts as one that only reads.
         if always && let Some(tool) = self.claim_of(&question.request) {
@@ -216,6 +223,9 @@ impl Runtime {
         let (before, diff) = (Vec::new(), Vec::new());
         let workspace = self.workspace_of(&request);
         let is_private = workspace.is_ok_and(|it| it.reach(&request.command).is_private);
+        let run = request.run().and_then(|run| self.harness.run(run));
+        let outside = run.filter(|run| caller_of(&run.conversation).is_some());
+        let outside = outside.map(|run| run.program.clone()).unwrap_or_default();
         let mut question = Question {
             id,
             request,
@@ -226,6 +236,7 @@ impl Runtime {
             foreign,
             asks_only_for_foreign,
             is_private,
+            outside,
         };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
@@ -296,6 +307,7 @@ impl Runtime {
             display: &self.display,
             circle: &self.circle,
             skills: &self.skill_shelf,
+            spaces: &self.spaces,
         };
         let view = |question: &Question| {
             let from_site = tr("Always from this website");

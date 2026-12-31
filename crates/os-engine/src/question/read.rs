@@ -14,11 +14,16 @@ impl Question {
     /// Only an agent has a conversation to trust something in, and the person has to see all of it.
     pub(super) fn can_be_trusted(&self) -> bool {
         self.asks_only_for_foreign
+            // SalmOS doesn't know what else an agent outside has read, so nobody could see all of it.
+            && self.outside.is_empty()
             && self.request.run().is_some()
             && (1..=MAX_NAMED).contains(&self.foreign.len())
     }
 
     pub(super) fn because_of_foreign(&self, skills: &SkillShelf) -> String {
+        if !self.outside.is_empty() {
+            return tr("It runs outside of SalmOS, so it always asks first.").into();
+        }
         if let [source] = self.foreign.as_slice()
             && let Some(skill) = skill_of(source, skills)
         {

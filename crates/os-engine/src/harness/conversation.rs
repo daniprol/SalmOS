@@ -11,6 +11,7 @@ use super::pages::page_of_run;
 use super::{AgentPrompt, GoOn, cut_middle};
 use crate::apps::AGENTS_ID;
 use crate::builds::build_of;
+use crate::callers::caller_of;
 use crate::desktop::DESKTOP_ID;
 use crate::people::answer_of;
 use crate::reviews::review_of;
@@ -70,6 +71,7 @@ impl Runtime {
         let title = match (id.strip_prefix(SCHEDULED), request) {
             _ if let Some(matter) = self.matter_of(id) => matter.title.clone(),
             (Some(_), Some(run)) => cut_line(&run.request, MAX_TITLE),
+            (_, Some(run)) if caller_of(id).is_some() => run.program.clone(),
             _ => self.title_of(id),
         };
         Conversation { id: id.into(), title, ..known.unwrap_or_default() }
@@ -189,6 +191,9 @@ impl Runtime {
         self.leave_branch(id);
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
         self.round_ended(id);
+        if let Some(conversation) = self.harness.run(id).map(|run| run.conversation.clone()) {
+            self.visit_ended(&conversation, &outcome);
+        }
         let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
         if let Some(build) = of_build.map(String::from) {
             self.build_ended(&build, &outcome);

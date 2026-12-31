@@ -24,6 +24,7 @@ use serde_json::json;
 use crate::brains::{AgentParts, keys_file};
 use crate::devices::Devices;
 use crate::folders::Folders;
+use crate::mcp;
 use crate::options::Options;
 
 /// The size of a new desktop in logical pixels.
@@ -101,6 +102,7 @@ pub fn start_runtime(
             .map(|keys| Box::new(online::connect(keys, Arc::new(now_ms))) as GoOnline),
         mail: agent.keys.and_then(|keys| open_mail(options, keys)),
         chat: agent.chat,
+        door: mcp::door(options),
         person: person_name(),
         join: Some(Arc::new(join)),
         ..RuntimeConfig::bare(Path::new(""), store, find_apps(options))

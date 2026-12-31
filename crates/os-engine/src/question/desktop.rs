@@ -127,6 +127,7 @@ mod tests {
             foreign: Vec::new(),
             asks_only_for_foreign: false,
             is_private: false,
+            outside: String::new(),
         };
         let chosen = Chosen {
             spelling: &Spelling::default(),
@@ -135,6 +136,7 @@ mod tests {
             display: &desk.os.display,
             circle: &desk.os.circle,
             skills: &desk.os.skill_shelf,
+            spaces: &[],
         };
         let os = &desk.os;
         let view = question.view(true, &os.windows, &os.schedule, &chosen, &os.links, "");
