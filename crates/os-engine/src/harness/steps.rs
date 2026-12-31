@@ -244,6 +244,12 @@ impl Runtime {
                 tr("Made {what} attempts"),
                 attempts.to_string(),
             ),
+            ToolCall::WaitFor(_) => Words::new(
+                StepKind::Say,
+                tr("Waiting for what comes next"),
+                tr("Waits for what comes next"),
+                String::new(),
+            ),
             ToolCall::Reply { .. } => {
                 Words::new(StepKind::Say, tr("Answering"), tr("Answered"), String::new())
             }

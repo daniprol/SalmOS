@@ -11,23 +11,28 @@ mod copies;
 #[cfg(test)]
 mod tests;
 mod view;
+mod works;
 
 pub use view::plan;
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, Message, OsError, Run, SystemInfo, UiNode, Work, tr,
+    Actor, App, AppState, Capability, Command, Message, OsError, PartNames, Run, SystemInfo,
+    UiNode, Work, tr,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use builds::Builds;
 use copies::Copies;
+use works::Works;
 
 use super::widgets::{open_app, send};
 use super::{AGENTS_ID, HISTORY_ID, patches_only};
+use crate::desktop::SHOWN;
 use crate::lua::LuaHooks;
+use crate::runtime::matters::WORK_PART;
 
-const MESSAGES: [&str; 16] = [
+const MESSAGES: [&str; 17] = [
     builds::ALL_STEPS,
     builds::THE_TASK,
     "builds",
@@ -44,6 +49,7 @@ const MESSAGES: [&str; 16] = [
     "stop",
     "undo",
     "wish",
+    "works",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
@@ -53,6 +59,7 @@ enum Page {
     Runs,
     Builds,
     Copies,
+    Works,
 }
 
 #[derive(Default)]
@@ -68,6 +75,7 @@ pub struct Agents {
     has_agent: bool,
     builds: Builds,
     copies: Copies,
+    works: Works,
     page: Page,
     hooks: LuaHooks,
 }
@@ -98,17 +106,25 @@ impl App for Agents {
             "page": self.page,
             "builds": self.builds.state_json(),
             "copies": self.copies.state_json(),
+            "work": self.works.state_json(),
         })
     }
 
     fn available_messages(&self) -> Vec<String> {
-        let all = [&MESSAGES[..], &builds::MESSAGES, &copies::MESSAGES].concat();
+        let all = [&MESSAGES[..], &builds::MESSAGES, &copies::MESSAGES, &works::MESSAGES].concat();
         self.hooks.messages(&all, &self.view())
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
         if let Some(commands) = self.hooks.update(&self.state_json(), &msg) {
             return commands;
+        }
+        if msg.msg_type == SHOWN && msg.actor == Actor::System {
+            self.works.be_part(&msg);
+            return Vec::new();
+        }
+        if self.works.is_part() {
+            return self.works.handle(&msg).into_iter().collect();
         }
         if let Some(page) = opened_page(&msg) {
             // Only the person turns the page, because a click of theirs may already be on its way.
@@ -128,6 +144,7 @@ impl App for Agents {
         match (msg.msg_type.as_str(), self.page) {
             ("build_read", _) | (_, Page::Builds) => self.builds.handle(&msg).into_iter().collect(),
             (_, Page::Copies) => self.copies.handle(&msg),
+            (_, Page::Works) => self.works.handle(&msg).into_iter().collect(),
             (_, Page::Runs) => self.handle(&msg).into_iter().collect(),
         }
     }
@@ -158,6 +175,22 @@ impl App for Agents {
         self.has_agent = system.agent.is_some();
         self.builds.observe(system);
         self.copies.observe(system);
+        self.works.observe(system);
+    }
+
+    fn parts(&self) -> PartNames {
+        let show = "\"\" for the work that this window was made for";
+        PartNames::from([(WORK_PART.into(), show.into())])
+    }
+
+    /// The message `part` follows.
+    fn view_as(&mut self, _name: &str) -> Result<(), OsError> {
+        Ok(())
+    }
+
+    /// How many works need the person.
+    fn news(&self) -> usize {
+        self.works.needy()
     }
 }
 
@@ -284,6 +317,7 @@ fn opened_page(msg: &Message) -> Option<Page> {
     match msg.msg_type.as_str() {
         "builds" => Some(Page::Builds),
         "copies" => Some(Page::Copies),
+        "works" => Some(Page::Works),
         "runs" | builds::ALL_STEPS | builds::THE_TASK => Some(Page::Runs),
         "show" if msg.text("build").is_some() => Some(Page::Builds),
         "show" if msg.text("copy").is_some() => Some(Page::Copies),

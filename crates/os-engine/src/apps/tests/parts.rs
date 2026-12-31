@@ -166,7 +166,11 @@ fn the_agent_hears_at_once_what_is_wrong_with_a_part() {
         ("fs_read", SITE, "needs `show_apps`"),
         ("show_apps", FILE, "needs `fs_read`"),
         ("show_apps", r#"Part("a", "nothing", "")"#, "no app `nothing` that offers a Part"),
-        ("show_apps", r#"Part("a", "notes", "")"#, "These do: `viewer`, `mail`, `visits`"),
+        (
+            "show_apps",
+            r#"Part("a", "notes", "")"#,
+            "These do: `viewer`, `mail`, `agents`, `visits`",
+        ),
         ("show_apps", r#"Part("a", "visits", "")"#, "`part` says which one: `all`, `site`"),
     ] {
         let code = around(capability, part);

@@ -201,6 +201,17 @@ look again.
 
 **Said no to:** locks. A lock that an agent forgets would keep you out of your own file.
 
+### Work that goes on waits in plain code
+
+For [a claim that takes weeks](../agents/long-work.md) the agent works in rounds. Between them it is gone, and SalmOS compares what happens with what the agent said it waits for.
+
+**Why:** a model that looks every hour costs money all day and reads letters that are none of its business. A comparison costs nothing, and the person can read in one line what will wake
+the agent. Apps say in `tells` what can happen in them, so all apps can be waited for in the same way, and a new one needs no change in SalmOS.
+
+**Price:** the agent hears only of what it named. When the insurance writes from another address, only the day on which it looks again helps. That is why it is told to always name one.
+
+**Said no to:** rules that people write, such as "if this, then that", and an app for goals. A work begins with a sentence and is a window as everything else.
+
 ### Skills in the open format, as words and nothing else
 
 A [skill](../agents/skills.md) is a folder with `SKILL.md`, as other agents use it. Your agent sees one line about each, and reads the rest when it needs it.

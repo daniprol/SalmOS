@@ -142,7 +142,7 @@ impl Runtime {
             suggestion_problem: self.harness.suggestion_problem.clone(),
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
             schedule: self.schedule.tasks.clone(),
-            matters: Vec::new(),
+            matters: self.matters.all.clone(),
             work: self.work(),
             runs: self.runs_in_detail(),
             services: self.service_infos(),

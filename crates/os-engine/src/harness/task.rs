@@ -14,7 +14,7 @@
 use std::collections::VecDeque;
 
 use os_core::{
-    JournalStep, OsError, Outcome, Page, ToolCall, ToolResult, to_translate, tr, tr_with,
+    JournalStep, OsError, Outcome, Page, Round, ToolCall, ToolResult, to_translate, tr, tr_with,
 };
 
 use super::AgentPrompt;
@@ -70,6 +70,10 @@ pub(crate) struct Task {
     pub(super) misfits: usize,
     pub(super) seen: SeenByRun,
     pub(super) seen_rows: SeenRows,
+    /// What the agent wants to wait for, until the person has agreed.
+    pub(super) round: Option<Round>,
+    /// Whether it heard already that a reply would end a work that is not done.
+    pub(super) was_warned: bool,
     /// The web page that it read last.
     pub(super) page: Option<Page>,
 }
@@ -102,6 +106,10 @@ impl Runtime {
         if prompt.window_id == BAR_ID {
             prompt.window_id = DESKTOP_ID.into();
         }
+        // What the person says in the window of a work is about that work.
+        if prompt.by_person && !by_app && prompt.conversation.is_none() {
+            prompt.conversation = self.matter_in(&prompt.window_id);
+        }
         let is_build = build_of(&prompt.window_id).is_some();
         let is_answer = answer_of(&prompt.window_id).is_some();
         let is_review = review_of(&prompt.window_id).is_some();
@@ -118,6 +126,11 @@ impl Runtime {
         let run = self.new_run(&prompt, by_app);
         let id = run.id.clone();
         self.add_run(run);
+        if prompt.by_person
+            && let Some(conversation) = &prompt.conversation
+        {
+            self.person_joined(conversation);
+        }
         if self.harness.brain.is_none() {
             self.end_run(&id, prompt.scheduled, Outcome::Failed(tr(NO_BRAIN).into()));
             return Ok(id);
@@ -152,6 +165,8 @@ impl Runtime {
             refused: None,
             misfits: 0,
             seen_rows: SeenRows::default(),
+            round: None,
+            was_warned: false,
             page: None,
             speaks_too_early: false,
         });

@@ -25,6 +25,7 @@ use os_core::{Actor, Capability, Command, MarketAction, Mode, PageAction};
 
 use crate::harness::agent;
 use crate::runtime::devices::changes_devices;
+use crate::runtime::matters::decides_about_matters;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::screens::moves_windows;
 use crate::runtime::shortcuts::KeyChange;
@@ -295,6 +296,14 @@ fn usual(attempt: &Attempt) -> Verdict {
         Command::RenamePath { .. } if !trusted => Verdict::Ask,
         // A task runs when nobody is there, so nobody but the person decides about it.
         Command::Send { msg_type, .. } if changes_schedule(msg_type) && !trusted => Verdict::Ask,
+        // The same goes for work that wakes the agent. Only its tool can ask for it, and no app.
+        Command::Send { msg_type, .. } if msg_type == "os.wait_for" => {
+            if *actor == agent() && !code_was_patched {
+                Verdict::Ask
+            } else {
+                Verdict::Deny("only the agent can ask to go on by itself".into())
+            }
+        }
         // A shortcut acts with the person's rights, and a saved request counts as their words.
         Command::Send { msg_type, payload, .. }
             if !trusted && let Some(change) = KeyChange::read(msg_type, payload) =>
@@ -320,6 +329,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 }
                 shares if shares_desktop(shares) => {
                     Verdict::Deny("only the person can share this desktop".into())
+                }
+                work if decides_about_matters(work) => {
+                    Verdict::Deny("only the person decides about the work of the agent".into())
                 }
                 "os.trust_skill" => Verdict::Deny("only the person can trust a skill".into()),
                 "os.review_app" => Verdict::Deny("only the person can start a review".into()),

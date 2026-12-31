@@ -65,7 +65,7 @@ impl Runtime {
     }
 
     /// The title of an app, or its id when there is no such app.
-    fn title_of_app(&self, id: &str) -> String {
+    pub(crate) fn title_of_app(&self, id: &str) -> String {
         let installed = self.registry.infos().into_iter();
         let mut all = installed.chain(self.drawer.apps().map(|app| app.info.clone()));
         all.find(|info| info.id == id).map_or_else(|| id.into(), |info| info.title)

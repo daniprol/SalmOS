@@ -30,7 +30,9 @@ impl Runtime {
         let runs: Vec<Run> = self.runs_now().map(shorten).collect();
         // The one of the desktop is always there, so that it can get a mode before the first request.
         let desktop = DESKTOP_ID.to_string();
+        let works = self.matters_in_windows();
         let mut ids = vec![&desktop];
+        ids.extend(works.iter().map(|(id, _)| id));
         ids.extend(self.harness.conversations.iter().map(|it| &it.id));
         ids.extend(runs.iter().filter(|run| run.parent.is_none()).map(|run| &run.conversation));
         let mut conversations: Vec<Conversation> = Vec::new();
@@ -39,6 +41,8 @@ impl Runtime {
             let is_open = *id == DESKTOP_ID || id.contains(':') || self.windows.get(id).is_some();
             if is_open && conversations.iter().all(|known| known.id != *id) {
                 let mut conversation = self.conversation(id);
+                let window = works.iter().find(|(work, _)| work == id);
+                conversation.window = window.map(|(_, window)| window.clone()).unwrap_or_default();
                 conversation.can_undo_yolo = self.can_undo_yolo(&conversation);
                 conversations.push(conversation);
             }
@@ -61,6 +65,7 @@ impl Runtime {
         let known = self.harness.conversations.iter().find(|known| known.id == id).cloned();
         let request = self.harness.runs.iter().rfind(|run| run.conversation == id);
         let title = match (id.strip_prefix(SCHEDULED), request) {
+            _ if let Some(matter) = self.matter_of(id) => matter.title.clone(),
             (Some(_), Some(run)) => cut_line(&run.request, MAX_TITLE),
             _ => self.title_of(id),
         };
@@ -172,6 +177,7 @@ impl Runtime {
         }
         self.leave_branch(id);
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
+        self.round_ended(id);
         let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
         if let Some(build) = of_build.map(String::from) {
             self.build_ended(&build, &outcome);

@@ -190,6 +190,7 @@ An agent never starts to work in your windows without your request. A small, che
 [each new letter](../get-started/mail.md#with-the-agent), if you turn that on, and
 [background work near a limit](../get-started/models.md#what-it-costs).
 
+When others have to answer first, the agent can [go on by itself for weeks](long-work.md).
 For something that it should do later, or every day, see [Scheduled](../get-started/apps.md#scheduled).
 
 ## Who did what

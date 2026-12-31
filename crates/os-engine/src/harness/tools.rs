@@ -159,6 +159,8 @@ impl Runtime {
                      same answer. Look at it, and then reply"
                     .into())
             }
+            ToolCall::Reply { .. } if let Some(warning) = self.warning_before_end(id) => Err(warning),
+            ToolCall::WaitFor(round) => self.wait_for_tool(id, round),
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
         }
     }

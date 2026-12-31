@@ -14,6 +14,7 @@ mod bus;
 mod clipboard;
 pub(crate) mod devices;
 mod handle;
+pub(crate) mod matters;
 mod moving;
 mod private;
 mod queue;
@@ -67,6 +68,7 @@ use crate::wasm::programs::MakeApp;
 pub(crate) use bus::RECENT_EVENTS;
 pub use devices::DeviceWish;
 use devices::Devices;
+use matters::Matters;
 use queue::Queued;
 use schedule::Schedule;
 pub use start::{Agents, AppFromSource, Connect, GoOnline, RuntimeConfig, now_ms};
@@ -137,6 +139,7 @@ pub struct Runtime {
     /// What an app wants on the clipboard, see [`Runtime::text_to_copy`].
     pub(crate) to_copy: Option<String>,
     pub(crate) schedule: Schedule,
+    pub(crate) matters: Matters,
     /// The workspaces, see [`crate::desktop`], and the id of the one on the screen.
     pub(crate) spaces: Vec<Space>,
     pub(crate) in_space: Option<String>,
@@ -291,6 +294,7 @@ impl Runtime {
         }
         self.follow_visits();
         self.run_due_tasks();
+        self.wake_agent();
         self.look_for_post();
         self.look_for_updates_daily();
         self.announce_history();

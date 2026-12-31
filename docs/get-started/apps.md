@@ -37,6 +37,8 @@ When an agent gets help from others, they are below it, each with its own steps.
 - **Undo** takes back everything that the request changed. The clock beside it shows these changes in
   **History**.
 
+**Work** has what the agent [goes on with by itself](../agents/long-work.md) for days or weeks, and says which of it needs you.
+
 For a short question the [agent box](../agents/overview.md) is enough. Agents is for the long ones.
 
 ### Builds

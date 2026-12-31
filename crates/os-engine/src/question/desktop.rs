@@ -31,6 +31,17 @@ impl Question {
                 (what, tr("Undo opens it again, with everything in it.").into())
             }
             name if changes_schedule(name) => schedule.in_words(name, payload),
+            "os.wait_for" => {
+                let when = payload["when"].as_array().into_iter().flatten();
+                let when: Vec<String> =
+                    when.filter_map(|it| it.as_str()).map(|it| format!("• {it}")).collect();
+                let details = tr_with(
+                    "It goes on when one of these happens, also when you are not there:\n{when}\nIt can't send \
+                     letters, and it still asks before it changes your files.",
+                    &[("when", &when.join("\n"))],
+                );
+                (tr("go on with this by itself").into(), details)
+            }
             "os.undo" => (tr("undo the last change").into(), String::new()),
             "os.redo" => (tr("redo what was undone").into(), String::new()),
             "os.travel" => (tr("go to another moment in the history").into(), String::new()),

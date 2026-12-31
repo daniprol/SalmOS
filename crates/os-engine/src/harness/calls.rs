@@ -127,6 +127,11 @@ impl Runtime {
                     self.end_task(&id, None);
                 }
             }
+            ToolCall::WaitFor(round) if !failed => {
+                let words = self.reply_of(&round);
+                self.change_run(&id, |run| run.reply = words);
+                self.end_task(&id, None);
+            }
             _ if failed => {
                 if let Some((_, skipped)) = self.next_step(&id) {
                     self.finish_step(skipped, ToolResult::error(SKIPPED));

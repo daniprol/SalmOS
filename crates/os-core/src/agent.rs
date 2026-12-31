@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::app::MessageFields;
 use crate::language::Language;
+use crate::matter::Round;
 use crate::mode::Mode;
 use crate::run::{Outcome, PlanItem};
 
@@ -73,6 +74,12 @@ pub struct AgentRequest {
     /// Whose agents it can ask, one line for each contact or group: `@marta (Marta)`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub people: Vec<String>,
+    /// The work that this request is a round of, with what the agent noted for itself, see [`crate::Matter`].
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub work: Value,
+    /// What woke the agent for this round. Nothing when the person said something.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub happened: Value,
     /// The latest requests of the same conversation that are over, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
@@ -219,6 +226,9 @@ pub enum ToolCall {
         #[serde(default)]
         samples: Vec<String>,
     },
+    /// Ends a round of work that takes days or weeks, as the last call instead of [`ToolCall::Reply`], and says what
+    /// wakes the agent again. See [`crate::matter`].
+    WaitFor(Round),
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
 }

@@ -128,6 +128,7 @@ impl Runtime {
             json!({ "source": source }),
         ))?;
         let window_id = self.open_window(id, app, Some(source.into()));
+        self.windows.find_mut(&window_id)?.place.minimized = self.works_alone(&by);
         self.record_opened(event.seq, &by, &window_id)?;
         self.mark_code(&by, &window_id);
         self.settle()?;

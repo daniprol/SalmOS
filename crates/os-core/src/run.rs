@@ -18,6 +18,10 @@ pub struct Conversation {
     pub id: String,
     /// For people. Empty for `desktop`.
     pub title: String,
+    /// The open window that shows the work of this conversation, see [`crate::matter`]. What the person says there is
+    /// said here.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub window: String,
     #[serde(default)]
     pub mode: Mode,
     /// What the person said is fine to read.

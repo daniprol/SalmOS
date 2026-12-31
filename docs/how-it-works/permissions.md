@@ -54,6 +54,7 @@ app is agent code, so the second part applies.
 | Say something on a [chat network](../get-started/chat.md), or connect to one | Runs | Asks each time, in every mode. The words of an agent begin with `[AI]` |
 | Move, mark or delete [mail](../get-started/mail.md), or put a file into a letter | Runs | Asks |
 | Send a letter, answer an invitation, leave a mailing list, change an account | Runs | Never |
+| Go on by itself when something happens, see [work that takes weeks](../agents/long-work.md) | | The agent asks, and again for each new sender, event or file. Nobody else can |
 | Make, change, start or delete a [scheduled task](../get-started/apps.md#scheduled) | Runs | Asks |
 
 "Everybody else" is an agent, a remote guest, and also *you* in a window whose code an agent changed.

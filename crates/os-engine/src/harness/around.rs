@@ -1,6 +1,7 @@
 //! What is around the window of a request: the other windows, the apps, and the person's files. With their names
 //! in the request, the agent doesn't have to look for them first.
 
+use os_core::MatterState;
 use serde_json::{Map, Value, json};
 
 use crate::desktop::DESKTOP_ID;
@@ -21,6 +22,7 @@ impl Runtime {
         let mut others = json!({ "windows": windows, "apps": self.app_ids() });
         self.add_mail(&mut others);
         self.add_parts(&mut others);
+        self.add_tells(&mut others);
         others
     }
 
@@ -39,6 +41,19 @@ impl Runtime {
             offered.map(|app| (app.info.id.clone(), json!(app.info.parts))).collect();
         if !offered.is_empty() {
             desktop["parts"] = offered.into();
+        }
+    }
+
+    /// What the apps tell, so that the agent can wait for it, and what it works on by itself already.
+    pub(super) fn add_tells(&self, desktop: &mut Value) {
+        let tells = self.all_tells();
+        if !tells.is_empty() {
+            desktop["tells"] = json!(tells);
+        }
+        let open = self.matters.all.iter().filter(|matter| matter.state != MatterState::Over);
+        let work: Vec<Value> = open.map(|matter| matter.in_brief()).collect();
+        if !work.is_empty() {
+            desktop["work"] = work.into();
         }
     }
 

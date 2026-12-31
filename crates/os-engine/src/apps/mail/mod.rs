@@ -45,13 +45,17 @@ mod view;
 mod writing;
 
 use os_core::{
-    Actor, App, AppState, Capability, Command, Message, OsError, PartNames, SystemInfo, UiNode, tr,
+    Actor, App, AppState, Capability, Command, Message, MessageFields, OsError, PartNames,
+    SystemInfo, UiNode, message_fields, tr,
 };
 use serde_json::Value;
 
 use super::MAIL_ID;
 use super::private_app::{empty_snapshot, only_the_owner};
 use model::Model;
+
+/// What Mail tells when a letter comes.
+pub const LETTER: &str = "letter";
 
 #[derive(Default)]
 pub struct Mail {
@@ -118,6 +122,14 @@ impl App for Mail {
 
     fn parts(&self) -> PartNames {
         PartNames::from([("letters".into(), "a search in Mail, or \"\" for the inbox".into())])
+    }
+
+    /// The engine tells it, see `hear_news` there, so that it also works without a window.
+    fn tells(&self) -> MessageFields {
+        message_fields(&[(
+            LETTER,
+            &[("from", "the address of the sender"), ("thread", "the number of the conversation")],
+        )])
     }
 
     /// The message `part` follows, with what to show.

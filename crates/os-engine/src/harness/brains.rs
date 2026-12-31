@@ -275,6 +275,8 @@ mod tests {
             people: Vec::new(),
             messages: vec![],
             fields: Default::default(),
+            work: Value::Null,
+            happened: Value::Null,
             earlier: vec![],
             history: vec![],
         }

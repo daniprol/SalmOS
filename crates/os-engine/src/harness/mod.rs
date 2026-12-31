@@ -43,6 +43,7 @@ mod pause;
 mod progress;
 pub mod prompt;
 mod queue;
+mod rounds;
 mod schemas;
 mod seen;
 mod seen_rows;

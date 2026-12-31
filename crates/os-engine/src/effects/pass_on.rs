@@ -119,6 +119,10 @@ impl Runtime {
             Command::Tell { event, fields } => {
                 let tells = self.app(window_id).map(|app| app.tells()).unwrap_or_default();
                 check_told(&tells, &event, &fields)?;
+                let window = self.windows.get(window_id).filter(|it| it.trial.is_none());
+                if let Some(app) = window.map(|window| window.app_id.clone()) {
+                    self.hear(&app, &event, &fields);
+                }
             }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}

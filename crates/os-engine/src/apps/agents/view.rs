@@ -20,10 +20,14 @@ const APP_FROM_TASK: &str = to_translate(
 
 impl Agents {
     pub(super) fn default_view(&self) -> UiNode {
+        if self.works.is_part() {
+            return page(tr("Work"), 460, 520, vec![self.works.view_part()]);
+        }
         let (tools, content) = match self.page {
             Page::Runs => (self.tools(), self.content()),
             Page::Builds => (self.builds.tools(), self.builds.content(&self.runs)),
             Page::Copies => (self.copies.tools(), self.copies.content(&self.runs)),
+            Page::Works => (Vec::new(), self.works.content()),
         };
         let toolbar = row([self.page_buttons(), tools].concat());
         page(tr("Agents"), 880, 520, [vec![toolbar], content].concat())
@@ -47,8 +51,13 @@ impl Agents {
             1 => tr("Copies: 1 waits").into(),
             waiting => tr_with("Copies: {waiting} wait", &[("waiting", &waiting)]),
         };
+        let works = match self.works.needy() {
+            0 => tr("Work").into(),
+            count => tr_with("Work: {count} for you", &[("count", &count)]),
+        };
         vec![
             button("runs", tr("Runs"), Page::Runs),
+            button("works", &works, Page::Works),
             button("builds", &builds, Page::Builds),
             button("copies", &copies, Page::Copies),
         ]

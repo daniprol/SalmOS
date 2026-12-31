@@ -152,6 +152,15 @@ id of the copy.
 | `os.suggest` | `selected?` | Asks a model for up to three [ideas](../agents/overview.md#suggestions) for the window, or for the text in `selected`. Only the person, here or at another computer of theirs. It is never stored, because it can have a private text in it |
 | `os.accept_idea` | `index` or `arg` | Does one of these ideas, as the agent would. The first is 0. Only the person, here or at another computer of theirs |
 
+## Work that takes weeks
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.matter` | `id`, `do` or `arg` | Decides about [a work](../agents/long-work.md): `show` its window, `pause`, `resume` or `stop` |
+| `os.answer_matter` | `id`, `value` | Says something about it to the agent |
+
+Only the person sends these, here or at another computer of their own. `os.wait_for` belongs to the agent's tool `wait_for`, and nobody else can send it.
+
 ## Scheduled tasks
 
 | Message | Fields | |
