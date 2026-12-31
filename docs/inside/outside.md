@@ -24,6 +24,22 @@ like every other, and its words are data that a stranger may have written.
 - **A model that fails with a letter disturbs nobody.** `Runtime::note_letter_model` keeps the reason for Settings and shows one note for each connected brain. For a window, the agent box says why there are no ideas. No other model is asked.
 - The person chooses it in Settings, and `os-engine/src/harness/connection.rs` puts it in the place of the old one without a restart.
 
+## Agents of others
+
+`other_agents/` speaks with Codex and Claude Code over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), which is JSON in lines. The engine starts the
+program in its copy, see [the agents](agents.md#agents-of-others).
+
+- **It is a `Brain` like the others.** The program works for minutes by itself, so `reason` waits until it wants something from SalmOS, returns that as a tool call, and gives the
+  result back when it is called again (`brain.rs`).
+- **One MCP server for both** (`offer.rs`). It has our own tools, without those that the programs have themselves, such as the shell, and one more, `guide`, with our whole instructions. So they
+  read them only when they make an app. The server does nothing itself: a call goes to the harness.
+- **What it tells about its own steps** becomes `Progress` (`news.rs`). `os_core::Progress::Used` has what each call to its model used, and the prices are those of `gateway/prices.rs`.
+- **`known.rs` has all that is different between the two**: package, version, variables, sign-in. The versions are fixed, because each new one can behave differently. A third program that
+  speaks ACP is one more entry there.
+- Tests play a program over pipes, and a real MCP client reads the server.
+
+To try a new version for real, put it in place of the old one in the folder `programs/` beside the keys.
+
 ## Keys
 
 `secrets.rs` keeps all keys in the keyring of the computer, or in a file for this account alone when there is none. Each adapter gets a function for its own keys, and

@@ -9,13 +9,12 @@ use std::time::Duration;
 
 use os_core::{
     AgentRequest, Brain, OsError, Progress, Quick, QuickAnswer, Started, ToolCall, ToolResult, tr,
-    tr_with,
 };
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::lines::{Event, Lines};
-use super::news::{News, Step};
+use super::news::{News, Step, model_of, without_links};
 use super::offer::Offer;
 use crate::gateway::Provider;
 
@@ -271,7 +270,7 @@ impl ProgramBrain {
     }
 
     fn problem(&self, why: &str) -> OsError {
-        OsError::Brain(tr_with("{name}: {why}", &[("name", &self.manner.name), ("why", &why)]))
+        OsError::Brain(format!("{}: {why}", self.manner.name))
     }
 }
 
@@ -318,27 +317,4 @@ fn choice(options: &Value, is_allowed: bool) -> Value {
         }
         None => json!({ "outcome": { "outcome": "cancelled" } }),
     }
-}
-
-/// Links to files in the copy are of no use when it is gone, so `[a.txt](/copy/a.txt)` becomes `a.txt`.
-fn without_links(text: &str, folder: &str) -> String {
-    let target = format!("]({folder}/");
-    let mut text = text.to_string();
-    while let Some(at) = text.find(&target) {
-        let start = text[..at].rfind('[');
-        let path = at + target.len();
-        let (Some(start), Some(length)) = (start, text[path..].find(')')) else { break };
-        let name = text[path..path + length].to_string();
-        text.replace_range(start..=path + length, &name);
-    }
-    text.replace(&format!("{folder}/"), "")
-}
-
-/// The model of a new session, which some programs say only here.
-fn model_of(session: &Value) -> String {
-    let options = session["configOptions"].as_array().into_iter().flatten();
-    let chosen = options.into_iter().find(|option| option["id"] == "model");
-    let model = chosen.map_or(&session["models"]["currentModelId"], |it| &it["currentValue"]);
-    // Some add how much it thinks, such as `gpt-6-luna[high]`.
-    model.as_str().unwrap_or_default().split('[').next().unwrap_or_default().into()
 }

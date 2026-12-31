@@ -216,3 +216,26 @@ fn output_of(update: &Value) -> String {
     let is_fence = |line: &&str| line.starts_with("```");
     text.lines().filter(|line| !is_fence(line)).collect::<Vec<_>>().join("\n")
 }
+
+/// Links to files in the copy are of no use when it is gone, so `[a.txt](/copy/a.txt)` becomes `a.txt`.
+pub fn without_links(text: &str, folder: &str) -> String {
+    let target = format!("]({folder}/");
+    let mut text = text.to_string();
+    while let Some(at) = text.find(&target) {
+        let start = text[..at].rfind('[');
+        let path = at + target.len();
+        let (Some(start), Some(length)) = (start, text[path..].find(')')) else { break };
+        let name = text[path..path + length].to_string();
+        text.replace_range(start..=path + length, &name);
+    }
+    text.replace(&format!("{folder}/"), "")
+}
+
+/// The model of a new session, which some programs say only here.
+pub fn model_of(session: &Value) -> String {
+    let options = session["configOptions"].as_array().into_iter().flatten();
+    let chosen = options.into_iter().find(|option| option["id"] == "model");
+    let model = chosen.map_or(&session["models"]["currentModelId"], |it| &it["currentValue"]);
+    // Some add how much it thinks, such as `gpt-6-luna[high]`.
+    model.as_str().unwrap_or_default().split('[').next().unwrap_or_default().into()
+}

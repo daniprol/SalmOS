@@ -22,7 +22,7 @@ change office files, and `os-office` is what both need for that. `os-engine` use
 | :-- | :-- | :-- |
 | `os-core` | The contracts: widgets, messages, commands, five traits | `serde`, `serde_json` and `thiserror` only |
 | `os-engine` | The brain: Elm loop, Lua, permissions, undo, agent harness, built-in apps | `os-core`, `os-xlsx` without IronCalc, mlua, `wasmi`, a PTY, `vt100`, and `ignore` and `nucleo-matcher` for the search |
-| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, mail, Chromium, pictures | `os-core`, `os-look`, `os-xlsx`, `os-docx` |
+| `os-adapters` | The plumbing: layout and drawing, SQLite, sharing over WebSocket or QUIC, LLM clients, agents of others over ACP, mail, Chromium, pictures | `os-core`, `os-look`, `os-xlsx`, `os-docx` |
 | `os-look` | The looks: themes, letters, icons, wallpapers, and a painter for each widget | `vello_cpu` and fonts, nothing of SalmOS |
 | `os-xlsx` | Changes Excel files in place, so that they lose nothing, and knows how formulas follow and what they come to | `os-office`, `ironcalc` |
 | `os-docx` | Opens Word files as lines, and changes them in place, so that they lose nothing | `os-core`, `os-office`, `similar` |

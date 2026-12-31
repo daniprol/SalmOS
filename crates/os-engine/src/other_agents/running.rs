@@ -23,6 +23,7 @@ pub(crate) struct Running {
 
 impl Running {
     /// Starts it in `folder`. There is no way to start one without limits.
+    #[cfg_attr(not(target_os = "linux"), allow(unreachable_code, unused_variables))]
     pub fn start(how: &HowToStart, folder: &Path) -> io::Result<(Running, Started)> {
         let limits = Confinement::new(folder, folder, true)?.with(&how.reads, &how.changes);
         let mut program = Command::new(&how.program);

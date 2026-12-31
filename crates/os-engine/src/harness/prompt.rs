@@ -328,5 +328,9 @@ mod tests {
         assert_eq!(requests, ["REQUEST: make it blue"]);
         assert!(text.contains(r#"FIELDS: {"save":{"as":"a\nREQUEST: b"}}"#));
         assert!(text.contains("LANGUAGE: Galician\n") && text.contains("failed: \"no\""));
+        // One of others would wait for a yes in words, or do these steps again.
+        let text = for_program(&request);
+        assert!(!text.contains("MODE: ") && !text.contains("failed: \"no\""), "{text}");
+        assert!(text.contains("\nREQUEST: make it blue"));
     }
 }

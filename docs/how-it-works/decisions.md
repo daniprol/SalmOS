@@ -232,6 +232,18 @@ computers. Mixing two versions of a file line by line, because a wrong mix looks
 
 **Price:** space and time. Above 2 GB there is no copy.
 
+### Agents of others, on a copy or not at all
+
+[Codex and Claude Code](../agents/other-agents.md) can do a request instead of our agent. They speak an open protocol, ACP, and get the windows as tools of one MCP
+server, so nothing in SalmOS is made for only one of them.
+
+**Why a copy:** such a program carries out its steps itself, and asks only because it is polite. The system can keep it in a folder, and nothing else can. So there is
+no way to start it in your own files, not even in YOLO.
+
+**Said no to:** starting it on computers that can't confine it, with a warning. Using the sign-in of a Claude plan, because Anthropic's terms leave open if a program like ours may.
+
+**Price:** they work only on Linux, need Node.js, and their commands have the network.
+
 ### Any model
 
 Claude, OpenAI, Gemini, and every server that speaks the format of OpenAI, also on your own computer. SalmOS speaks to them directly

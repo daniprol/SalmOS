@@ -87,6 +87,20 @@ workspace, with an empty home that is gone afterwards, and without the network u
 - **SalmOS itself has all rights.** Whatever it does with files in the workspace must not follow a link that a command could have made
   (`effects/safe_write.rs`, `effects/reach.rs`).
 
+## Programs of others
+
+Codex and Claude Code carry out their own steps, so our gate can't stop them. What holds them is `effects/confine`, and `other_agents/` has no way around it:
+
+- **Without a copy and without limits, nothing starts.** `start_other` looks at both again just before, whatever the request says. They write into the copy, a private folder that is
+  gone afterwards, and for Codex the one with its account.
+- **Their questions are our questions.** What they ask about becomes `Command::LetProgram`, and the gate decides. Only an agent may send it, with its original code. Changes of files in the
+  copy need no question.
+- **They have the network**, so a yes for a command is a yes to send something away. After foreign words each command asks, unless it only reads, in every mode.
+- **Their settings are ours.** Hooks and servers in a project could start programs before anybody is asked, so Claude Code reads no settings of the folder, and everything but the
+  account goes out of Codex's folder before each request.
+- **The windows are offered on this computer only**, with a new secret for each request (`os-adapters/src/other_agents/offer.rs`).
+- **All that they started ends with them**, before anybody compares the copy (`effects/confine/family.rs`).
+
 ## What is never written down
 
 - **A key is never written down.** It goes from an input with stars to the function in `Secrets`. It is in no window, no event and no recording.

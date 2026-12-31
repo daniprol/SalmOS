@@ -136,7 +136,8 @@ modes, and two ways to work on a copy of your files:
 - After YOLO, the same list has **Undo everything since YOLO began**.
 
 [Ask, Auto and YOLO](modes.md) says what exactly each mode allows, and what Undo can't take back. With
-[Work on a copy](copies.md), your files change only when you have seen what the agent did.
+[Work on a copy](copies.md), your files change only when you have seen what the agent did. Below that, you can let
+[Codex or Claude Code](other-agents.md) do it, once you have set them up.
 
 ### The conversation
 

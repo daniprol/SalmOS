@@ -229,3 +229,15 @@ fn it_never_works_without_limits_or_for_a_guest() {
     assert!(asked.is_err() || desk.failure().is_some(), "SalmOS has no agent of its own here");
     assert!(requests(&seen).is_empty());
 }
+
+#[test]
+fn all_that_it_did_to_windows_is_one_step_for_undo() {
+    let write = |text: &str| vec![send("pad", "body", json!({ "value": text }))];
+    let answers = vec![write("one"), write("one two"), vec![reply("Done.")]];
+    let Some((mut desk, _)) = toy_desk("true", answers, Vec::new()) else { return };
+    let before = desk.model("pad")["body"].clone();
+    desk.ask_toy();
+    assert_eq!(desk.model("pad")["body"], "one two");
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(desk.model("pad")["body"], before);
+}

@@ -191,9 +191,10 @@ impl Runtime {
         }
     }
 
-    /// All that a request did which goes on with the work of the person is one step for undo.
+    /// All that a request did which goes on with the work of the person is one step for undo, and also all that a
+    /// program of others did to windows.
     pub(super) fn join_steps_of(&mut self, id: &str) {
-        if !self.harness.run(id).is_some_and(|run| run.goes_on) {
+        if !self.harness.run(id).is_some_and(|run| run.goes_on || !run.program.is_empty()) {
             return;
         }
         if let Err(error) = self.history.join_run(self.store.as_mut(), id) {
