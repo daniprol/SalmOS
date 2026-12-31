@@ -49,11 +49,15 @@ impl Harness {
         Some(brain)
     }
 
+    /// One more brain, when it can be there more than once.
+    pub(super) fn another_brain(&self) -> Option<SharedBrain> {
+        self.spare.as_ref().and_then(|spare| spare.another()).map(SharedBrain::new)
+    }
+
     /// A brain for one question that belongs to no task. It need not wait for the tasks if it can be there
     /// more than once.
     pub(super) fn free_brain(&self) -> Option<SharedBrain> {
-        let own = self.spare.as_ref().and_then(|spare| spare.another());
-        own.map(SharedBrain::new).or_else(|| self.brain.clone())
+        self.another_brain().or_else(|| self.brain.clone())
     }
 }
 

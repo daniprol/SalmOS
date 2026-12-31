@@ -51,6 +51,9 @@ impl Controller {
                     return messages.into_iter().next();
                 }
                 let node = find::node(scene.desktop, &key);
+                if matches!(node, Some(UiNode::List { .. } | UiNode::Table { .. })) {
+                    self.hold(Grab::Row { key: key.clone(), index, collapses: false });
+                }
                 let can_open = matches!(
                     node,
                     Some(UiNode::List { .. } | UiNode::Table { .. } | UiNode::Steps { .. })

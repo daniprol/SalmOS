@@ -62,6 +62,7 @@ pub(in crate::ui) mod find;
 mod finding;
 mod focus;
 mod follow;
+pub mod handing;
 mod holding;
 mod item_keys;
 mod key;
@@ -109,6 +110,7 @@ use document::pasting::CopiedCells;
 use document::rich::CopiedLines;
 use finding::Finder;
 use follow::{Dropped, Question};
+use handing::CopiedRows;
 pub use key::{Key, Mods, press};
 use mouse::{Click, Press};
 use news::Conversation;
@@ -221,6 +223,8 @@ pub struct Controller {
     /// The cells of a table that are in it, for as long as it stays the same.
     copied_cells: Option<CopiedCells>,
     copied_lines: Option<CopiedLines>,
+    /// Rows of a list or cells of a table in it, for a paste in another window.
+    copied_rows: Option<CopiedRows>,
     /// The person chose Paste in a menu. See [`Controller::takes_paste`].
     wants_paste: bool,
     /// The column that the up and down keys try to stay in.

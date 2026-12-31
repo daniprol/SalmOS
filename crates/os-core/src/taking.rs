@@ -20,7 +20,8 @@ pub const DOWNLOADS: &str = "Downloads";
 pub struct Takes {
     /// The message that the app gets, with the `paths` of the copies.
     pub id: String,
-    /// What it does with them, such as `Add the receipts`.
+    /// What it does with them, such as `Add the receipts`. For entries SalmOS has words of its own.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
     /// The endings of the names, such as `pdf`, or `*` for every file. Without any, it takes no files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -31,9 +32,25 @@ pub struct Takes {
     /// Whether it also takes whole folders. Only for an app of SalmOS itself too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub folders: bool,
+    /// The app gets one message for each entry: for a row from another window, and for what a model finds in a file.
+    /// What belongs into it is in the `fields` of the app. See [`crate::handing`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub entries: bool,
+    /// The names of those fields. Only the OS sets them, so that the screen knows which rows fit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<String>,
 }
 
+/// The files that entries can be made of.
+pub const READABLE: [&str; 13] =
+    ["pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "csv", "tsv", "txt", "md", "xlsx", "docx"];
+
 impl Takes {
+    /// Rows in a file with the right names need no model. That shows only when somebody reads it.
+    fn needs_agent(&self, files: &[Held]) -> bool {
+        self.entries && !files.iter().all(|file| is_table(&file.name))
+    }
+
     fn fits(&self, file: &Held) -> bool {
         if file.is_dir {
             return self.folders;
@@ -42,6 +59,12 @@ impl Takes {
         let is_it = |it: &String| it.trim_start_matches('.').eq_ignore_ascii_case(ending);
         self.endings.iter().any(|it| it == "*" || is_it(it))
     }
+}
+
+/// Whether the name says that it is a table as plain text.
+pub fn is_table(name: &str) -> bool {
+    let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
+    ["csv", "tsv"].iter().any(|it| it.eq_ignore_ascii_case(ending))
 }
 
 /// Something that the person brings.
@@ -105,7 +128,11 @@ pub fn what_happens(target: &Target, desktop: &Desktop, files: &[Held]) -> Takin
         Target::Window(id) => {
             let window = desktop.windows.iter().find(|window| window.id() == Some(id));
             let Some(UiNode::Window { takes, title, .. }) = window else { return Taking::Shown };
-            match takes.iter().find(|takes| files.iter().all(|file| takes.fits(file))) {
+            let can = |takes: &&Takes| {
+                files.iter().all(|file| takes.fits(file))
+                    && (desktop.agent.connected || !takes.needs_agent(files))
+            };
+            match takes.iter().find(can) {
                 Some(takes) => Taking::ByWindow { takes: takes.clone(), title: title.clone() },
                 None => Taking::Shown,
             }
@@ -121,7 +148,11 @@ impl Taking {
         let copies = || tr_with("A copy goes to {folder}", &[("folder", &DOWNLOADS)]);
         match self {
             Taking::ByWindow { takes, title } => {
-                [takes.label.clone(), format!("{names} · {title}")]
+                let usual = || tr_with("Add what is in {files}", &[("files", &names)]);
+                let label = if takes.label.is_empty() { usual() } else { takes.label.clone() };
+                let with = if takes.needs_agent(files) { tr("with AI") } else { "" };
+                let more = if with.is_empty() { "" } else { " · " };
+                [label, format!("{names} · {title}{more}{with}")]
             }
             Taking::Shown if files.len() == 1 => {
                 [tr_with("Open {files}", &[("files", &names)]), copies()]

@@ -41,6 +41,7 @@ fn table(rows: &[[&str; 3]]) -> (UiNode, Value) {
         selected_index: None,
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
     };
     (UiNode::window("Costs", vec![table]), json!({ "rows": rows }))
 }

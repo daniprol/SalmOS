@@ -11,6 +11,7 @@ use os_core::{
 use os_look::widgets::Act;
 
 use super::events::find;
+use super::events::handing::rows_to_copy;
 use super::layout::{Parts, Placed, ScreenLayout, WindowPart, file_name};
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 
@@ -119,7 +120,13 @@ pub fn entries(
         About::Mark { .. } => {}
         About::Widget(key) => {
             parts.push(spelling_entries(key, desktop, view));
-            parts.push(app_entries(desktop, &key.window, &key.widget));
+            let mut own = app_entries(desktop, &key.window, &key.widget);
+            let with = "ctrl+c".parse::<Keys>().map_or(String::new(), |keys| keys.for_people());
+            let has_rows = find::node(desktop, key).and_then(rows_to_copy).is_some();
+            if has_rows && !own.iter().any(|entry| entry.keys == with) {
+                own.push(Entry::new(tr("Copy"), Some(IconName::Copy), with, Does::Copy));
+            }
+            parts.push(own);
             parts.push(text_entries(key, desktop, view, layout));
         }
         About::Place(key) => parts.push(app_entries(desktop, &key.window, "")),

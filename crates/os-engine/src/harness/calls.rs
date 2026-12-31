@@ -88,7 +88,7 @@ impl Runtime {
         };
         if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
             // The person agreed before the agent read this, and it may want something else now.
-            self.forget_grants(&id);
+            self.forget_lasting_grants(&id);
         }
         self.learn(&id, read);
         result.output = shorten_output(&result.output);
@@ -180,6 +180,7 @@ fn window_of(call: &ToolCall) -> Option<&str> {
         ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
             Some(window_id.as_str())
         }
+        ToolCall::HandOver { to, .. } => Some(to.as_str()),
         _ => None,
     }
 }

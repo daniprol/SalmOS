@@ -182,7 +182,13 @@ impl Controller {
                 self.view.pressed = None;
                 self.carry_icon(&key, at, scene);
             }
+            Grab::Widget(key) if moved && self.leaves_task(&key, scene) => {
+                self.view.pressed = None;
+                self.carry_rows(&key, 0, scene);
+            }
             Grab::Widget(key) => {
+                // Back on the task it is a click again.
+                (self.view.carried, self.view.held) = (None, None);
                 let hit = hit(scene.layout, x, y);
                 let is_over = hit.as_ref().and_then(find::key_of) == Some(&key);
                 self.view.pressed = is_over.then_some(key);
@@ -217,6 +223,16 @@ impl Controller {
             _ => {}
         }
         Vec::new()
+    }
+
+    /// Whether the mouse drags a task away. As long as it is on it, letting go is a click.
+    fn leaves_task(&self, key: &WidgetKey, scene: Scene) -> bool {
+        let is_task = matches!(
+            find::node(scene.desktop, key),
+            Some(UiNode::Checkbox { done_style: true, .. })
+        );
+        let (x, y) = self.mouse;
+        is_task && find::placed(scene.layout, key).is_some_and(|it| !it.rect.contains(x, y))
     }
 
     /// Selects up to the mouse in an input or a terminal.

@@ -399,3 +399,17 @@ fn an_app_can_have_menus_and_let_people_select_several_rows() {
     let none = widget("List { id = 'mail', items = {}, selected = {} }").unwrap();
     assert!(matches!(none, UiNode::List { selected: Some(rows), .. } if rows.is_empty()));
 }
+
+#[test]
+fn a_window_that_collects_things_needs_one_line_and_rows_can_say_more() {
+    let code = "function view() return Window('T', { takes = { { id = 'add', entries = true } },
+          List { id = 'l', items = { 'a', 'b' }, gives = { { text = 'A', day = 3 }, {} } },
+          Feed { id = 'f', rows = { { title = 'x', gives = { from = 'Ann' } } } } }) end";
+    let view = Script::build("t", code, &[]).unwrap().view(&json!({}), None).unwrap();
+    let UiNode::Window { takes, .. } = &view else { panic!() };
+    assert!(takes[0].entries && takes[0].label.is_empty());
+    let Some(UiNode::List { gives, .. }) = view.find("l") else { panic!() };
+    assert_eq!((gives.len(), &gives[0]["day"]), (2, &serde_json::json!(3)));
+    let Some(UiNode::Feed { rows, .. }) = view.find("f") else { panic!() };
+    assert_eq!(rows[0].gives["from"], "Ann");
+}

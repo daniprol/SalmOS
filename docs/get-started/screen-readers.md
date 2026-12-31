@@ -32,7 +32,7 @@ the taskbar and the icons on the desktop.
 - **What an agent did** is said after a cell, a row or a field: `new`, or what was there before. Where it wasn't sure, you hear why.
 - **A chart** says its numbers, one after the other.
 
-Some things are said although your keyboard is somewhere else: the answer of the agent and its questions, a notice of an app, what a command wrote in the terminal, a new line in a chat, and an error in the window in front.
+Some things are said although your keyboard is somewhere else: the answer of the agent and its questions, a notice of an app, what a command wrote in the terminal, a new line in a chat, an error in the window in front, and what happens with rows that you [paste or drag into another app](files.md): `Add 2 entries, Bills · without Phone`.
 
 **Questions of SalmOS** take the keyboard, and it is on **Deny**. As for everybody else, an answer in the first moment doesn't count.
 

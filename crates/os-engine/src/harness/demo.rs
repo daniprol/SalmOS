@@ -5,8 +5,8 @@
 use std::fmt::Display;
 
 use os_core::{
-    AgentRequest, Brain, Idea, OsError, Progress, Quick, QuickAnswer, ToolCall, to_translate, tr,
-    tr_with,
+    AgentRequest, Brain, Idea, OsError, PictureForModel, Progress, Quick, QuickAnswer, ToolCall,
+    to_translate, tr, tr_with,
 };
 use serde_json::{Value, json};
 
@@ -73,7 +73,12 @@ impl Brain for DemoBrain {
         "the demo".into()
     }
 
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        _: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         let model = &state["model"];
         let has_words = model["body"].as_str().is_some_and(|body| !body.trim().is_empty());
         let mut ideas = Vec::new();
@@ -164,6 +169,6 @@ mod tests {
 
     fn ideas(app: &dyn App) -> usize {
         let state = json!({ "model": app.state_json(), "messages": app.available_messages() });
-        DemoBrain::default().quick(Quick::Window, &state).unwrap().ideas().len()
+        DemoBrain::default().quick(Quick::Window, &state, &[]).unwrap().ideas().len()
     }
 }

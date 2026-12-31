@@ -68,6 +68,7 @@ impl Runtime {
     pub(crate) fn window_view(&self, window: &Window, has_agent: bool, is_shared: bool) -> UiNode {
         let mut view = window_view(window, has_agent);
         self.fill_parts(window, is_shared, &mut view);
+        self.fill_takes(window, &mut view);
         self.fill_documents(&window.id, &mut view);
         view
     }

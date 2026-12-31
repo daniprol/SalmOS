@@ -86,6 +86,8 @@ const SHORTEST_SLEEP: Duration = Duration::from_millis(16);
 pub(crate) enum Cause {
     /// Somebody did something new. An agent did it for this run.
     Action(Option<String>),
+    /// Somebody gave an app several things at once. Each of them is a message, and all are one step.
+    Handed(Step),
     /// A timer went off, or an app did something because of one.
     Timer,
     /// The result of a command. `None` when the OS itself started it, for example to refresh a

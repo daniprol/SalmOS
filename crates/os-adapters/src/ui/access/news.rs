@@ -1,5 +1,5 @@
 //! What a screen reader says although the keyboard is somewhere else: an answer of the agent, a question,
-//! a notice, a new line in a conversation, what a command wrote, an error in the window in front.
+//! a notice, a new line in a conversation, what a command wrote, an error in the window in front, where rows go.
 
 use std::collections::HashSet;
 
@@ -44,6 +44,9 @@ struct Seen {
     errors: Option<(String, HashSet<String>)>,
     /// The highlighted row of the agent box. The keyboard stays in the input meanwhile.
     picked: Option<String>,
+    /// What happens with the things under the mouse when the person lets go of them.
+    held: Option<String>,
+    pasted: Option<(u64, String)>,
 }
 
 impl Heard {
@@ -96,6 +99,9 @@ impl Heard {
             news.extend(errors);
         }
         news.extend(now.picked.clone().filter(|_| now.picked != before.picked));
+        news.extend(now.held.clone().filter(|_| now.held != before.held));
+        let pasted = now.pasted.as_ref().filter(|_| now.pasted != before.pasted);
+        news.extend(pasted.map(|(_, words)| words.clone()));
         if !news.is_empty() {
             self.words = Some(news.join(". "));
             self.is_urgent = is_urgent;
@@ -122,6 +128,8 @@ fn look(desktop: &Desktop, view: &ViewState) -> Seen {
         output,
         errors: window.map(|_| (id, errors)),
         picked: picked(desktop, view),
+        held: view.held.as_ref().map(|held| joined(held.words.iter().map(|it| Some(&**it)))),
+        pasted: view.pasted.clone(),
     }
 }
 

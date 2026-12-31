@@ -22,6 +22,7 @@ impl Runtime {
                 self.links.words(name).is_some_and(|(_, only_reads)| only_reads)
             }
             ToolCall::SendMessage { .. }
+            | ToolCall::HandOver { .. }
             | ToolCall::PatchWindow { .. }
             | ToolCall::ScheduleEvent { .. }
             | ToolCall::StartBuild { .. } => false,

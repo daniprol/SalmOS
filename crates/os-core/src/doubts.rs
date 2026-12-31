@@ -6,7 +6,7 @@
 
 mod reading;
 
-use crate::language::tr_with;
+use crate::language::{tr, tr_with};
 use reading::{Found, Kind, account_in, amount, dates_in, found_in};
 
 /// Amounts, dates and accounts that were in `old` and are not in `new` any more. Nobody notices what is gone. The same
@@ -104,6 +104,21 @@ pub fn other_account(before: &[Vec<String>], row: &[String]) -> Option<(usize, S
     None
 }
 
+/// Whether an account can't be right, because its check digits don't fit. One wrong digit is enough for that.
+pub fn wrong_account(value: &str) -> Option<String> {
+    let account = account_in(value)?;
+    if account.len() < 15 || !account.is_ascii() {
+        return None;
+    }
+    let (start, rest) = account.split_at(4);
+    let rest = rest.chars().chain(start.chars()).try_fold(0, |rest, letter| {
+        let value = letter.to_digit(36)?;
+        Some((rest * if value > 9 { 100 } else { 10 } + value) % 97)
+    });
+    (rest != Some(1))
+        .then(|| tr("This account number can't be right. Compare it digit by digit").into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +145,13 @@ mod tests {
         assert_eq!(two_readings("2026-08-16", "16/08/2026"), None);
         assert_eq!(two_readings("2026-08-08", "08/08/2026"), None);
         assert_eq!(two_readings("2026-08-06", "06/08/2026, so 6 August 2026"), None);
+    }
+
+    #[test]
+    fn one_wrong_digit_in_an_account_is_found() {
+        assert_eq!(wrong_account("ES91 2100 0418 4502 0005 1332"), None);
+        assert!(wrong_account("ES91 2100 0418 4502 0005 1323").is_some());
+        assert_eq!(wrong_account("Ruiz, 385,00"), None);
     }
 
     #[test]

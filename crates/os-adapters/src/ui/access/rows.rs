@@ -225,7 +225,7 @@ fn words_of(node: &UiNode, index: usize) -> (String, String, Option<usize>) {
 }
 
 fn feed_words(row: &FeedRow) -> (String, String) {
-    let FeedRow { title, line, start, note, icons, strong, marked, hint } = row;
+    let FeedRow { title, line, start, note, icons, strong, marked, hint, .. } = row;
     let (is_new, is_marked) = news_words(*strong, *marked);
     let words = [is_new, is_marked, Some(title), Some(line), Some(start), Some(note)];
     let mut details: Vec<_> = icons.iter().map(|icon| picture_words(*icon)).collect();

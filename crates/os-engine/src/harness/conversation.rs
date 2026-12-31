@@ -140,6 +140,7 @@ impl Runtime {
             mode: (!prompt.by_person).then_some(Mode::Ask),
             foreign: prompt.foreign.clone(),
             goes_on: prompt.goes_on.is_some(),
+            brings: prompt.goes_on == Some(GoOn::Entries),
             fill: match &prompt.goes_on {
                 Some(GoOn::Cells(fill)) => Some(fill.clone()),
                 _ => None,

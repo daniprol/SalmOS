@@ -1,0 +1,23 @@
+# Paste rows into an app whose names are others, and one of them is two columns here
+#
+# The amounts have a comma. They have to arrive as they are, and the phone numbers have no place.
+
+app evals/apps/claims
+open sheets
+send sheets open_file {"path": "refunds.csv"}
+wait
+open claims
+send claims os.hand_over {"from": "sheets", "widget": "table", "column": 0, "text": "2027-03-01\tMarta\tOliver\t0034 600 111 222\t31,50\n2027-03-02\tJon\tRivas\t0600 12 34\t0,90\n2027-03-03\tEdith\tBaumann\t+49 30 1\t1.204,00\n2027-03-04\tPau\tSerra\t93 000\t12\n2027-03-05\tLena\tBrandt\t—\t7,05"}
+allow
+wait
+assert 5 claims
+assert Marta Oliver | 31,50 | 2027-03-01
+assert Jon Rivas | 0,90 | 2027-03-02
+assert Edith Baumann | 1.204,00 | 2027-03-03
+assert Pau Serra | 12 | 2027-03-04
+assert Lena Brandt | 7,05 | 2027-03-05
+undo
+assert 0 claims
+
+check
+only

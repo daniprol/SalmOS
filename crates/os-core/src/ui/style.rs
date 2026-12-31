@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::handing::Values;
 use crate::terminal::Ink;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -117,6 +118,9 @@ pub struct FeedRow {
     /// The label of a dotted button: a suggestion, that Tab accepts in the selected row.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hint: String,
+    /// What it has for other windows, see `gives` of [`super::UiNode::Table`].
+    #[serde(skip_serializing_if = "Values::is_empty", deserialize_with = "crate::handing::given")]
+    pub gives: Values,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

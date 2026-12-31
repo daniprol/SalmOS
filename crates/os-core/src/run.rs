@@ -95,6 +95,9 @@ pub struct Run {
     /// It goes on with what the person began by hand.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub goes_on: bool,
+    /// It looks for entries in what the person brought to the window. Words can't ask for that again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub brings: bool,
     /// The cells that it fills, when that is what goes on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Fill>,

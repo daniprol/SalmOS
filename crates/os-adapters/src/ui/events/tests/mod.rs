@@ -12,6 +12,7 @@ mod document;
 mod feed;
 mod finding;
 mod follow;
+mod handing;
 mod holding;
 mod keys;
 mod making;

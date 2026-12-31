@@ -121,6 +121,7 @@ mod tests {
             id: 1,
             request,
             also: Vec::new(),
+            is_joined: false,
             before: Vec::new(),
             diff: Vec::new(),
             foreign: Vec::new(),

@@ -5,6 +5,7 @@ use os_core::agent::FsOp;
 use os_core::{Command, Message, OsError, ShellMode, ToolCall};
 use serde_json::{Value, json};
 
+use super::handing::HandedOver;
 use super::trying::AppChange;
 use super::{AGENT_CAPABILITIES, agent};
 use crate::builds::build_of;
@@ -90,6 +91,9 @@ impl Runtime {
             ToolCall::SendMessage { window_id, msg_type, payload } => {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 self.send_message(id, message)
+            }
+            ToolCall::HandOver { from, widget, rows, only, to, names } => {
+                self.hand_over_rows(id, HandedOver { from, widget, rows, only, to, names })
             }
             ToolCall::PatchWindow { window_id, lua, new_window, old } => self
                 .change_app(AppChange { run: id.into(), window_id, lua, old, is_new: new_window }),

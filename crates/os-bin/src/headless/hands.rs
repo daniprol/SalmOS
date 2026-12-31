@@ -62,7 +62,7 @@ impl Headless {
     }
 
     /// `<place> to <place>`. The word can also be a part of a name, so every one is tried.
-    pub(super) fn drag(&mut self, places: &str) -> Answer {
+    pub(super) fn drag(&mut self, places: &str, lets_go: bool) -> Answer {
         const TO: &str = " to ";
         let mut problem =
             "drag needs two places: `drag files files 3 to files files 0`".to_string();
@@ -84,7 +84,8 @@ impl Headless {
             self.use_hands([Input::MouseMove { x, y }, Input::MouseDown { x, y, mods }])?;
             // A long list may have to scroll now, as with the wheel during a drag.
             let (x, y) = self.find_place(to)?;
-            self.use_hands([Input::MouseMove { x, y }, Input::MouseUp { x, y }])?;
+            let up = lets_go.then_some(Input::MouseUp { x, y });
+            self.use_hands([Input::MouseMove { x, y }].into_iter().chain(up))?;
             return self.outcome(&known);
         }
         Err(problem)
@@ -125,6 +126,8 @@ impl Headless {
         if let (Ok(x), Ok(y)) = (first.parse(), second.parse()) {
             return Ok((x, y));
         }
+        // A window is a widget of itself.
+        let second = if second.is_empty() { first } else { second };
         // On the screen the taskbar and the icons have no window.
         let is_icon = |icon: &UiNode| icon.id() == Some(second);
         let desktop = self.desktop();

@@ -110,6 +110,7 @@ impl Finding {
             selected_index: Some(self.chosen),
             selected: None,
             drops: Vec::new(),
+            gives: Vec::new(),
             tones: Vec::new(),
         })
     }

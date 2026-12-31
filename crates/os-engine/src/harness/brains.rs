@@ -8,8 +8,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use os_core::{
-    AgentRequest, Brain, Cells, Changes, Idea, OsError, Progress, Quick, QuickAnswer, Tier,
-    ToolCall, Usage,
+    AgentRequest, Brain, Cells, Changes, Idea, OsError, PictureForModel, Progress, Quick,
+    QuickAnswer, Tier, ToolCall, Usage,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -96,9 +96,19 @@ impl Brain for MockBrain {
             .then(|| Box::new(MockBrain { scripts, seen, usage, ..MockBrain::default() }) as _)
     }
 
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
+        let names: Vec<&str> = pictures.iter().map(|picture| picture.name.as_str()).collect();
+        let mut state = state.clone();
+        if !names.is_empty() {
+            state["pictures"] = json!(names);
+        }
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        seen.wishes.push((about, state.clone()));
+        seen.wishes.push((about, state));
         self.unpaid.extend(self.usage.clone());
         self.quick.pop_front().unwrap_or(Ok(QuickAnswer::Ideas(Vec::new())))
     }
@@ -167,8 +177,13 @@ impl Brain for RecordingBrain {
     }
 
     /// Answers that can't be written are not used: the trace must tell the whole story.
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
-        let answer = self.inner.quick(about, state);
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
+        let answer = self.inner.quick(about, state, pictures);
         let request = json!({ "about": about, "state": state });
         let written = match &answer {
             Ok(answer) => json!(answer),
@@ -239,7 +254,12 @@ impl Brain for ReplayBrain {
         "a recording".into()
     }
 
-    fn quick(&mut self, _about: Quick, _state: &Value) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        _about: Quick,
+        _state: &Value,
+        _: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         self.quick.pop_front().unwrap_or(Ok(QuickAnswer::Ideas(Vec::new())))
     }
 
@@ -320,9 +340,9 @@ mod tests {
             if path == Some(&first) {
                 brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
             }
-            assert_eq!(brain.quick(about, &json!({})), Ok(QuickAnswer::Ideas(ideas.clone())));
+            assert_eq!(brain.quick(about, &json!({}), &[]), Ok(QuickAnswer::Ideas(ideas.clone())));
             let failure = Err(OsError::Brain("HTTP 404".into()));
-            assert_eq!(brain.quick(about, &json!({})), failure);
+            assert_eq!(brain.quick(about, &json!({}), &[]), failure);
             assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![call.clone()]));
             match path {
                 None => assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![])),

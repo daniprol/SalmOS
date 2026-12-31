@@ -101,7 +101,7 @@ function view(m, name)
   local summary = #m.tasks == 0 and tr("Nothing to do")
     or tr("{done} of {total} done", { done = done, total = #m.tasks })
   return Window(tr("To-do"), {
-    w = 330, h = 390, flush = true,
+    w = 330, h = 390, flush = true, takes = { { id = "add", entries = true } },
     Input { id = "draft", value = m.draft, placeholder = tr("Add a task") }, -- Enter adds it
     Scroll { id = "tasks", Column { gap = 2, task_rows(m) } },
     Row {

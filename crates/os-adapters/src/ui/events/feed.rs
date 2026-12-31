@@ -8,6 +8,7 @@ use std::ops::Range;
 use os_core::ui::FeedRow;
 use os_core::{Interaction, Message, UiNode};
 
+use super::mouse::Grab;
 use super::{Controller, Key, Mods, Scene, find, message};
 use crate::ui::context_menu::menu_of;
 use crate::ui::layout::{FeedPart, FeedSpot, Parts};
@@ -55,7 +56,11 @@ impl Controller {
             FeedSpot::Sign => Interaction::Mark(index),
             _ if mods.ctrl => Interaction::Mark(index),
             FeedSpot::Row if is_double => Interaction::Open(index),
-            FeedSpot::Row => Interaction::Pick(index),
+            FeedSpot::Row => {
+                let pick = send(Interaction::Pick(index));
+                self.hold(Grab::Row { key: feed.key, index, collapses: false });
+                return vec![pick];
+            }
         };
         vec![send(one)]
     }

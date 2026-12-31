@@ -60,6 +60,7 @@ impl People {
             depths: Vec::new(),
             selected: None,
             drops: Vec::new(),
+            gives: Vec::new(),
             id: "who".into(),
             items: Vec::new(),
             icons: Vec::new(),

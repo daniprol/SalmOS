@@ -68,7 +68,7 @@ pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
         },
         "messages": [
             { "role": "system", "content": (config.quick_prompt)(question.about) },
-            { "role": "user", "content": question.text }
+            { "role": "user", "content": question.content(config.provider) }
         ]
     });
     with_effort(body, question.effort)

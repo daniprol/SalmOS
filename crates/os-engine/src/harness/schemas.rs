@@ -44,6 +44,39 @@ pub fn tool_schemas() -> Value {
             &["window_id", "msg_type"],
         ),
         tool(
+            "hand_over",
+            "Copies rows of a window or a CSV file into another window: into an app that has a message for new \
+             entries, or below the last row of a table in `sheets`. SalmOS copies the values, so all of them are \
+             exact. For more than two rows this is the way, and not one `send_message` for each. When the names \
+             differ, say it in `names`, or the error tells you which ones \
+             there are. You know how many rows it was only after it, so name no number in the same answer.",
+            json!({
+                "from": text("The id of an open window, or the path of a CSV file, such as `bills.csv`"),
+                "widget": text("The id of the list, table or document in that window. Not for a file"),
+                "rows": {
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 },
+                    "description": "Which rows, from 0. In a CSV or Excel file the numbers of the rows, from 2, \
+                                    because row 1 has the names: row 5 is line 5 of the file, when no cell has \
+                                    several lines. Leave it out for all",
+                },
+                "where": {
+                    "type": "object",
+                    "additionalProperties": { "type": "array", "items": { "type": "string" } },
+                    "description": "Better than counting `rows`, when a column says which ones: only rows with one \
+                                    of these values there. The bills that nobody paid: { \"Paid\": [\"\", \"no\"] }",
+                },
+                "to": text("The id of the open window that gets them"),
+                "names": {
+                    "type": "object",
+                    "description": "Only when the names are not the same: each name at the target with the name \
+                                    in the rows, such as { \"amount\": \"Total\" }",
+                },
+                "reply": reply,
+            }),
+            &["from", "to"],
+        ),
+        tool(
             "patch_window",
             "Changes a running app with Lua code, or opens a new app when new_window is true. \
              The code is tried in a copy first: when something goes wrong there, you get the errors, and \
@@ -344,6 +377,9 @@ mod tests {
         let examples = [
             json!({ "window_id": "notes", "code_lines": [1, 2] }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
+            json!({ "from": "sheets", "widget": "table", "rows": [2, 3],
+                    "where": { "Paid": [""] }, "to": "todo", "names": {},
+                    "reply": "" }),
             json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
             json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],
                     "old": "", "to": "", "words": "", "page": 1, "reply": "" }),
