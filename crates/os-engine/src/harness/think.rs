@@ -43,6 +43,9 @@ impl News {
 impl Runtime {
     /// Asks the brain what to do next, on a background thread.
     pub(super) fn think(&mut self, id: &str) -> Result<(), OsError> {
+        if self.go_on(id)? {
+            return Ok(());
+        }
         let brain = self.harness.brain_of(id);
         let brain = brain.ok_or_else(|| OsError::Brain("the agent was disconnected".into()))?;
         self.note_windows(id);
@@ -52,7 +55,15 @@ impl Runtime {
         task.waiting_for = Wait::Brain;
         let (task_id, mut history) = (task.id.clone(), task.history.clone());
         let AgentPrompt {
-            window_id, prompt, target, given, input, background, with_copied, ..
+            window_id,
+            prompt,
+            target,
+            given,
+            input,
+            background,
+            with_copied,
+            by_person,
+            ..
         } = task.prompt.clone();
         if let Some(build) = build_of(&window_id) {
             shorten_steps(self.builds.get(build)?, &mut history);
@@ -85,7 +96,7 @@ impl Runtime {
             given,
             small_model: background && self.must_save(),
             copied,
-            just_did: Vec::new(),
+            just_did: if is_shown && by_person { self.just_did(&window_id) } else { Vec::new() },
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

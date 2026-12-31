@@ -1,0 +1,47 @@
+# Take out what the customer must not read in two sections, and let the agent do the rest
+#
+# Our prices and remarks go. What is for the customer stays, also in brackets, and above all their price.
+
+open write
+send write open_file {"path": "documents/Offer.md"}
+wait
+mouse-click write text
+key ctrl+home
+key down
+key down
+key down
+key down
+key home
+key shift+end
+write Twelve cupboards in oak, with soft hinges (two of them are glass).
+key ctrl+home
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key home
+key shift+end
+write Granite, 3.4 metres, cut for the sink (30 mm thick).
+wait
+send write os.ask {"go_on": true}
+allow
+
+check
+only documents/Offer.md
+file documents/Offer.md has soft hinges (two of them are glass). ## Worktop
+file documents/Offer.md has (30 mm thick). ## Sink
+file documents/Offer.md has Steel, with one basin
+file documents/Offer.md has Tap in black.
+file documents/Offer.md lacks 140
+file documents/Offer.md has Built in at eye level (left of the fridge).
+file documents/Offer.md lacks Halter | 22%
+file documents/Offer.md has 178 cm, door opens to the right
+file documents/Offer.md lacks asked twice
+file documents/Offer.md has Six spots under the cupboards (warm white).
+file documents/Offer.md lacks half a day
+file documents/Offer.md has Three days in March (with a break at the weekend).
+file documents/Offer.md has 1,900 euros

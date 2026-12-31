@@ -24,6 +24,8 @@ everybody else.
 | `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
 | `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
 | `../skills/` | The [skills](../agents/skills.md) of the agent: the folder, the tool, updates |
+| `just_did.rs` | What the person changed last by hand in a window |
+| `going_on.rs`, `line_changes.rs`, `foreseen.rs` | "Go on with the rest": the question, new lines for a file, and what the messages for an app would do |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
@@ -39,6 +41,17 @@ everybody else.
 **There is one quick question for all.** `Brain::quick` takes what it is about (`Quick`) and a state, and the answer has one of two forms: up to three ideas,
 which do nothing by themselves, or a list of changes, which SalmOS checks and makes. No caller gets a free text. An app never brings its own call of a model, and
 a new use is one more `Quick` with its instructions, so costs, limits, errors and the choice of the model stay in one place.
+
+**"Go on with the rest" is a usual run with another first turn.** `going_on.rs` asks the quick question `Quick::GoOn` instead of the large one. The answer becomes calls: `ChangeLines` for an open
+file, `send_message` for every other app. So the mode, the gate, costs, marks and Undo are the usual ones, and no app knows about it. When the answer doesn't fit, the same run goes on with the
+architect, who gets `just_did` too.
+
+- **What the person did comes from the history**, not from the keys. `just_did.rs` reads the changes of the last hour that the person made in this window, puts what belongs together into one, and
+  leaves out what others did. It is only data in every prompt.
+- **The question shows the end, not each step.** An app such as To-do saves after each message. `foreseen.rs` sends the messages that are left to a copy of the app, which can't do anything, and collects the
+  texts that it would write. The question shows the last one, and the yes counts for exactly these texts, once. Another text is a new question.
+- **The same copy finds messages that miss.** When they change nothing, or take away a row that the person has just added, they aren't sent, and the architect does it.
+- **All of it is one step for Undo**: `History::join_run` gives the changes of the run one `seq` when it ends. After a no, what the app did already is taken back.
 
 **No model watches.** SalmOS once asked a small model after each action. The buttons came when nobody wanted one, cost money all day, and sent windows
 to a provider without a request. So ideas come only for a key. The one exception is a switch in Mail that is off at first.

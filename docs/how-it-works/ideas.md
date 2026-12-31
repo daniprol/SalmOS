@@ -111,7 +111,7 @@ a source.
 
 Models are slow and cost money, and most of what a computer does needs none. So there are three steps. First the code of the app,
 which is immediate and free. Then one short question to a model, when you press a key because you want
-[ideas](../agents/overview.md#suggestions). It can only *offer* something. Only then an agent with tools, and only when you ask or choose an idea.
+[ideas](../agents/overview.md#suggestions), or want the [rest](../agents/overview.md#go-on-with-the-rest) of something that you began. It can only *offer* something, or make changes that you can read. Only then an agent with tools, and only when you ask or choose an idea.
 
 **What it gives:** a desktop that is fast, also without a network, and that never starts to work by itself in your windows.
 

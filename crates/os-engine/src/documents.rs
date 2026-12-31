@@ -129,6 +129,22 @@ impl Documents {
         self.opened.contains(&(window_id.into(), path.into()))
     }
 
+    /// Whether a window shows this file.
+    pub(crate) fn has_open(&self, window_id: &str, path: &str) -> bool {
+        self.may_use(window_id, path)
+    }
+
+    /// The files that a window shows.
+    pub(crate) fn opened_in(&self, window_id: &str) -> impl Iterator<Item = &str> {
+        let opened = self.opened.iter().filter(move |(window, _)| window == window_id);
+        opened.map(|(_, path)| path.as_str())
+    }
+
+    /// What the person at this computer has selected in a file that a window shows.
+    pub(crate) fn selected_in(&self, window_id: &str, path: &str) -> Option<Selection> {
+        self.look_at_path(window_id, path, &Actor::Human).map(|look| look.selection)
+    }
+
     /// Whether it is here, or on its way.
     fn can_show(&self, path: &str) -> bool {
         self.loaded.get(path).is_some_and(|it| it.is_reading || it.problem.is_empty())

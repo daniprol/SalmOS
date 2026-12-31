@@ -252,6 +252,11 @@ pub(crate) fn is_cut(text: &str) -> bool {
     text.chars().count() > OUTPUT.text
 }
 
+/// The model of an app, as much as an agent sees of it.
+pub(super) fn shorten_state(state: &Value) -> Value {
+    shorten(state, STATE)
+}
+
 fn shorten(value: &Value, limits: Limits) -> Value {
     match value {
         Value::String(text) => cut(text, limits.text).into(),

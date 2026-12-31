@@ -104,7 +104,7 @@ impl Runtime {
 
     /// Takes back what these runs changed after the first `from` changes. `id` is the run that tells
     /// the person about it.
-    fn take_back(
+    pub(super) fn take_back(
         &mut self,
         id: &str,
         runs: &[String],

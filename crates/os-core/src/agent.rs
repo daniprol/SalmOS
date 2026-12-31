@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::app::MessageFields;
-use crate::changes::JustDid;
+use crate::changes::{JustDid, LineChange};
 use crate::language::Language;
 use crate::mode::Mode;
 use crate::paper::PictureForModel;
@@ -233,6 +233,9 @@ pub enum ToolCall {
         #[serde(default)]
         samples: Vec<String>,
     },
+    /// Changes some lines of a file that is open. Only SalmOS itself makes this call, from the answer to
+    /// [`crate::Quick::GoOn`], so no model learns about it.
+    ChangeLines { path: String, changes: Vec<LineChange> },
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
 }

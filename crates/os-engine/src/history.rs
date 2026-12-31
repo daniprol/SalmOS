@@ -318,6 +318,24 @@ impl History {
         Ok(true)
     }
 
+    /// What a run did becomes one step for undo, except where somebody else did something in between.
+    pub fn join_run(&mut self, store: &mut dyn EventStore, run: &str) -> Result<(), OsError> {
+        let mut first = None;
+        for index in (1..self.position).rev() {
+            let is_its = |index: usize| self.changes[index].run.as_deref() == Some(run);
+            if is_its(index) && is_its(index - 1) {
+                let seq = self.changes[index].seq;
+                if self.changes[index - 1].seq != seq {
+                    self.changes[index - 1].seq = seq;
+                    first = Some(index - 1);
+                }
+            }
+        }
+        let Some(first) = first else { return Ok(()) };
+        self.version += 1;
+        self.save_from(store, first)
+    }
+
     /// Whether a later change took back something of this step.
     fn was_taken_back(&self, seq: u64) -> bool {
         self.changes[..self.position].iter().enumerate().any(|(index, change)| match change.kind {

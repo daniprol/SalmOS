@@ -206,9 +206,9 @@ impl Question {
                 tr_with("delete {path}", &[("path", path)]),
                 tr("It goes to the bin. Undo brings it back.").into(),
             ),
-            Command::WriteFile { .. } if !self.also.is_empty() => {
+            Command::WriteFile { .. } if self.files_to_write() > 1 => {
                 let is_new = self.before.iter().any(Option::is_none);
-                let count = self.also.len() + 1;
+                let count = self.files_to_write();
                 let what = if is_new {
                     tr_with("write {count} files", &[("count", &count)])
                 } else {

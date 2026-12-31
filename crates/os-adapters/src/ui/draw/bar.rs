@@ -8,7 +8,7 @@ use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
 use crate::ui::agent_box::{
-    ASK, ASK_ROW, FILE, FILES, FOUND, GROW, IDEA, LEAVE_FULL_SCREEN, MAKING, WIDGET, WINDOW,
+    ASK, ASK_ROW, FILE, FILES, FOUND, GO_ON, GROW, IDEA, LEAVE_FULL_SCREEN, MAKING, WIDGET, WINDOW,
     number_of,
 };
 use crate::ui::icons::{app_picture, sign};
@@ -98,7 +98,10 @@ impl Painter<'_> {
             id if id == BOX_UNDO_YOLO || id.starts_with(MODE) || id.starts_with(COPY) => {
                 self.mode_row(placed)
             }
-            id if id == ASK_ROW || number_of(IDEA, id).is_some() || id.starts_with(FOUND) => {
+            id if [ASK_ROW, GO_ON].contains(&id)
+                || number_of(IDEA, id).is_some()
+                || id.starts_with(FOUND) =>
+            {
                 self.found_row(placed)
             }
             _ => self.button(placed),

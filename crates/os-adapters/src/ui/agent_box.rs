@@ -15,11 +15,13 @@ use super::view_state::{DESKTOP, IdeasHere, ViewState};
 pub use answer::{Answer, MAKE_A_SKILL};
 use answer::{answer, growing_answer};
 use chips::{chip, chips, title_of};
+pub use going_on::offers_to_go_on;
 // The ids of the buttons, such as `ASK`, are in `ids.rs`.
 pub use ids::*;
 
 mod answer;
 mod chips;
+mod going_on;
 mod ids;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -177,6 +179,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         }
     }
     content.hint = hint(desktop, view, title.as_deref(), about);
+    if offers_to_go_on(desktop, view) {
+        (content.rows, content.enter) = (vec![going_on::row()], tr("Go on"));
+    }
     if let Some((ideas, here)) = ideas_here(desktop, view) {
         show_ideas(&mut content, ideas, here);
     }

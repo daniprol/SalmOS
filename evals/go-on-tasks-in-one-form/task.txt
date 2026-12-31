@@ -1,0 +1,29 @@
+# Put who or where first in three tasks by hand, and let the agent do the rest
+#
+# The app can't rename a task, so the person removes it and adds another. The task about milk has nobody.
+
+open todo
+click todo remove:1
+submit todo draft Ana: call about the keys
+click todo remove:1
+submit todo draft Bank: ask for a new card
+click todo remove:1
+submit todo draft Dentist: move the date to Friday
+wait
+send todo os.ask {"go_on": true}
+allow
+
+check
+only todo.txt
+file todo.txt has [ ] Ana: call about the keys
+file todo.txt has [ ] Bank: ask for a new card
+file todo.txt has [ ] Dentist: move the date to Friday
+file todo.txt has [ ] Lena:
+file todo.txt has [ ] Karim:
+file todo.txt has [ ] School: | [ ] The school:
+file todo.txt has milk
+file todo.txt has [ ] Landlord: | [ ] The landlord:
+file todo.txt has heating
+file todo.txt has [ ] Olive: | [ ] The Olive:
+file todo.txt has six
+file todo.txt lacks the drill to Karim | photos to Lena | write to the landlord | at the Olive

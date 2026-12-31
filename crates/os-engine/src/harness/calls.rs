@@ -113,6 +113,7 @@ impl Runtime {
             self.show_result(&id, &call, &result);
         }
         result.pictures.clear();
+        let is_refused = result.output == refusal().to_string();
         let kept = self.call_without_words(&call);
         let stored = self.store.put_step(&JournalStep { call: kept, result: Some(result), ..step });
         if !is_open {
@@ -129,6 +130,7 @@ impl Runtime {
                 }
             }
             _ if failed => {
+                self.fail_to_go_on(&id, is_refused);
                 if let Some((_, skipped)) = self.next_step(&id) {
                     self.finish_step(skipped, ToolResult::error(SKIPPED));
                 }
