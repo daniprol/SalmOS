@@ -180,8 +180,7 @@ fn a_password_is_kept_before_the_network_is() {
     assert!(desk.text(CHAT).contains("Type your password in its field"));
     desk.act(CHAT, "os.secret:chat.libera", Interaction::Submit("hunter2".into()));
     assert!(desk.os.run_until_idle(Duration::from_secs(20)));
-    assert!(desk.text(CHAT).contains("Your password is saved in a safe place"));
-    desk.click(CHAT, "save");
+    // They wanted to connect before, so that goes on now.
     assert_eq!(talk.server.lock().unwrap().networks[0].sign_in, os_core::ChatSignIn::Sasl);
     let all = format!("{:?}{:?}", store.stored(), talk.desk.window(CHAT));
     assert!(!all.contains("hunter2"));

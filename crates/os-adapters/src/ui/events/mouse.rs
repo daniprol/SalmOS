@@ -148,6 +148,9 @@ impl Controller {
             messages.extend(self.press_on_feed(key, (index, spot), is_double, mods, scene));
             return messages;
         }
+        if let Hit::Button(button) = &hit {
+            messages.extend(self.hand_in_secret(button, scene));
+        }
         messages.extend(self.press_on(hit, is_double, mods, scene));
         messages
     }

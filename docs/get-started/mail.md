@@ -11,7 +11,7 @@ SalmOS keeps a copy on this computer. So lists, letters and searches are there a
 ## Connect your mailbox
 
 Write your name and your address. For the usual providers SalmOS knows the servers, for others it asks the
-provider, and if nobody knows them you write them yourself. Then type your password, and press **Connect**.
+provider, and if nobody knows them you write them yourself. Then type your password, and press **Connect** or ++enter++.
 
 | Your mailbox | What you need |
 | :-- | :-- |
