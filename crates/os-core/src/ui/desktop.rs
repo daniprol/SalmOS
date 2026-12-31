@@ -8,6 +8,7 @@ use super::{IconName, Notice, UiNode, WidgetMenu};
 use crate::branch::Branch;
 use crate::display::Sizes;
 use crate::idea::Ideas;
+use crate::marks::WindowMarks;
 use crate::run::{Conversation, Outcome, Run};
 use crate::shortcut::Shortcuts;
 
@@ -41,6 +42,9 @@ pub struct Desktop {
     /// The parts of a window that an agent changed last, by its id. A screen outlines them for a moment.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub outlined: BTreeMap<String, Outlined>,
+    /// What agents did in the windows, by their id. See [`crate::marks`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marks: BTreeMap<String, WindowMarks>,
     /// How many new things wait in a window, by its id. Only the windows where something does.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub news: BTreeMap<String, usize>,
