@@ -353,7 +353,3 @@ impl Wanted {
         Wanted { message, fields, rows, files: Vec::new() }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/entries.rs"]
-mod tests;

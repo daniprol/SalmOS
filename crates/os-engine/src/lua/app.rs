@@ -305,6 +305,7 @@ impl App for LuaApp {
     fn available_messages(&self) -> Vec<String> {
         let mut messages = BTreeSet::from_iter(self.listed_messages());
         collect_messages(&self.view(), &mut messages);
+        messages.extend(self.message_fields().into_keys());
         messages.into_iter().collect()
     }
 

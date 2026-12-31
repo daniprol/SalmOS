@@ -95,7 +95,7 @@ impl Document {
     }
 
     /// The steps for what somebody wants from this table. Names of cells without a sheet are about `home`.
-    pub(super) fn steps_for(
+    pub(crate) fn steps_for(
         &self,
         home: &str,
         changes: &[TableChange],

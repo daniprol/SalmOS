@@ -369,6 +369,8 @@ mod tests {
         let examples = [
             json!({ "window_id": "notes", "code_lines": [1, 2] }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
+            json!({ "from": "sheets", "widget": "table", "rows": [2, 3], "to": "todo", "names": {},
+                    "reply": "" }),
             json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
             json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],
                     "old": "", "to": "", "words": "", "page": 1, "reply": "" }),

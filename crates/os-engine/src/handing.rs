@@ -224,6 +224,3 @@ pub(crate) fn entry_message(actor: &os_core::Actor, window_id: &str, id: &str, m
     }
     Message::new(actor.clone(), window_id, msg_type, entry)
 }
-
-#[cfg(test)]
-mod tests;

@@ -88,7 +88,7 @@ impl Runtime {
         };
         if read.iter().any(|source| !self.harness.trusts(Some(&id), source)) {
             // The person agreed before the agent read this, and it may want something else now.
-            self.forget_grants(&id);
+            self.forget_lasting_grants(&id);
         }
         self.learn(&id, read);
         result.output = shorten_output(&result.output);

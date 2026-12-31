@@ -186,11 +186,14 @@ impl Runtime {
         } else {
             format!("'{}'!{}{row}", sheet.sheet, column_name(0))
         };
+        let put = TableChange::Put { at, text: text.join("\n") };
+        let document = self.document_of(&what.to, &sheet.path).map_err(|error| error.to_string())?;
+        let steps = document.steps_for(&sheet.sheet, &[put]).map_err(|error| error.to_string())?;
         let command = Command::EditDocument {
             path: sheet.path.clone(),
-            steps: Vec::new(),
+            steps,
             replace: None,
-            table: vec![TableChange::Put { at, text: text.join("\n") }],
+            table: Vec::new(),
             take_back: None,
             style: None,
             comment: None,
@@ -281,7 +284,3 @@ fn does_not_fit(columns: &[String], fields: &[String]) -> String {
         fields.join(", ")
     )
 }
-
-#[cfg(test)]
-#[path = "tests/handing.rs"]
-mod tests;

@@ -6,7 +6,6 @@ use os_core::{Branch, BranchState, ToolCall};
 use super::*;
 use crate::harness::MockBrain;
 
-const PATIENCE: Duration = Duration::from_secs(20);
 
 fn files(op: FsOp, path: &str, content: &str) -> ToolCall {
     let (path, content, old) = (path.into(), content.into(), String::new());
@@ -46,10 +45,6 @@ fn tidied(copies: usize) -> Desk {
 }
 
 impl Desk {
-    fn wait(&mut self) {
-        assert!(self.os.run_until_idle(PATIENCE));
-    }
-
     fn copies(&self) -> Vec<Branch> {
         self.os.system_info().branches
     }

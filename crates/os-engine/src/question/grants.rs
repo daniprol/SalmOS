@@ -165,8 +165,13 @@ impl Runtime {
         self.grants = grants;
     }
 
-    /// A run is over, or has read something new that is not from the person. So is what the person
-    /// agreed to for it.
+    /// A run has read something new that is not from the person, and may want something else now. A yes to one text
+    /// stays: the run wrote it before, and the yes counts for nothing else and only until it thinks again.
+    pub(crate) fn forget_lasting_grants(&mut self, run: &str) {
+        self.grants.retain(|grant| grant.text.is_some() || !grant.is_for_run(run));
+    }
+
+    /// A run is over, and so is what the person agreed to for it.
     pub(crate) fn forget_grants(&mut self, run: &str) {
         self.grants.retain(|grant| !grant.is_for_run(run));
     }
