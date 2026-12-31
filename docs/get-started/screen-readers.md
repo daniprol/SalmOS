@@ -29,6 +29,7 @@ the taskbar and the icons on the desktop.
 - **Sheets** says the cell and what is in it: `B2: 500`.
 - **Texts** can be read by letter, word and line, in Notes, Write, Code and all inputs. In a Markdown file you hear its signs, such as `**`.
 - **Colors and signs** are words: a button that deletes something, a letter with a star, a line that an agent took away.
+- **What an agent did** is said after a cell, a row or a field: `new`, or what was there before. Where it wasn't sure, you hear why.
 - **A chart** says its numbers, one after the other.
 
 Some things are said although your keyboard is somewhere else: the answer of the agent and its questions, a notice of an app, what a command wrote in the terminal, a new line in a chat, and an error in the window in front.

@@ -15,6 +15,7 @@
 //! - [`rows`]: lists, tables, feeds, tabs and choices.
 //! - [`letters`]: texts that can be read and written letter by letter.
 //! - [`document`], [`sheet`]: open documents.
+//! - [`marking`]: what an agent did, at its place.
 //! - [`over`]: what is on top of the windows, such as menus, questions and the agent box.
 //! - [`news`]: what is said although the keyboard is somewhere else.
 //! - [`spoken`]: the same as an outline, for whoever makes an app.
@@ -22,6 +23,7 @@
 
 mod document;
 mod letters;
+mod marking;
 mod names;
 mod news;
 mod over;

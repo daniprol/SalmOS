@@ -108,3 +108,40 @@ fn every_theme_and_every_size_of_the_window_says_the_same_widgets() {
         assert_eq!(names(&mut it), first, "{theme}");
     }
 }
+
+#[test]
+fn what_the_agent_did_is_said_at_its_place() {
+    let mut it = listener(json!([
+        { "type": "table", "id": "costs", "headers": ["What", "Amount"],
+          "rows": [["Rent", "500"], ["Food", "120"], ["Gas", "80"]] },
+        { "type": "input", "id": "note", "value": "Dear Ana, it costs 20" },
+        { "type": "button", "id": "pay", "label": "Pay" },
+    ]));
+    let mark = |id: u64, path: usize, more: Value| {
+        let mut mark = json!({ "id": id, "place": { "path": [path] }, "kind": { "kind": "new" } });
+        for (key, value) in more.as_object().unwrap() {
+            match key.as_str() {
+                "rows" | "part" => mark["place"][key] = value.clone(),
+                _ => mark[key] = value.clone(),
+            }
+        }
+        serde_json::from_value(mark).unwrap()
+    };
+    let was = json!({ "kind": "changed", "old": "30" });
+    let marks = vec![
+        mark(1, 0, json!({ "rows": [0, 1] })),
+        mark(2, 0, json!({ "rows": [1, 1], "doubt": "Not sure" })),
+        mark(3, 1, json!({ "kind": was, "rows": [0, 1], "part": [19, 21] })),
+    ];
+    it.desktop.marks.insert("app".into(), os_core::WindowMarks { words: Vec::new(), marks });
+    let all = it.hear();
+    for line in [
+        "ListBoxOption \"Rent, Amount 500\" (1 of 3, \"new\")",
+        "ListBoxOption \"Food, Amount 120\" (2 of 3, \"Not sure, new\")",
+        "ListBoxOption \"Gas, Amount 80\" (3 of 3)",
+        "TextInput \"Dear Ana, it costs 20\" (\"Before: 30\")",
+        "Button \"Pay\"\n",
+    ] {
+        assert!(all.contains(line), "{line}\n{all}");
+    }
+}

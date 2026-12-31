@@ -67,6 +67,7 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
 picture, so no app has to do anything. As long as no screen reader asks, nothing is described.
 
 - **What only the eye gets has words** (`names.rs`): a tone, a stage, a line that is new or gone, a picture that says something. A widget without a name gets the text before it.
+- **The marks of an agent are words at their place** (`marking.rs`). A mark and a node belong together when the middle of one is in the other.
 - **There is one keyboard.** `Writer::claim` finds out where it is, in the same order in which the keys go: a question, the window switcher, a menu, a widget, the window.
 - **Only the widget with the keyboard says `selected`.** Orca follows each new choice, and would leave the text that somebody writes for a list beside it.
   The others say it in their description.

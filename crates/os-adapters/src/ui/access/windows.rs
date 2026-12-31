@@ -26,6 +26,7 @@ impl<'s> Writer<'s> {
         let node = desktop.windows.iter().find(|node| node.id() == Some(window))?;
         let UiNode::Window { title, modal, children, .. } = node else { return None };
         self.text_before = None;
+        let first = self.nodes.len();
 
         let mut inside = Vec::new();
         let sign = part.sign.as_ref().map(|sign| (sign.place, &*sign.text));
@@ -48,6 +49,7 @@ impl<'s> Writer<'s> {
                 inside.extend(self.widget(placed, &[usize::MAX - 1, at]));
             }
         }
+        self.say_marks(window, first);
         inside.extend(self.title_buttons(window, part));
 
         let id = self.id(("window", window));

@@ -37,7 +37,7 @@ pub struct Writer<'s> {
     pub text_before: Option<String>,
     /// The box of each widget that is borrowed from the desktop, by its address.
     boxes: HashMap<*const UiNode, &'s Placed<'s>>,
-    nodes: Vec<(NodeId, Node)>,
+    pub nodes: Vec<(NodeId, Node)>,
     goals: HashMap<NodeId, Goal>,
     used: HashSet<u64>,
     focus: Option<(Claim, NodeId)>,
