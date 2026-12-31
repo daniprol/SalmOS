@@ -8,6 +8,7 @@
 //! - [`chat`]: connections to IRC networks.
 //! - [`online`]: the small server of SalmOS, for Agora and letters between people.
 //! - [`other_agents`]: agents of others, such as Codex, that work on a request over the Agent Client Protocol.
+//! - [`door`]: the way in for agents that the person started outside of SalmOS.
 //! - [`package`]: apps and other things that somebody shares, from GitHub or behind a link.
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`apart`]: reads files from anywhere in a program of its own.
@@ -31,6 +32,8 @@ pub mod brain_stdio;
 pub mod browser;
 #[cfg(not(target_family = "wasm"))]
 pub mod chat;
+#[cfg(not(target_family = "wasm"))]
+pub mod door;
 #[cfg(not(target_family = "wasm"))]
 pub mod gateway;
 #[cfg(not(target_family = "wasm"))]

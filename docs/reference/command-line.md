@@ -37,6 +37,7 @@ The [connections](../get-started/connections.md) in the App drawer, for people w
 | `salmos mcp add '{ "mcpServers": { … } }'` | Add what is in the JSON for another program |
 | `salmos mcp list` | Show which ones there are, and what they need |
 | `salmos mcp remove files` | Forget one, with its keys |
+| `salmos mcp serve` | The other direction: [an agent outside of SalmOS](../agents/from-outside.md) starts this to use your windows. `--data <FILE>` says which SalmOS, and without it the usual one |
 
 If you start SalmOS with `--keys`, write the same after `mcp`: `salmos mcp --keys <FILE> list`. A running SalmOS sees a new one when you open the shelf.
 

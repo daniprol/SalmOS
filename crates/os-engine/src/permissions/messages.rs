@@ -52,6 +52,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.copy_files" | "os.copy_lines" | "os.hand_over" => actor.is_owner(),
         // They see what is in the box, and it costs something.
         "os.suggest" | "os.accept_idea" => actor.is_owner(),
+        "os.end_caller" => actor.is_owner(),
         // Nobody else says that the work of an agent is right.
         "os.put_back" | "os.is_right" => actor.is_owner(),
         // Nobody else says which words are right.
@@ -121,6 +122,12 @@ pub(super) fn changes_desktop(msg_type: &str) -> bool {
 pub(super) fn switches_tools(payload: &Value) -> bool {
     let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
     key.is_some_and(|key| key.starts_with("tools") || key.starts_with("skills"))
+}
+
+/// Whether an `os.setting` is about the door for agents outside of SalmOS, see [`os_core::Door`].
+pub(super) fn opens_door(payload: &Value) -> bool {
+    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
+    key.is_some_and(|key| key.starts_with("outside"))
 }
 
 /// Whether an `os.setting` is about the page that the agent reads with each request. Whatever stands there counts as the

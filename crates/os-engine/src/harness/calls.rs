@@ -99,6 +99,9 @@ impl Runtime {
         if let Some(task) = task {
             task.history.push((call.clone(), result.clone()));
             task.waiting_for = Wait::Nothing;
+            if let Some(caller) = task.caller.clone() {
+                self.answer_caller(&caller, &call, &result);
+            }
         }
         // The agent has read it now, and no history does.
         if self.has_private_reason(&call, &result) {
@@ -134,6 +137,8 @@ impl Runtime {
                 self.change_run(&id, |run| run.reply = words);
                 self.end_task(&id, None);
             }
+            // Whatever it wanted to do is over.
+            ToolCall::LetIn { .. } if failed => self.stop_runs(|run| run.id == id),
             _ if failed => {
                 self.fail_to_go_on(&id, is_refused);
                 if let Some((_, skipped)) = self.next_step(&id) {

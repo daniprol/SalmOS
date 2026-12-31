@@ -54,7 +54,7 @@ impl Runtime {
 
     /// A tool call has its result.
     pub(super) fn show_result(&mut self, id: &str, call: &ToolCall, result: &ToolResult) {
-        if result.ok && matches!(call, ToolCall::LetProgram { .. }) {
+        if result.ok && matches!(call, ToolCall::LetProgram { .. } | ToolCall::LetIn { .. }) {
             return self.forget_asking_step(id);
         }
         let now = (self.clock)();
@@ -206,6 +206,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::FindTools { query } => query.clone(),
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
+        | ToolCall::LetIn { .. }
         | ToolCall::ChangeLines { .. }
         | ToolCall::FillCells { .. }
         | ToolCall::CheckApp {}

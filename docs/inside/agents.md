@@ -29,6 +29,7 @@ everybody else.
 | `going_on.rs`, `line_changes.rs`, `foreseen.rs` | "Go on with the rest": the question, new lines for a file, and what the messages for an app would do |
 | `going_on/cells.rs` | The same for the cells of a column |
 | `../other_agents/` | [Codex and Claude Code](#agents-of-others) |
+| `../callers/` | [Agents that run outside of SalmOS](#agents-outside) |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
@@ -164,6 +165,18 @@ the agent. The looks of files in `files` are times and sizes of this computer, s
 - **Its own steps are only told.** They stand among the others in the list, and SalmOS learns from them which foreign words it read.
 - **It has more rounds**, 400, because each of its calls is one. The limits for money and tokens stop it in the middle of its work. Tokens from the cache don't count there, because such a program sends all it knows with each call.
 - **It starts no helpers of ours and waits for nothing.** It has its own.
+
+## Agents outside
+
+[An agent that the person started elsewhere](../agents/from-outside.md) is a *caller*. `callers/mod.rs` begins with what is different, and [the door](outside.md#the-door) is how it comes in.
+
+- **A visit is a usual run**, in the conversation `caller:<id>`. Its task has no brain. It takes the next call of the caller, and rests as `Wait::Caller` when there is none
+  (`harness/visiting.rs`), so it doesn't count as an agent at work. A visit ends with the tool `done`, after two minutes without a call, or after 400 calls. The next call begins another.
+- **The first step of a new caller is ours**: `ToolCall::LetIn` becomes `Command::LetIn`, which asks in every mode. The answer is an `os_core::Scope`, and it belongs to the connection, not to the name.
+- **`callers/access.rs` has what it may use.** An app with a capability that reaches other windows, the web, mail or a shell is never offered. A patch can't add a capability, so a caller
+  can't get further by changing an app.
+- **It counts as one that has read foreign words from the start**, because nobody knows what it has read. For the same reason a yes for one file stays for the visit, although it looks at more.
+- **Whoever ends it ends the access.** Stop, the setting, `os.end_caller` and closing the window all lead to `Access::Over`, and the caller has to connect again to ask.
 
 ## Skills
 

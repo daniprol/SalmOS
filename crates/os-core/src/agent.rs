@@ -283,6 +283,9 @@ pub enum ToolCall {
         what: String,
         is_command: bool,
     },
+    /// An agent outside of SalmOS wants to use windows, see [`crate::Caller`]. Only SalmOS itself makes this call, before
+    /// the first one of that agent.
+    LetIn { name: String },
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
 }

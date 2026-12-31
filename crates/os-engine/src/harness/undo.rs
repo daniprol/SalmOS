@@ -55,6 +55,10 @@ impl Runtime {
 
     /// Takes back everything that a run changed.
     pub(crate) fn undo_run(&mut self, id: &str, actor: &Actor) -> Result<(), OsError> {
+        if self.harness.rests(id) {
+            // It only never said that it was done, so its caller may stay.
+            self.end_task(id, None);
+        }
         // Whoever takes it back doesn't want more of it.
         self.stop_runs(|run| run.id == id);
         let family = self.harness.family(id);

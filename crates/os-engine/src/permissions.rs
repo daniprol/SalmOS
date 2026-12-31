@@ -31,8 +31,8 @@ use crate::runtime::screens::moves_windows;
 use crate::runtime::shortcuts::KeyChange;
 
 use messages::{
-    changes_builds, changes_desktop, changes_drawer, decides_about_copies, shares_desktop,
-    switches_tools, writes_about_person,
+    changes_builds, changes_desktop, changes_drawer, decides_about_copies, opens_door,
+    shares_desktop, switches_tools, writes_about_person,
 };
 pub use messages::{changes_people, changes_servers, is_from_person, is_personal, may_send};
 pub use services::Access;
@@ -267,6 +267,9 @@ fn usual(attempt: &Attempt) -> Verdict {
         // Somebody wanted it to be gone.
         Command::RestorePath { .. } if !trusted => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
+        // Whoever comes in sees and uses the person's windows.
+        Command::LetIn { .. } if *actor == agent() && !code_was_patched => Verdict::Ask,
+        Command::LetIn { .. } => Verdict::Deny("only SalmOS itself can ask this".into()),
         // It has the network, so this can carry the files of its copy away.
         Command::LetProgram { .. } if *actor == agent() && !code_was_patched => Verdict::Ask,
         Command::LetProgram { .. } => {
@@ -348,6 +351,9 @@ fn usual(attempt: &Attempt) -> Verdict {
                 }
                 "os.setting" if switches_tools(payload) => {
                     Verdict::Deny("only the person can switch on a tool of a service".into())
+                }
+                "os.setting" if opens_door(payload) => {
+                    Verdict::Deny("only the person can let in agents from outside".into())
                 }
                 "os.setting" if writes_about_person(payload) => {
                     Verdict::Deny("only the person writes the page about them".into())
@@ -439,7 +445,8 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::Dictionary { .. }
         | Command::ReportError { .. }
         | Command::AskPeople { .. }
-        | Command::AnswerPerson { .. } => None,
+        | Command::AnswerPerson { .. }
+        | Command::LetIn { .. } => None,
         // And `app.sites` each website.
         Command::Fetch { .. } => None,
     }

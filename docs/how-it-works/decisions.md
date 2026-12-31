@@ -255,6 +255,20 @@ no way to start it in your own files, not even in YOLO.
 
 **Price:** they work only on Linux, need Node.js, and their commands have the network.
 
+### Agents outside come in through one door
+
+[A Claude Code in your terminal](../agents/from-outside.md) can use windows of SalmOS over MCP, the protocol that such programs know for their tools. ACP, which SalmOS speaks with the ones
+inside, is for the program that leads, and here that is the other one.
+
+**Why so few tools:** the agent has files and commands of its own. From SalmOS it needs what only SalmOS has, the windows. Each call is a usual step of an agent, with the
+same check, marks and Undo, so there is no second set of rules.
+
+**Why the question comes each time:** a name proves nothing, and a permission that stays would count for the next program with the same name too.
+
+**Said no to:** letting it in from other computers. A setting that remembers who may come in. Mail, pages and services, because what is sent can't be undone.
+
+**Price:** one question for each time that you start the other program, and more of them for files than with your own agent.
+
 ### Any model
 
 Claude, OpenAI, Gemini, and every server that speaks the format of OpenAI, also on your own computer. SalmOS speaks to them directly

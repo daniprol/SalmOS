@@ -54,6 +54,8 @@ pub(crate) struct Task {
     pub(super) brain: Option<(u64, SharedBrain)>,
     /// The program of others that is its brain. It runs as long as this is here.
     pub(super) program: Option<Running>,
+    /// The agent outside of SalmOS that makes the calls, see [`crate::callers`]. Then there is no brain.
+    pub(super) caller: Option<String>,
     /// The calls of the latest answer that did not run yet.
     pub(crate) calls: VecDeque<ToolCall>,
     /// Whether that answer only reads files and already has words for the person, which can't know what is in them.
@@ -85,6 +87,8 @@ pub(crate) struct Task {
 pub(super) enum Wait {
     Nothing,
     Brain,
+    /// The next call of an agent outside of SalmOS.
+    Caller,
     /// The result of `step`, which has this ticket.
     Result {
         ticket: u64,
@@ -164,6 +168,7 @@ impl Runtime {
             is_prepared: false,
             brain: None,
             program: None,
+            caller: None,
             calls: skill.into_iter().collect(),
             waiting_for: Wait::Nothing,
             followed: None,
@@ -206,7 +211,7 @@ impl Runtime {
         let is_helper = self.harness.run(id).is_some_and(|run| run.parent.is_some());
         let Some(task) = self.harness.task(id) else { return false };
         match &task.waiting_for {
-            Wait::Brain => return false,
+            Wait::Brain | Wait::Caller => return false,
             Wait::Result { ticket, step } => {
                 let (ticket, step) = (*ticket, step.clone());
                 let Some(result) = self.take_result(ticket) else { return false };
@@ -229,6 +234,9 @@ impl Runtime {
                 self.prepare_copy(id);
             }
             Wait::Nothing if !task.calls.is_empty() => self.run_next_call(id),
+            Wait::Nothing if let Some(caller) = task.caller.clone() => {
+                self.take_next_of_caller(id, &caller);
+            }
             Wait::Nothing if task.turns >= task.prompt.max_turns.unwrap_or(MAX_TURNS) => {
                 let problem =
                     tr_with("it was not done after {count} turns", &[("count", &task.turns)]);
@@ -261,7 +269,7 @@ impl Runtime {
     }
 
     /// Ends a task on its own.
-    pub(super) fn end_task(&mut self, id: &str, failure: Option<String>) {
+    pub(crate) fn end_task(&mut self, id: &str, failure: Option<String>) {
         let Some(task) = self.harness.take_task(id) else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
         self.end_run(id, task.prompt.scheduled, outcome);

@@ -49,6 +49,7 @@
 //! 43. [`handing`]: rows, tasks and letters that go from one window to another.
 //! 44. [`paper`]: what an app or a model can read in PDFs, scans and photos.
 //! 45. [`matter`]: work of the agent that takes days or weeks, and what it waits for.
+//! 46. [`caller`]: agents outside of SalmOS that use its windows.
 
 pub mod activity;
 pub mod agent;
@@ -56,6 +57,7 @@ pub mod app;
 pub mod branch;
 pub mod build;
 pub mod calendar;
+pub mod caller;
 pub mod changes;
 pub mod chat;
 pub mod checks;
@@ -113,6 +115,7 @@ pub use app::{App, AppState, CARD, Capability, MessageFields, PartNames, message
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use calendar::{Date, weekday_names};
+pub use caller::{AnswerCaller, Caller, CallerNews, Door, HearCaller, OpenDoor, Outside, WayIn};
 pub use changes::{Changes, Entry, JustDid, LineChange};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,

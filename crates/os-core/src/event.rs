@@ -438,6 +438,9 @@ pub enum Command {
     /// Lets a program of others take a step of its own, see [`crate::ToolCall::LetProgram`]. The program does it, so
     /// nothing happens here. Lua has no word for it.
     LetProgram { name: String, what: String, is_command: bool },
+    /// Lets an agent from outside use windows, see [`crate::Caller`]: `window`, or with `all` the workspace `space`, and
+    /// without one every window. Lua has no word for it.
+    LetIn { caller: String, name: String, window: Option<String>, space: Option<String>, all: bool },
     /// Puts a text on the person's clipboard, such as the code in a letter. Lua has no word for it: only
     /// the Mail app uses it.
     Copy { text: String },

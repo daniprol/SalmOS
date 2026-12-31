@@ -1,21 +1,26 @@
 //! `salmos mcp`: the connections of the agent and of apps, for people who are in a terminal. It takes the same words as
 //! `claude mcp` and its relatives, because most pages show those.
 //!
-//! Nothing is reached or started here. The person does that in the App drawer, where they see what they agree to.
+//! Nothing is reached or started here. The person does that in the App drawer, where they see what they agree to. `serve` is the
+//! other direction: the program that an agent outside of SalmOS starts to get to its windows, see [`os_adapters::door`].
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Subcommand;
 use os_adapters::secrets::Keys;
-use os_adapters::services;
-use os_core::{OsError, Secrets, Servers, Service, SignIn};
+use os_adapters::{door, services};
+use os_core::{Door, OsError, Secrets, Servers, Service, SignIn};
+use os_engine::harness::prompt;
 use os_engine::services::catalog;
 
 use crate::brains;
 use crate::options::Options;
 
+/// The guide is written for the agent inside, which has more tools.
+const FOR_OTHERS: &str = "You work from outside of SalmOS. You have only the tools of this server and the windows that the person gave you, \
+                          so skip what is about other tools, files, commands or helpers here.\n\n";
 const WHERE: &str = "open SalmOS, App drawer, Connections";
 
 #[derive(Debug, Clone, PartialEq, Subcommand)]
@@ -40,9 +45,49 @@ pub enum McpJob {
         /// As `salmos mcp list` shows it
         name: String,
     },
+
+    /// For the settings of another agent, such as Claude Code: lets it use the windows of the SalmOS that is open. You
+    /// switch it on in Settings, on the page Agent, which also shows the command for the other agent
+    Serve {
+        /// The memory of that SalmOS, when it is not the usual one
+        #[arg(long, value_name = "FILE")]
+        data: Option<PathBuf>,
+    },
+}
+
+/// The way in for agents outside of the SalmOS that starts with these options.
+pub fn door(options: &Options) -> Option<Door> {
+    let program = std::env::current_exe().ok()?;
+    let data = std::path::absolute(&options.data).ok()?;
+    let serve = format!("{} mcp serve --data {}", quoted(&program), quoted(&data));
+    let guide = format!("{FOR_OTHERS}{}", prompt::system_prompt());
+    Some(door::door(door_file(&data), &serve, prompt::tool_schemas(), guide))
+}
+
+/// Where the open SalmOS says how to reach it.
+fn door_file(data: &Path) -> PathBuf {
+    data.with_extension("door.json")
+}
+
+/// For a command line, and only when it needs it.
+fn quoted(path: &Path) -> String {
+    let path = path.display().to_string();
+    let is_plain = |it: char| it.is_alphanumeric() || "/\\:._-".contains(it);
+    match path.chars().all(is_plain) {
+        true => path,
+        false if cfg!(windows) => format!("\"{path}\""),
+        false => format!("'{}'", path.replace('\'', r"'\''")),
+    }
 }
 
 pub fn run(job: &McpJob, keys: Option<PathBuf>, options: &Options) -> Result<ExitCode, OsError> {
+    if let McpJob::Serve { data } = job {
+        let data = data.as_ref().unwrap_or(&options.data);
+        let ended = door::pass_on(&door_file(data), std::io::stdin(), std::io::stdout());
+        // The other agent shows this or keeps it in its log.
+        ended.as_ref().inspect_err(|problem| eprintln!("{problem}")).ok();
+        return Ok(if ended.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE });
+    }
     let keys =
         keys.map(|file| Arc::new(Keys::in_file(file))).unwrap_or_else(|| brains::keys(options));
     let services = services::connect(keys.clone(), options.workspace.clone());
@@ -64,6 +109,7 @@ pub fn run(job: &McpJob, keys: Option<PathBuf>, options: &Options) -> Result<Exi
             (servers.remove)(&server.id)?;
             println!("Removed {}.", server.name);
         }
+        McpJob::Serve { .. } => {}
     }
     Ok(ExitCode::SUCCESS)
 }

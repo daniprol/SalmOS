@@ -516,6 +516,7 @@ fn nobody_but_the_person_switches_on_a_tool_or_connects_a_service() {
         ("os.sign_in", serde_json::json!({ "arg": "github" })),
         ("os.setting", serde_json::json!({ "key": "tools", "value": {} })),
         ("os.setting", serde_json::json!({ "arg": "tools", "value": {} })),
+        ("os.setting", serde_json::json!({ "key": "outside", "value": true })),
     ] {
         let command = Command::Send { window_id: None, msg_type: msg_type.into(), payload };
         let person = attempt(&Actor::Human, &command);
@@ -526,6 +527,25 @@ fn nobody_but_the_person_switches_on_a_tool_or_connects_a_service() {
         for actor in [agent(), Actor::System, Actor::Remote("ana".into())] {
             assert!(!may_send(&actor, msg_type));
         }
+    }
+}
+
+#[test]
+fn only_a_run_asks_for_windows_and_nobody_gets_them_without_the_person() {
+    let command = Command::LetIn {
+        caller: "1".into(),
+        name: "Toy".into(),
+        window: None,
+        space: None,
+        all: true,
+    };
+    for actor in [Actor::Human, Actor::System, Actor::Remote("ana".into())] {
+        assert!(matches!(check(&attempt(&actor, &command)), Verdict::Deny(_)), "{actor}");
+    }
+    let actor = agent();
+    for mode in [Mode::Ask, Mode::Auto, Mode::Yolo] {
+        let ask = Attempt { mode, ..attempt(&actor, &command) };
+        assert_eq!(check(&ask), Verdict::Ask, "{mode:?}");
     }
 }
 

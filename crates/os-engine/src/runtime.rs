@@ -45,6 +45,7 @@ use os_core::{
 
 use crate::branches::Branches;
 use crate::builds::Projects;
+use crate::callers::Callers;
 use crate::desktop::{BAR_ID, KeptChanges, Shown, Windows, was_patched};
 use crate::documents::Documents;
 use crate::drawer::updates::Updates;
@@ -131,6 +132,9 @@ pub struct Runtime {
     pub(crate) other_programs: Vec<AgentProgram>,
     /// How they were when somebody last looked.
     pub(crate) other_agents: Vec<OtherAgent>,
+
+    /// The agents outside of SalmOS.
+    pub(crate) callers: Callers,
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,
@@ -309,6 +313,7 @@ impl Runtime {
         self.follow_visits();
         self.run_due_tasks();
         self.wake_agent();
+        self.end_quiet_visits();
         self.look_for_post();
         self.look_for_updates_daily();
         self.announce_history();

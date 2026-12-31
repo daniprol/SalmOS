@@ -162,6 +162,7 @@ impl Runtime {
             JobResult::BranchCompared { branch, result } => self.branch_compared(&branch, result),
             JobResult::Brought { arrival, result } => self.brought(*arrival, result),
             JobResult::Deleted => {}
+            JobResult::Caller(news) => self.hear_caller(news),
             JobResult::Joined { number, result } => self.joined(number, result),
             JobResult::Checked { agent, result } => self.note_connection(agent, result),
             JobResult::Secret { name, is_there, result } => {

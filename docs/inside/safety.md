@@ -133,6 +133,17 @@ Codex and Claude Code carry out their own steps, so our gate can't stop them. Wh
 - **What they read by themselves they tell us themselves.** Pages, papers and output of commands count as foreign as they do for our agent, but a program that lies about
   it is not caught. The copy and the limits don't depend on it.
 
+## Agents outside of SalmOS
+
+[An agent that the person started elsewhere](agents.md#agents-outside) isn't confined, because it is their program and not ours. The rules help against mistakes and against somebody who tricks it. A program with
+the rights of the person could read the secret of the door, as it could read all files.
+
+- **Closed until the person opens it.** The setting `outside` can be changed only at this computer, no code that an agent wrote can do it, and it doesn't travel to other devices.
+- **Always an agent, never the person.** Its messages have the actor of an agent, so everything that only a person decides stays closed. Of the `os.` messages it has only `os.open`, with nothing but the app.
+- **The program chose its name**, so it is one short line without hidden letters, and the question says that it is only what it calls itself.
+- **At most 8 at a time, and one question for windows at a time**, so none can cover the desktop with them.
+- **`LetIn` can't come from outside.** Only `callers/turns.rs` makes it, once for each connection.
+
 ## What is never written down
 
 - **A key is never written down.** It goes from an input with stars to the function in `Secrets`. It is in no window, no event and no recording.

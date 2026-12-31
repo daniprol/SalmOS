@@ -74,6 +74,11 @@ impl Runtime {
         if let Some(review) = review_of(window_id) {
             return self.run_review_tool(review, call).map(Ran::Now);
         }
+        if self.harness.task(id).is_some_and(|task| task.caller.is_some())
+            && let Some(ran) = self.run_caller_tool(id, call)?
+        {
+            return Ok(ran);
+        }
         self.check_on_copy(id, call)?;
         match call.clone() {
             ToolCall::InspectUi { window_id: Some(window_id), code_lines: Some(lines) } => {
@@ -146,6 +151,7 @@ impl Runtime {
             ToolCall::LetProgram { name, what, is_command } => {
                 self.start_command(id, window_id, Command::LetProgram { name, what, is_command })
             }
+            ToolCall::LetIn { .. } => Err("only SalmOS itself can ask this".into()),
             ToolCall::FindTools { query } => self.find_tools(id, &query).map(Ran::Now),
             ToolCall::AskPeople { people, question } => {
                 self.people_named(&people).map_err(|error| error.to_string())?;
@@ -246,7 +252,7 @@ impl Runtime {
     }
 
     /// The error in words, with the names that would have worked.
-    pub(super) fn explain(&self, error: OsError) -> String {
+    pub(crate) fn explain(&self, error: OsError) -> String {
         let (names, kind): (Vec<String>, _) = match &error {
             OsError::UnknownWindow(_) => {
                 (self.windows.iter().map(|window| window.id.clone()).collect(), "open windows")
@@ -260,7 +266,7 @@ impl Runtime {
 }
 
 /// The message that the id of a widget stands for.
-fn name_of(id: &str) -> &str {
+pub(crate) fn name_of(id: &str) -> &str {
     id.split(':').next().unwrap_or_default()
 }
 

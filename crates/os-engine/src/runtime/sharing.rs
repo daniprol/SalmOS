@@ -173,6 +173,7 @@ impl Runtime {
             Scope::Space { id: other } | Scope::Window { id: other } => other == id,
         };
         self.invites.retain(|it| !is_it(&it.scope));
+        self.end_callers_of(id);
     }
 
     /// What a message about sharing means: a window, a workspace or the whole desktop.

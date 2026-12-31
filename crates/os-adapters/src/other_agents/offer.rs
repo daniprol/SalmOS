@@ -38,7 +38,7 @@ use super::lines::Event;
 /// The name of the server for the programs.
 pub const NAME: &str = "salmos";
 /// The tool that says how SalmOS works.
-const GUIDE: &str = "guide";
+pub(crate) const GUIDE: &str = "guide";
 /// The tools that such a program gets. It has its own ones for files, commands, plans and helpers, and what it says
 /// at the end is its reply. `fs_ops` must never be here: SalmOS would open files with all rights of the person in a
 /// folder where the program can put a link in the way at any moment.
@@ -76,7 +76,7 @@ impl Offer {
         let address = listener.local_addr().map_err(failed)?;
         let secret = secret()?;
         let stop = CancellationToken::new();
-        let desk = Desk { tools: offered(tools).into(), guide: guide.into(), events };
+        let desk = Desk { tools: offered(tools, &OFFERED).into(), guide: guide.into(), events };
         let (key, stopped) = (format!("Bearer {secret}"), stop.clone());
         thread::spawn(move || runtime.block_on(serve(listener, desk, key, stopped)));
         Ok(Offer { address, secret, _runs: stop.drop_guard() })
@@ -91,7 +91,7 @@ impl Offer {
     }
 }
 
-fn secret() -> Result<String, OsError> {
+pub(crate) fn secret() -> Result<String, OsError> {
     let mut bytes = [0; 32];
     aws_lc_rs::rand::fill(&mut bytes).map_err(|_| OsError::Brain("no secret".into()))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
@@ -191,7 +191,7 @@ impl Desk {
     }
 }
 
-fn for_program(result: ToolResult) -> CallToolResult {
+pub(crate) fn for_program(result: ToolResult) -> CallToolResult {
     let text = match result.output {
         Value::String(text) => text,
         output => output.to_string(),
@@ -204,9 +204,9 @@ fn for_program(result: ToolResult) -> CallToolResult {
     if result.ok { CallToolResult::success(content) } else { CallToolResult::error(content) }
 }
 
-/// The tools as MCP has them, with the one that explains SalmOS.
-fn offered(tools: &Value) -> Vec<Tool> {
-    let is_offered = |tool: &&Value| OFFERED.iter().any(|name| tool["name"] == *name);
+/// Those of `tools` with these names as MCP has them, with the one that explains SalmOS.
+pub(crate) fn offered(tools: &Value, names: &[&str]) -> Vec<Tool> {
+    let is_offered = |tool: &&Value| names.iter().any(|name| tool["name"] == *name);
     let known = tools.as_array().into_iter().flatten().filter(is_offered);
     let known = known.map(|tool| {
         let mut schema = tool["input_schema"].as_object().cloned().unwrap_or_default();
