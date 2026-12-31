@@ -1,6 +1,8 @@
 //! A command with who wants it, and what came of it.
 
-use os_core::{Actor, ChangeKind, Command};
+use std::sync::Arc;
+
+use os_core::{Actor, ChangeKind, Command, PictureForModel};
 use serde_json::Value;
 
 use crate::documents::AddedPicture;
@@ -70,6 +72,8 @@ pub struct Outcome {
     pub made_folder: Option<String>,
     /// The runtime puts it into its document when the work is done.
     pub picture: Option<Box<AddedPicture>>,
+    /// What the agent that asked for it gets to see.
+    pub pictures: Vec<Arc<PictureForModel>>,
     /// Files may be different now, so file lists should refresh.
     pub files_changed: bool,
 }

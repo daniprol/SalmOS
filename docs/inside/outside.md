@@ -91,6 +91,21 @@ The screens are in `os-engine/src/apps/drawer/connections/`. Only the person at 
 `picture/` starts a second `salmos` for each file, and gets pixels from it. `apart.rs` does the starting for any kind of file that needs a library to
 be read: the program gets the open file as its input and little time, and answers with bytes. Its memory has a limit too, but not on Windows.
 
+## Words and pictures of a PDF
+
+`paper/` does for an agent what `picture/` does for Viewer, and answers with words and small pictures:
+
+- **There is one way to read a PDF.** `cmd.read_file` of an app and `fs_ops read` of an agent both end in `effects/paper.rs` in the engine. So an app
+  that reads files can read PDFs without knowing it.
+- **The words keep their places.** A PDF has no lines, only letters at places. `paper/words.rs` lets `hayro` draw the page and writes down where each
+  letter would be, and `paper/layout.rs` makes lines of them, with spaces between the columns of a table.
+- **A page without words is a picture.** That is a scan, or a page whose fonts don't say which letters they show. An agent gets the first eight of
+  these with the words of the others, and asks for more with `look`.
+- **A picture is small and goes only to the model**: a JPEG of at most 1600 pixels a side, in `ToolResult.pictures`. No history and no journal
+  keeps it. A request can have 40, because each goes to the provider again with every round.
+- **Each provider has its own JSON for it**, in `gateway/pictures.rs`. In the chat format a result can only be text, so the pictures come in a
+  message after it. When a server refuses pictures, its model gets a sentence in their place, and tells the person.
+
 ## Excel files
 
 `os-xlsx` saves what a person did in a spreadsheet. [An open document](documents.md#excel-files) uses it for that, for how formulas follow the cells that move, and

@@ -155,6 +155,7 @@ fn an_agent_deletes_a_file_only_with_permission_and_undo_brings_it_back() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let mut desk = Desk::new(MockBrain::new(vec![vec![delete.clone()], vec![], vec![delete]]));
     let file = desk.folder.path().join("workspace/plans.txt");

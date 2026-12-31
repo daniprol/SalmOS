@@ -91,6 +91,21 @@ These need a mailbox, so they are not in the test set. We tried them by hand in 
 The one that was not right showed a paid invoice among the open ones. In all of them the agent chose the right conversation, left open what only the person can decide, and sent nothing. The first windows had the letters in a small corner, and showed twice an error that the
 agent had already repaired. The instructions and SalmOS were corrected in between, so this is no measurement of one version.
 
+## PDFs, scans and photos
+
+"Make a table of all my invoices", with 20 made-up invoices in three layouts and six values in each: supplier, number, two dates, total and
+account. GPT-6 Luna did each once, in December 2026. The photos are crooked, with shadows and noise.
+
+| Files | Right values | Time | Cost |
+| :-- | --: | --: | --: |
+| 20 PDFs | 120 of 120 | 72 s | $0.005 |
+| 20 photos | 119 of 120 | 48 s | $0.005 |
+| 3 PDFs, a scan and a photo together, three times | all | 7 to 11 s | $0.001 |
+
+- **The wrong value was one digit of an account number**, and the model had no doubt about it. Compare account numbers from a photo before you pay.
+- **Name what you want when a file has a name such as `photo.jpg`.** With only "all my invoices", the model took the files that were called like invoices, and
+  said nothing about a photo and a scan beside them. That happened four times out of four.
+
 ## Larger tasks
 
 Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task, and before the changes above.

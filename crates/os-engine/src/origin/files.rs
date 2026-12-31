@@ -9,6 +9,7 @@ use super::marks::PACKAGES;
 use crate::apps::DRAWER_ID;
 use crate::documents::in_copy;
 use crate::effects::Request;
+use crate::effects::paper::is_paper;
 use crate::permissions::commands::{Origin, folder_of, installs, origin, script_of};
 use crate::runtime::Runtime;
 
@@ -35,6 +36,16 @@ impl Runtime {
         let path = self.real_path(path);
         let mut sources = self.marks.of_file(&path);
         add_all(&mut sources, self.being_written(&path));
+        sources
+    }
+
+    /// The same for whoever reads what is in the file. Others made most PDFs and what is on most photos, and a page can have
+    /// words that no person sees, so they count as foreign wherever the file is from.
+    pub(crate) fn foreign_words(&self, path: &str) -> Vec<Source> {
+        let mut sources = self.foreign_file(path);
+        if sources.is_empty() && is_paper(path) {
+            sources.push(Source::File { path: self.real_path(path) });
+        }
         sources
     }
 

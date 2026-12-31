@@ -143,6 +143,8 @@ because the workspace is a disk of its own, deleted files go to `.trash` in the 
 
 Photos and PDFs are read by a separate process that has none of your keys and little time and memory. On
 Windows only its time has a limit. See [Viewer](../get-started/apps.md#viewer).
+When an agent or an app reads one, the same kind of process does it. What it says then counts as foreign, wherever the file is from, because
+others made most of these files, and a page can have words that you don't see.
 
 The workspace can't contain the folder with the apps, the app drawer, the themes or SalmOS's own data. An agent could
 otherwise install an app that you trust. SalmOS refuses to start then, and says which folder it is.

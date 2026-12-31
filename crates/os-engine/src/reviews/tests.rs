@@ -31,6 +31,7 @@ fn fs(op: FsOp, path: &str, lines: Option<[usize; 2]>) -> ToolCall {
         lines,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 

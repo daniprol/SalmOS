@@ -184,6 +184,7 @@ fn a_helper_may_do_what_its_agent_may_do_until_it_reads_something_foreign() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let (mut desk, _) = busy_desk(vec![
         ("go", vec![vec![start(&[("A", "a")])], vec![write("b.txt", "2"), reply("Done.")]]),
@@ -211,6 +212,7 @@ fn what_the_person_allowed_ends_when_a_helper_has_read_something_foreign() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let (mut desk, _) = busy_desk(vec![
         (

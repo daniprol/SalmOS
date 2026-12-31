@@ -120,6 +120,12 @@ impl Runtime {
                     tr("Read {what}"),
                     path.clone(),
                 ),
+                FsOp::Look => Words::new(
+                    StepKind::Look,
+                    tr("Looking at {what}"),
+                    tr("Looked at {what}"),
+                    path.clone(),
+                ),
                 FsOp::Write => Words::new(
                     StepKind::File,
                     tr("Writing {what}"),

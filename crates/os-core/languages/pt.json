@@ -2860,5 +2860,8 @@
   "{name} has another version of SalmOS. Update both to see everything": "{name} tem outra versão do SalmOS. Atualizem ambos para ver tudo",
   "another version of SalmOS": "outra versão do SalmOS",
   "It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first": "Precisa do SalmOS {needs} ou mais recente, e este é o SalmOS {own}. Atualize primeiro o SalmOS",
-  "This is for a newer SalmOS": "Isto é para um SalmOS mais recente"
+  "This is for a newer SalmOS": "Isto é para um SalmOS mais recente",
+  "a picture has no text to read": "uma imagem não tem texto para ler",
+  "this PDF has no such page": "este PDF não tem essa página",
+  "`{path}` has no words, only pictures of its pages": "`{path}` não tem texto, só imagens das suas páginas"
 }

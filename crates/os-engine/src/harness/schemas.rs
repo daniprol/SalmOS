@@ -60,16 +60,17 @@ pub fn tool_schemas() -> Value {
         ),
         tool(
             "fs_ops",
-            "Works with the text files of the person. Paths are relative to their folder. \
+            "Works with the files of the person. Paths are relative to their folder. \
              Overwriting, editing and deleting can wait until the person allows it. Prefer edit to write \
              for a file that exists: the person can work in it at the same time, and only the text \
              that you change counts. Read also shows what is in an Excel file: its sheets, with the letters of \
              the columns on top, and each row with its number and tabs between the cells. Write without content makes a new one. To change one, \
              open it in the app `sheets`. A Word file is text too, with a row of a table on each line and tabs between its \
-             cells. Edit works there, also for a new row, and keeps how everything looks.",
+             cells. Edit works there, also for a new row, and keeps how everything looks. Read a PDF for its words, page by page. \
+             Read a photo or a scan and you see it, as a picture with the result.",
             json!({
                 "op": { "type": "string",
-                        "enum": ["list", "read", "write", "edit", "delete", "move", "copy", "find"] },
+                        "enum": ["list", "read", "write", "edit", "delete", "move", "copy", "find", "look"] },
                 "path": text("Such as `.` or `notes/ideas.txt`"),
                 "content": text("For write the whole new text, for edit what takes the place of `old`"),
                 "old": text("Only for edit: a text that is in the file exactly once"),
@@ -82,6 +83,12 @@ pub fn tool_schemas() -> Value {
                 "to": text("Only for move and copy: the new path. Missing folders are made"),
                 "words": text("Only for find: what to look for in the names and texts of all files in \
                                `path` and below"),
+                "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Only for look, which shows you a page of a PDF as a picture, such as \
+                                    for a drawing or a signature. Its words come with read",
+                },
                 "reply": reply,
             }),
             &["op", "path"],
@@ -291,7 +298,7 @@ mod tests {
             json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
             json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
             json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],
-                    "old": "", "to": "", "words": "", "reply": "" }),
+                    "old": "", "to": "", "words": "", "page": 1, "reply": "" }),
             json!({ "command": "ls", "network": true }),
             json!({ "window_id": "notes", "delay_ms": 5, "msg_type": "save", "payload": {},
                     "reply": "" }),

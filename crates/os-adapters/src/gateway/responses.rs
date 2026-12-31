@@ -5,8 +5,8 @@ use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
-use super::provider::{Answer, Tokens, count, marked_text};
-use super::{GatewayConfig, Question, ideas};
+use super::provider::{Answer, Provider, Tokens, count, marked_text};
+use super::{GatewayConfig, Question, ideas, pictures};
 
 /// OpenAI must not keep the conversation (`store`). The thinking comes back encrypted, and goes
 /// with the next request.
@@ -111,6 +111,17 @@ pub(super) fn call_messages(calls: &[Call]) -> Vec<Value> {
 }
 
 pub(super) fn result_messages(results: &[(String, ToolResult)]) -> Vec<Value> {
-    let item = |(id, result): &(String, ToolResult)| json!({ "type": "function_call_output", "call_id": id, "output": marked_text(result) });
+    let item = |(id, result): &(String, ToolResult)| {
+        let text = marked_text(result);
+        let output = if result.pictures.is_empty() {
+            json!(text)
+        } else {
+            let mut output = vec![pictures::text(Provider::OpenAi, &text)];
+            let seen = result.pictures.iter().map(AsRef::as_ref);
+            output.extend(pictures::blocks(Provider::OpenAi, seen));
+            json!(output)
+        };
+        json!({ "type": "function_call_output", "call_id": id, "output": output })
+    };
     results.iter().map(item).collect()
 }

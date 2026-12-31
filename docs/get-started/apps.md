@@ -21,8 +21,8 @@ Viewer says that it can't show it.
 
 A photo or PDF can also be [in a window with other things](../agents/one-window.md), such as a contract beside your notes about it. Ask the agent for that.
 
-An agent can open files in Viewer and go to any page. It learns the name, the size and the number of pages, but
-it can't see the picture or read the text of a PDF.
+An agent can open files in Viewer and go to any page. Ask it about a file, open or not:
+it reads the words of a PDF, and looks at photos and scans if your model can see. See [PDFs and pictures](../agents/tools.md#pdfs-and-pictures).
 
 ## Agents
 

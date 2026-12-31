@@ -147,6 +147,7 @@ it what went wrong. This is the list that we go through when a task is slow or f
 | A PDF, a photo or an app from the drawer in such a window | `patch_window` with a `Part` | The names of the files, and `"parts"` in the request: which apps offer some, and what `show` means | An unknown app or part is an error that names those that there are |
 | Make a large app | `start_build`, then files, `check_app` and tests | The goal, the samples, all files of the build in every round | `check_app`, its own tests, and the person's trial |
 | Answer a question | `fs_ops` with `read` and `find`, `inspect_ui` | The window, the names of files, windows and apps | |
+| Read PDFs, photos and scans | `fs_ops` with `read` and `look`, all files in one answer | The names of the files | Pages without words are named, and come as pictures |
 | Sort, move, rename, write files | `fs_ops`, many calls in one answer | The names in the folder and in each folder in it | Errors that say what is there instead. Undo and the bin |
 | Tables, documents, code | `fs_ops edit`, or the messages of the open app | The lines and cells that the person sees | Hashes of files and rows, `run_command` for tests |
 | Open, arrange, remind | `send_message` with `os.*` | Which windows are open, all apps, the time | The new state in the answer |

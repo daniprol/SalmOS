@@ -27,6 +27,7 @@ mod lasting;
 mod live;
 mod modes;
 mod pages;
+mod papers;
 mod pause;
 mod review;
 mod scheduled;
@@ -209,6 +210,7 @@ fn files_go_through_the_same_gate() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let answers = vec![
         vec![ops(FsOp::Write, "b.txt"), ops(FsOp::Read, "b.txt"), ops(FsOp::List, ".")],
@@ -236,6 +238,7 @@ fn words_beside_the_call_that_reads_a_file_are_no_answer() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let reply = |text: &str| ToolCall::Reply { text: text.into() };
     let answers = vec![vec![read, reply("I'll compare them.")], vec![reply("It costs 516 less.")]];

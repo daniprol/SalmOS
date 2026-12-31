@@ -6,6 +6,7 @@
 //! - `anthropic`, `responses`, `chat`: the three JSON formats, as pure functions.
 //! - `conversation`: what was said in the current task, and the tool calls in it.
 //! - `ideas`: the short question for what the person could do next.
+//! - `pictures`: those in the results of tools, for models that can see.
 //! - `transport`: sends a request, and tries again when the server is busy. `failure` says when.
 //! - `stream`: reads an answer while it arrives, and tells what is new.
 //! - `prices`: what the tokens cost.
@@ -25,6 +26,7 @@ mod config;
 mod conversation;
 mod failure;
 mod ideas;
+mod pictures;
 mod prices;
 mod provider;
 mod responses;
@@ -54,6 +56,8 @@ pub struct Gateway {
     transport: Transport,
     /// The task that waits for the results of its tool calls.
     conversation: Option<Conversation>,
+    /// The server refused a picture. From then on its model gets words instead.
+    is_blind: bool,
     /// The calls that nobody has asked about yet.
     usage: Vec<Usage>,
 }
@@ -61,7 +65,7 @@ pub struct Gateway {
 impl Gateway {
     pub fn new(config: GatewayConfig) -> Self {
         let transport = Transport::new(&config);
-        Gateway { config, transport, conversation: None, usage: Vec::new() }
+        Gateway { config, transport, conversation: None, is_blind: false, usage: Vec::new() }
     }
 
     /// Sends one question and writes down what it cost. Ideas are no use before all of them
@@ -173,8 +177,22 @@ impl Brain for Gateway {
 
         let mut problem = String::new();
         for _ in 0..=MAX_CORRECTIONS {
-            let body = provider.architect_body(&self.config, &model, effort.as_deref(), &messages);
-            let answer = self.ask(Tier::Architect, &model, &body, tell)?;
+            if self.is_blind {
+                pictures::take_out(provider, &mut messages);
+            }
+            let effort = effort.as_deref();
+            let body = provider.architect_body(&self.config, &model, effort, &messages);
+            let answer = match self.ask(Tier::Architect, &model, &body, tell) {
+                Err(OsError::Brain(problem))
+                    if pictures::is_refused(&problem)
+                        && pictures::take_out(provider, &mut messages) =>
+                {
+                    self.is_blind = true;
+                    let body = provider.architect_body(&self.config, &model, effort, &messages);
+                    self.ask(Tier::Architect, &model, &body, tell)?
+                }
+                answer => answer?,
+            };
             messages.extend(answer.messages);
 
             let ids = answer.calls.iter().map(|call| call.id.clone());

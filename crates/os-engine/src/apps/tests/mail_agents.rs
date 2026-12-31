@@ -28,6 +28,7 @@ fn file(op: FsOp, path: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 

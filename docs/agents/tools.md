@@ -8,7 +8,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `inspect_ui` | `window_id?`, `code_lines?` | Reads a window: its state, widgets, messages and code. `code_lines` is for a part of a long app: `[120, 180]`. Without an id: the whole desktop |
 | `send_message` | `window_id`, `msg_type`, `payload?` | Uses an app like a person, or controls the desktop with an [`os.` message](../reference/os-messages.md) |
 | `patch_window` | `window_id`, `lua`, `new_window?`, `old?` | [Changes a running app](../apps/patches.md), or opens a new one, after [a try on a copy](#every-change-of-an-app-is-tried-first). `old` is for repairing only a part of code that was refused |
-| `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?`, `to?`, `words?` | `op` is `list`, `read`, `write`, `edit`, `delete`, `move`, `copy` or `find`, in the workspace. `move` and `copy` need the new path in `to`, and make the folders that are missing. `find` looks for `words` in the names and texts of all files below `path`. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
+| `fs_ops` | `op`, `path`, `content?`, `old?`, `lines?`, `to?`, `words?`, `page?` | `op` is `list`, `read`, `write`, `edit`, `delete`, `move`, `copy`, `find` or `look`, in the workspace. `move` and `copy` need the new path in `to`, and make the folders that are missing. `find` looks for `words` in the names and texts of all files below `path`. `edit` puts `content` in the place of `old`, which must be in the file exactly once. `lines` is for reading a part of a long file: `[1, 200]` are the first 200. An Excel file reads as text, with its sheets, the numbers of its rows, and formulas with their results. To change one, the agent opens it in [Sheets](../get-started/sheets.md). `read` also gives the words of a PDF, and shows a photo or a scan. `look` shows one `page` of a PDF as a picture: see [below](#pdfs-and-pictures). In a Word file, a row of a table is a line with tabs between its cells, and `edit` works too |
 | `run_command` | `command`, `network?` | Runs a shell command, after you allowed it. It is [confined to your folder](../how-it-works/permissions.md#shell-commands), and has the network only with `network` |
 | `use_service` | `name`, `arguments?` | Uses one tool of a [service that you connected](../get-started/connections.md), such as `github.list_issues` |
 | `find_tools` | `query` | Looks for tools of the [servers that you added](../get-started/connections.md#add-one), and answers with their arguments. When the service isn't connected, you get a button for it |
@@ -31,6 +31,20 @@ As JSON, a call is one object with the name in `tool`:
 
 !!! note "Counting from 0"
     In JSON, positions count from 0: `{ "index": 0 }` is the first entry. Only Lua code counts from 1.
+
+## PDFs and pictures
+
+Ask about a contract, a receipt or a photo as about any other file: "When can I cancel the lease?", "Make a table of these invoices".
+
+- **Of a PDF** the agent reads the words, page by page, with the columns of tables in their places.
+- **A photo or a scan** goes to your model as a picture, smaller than the file. So it goes to the provider that you chose, like every text that the
+  agent reads.
+- **At most** 8 pages of a scan come at once, and 40 pictures fit into a request. For more, the agent can ask helpers.
+- **A model that can't see**, such as some on your own computer, says so and doesn't guess. Choose another one in Settings, on the page Agent.
+- **What it reads there counts as foreign**, because others made most of these files. So the agent [asks](modes.md) before it changes a file
+  afterwards.
+
+A model can misread a bad photo, such as a day for a month. Check the numbers that matter. Photos from an iPhone in the format HEIC can't be opened yet.
 
 ## How a request runs
 

@@ -5,8 +5,8 @@ use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::Call;
-use super::provider::{Answer, Tokens, count, result_text};
-use super::{GatewayConfig, Question, ideas};
+use super::provider::{Answer, Provider, Tokens, count, result_text};
+use super::{GatewayConfig, Question, ideas, pictures};
 
 const API_VERSION: &str = "2026-10-21";
 
@@ -195,10 +195,19 @@ pub(super) fn result_messages(results: &[(String, ToolResult)]) -> Vec<Value> {
     let blocks: Vec<Value> = results
         .iter()
         .map(|(id, result)| {
+            let text = result_text(result);
+            let content = if result.pictures.is_empty() {
+                json!(text)
+            } else {
+                let mut content = vec![pictures::text(Provider::Anthropic, &text)];
+                let seen = result.pictures.iter().map(AsRef::as_ref);
+                content.extend(pictures::blocks(Provider::Anthropic, seen));
+                json!(content)
+            };
             json!({
                 "type": "tool_result",
                 "tool_use_id": id,
-                "content": result_text(result),
+                "content": content,
                 "is_error": !result.ok
             })
         })
