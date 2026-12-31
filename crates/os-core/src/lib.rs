@@ -43,6 +43,7 @@
 //! 38. [`skill`]: how to do one kind of work, written down for an agent.
 //! 39. [`memory_store`]: an event store in memory, for tests and demos.
 //! 40. [`version`]: the number of a SalmOS.
+//! 41. [`marks`]: what an agent did in a window, and what the person should look at.
 
 pub mod activity;
 pub mod agent;
@@ -65,6 +66,7 @@ pub mod history;
 pub mod idea;
 pub mod language;
 pub mod mail;
+pub mod marks;
 pub mod memory_store;
 pub mod mode;
 pub mod online;
@@ -124,6 +126,7 @@ pub use history::{
 pub use idea::{Idea, Ideas, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
+pub use marks::{AgentMark, MarkKind, MarkPlace, MarkSource, Remark, WindowMarks};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, yolo_warning};
 pub use online::{
