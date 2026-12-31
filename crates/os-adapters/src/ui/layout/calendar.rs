@@ -148,6 +148,7 @@ pub fn calendar_of(owner: &Placed, view: &ViewState, theme: &Theme, screen: Rect
         items,
         highlighted: view.popup_item.or(highlighted.filter(|_| !is_half_typed)),
         is_context: false,
+        card: None,
         calendar: Some(CalendarPart {
             month: (first.month_name(), Rect::new(left + cell * 2, top, cell * 3, cell)),
             weekdays: weekdays.map(weekday).collect(),

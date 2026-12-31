@@ -158,7 +158,7 @@ impl Date {
 }
 
 /// The month whose name begins like this, in the language of the person or in English.
-fn month_called(start: &str) -> Option<i64> {
+pub(crate) fn month_called(start: &str) -> Option<i64> {
     let start = start.to_lowercase();
     let is_it = |name: &str| name.to_lowercase().starts_with(&start);
     let names = |at: usize| [tr(MONTHS[at]), tr(SHORT_MONTHS[at]), SHORT_MONTHS[at]];

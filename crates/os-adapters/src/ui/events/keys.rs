@@ -40,6 +40,9 @@ impl Controller {
                 return Vec::new();
             }
         }
+        if self.key_at_card(Some(key)) {
+            return Vec::new();
+        }
         if action.is_none() && self.view.has_popup() && scene.layout.popup.is_some() {
             return self.popup_key(key, scene).into_iter().collect();
         }
@@ -109,6 +112,7 @@ impl Controller {
         {
             return messages;
         }
+        self.key_at_card(None);
         if self.question.is_some() || self.view.has_popup() {
             return if is_space {
                 self.key(Key::Enter, Mods::default(), scene)

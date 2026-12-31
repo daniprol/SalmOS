@@ -203,7 +203,7 @@ fn draw_widget(grid: &mut Grid, placed: &Placed) {
             grid.frame(rect, '*');
         }
         (_, Parts::Notice(part)) => draw_notice(grid, rect, part),
-        (_, Parts::TitleMark) => grid.text(x, middle(rect), "*"),
+        (_, Parts::TitleMark(_)) => grid.text(x, middle(rect), "*"),
         (UiNode::Window { .. } | UiNode::Column { .. } | UiNode::Permission { .. }, _) => {}
         (UiNode::Row { .. }, Parts::MenuBar | Parts::Dock) => grid.fill(rect, ' '),
         (UiNode::Text { content, .. }, Parts::Strip(_) | Parts::Front) => {

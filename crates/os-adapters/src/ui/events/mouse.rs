@@ -96,6 +96,12 @@ pub struct Click {
     at_ms: u64,
 }
 
+impl Click {
+    pub(super) fn is_at(&self, x: i32, y: i32) -> bool {
+        (x - self.at.0).abs().max((y - self.at.1).abs()) < DRAG_START
+    }
+}
+
 impl Controller {
     pub(super) fn mouse_down(&mut self, x: i32, y: i32, mods: Mods, scene: Scene) -> Vec<Message> {
         self.mouse = (x, y);

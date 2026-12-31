@@ -1,13 +1,14 @@
 //! The layout of the whole desktop: icons, windows, the taskbar, the agent box and the permission
 //! question.
 
-use os_core::{Desktop, IconName, UiNode, WindowSign, to_translate, tr};
+use os_core::{Desktop, IconName, UiNode, WindowMarks, WindowSign, to_translate, tr};
 use os_look::Theme;
-use os_look::widgets::title_mark;
+use os_look::widgets::{title_label, title_mark};
 
 use super::agent_box::agent_box;
 use super::content::window_height;
 use super::icons::{CarriedPart, carried, dock, icon_slots, icons};
+use super::marks::{MarkBox, marks_of};
 use super::notices::notices;
 use super::permission::permission;
 use super::place::{Inside, Placer};
@@ -46,6 +47,8 @@ pub struct ScreenLayout<'a> {
     pub icons: Vec<Placed<'a>>,
     /// One list per window. The first box is the window itself.
     pub windows: Vec<Vec<Placed<'a>>>,
+    /// What agents did, in all windows. See [`Desktop::marks`].
+    pub marks: Vec<MarkBox<'a>>,
     /// The taskbar. The first box is the bar itself.
     pub bar: Vec<Placed<'a>>,
     /// The apps at the bottom, in themes that have a dock. The first box is its ground.
@@ -116,6 +119,7 @@ pub fn layout_desktop<'a>(
         boxes
     });
     let windows: Vec<_> = windows.collect();
+    let marks = windows.iter().flat_map(|boxes| marks_of(boxes, desktop, theme)).collect();
     let question = covering(desktop);
     let is_writing = view.is_asking() && question.is_none();
     let asked_about = asked_about(desktop, view).filter(|_| is_writing);
@@ -129,6 +133,7 @@ pub fn layout_desktop<'a>(
         area,
         icons,
         windows,
+        marks,
         bar: taskbar(desktop, theme, view, screen),
         dock: dock.placed,
         carried: carried(desktop, &slots, theme, view, screen),
@@ -192,8 +197,8 @@ fn sign_of<'a>(node: &UiNode, desktop: &'a Desktop) -> Option<Sign<'a>> {
     Some(Sign { picture: sign(*icon), text, links })
 }
 
-/// The mark in the title of an app that an agent changed. It is a disabled button, because those have tips and leave
-/// the title as it is: a click on it is one on the title, which shows the changes again.
+/// The mark in the title of a window in which an agent changed something. It is a disabled button, because those have tips and leave
+/// the title as it is: a click on it is one on the title, which shows the changes one after the other.
 fn mark_of<'a>(
     frame: &Placed<'a>,
     desktop: &Desktop,
@@ -203,14 +208,18 @@ fn mark_of<'a>(
     let id = frame.window;
     let is_outlined = view.outlined.contains_key(id);
     let news = || Some(desktop.outlined.get(id).filter(|_| is_outlined)?.words.join(", "));
-    let tip = desktop.changed.get(id).cloned().or_else(news)?;
+    let marks = || Some(desktop.marks.get(id)?.words.join(", "));
+    let tip = marks().or_else(|| desktop.changed.get(id).cloned()).or_else(news)?;
     let (UiNode::Window { title, .. }, Parts::Window(part)) = (&*frame.node, &frame.parts) else {
         return None;
     };
     let mark = UiNode::icon_button(CHANGED_MARK, IconName::Agent, &tip, false);
-    let place = title_mark(theme, &part.boxes, title).into();
+    let star = title_mark(theme, &part.boxes, title);
+    let marks = desktop.marks.get(id).filter(|_| !is_outlined);
+    let label = |it: &WindowMarks| title_label(theme, &part.boxes, star, &it.words, 1.0).0;
+    let place = marks.map_or(star, label).into();
     let inside = Inside { window: frame.window, clip: part.title_bar, surface: Surface::Face };
-    Some(add_own(&mark, place, inside, Parts::TitleMark))
+    Some(add_own(&mark, place, inside, Parts::TitleMark(star.into())))
 }
 
 fn window<'a>(
