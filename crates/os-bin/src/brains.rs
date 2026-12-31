@@ -40,6 +40,8 @@ pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentPart
     let file = options.env_file.as_deref().map(EnvFile::read).transpose()?.unwrap_or_default();
     let variable = move |name: &str| variable(name).or_else(|| file.get(name));
     let folder = keys_file(options).parent().map(PathBuf::from).unwrap_or_default();
+    // They start in another folder.
+    let folder = std::env::current_dir().map(|here| here.join(&folder)).unwrap_or(folder);
     let key = |provider| variable(key_variable(provider));
     let safe = AgentParts {
         chat: Some(chat::connect(keys.clone())),

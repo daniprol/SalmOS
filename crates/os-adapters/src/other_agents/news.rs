@@ -28,6 +28,9 @@ pub struct Step {
     title: String,
     /// The command, when it is one.
     command: String,
+    /// The changed lines of a file, or what a terminal showed. Codex sends that in parts.
+    shown: String,
+    has_failed: bool,
     /// It uses the tools of SalmOS, which show and check it themselves.
     pub is_ours: bool,
 }
@@ -43,13 +46,21 @@ impl Step {
         }
         let input = &update["rawInput"];
         match &input["command"] {
-            Value::String(command) => self.command = command.clone(),
+            Value::String(command) => self.command = without_shell(command, &self.title),
             Value::Array(words) => {
                 let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
                 self.command = words.join(" ");
             }
             _ => {}
         }
+        let parts = update["content"].as_array().into_iter().flatten();
+        let changes: String = parts.filter(|part| part["type"] == "diff").map(change_of).collect();
+        if !changes.is_empty() {
+            self.shown = changes;
+        }
+        let own = &update["_meta"];
+        self.shown += own["terminal_output_delta"]["data"].as_str().unwrap_or_default();
+        self.has_failed |= own["terminal_exit"]["exit_code"].as_i64().is_some_and(|it| it != 0);
         let tool = [&update["name"], &update["_meta"]["claudeCode"]["toolName"]];
         let prefix = format!("mcp__{}__", offer::NAME);
         let is_ours = tool.iter().any(|it| it.as_str().is_some_and(|it| it.starts_with(&prefix)));
@@ -141,8 +152,8 @@ impl News {
             kind: step.step_kind(),
             what: step.what(),
             input: step.command.clone(),
-            output: output_of(update),
-            ok: status == "completed",
+            output: if step.shown.is_empty() { output_of(update) } else { step.shown },
+            ok: status == "completed" && !step.has_failed,
         }));
     }
 
@@ -172,27 +183,36 @@ impl News {
     }
 }
 
-/// The text that came out of a step, and for a change of a file the lines of it.
+/// Codex puts each command into one of a shell, such as `/bin/bash -lc "ls"`, and has the short one as the title. The
+/// person reads the short one, but only when it is surely the same.
+fn without_shell(command: &str, title: &str) -> String {
+    let plain = |text: &str| text.replace(['\\', '"', '\''], "");
+    let inner = command.split_once("sh -lc ").filter(|(shell, _)| !shell.contains(' '));
+    let is_same = inner.is_some_and(|(_, inner)| plain(inner) == plain(title));
+    if is_same { title.into() } else { command.into() }
+}
+
+/// The lines that go out of a file and come in.
+fn change_of(part: &Value) -> String {
+    let lines = |sign: &str, text: &Value| {
+        let lines = text.as_str().unwrap_or_default().lines();
+        lines.map(|line| format!("{sign} {line}\n")).collect::<String>()
+    };
+    lines("-", &part["oldText"]) + &lines("+", &part["newText"])
+}
+
+/// The text that came out of a step.
 fn output_of(update: &Value) -> String {
     let parts = update["content"].as_array().into_iter().flatten();
-    let part = |part: &Value| match part["type"].as_str()? {
-        "content" => part["content"]["text"].as_str().map(String::from),
-        "diff" => {
-            let lines = |sign: &str, text: &Value| {
-                let lines = text.as_str().unwrap_or_default().lines();
-                lines.map(|line| format!("{sign} {line}\n")).collect::<String>()
-            };
-            Some(lines("-", &part["oldText"]) + &lines("+", &part["newText"]))
-        }
-        _ => None,
-    };
-    let text = parts.filter_map(part).collect::<Vec<_>>().join("\n");
-    match &update["rawOutput"] {
-        Value::String(output) if text.is_empty() => output.clone(),
-        output if text.is_empty() => {
-            let known = ["formatted_output", "aggregated_output", "stdout"];
-            known.iter().find_map(|name| output[name].as_str()).unwrap_or_default().into()
-        }
-        _ => text,
+    let text = parts.filter_map(|part| part["content"]["text"].as_str());
+    let text = text.collect::<Vec<_>>().join("\n");
+    let output = &update["rawOutput"];
+    if text.is_empty() {
+        let known = ["formatted_output", "aggregated_output", "stdout"];
+        let text = output.as_str().or_else(|| known.iter().find_map(|name| output[name].as_str()));
+        return text.unwrap_or_default().into();
     }
+    // Claude Code writes it as a block of Markdown.
+    let is_fence = |line: &&str| line.starts_with("```");
+    text.lines().filter(|line| !is_fence(line)).collect::<Vec<_>>().join("\n")
 }

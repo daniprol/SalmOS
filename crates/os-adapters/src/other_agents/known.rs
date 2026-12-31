@@ -175,8 +175,9 @@ impl Place {
                 if self.known.id == CLAUDE.id { "ANTHROPIC_API_KEY" } else { "CODEX_API_KEY" };
             how.variables.push((name.into(), key.unwrap_or_default()));
         }
-        let own = if self.known.id == CLAUDE.id { for_claude() } else { for_codex() };
-        how.variables.extend(own.map(|(name, value)| (name.into(), value)));
+        let own: Vec<_> =
+            if self.known.id == CLAUDE.id { for_claude().into() } else { for_codex().into() };
+        how.variables.extend(own.into_iter().map(|(name, value)| (name.into(), value)));
         Ok(how)
     }
 
@@ -228,13 +229,13 @@ const SANDBOXED: &str = "external-sandbox";
 /// `look`, `start` and `talk` hold one each.
 const OWN_COPIES: usize = 3;
 
-fn for_claude() -> [(&'static str, String); 4] {
+/// Its commands can read the key: `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` needs a sandbox of its own, which can't start
+/// inside of ours.
+fn for_claude() -> [(&'static str, String); 3] {
     [
         ("MCP_TOOL_TIMEOUT", (PATIENCE * 1_000).to_string()),
         ("DISABLE_AUTOUPDATER", "1".into()),
         ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1".into()),
-        // Its commands don't get the key.
-        ("CLAUDE_CODE_SUBPROCESS_ENV_SCRUB", "1".into()),
     ]
 }
 
@@ -242,6 +243,9 @@ fn for_codex() -> [(&'static str, String); 4] {
     let config = json!({
         // It tells a search in the web as if it were one in the files. It can still ask to fetch a page.
         "web_search": "disabled",
+        // It works for SalmOS here, and nobody asked the person about reports.
+        "analytics": { "enabled": false },
+        "check_for_update_on_startup": false,
         // The gate of SalmOS asks about these.
         "mcp_servers": { offer::NAME: {
             "tool_timeout_sec": PATIENCE,

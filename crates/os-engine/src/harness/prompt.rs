@@ -23,7 +23,8 @@ const OTHERS: &str = "You work inside SalmOS, a desktop where every window is li
     The MCP server `salmos` has the tools for its windows: use them for all that is on the screen, and your own ones \
     for the files in your folder. Read its tool `guide` before you change or make an app. It is written for an agent \
     that has only these tools, so `reply` is your last answer there, and `run_command` is your own shell. If the \
-    folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Your last answer is shown in a \
+    folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Never ask in words if you may do something: just do it. SalmOS asks the \
+    person itself when a step needs a yes, and your call waits for it. Your last answer is shown in a \
     small box: a few plain sentences.";
 const DSL: &str = include_str!("../lua/dsl.lua");
 const PARTS: &str = include_str!("../lua/parts.lua");
@@ -44,7 +45,13 @@ pub fn quick_prompt(about: Quick) -> String {
 /// A request for a program of others, such as Codex. It has tools and habits of its own, and reads
 /// [`system_prompt`] only when it needs it.
 pub fn for_program(request: &AgentRequest) -> String {
-    format!("{OTHERS}\n\n{}", render_request(request))
+    let request = AgentRequest { history: Vec::new(), ..request.clone() };
+    // It would ask in words before each step, or wait for an answer that is there already.
+    format!("{OTHERS}\n\n{}", render_request(&request).replace(&mode_line(&request), ""))
+}
+
+fn mode_line(request: &AgentRequest) -> String {
+    format!("MODE: {}. {}\n", request.mode.name(), request.mode.about())
 }
 
 /// Everything for a model that answers the JSON lines of `--brain stdio`. Such a model gets no
@@ -153,7 +160,7 @@ pub fn render_request(request: &AgentRequest) -> String {
     }
     // Also when it is English: without this line, a model sometimes answers in a language of its choice.
     text.push_str(&format!("LANGUAGE: {:?}\n", request.language));
-    text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
+    text.push_str(&mode_line(request));
     if let Some(about) = &request.on_copy {
         text.push_str(&format!("ON A COPY: {about}\n"));
     }

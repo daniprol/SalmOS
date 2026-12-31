@@ -264,7 +264,9 @@ impl ProgramBrain {
 
     fn ended(&self) -> OsError {
         let words = (self.last_words)();
-        let last = words.lines().rfind(|line| !line.trim().is_empty());
+        // Node.js says after the error where it was, and which Node.js it is.
+        let mut lines = words.lines().map(str::trim).filter(|line| !line.is_empty());
+        let last = lines.clone().rfind(|line| line.contains("Error: ")).or(lines.next_back());
         self.problem(last.unwrap_or(tr("it ended")))
     }
 

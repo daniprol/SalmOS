@@ -166,9 +166,12 @@ fn a_program_works_and_its_last_words_are_the_answer() {
             update.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
             update
         };
-        let input = json!({ "rawInput": { "command": ["ls", "-a"] } });
+        let input =
+            json!({ "title": "ls -a", "rawInput": { "command": "/bin/bash -lc \"ls -a\"" } });
         program.update(with("tool_call", "pending", input));
-        let output = json!({ "content": [{ "type": "content", "content": { "text": "a.txt" } }] });
+        let shown = json!({ "terminal_output_delta": { "data": "a.txt" } });
+        program.update(with("tool_call_update", "in_progress", json!({ "_meta": shown })));
+        let output = json!({ "_meta": { "terminal_exit": { "exit_code": 2 } } });
         program.update(with("tool_call_update", "completed", output));
         let entries = [json!({ "content": "Look", "status": "completed" })];
         program.update(json!({ "sessionUpdate": "plan", "entries": entries }));
@@ -188,6 +191,7 @@ fn a_program_works_and_its_last_words_are_the_answer() {
     let did = told.iter().find_map(|it| if let Progress::Did(did) = it { Some(did) } else { None });
     let did = did.unwrap();
     assert_eq!((did.kind, &*did.input, &*did.output), (StepKind::Command, "ls -a", "a.txt"));
+    assert!(!did.ok, "the command said that it failed");
     let used = told.iter().find_map(|it| if let Progress::Used(it) = it { Some(it) } else { None });
     let used = used.unwrap();
     assert_eq!((&*used.model, used.input_tokens, used.cached_tokens), ("gpt-6-luna", 1_000, 400));
