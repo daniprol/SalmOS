@@ -94,7 +94,7 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 ## Work that takes weeks
 
 What it is for people: [the page for them](../agents/long-work.md). `os-core/src/matter.rs` has the types, `runtime/matters.rs` the life of a work, `matters/waking.rs` what wakes
-it, `matters/window.rs` its window, `harness/rounds.rs` the tool `wait_for`, and `apps/agents/works.rs` the page and the part `work`. The code says *matter*, because
+it, `matters/window.rs` its window, `matters/deciding.rs` what the person says about it, `harness/rounds.rs` the tool `wait_for`, and `apps/agents/works.rs` the page and the part `work`. The code says *matter*, because
 *work* is everywhere.
 
 - **The agent works in rounds, and each round is a normal run.** A run ends with `wait_for`, and SalmOS starts the next one in the conversation `matter:3`. Between them there is no

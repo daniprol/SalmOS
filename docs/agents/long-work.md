@@ -23,7 +23,7 @@ Each work has a window that says how far it is: what you have to do now, the ste
 - Write into the line below it, or ask with ++ctrl+k++ while the window is in front. Both are about this work.
 - **Pause** keeps it as it is. What happens meanwhile is not lost, and it hears of it when you press **Go on**.
 - **Stop** ends it.
-- When you close the window, the work goes on. It comes back into the taskbar when the agent needs you. All works are in the app
+- When you close the window, the work goes on. It comes back into the taskbar when the agent goes on, so that it can keep it up to date. All works are in the app
   [Agents](../get-started/apps.md#agents), under **Work**.
 
 What SalmOS writes there about steps and events comes from SalmOS itself. The code of the window can't change it.

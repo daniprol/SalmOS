@@ -99,7 +99,7 @@ impl Runtime {
             "If you only answered a question, reply once more, and the work goes on waiting as before. If the work is \
              over, mark all its steps as done with `plan` and then reply"
         } else {
-            "When the work is really over, reply once more"
+            "When the work is really over, mark what is done with `plan` and reply once more"
         };
         Some(format!(
             "the person did not get these words yet, because they would end the work, and this is not done: `{open}`. \

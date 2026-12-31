@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::foreign::Source;
 use crate::language::{Language, spoken, tr, tr_with};
+use crate::matter::MATTER;
 use crate::mode::Mode;
 use crate::usage::Used;
 
@@ -226,6 +227,12 @@ pub fn go_on_with(sentence: &str) -> String {
 }
 
 impl Run {
+    /// Whether this is a round of a work that nobody asked for just now, see [`crate::matter`]. Its window says what came of
+    /// it, and a notice when the person is needed.
+    pub fn is_round(&self) -> bool {
+        self.mode == Some(Mode::Ask) && self.conversation.starts_with(MATTER)
+    }
+
     /// What it did, in a few words each. What it only looked at is no news, and what failed it
     /// tried again.
     pub fn deeds(&self) -> Vec<&str> {

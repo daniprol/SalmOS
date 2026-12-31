@@ -19,6 +19,8 @@ use crate::history::SavedWindow;
 use crate::language::{tr, tr_with};
 use crate::run::PlanItem;
 
+/// The conversation of a work is this and its number.
+pub const MATTER: &str = "matter:";
 /// How many things one work can wait for.
 const MAX_WAITS: usize = 6;
 /// The agent reads its note in each round, and nobody else shortens it.

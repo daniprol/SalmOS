@@ -2875,7 +2875,7 @@
   "It goes on when: {when}": "Va avanti quando: {when}",
   "It is done": "È fatto",
   "It told you: {what}": "Ti ha detto: {what}",
-  "It went on, because {what}": "È andato avanti: {what}",
+  "It went on: {what}": "È andato avanti: {what}",
   "Nothing goes on by itself": "Niente va avanti da solo",
   "Say something about this work": "Di' qualcosa su questo lavoro",
   "Show its window": "Mostra la sua finestra",

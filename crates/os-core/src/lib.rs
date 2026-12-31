@@ -129,7 +129,7 @@ pub use idea::{Idea, Ideas, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use marks::{AgentMark, MarkKind, MarkPlace, MarkSource, Remark, WindowMarks};
-pub use matter::{Happened, Matter, MatterEvent, MatterState, Round, Tells, Wait};
+pub use matter::{Happened, MATTER, Matter, MatterEvent, MatterState, Round, Tells, Wait};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, yolo_warning};
 pub use online::{

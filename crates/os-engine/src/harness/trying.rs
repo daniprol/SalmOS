@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::task::Wait;
 use super::tools::Ran;
+use crate::apps::AGENTS_ID;
 use crate::builds::checks::rehearsal::{Rehearsal, Tried, can_rehearse, rehearse};
 use crate::builds::code::{Files, SAMPLES};
 use crate::builds::replace_once;
@@ -154,7 +155,9 @@ impl Runtime {
         }
         let mut answer = json!({ if *is_new { "opened" } else { "changed" }: id });
         self.add_look(&id, &mut answer);
-        let parts = self.parts_in_view(&id);
+        let mut parts = self.parts_in_view(&id);
+        // The one that says how far the agent is has nothing for it to do.
+        parts.retain(|part| self.windows.get(part).is_some_and(|it| it.app_id != AGENTS_ID));
         if *is_new && !parts.is_empty() {
             answer["parts"] = json!(parts);
             let app = self.windows.get(&id).map(|window| &window.app);

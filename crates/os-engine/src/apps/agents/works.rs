@@ -12,6 +12,7 @@ use crate::apps::widgets::{
     button, column, dim, icon_list, input, noted_list, row, scroll, section, send, split, steps,
     text,
 };
+use crate::harness::cut_line;
 use crate::lua::local_times;
 
 /// What the page and the part understand.
@@ -19,6 +20,8 @@ pub(super) const MESSAGES: [&str; 6] =
     ["answer", "go_on", "pick_work", "see_window", "stop_work", "take_a_break"];
 /// How many things that happened show.
 const MAX_SHOWN: usize = 30;
+/// So much of the words of the agent is enough to know which ones are meant.
+const MAX_LINE: usize = 60;
 
 #[derive(Default)]
 pub(super) struct Works {
@@ -142,10 +145,16 @@ impl Works {
     }
 
     fn about(&self, matter: &Matter) -> UiNode {
-        let mut parts = vec![row(vec![
-            text(&matter.title, TextStyle::Heading),
-            text(matter.state_in_words(), TextStyle::Dim),
-        ])];
+        let state = matter.state_in_words();
+        // The window around it has a title already.
+        let mut parts = match self.is_part() {
+            true if matter.needs.is_empty() => vec![text(state, TextStyle::Strong)],
+            true => Vec::new(),
+            false => vec![row(vec![
+                text(&matter.title, TextStyle::Heading),
+                text(state, TextStyle::Dim),
+            ])],
+        };
         if !matter.needs.is_empty() {
             parts.push(section(tr("You are needed"), vec![text(&matter.needs, TextStyle::Normal)]));
         } else if matter.state == MatterState::Over && !matter.said.is_empty() {
@@ -191,9 +200,10 @@ impl Works {
             _ => tools.push(button("take_a_break", tr("Pause"), true)),
         }
         if matter.state != MatterState::Over {
-            let (words, kind) = match self.is_stopping {
-                true => (tr("Stop for good"), ButtonKind::Primary),
-                false => (tr("Stop"), ButtonKind::Normal),
+            let (words, kind) = if self.is_stopping {
+                (tr("Stop for good"), ButtonKind::Primary)
+            } else {
+                (tr("Stop"), ButtonKind::Normal)
             };
             tools.push(UiNode::button("stop_work", words, kind));
         }
@@ -217,10 +227,12 @@ impl Works {
             Happened::Began => tr("You let the agent go on by itself").into(),
             Happened::Woke { wait } => match wait {
                 Wait::Day { .. } => tr("The day came that it waited for").into(),
-                _ => tr_with("It went on, because {what}", &[("what", &self.in_words(wait))]),
+                _ => tr_with("It went on: {what}", &[("what", &self.in_words(wait))]),
             },
             Happened::Did { what } => what.clone(),
-            Happened::Asked { what } => tr_with("It told you: {what}", &[("what", what)]),
+            Happened::Asked { what } => {
+                tr_with("It told you: {what}", &[("what", &cut_line(what, MAX_LINE))])
+            }
             Happened::Answered => tr("You said something about it").into(),
             Happened::Paused => tr("Paused").into(),
             Happened::WentOn => tr("You let it go on").into(),

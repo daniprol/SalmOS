@@ -96,6 +96,10 @@ impl App for Agents {
 
     /// Without the steps, which an agent would only read about itself.
     fn state_json(&self) -> Value {
+        // The agent looks at the parts of the window that it makes, and has no use for all the rest there.
+        if self.works.is_part() {
+            return self.works.state_json();
+        }
         let run =
             |run: &Run| json!({ "id": run.id, "request": run.request, "outcome": run.outcome });
         let runs: Vec<Value> = self.runs.iter().map(run).collect();

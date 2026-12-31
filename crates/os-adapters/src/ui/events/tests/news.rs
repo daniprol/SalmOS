@@ -1,6 +1,6 @@
 //! Several agents at once: whose answer and whose question the box shows.
 
-use os_core::{Outcome, Run, RunStep, StepKind, StepState};
+use os_core::{Mode, Outcome, Run, RunStep, StepKind, StepState};
 
 use super::asking::run;
 use super::*;
@@ -159,4 +159,17 @@ fn the_work_of_this_window_comes_first_and_every_window_shows_its_agent() {
     person.desktop.questions = vec![question("7", "1")];
     let marked = person.see(|_, _, layout| layout.worked_on.join(" "));
     assert_eq!(marked, "files notes");
+}
+
+#[test]
+fn a_round_that_nobody_asked_for_opens_no_box() {
+    let mut person = notes_and_files();
+    let round = Run {
+        conversation: "matter:3".into(),
+        mode: Some(Mode::Ask),
+        ..run("1", "They offer 300", Outcome::Done)
+    };
+    person.agent_says(Run { outcome: Outcome::Working, ..round.clone() });
+    person.agent_says(round);
+    assert!(!person.controller.view.agent_box.open);
 }

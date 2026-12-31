@@ -5,10 +5,9 @@ use std::fs::Metadata;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use os_core::{Matter, MatterState, OsError, Tells, Wait};
+use os_core::{MATTER, Matter, MatterState, OsError, Tells, Wait};
 use serde_json::{Value, json};
 
-use super::MATTER;
 use crate::lua::local_times;
 use crate::runtime::Runtime;
 
