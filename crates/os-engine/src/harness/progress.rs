@@ -201,6 +201,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
         | ToolCall::ChangeLines { .. }
+        | ToolCall::FillCells { .. }
         | ToolCall::CheckApp {}
         | ToolCall::WorkOnCopy { .. }
         | ToolCall::Reply { .. } => String::new(),

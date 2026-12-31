@@ -7,10 +7,10 @@ use serde_json::json;
 use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, os_message};
 use crate::ui::agent_box::{
-    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FILE, FILES, FOUND, GO_ON, GROW, IDEA, IDEAS,
-    KEEP, LEAVE_FULL_SCREEN, MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD,
-    SETUP, SHOW_CHANGES, SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window,
-    build_of, conversation_id, number_of, offers_to_go_on, shown,
+    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, COPY_CELLS, FILE, FILES, FOUND, GO_ON, GROW, IDEA,
+    IDEAS, KEEP, LEAVE_FULL_SCREEN, MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE,
+    SEE_BUILD, SETUP, SHOW_CHANGES, SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS,
+    about_window, build_of, conversation_id, number_of, offers_to_go_on, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -263,6 +263,13 @@ impl Controller {
                 let (from, to) = (*changed)?;
                 let range = json!({ "from": from, "to": to, "run": id });
                 return Some(open_app("history", "show", range));
+            }
+            COPY_CELLS => {
+                let run = answer?.clone();
+                self.press_in_box(CLOSE_ANSWER, scene);
+                let mut fill = json!(run.fill?);
+                (fill["copy"], fill["instead_of"]) = (true.into(), run.id.into());
+                return Some(os_message(&run.window_id, "os.fill", fill));
             }
             UNDO => {
                 let run = answer?.id.clone();

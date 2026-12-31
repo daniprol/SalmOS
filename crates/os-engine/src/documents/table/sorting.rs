@@ -15,7 +15,7 @@ use super::changes::Work;
 use super::reading::{Part, Table};
 
 /// So many rows decide whether the first one has names.
-const ROWS_TO_COMPARE: usize = 50;
+pub(super) const ROWS_TO_COMPARE: usize = 50;
 
 impl Work {
     pub(super) fn sort(
@@ -86,7 +86,7 @@ impl Work {
 }
 
 /// The rows around this one, up to the next empty ones. So the sums below a table stay there.
-fn block_around(table: &Table, row: usize, rows: &[Range<usize>]) -> Range<usize> {
+pub(super) fn block_around(table: &Table, row: usize, rows: &[Range<usize>]) -> Range<usize> {
     let is_empty = |row: &Range<usize>| table.cells(row).iter().all(String::is_empty);
     let row = row.min(rows.len().saturating_sub(1));
     let start = rows[..row].iter().rposition(is_empty).map_or(0, |empty| empty + 1);
@@ -114,7 +114,7 @@ fn compare(a: &Content, b: &Content) -> Ordering {
 }
 
 /// Whether the first row has the names of the columns.
-fn has_names(rows: &[Vec<Content>]) -> bool {
+pub(super) fn has_names(rows: &[Vec<Content>]) -> bool {
     let Some((first, others)) = rows.split_first() else { return false };
     let is_text = |cell: &Content| matches!(cell, Content::Text(_));
     let is_name = |cell: &Content| is_text(cell) || *cell == Content::Empty;

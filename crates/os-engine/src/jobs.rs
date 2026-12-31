@@ -14,15 +14,15 @@ use std::time::Duration;
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
 use os_core::{
-    Changes, Check, FoundServer, Heard, Idea, Language, OsError, SignInPage, ToolCall, Transport,
-    Usage,
+    Check, FoundServer, Heard, Idea, Language, OsError, QuickAnswer, SignInPage, ToolCall,
+    Transport, Usage,
 };
 use serde_json::Value;
 
 use crate::branches::{Compared, Made};
 use crate::builds::Report;
 use crate::builds::checks::rehearsal::Tried;
-use crate::documents::{FoundPictures, ReadFile, WrittenFile};
+use crate::documents::{AskedRow, FoundPictures, ReadFile, WrittenFile};
 use crate::effects::{Brought, Latest, Outcome, Request};
 use crate::harness::{AppChange, News};
 use crate::people::PeopleNews;
@@ -49,7 +49,9 @@ pub enum JobResult {
     WentOn {
         task_id: String,
         window_id: String,
-        changes: Result<Changes, OsError>,
+        answer: Result<QuickAnswer, OsError>,
+        /// The rows that it is about, when it fills cells.
+        asked: Vec<AskedRow>,
         usage: Vec<Usage>,
     },
     /// The ideas for a window. `number` says which question this answers.

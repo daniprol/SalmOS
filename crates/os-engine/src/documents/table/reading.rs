@@ -97,6 +97,15 @@ impl<'l> Table<'l> {
         self.read(results, part, value_of)
     }
 
+    /// The words that people see in each cell.
+    pub fn shown<'t>(
+        &'t self,
+        results: &'t [Vec<ShownCell>],
+        part: Part,
+    ) -> impl Iterator<Item = Vec<String>> + 't {
+        self.read(results, part, |words, _| words.into())
+    }
+
     /// `read` gets the words of each cell, and whether `1,5` is a number there.
     fn read<'t, T: 't>(
         &'t self,

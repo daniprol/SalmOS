@@ -54,7 +54,7 @@
 //! | `os.use_settings` | `path` or `arg` | Uses such a file |
 //! | `os.suggest` | `selected?` | Asks a model what the person could do next in the window, or with the text that they selected in it. It is not stored. This and `os.accept_idea` are only for the person, see [`Actor::is_owner`] |
 //! | `os.accept_idea` | `index` or `arg` | Does what one of the ideas says |
-//! | `os.ask` | `prompt` or `value`, `target?`, `files?`, `copies?`, `go_on?`, `in_selection?` | Asks the agent something about the window. `files` are paths in the workspace that come with it, and only the person can give some. With `go_on` it does the rest of what the person began there by hand, and needs no `prompt`. With `in_selection` too, it fills only what is selected in the file. Both are only for the person, see [`Actor::is_owner`]. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
+//! | `os.ask` | `prompt` or `value`, `target?`, `files?`, `copies?`, `go_on?` | Asks the agent something about the window. `files` are paths in the workspace that come with it, and only the person can give some. With `go_on` it does the rest of what the person began there by hand, and needs no `prompt`. It is only for the person, see [`Actor::is_owner`]. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
@@ -63,6 +63,7 @@
 //! | `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person here |
 //! | `os.copy_lines` | `id` of a widget, `selection` | Copies lines of a long document that the screen doesn't have. Only the person here |
 //! | `os.edit` | `id` of a widget, `version`, `steps`, `selection?`, `put?` | What somebody typed in a document. It goes through the gate as a command of the window. Only a person, here or remote |
+//! | `os.fill` | `id` of a widget, `at`, `from?`, `copy?`, `instead_of?` | Fills cells of a table like the examples in `from`, or like the others in their column. Formulas and numbers count on, and for the rest the agent gets one quick question. With `copy` it only copies, and `instead_of` is a run to take back first. Only a person, here or remote. A remote one never asks the agent |
 //! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
 //! | `os.touch` | `touch`, an [`os_core::page::Touch`] | A click, a turn of the wheel or a key on the picture of a web page. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
@@ -260,8 +261,9 @@ impl Runtime {
             "os.close" => self.close(id, by)?,
             "os.focus" if self.works_alone(by) => {}
             "os.focus" => self.focus(id)?,
-            "os.edit" | "os.look" if self.pass_to_host(message) => {}
+            "os.edit" | "os.look" | "os.fill" if self.pass_to_host(message) => {}
             "os.edit" => self.type_in_document(message)?,
+            "os.fill" => self.fill_cells(message)?,
             "os.copy_lines" => self.copy_lines(message)?,
             "os.learn_word" => self.learn_word(message)?,
             "os.look" => self.look_at_document(message)?,

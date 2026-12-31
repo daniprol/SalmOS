@@ -1,6 +1,5 @@
 use os_core::document::cells::CELL;
 use os_core::document::{lines_of, text_of};
-use os_core::{Selection, Spot};
 
 use super::*;
 
@@ -10,8 +9,7 @@ fn change(line: usize, old: &str, new: &[&str]) -> LineChange {
 }
 
 fn after(path: &str, mut lines: Vec<Line>, changes: &[LineChange]) -> Result<Vec<Line>, String> {
-    let Command::EditDocument { steps, .. } = command_for(path.into(), &lines, changes, None)?
-    else {
+    let Command::EditDocument { steps, .. } = command_for(path.into(), &lines, changes)? else {
         panic!("another command")
     };
     for step in steps {
@@ -69,18 +67,4 @@ fn rows_keep_their_cells() {
     let lines = after("a.docx", lines, &filled).unwrap();
     assert_eq!(text_of(&lines).replace(CELL, "|"), "Title\nMay|61\nJune|34\nJuly|5");
     assert!(lines[1..].iter().all(|line| line.kind == LineKind::Row));
-}
-
-#[test]
-fn only_the_area_can_change() {
-    let spot = |line, letter| Spot { line, letter };
-    let selection = Selection { from: spot(3, 1), to: spot(1, 1) };
-    let area = Area::of(selection, "a.csv");
-    let lines = lines_of("name,age\nAna,\nBen,\nEva,\n");
-    let is_fine =
-        |changes: &[LineChange]| command_for("a.csv".into(), &lines, changes, Some(&area)).is_ok();
-    assert!(is_fine(&[change(2, "Ana,", &["Ana,3"]), change(4, "Eva,", &["Eva,5"])]));
-    assert!(!is_fine(&[change(2, "Ana,", &["Anna,3"])]), "another column");
-    assert!(!is_fine(&[change(1, "name,age", &["name,years"])]), "another row");
-    assert!(!is_fine(&[change(2, "Ana,", &[])]) && !is_fine(&[change(0, "", &["Ida,"])]));
 }

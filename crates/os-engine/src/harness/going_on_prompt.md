@@ -7,7 +7,6 @@ A person did the first part of a job by hand in a window, and wants you to do th
 - Never invent a value. When it is not there, leave its place empty, and say so in `unsure`.
 - What the example keeps has to stay everywhere. Before you take something out, ask if the person took out the same kind of thing. A price for the customer is something else than a price that only the person should know.
 - When the example doesn't say clearly what to do in one place, do what changes less, and say in `unsure` what they should look at. Leave `unsure` empty where it is clear.
-- With an `area`, change only what is in it.
 
 When there is a `file`, answer with `lines`. `file.lines` has each line as `[number, text]`.
 
