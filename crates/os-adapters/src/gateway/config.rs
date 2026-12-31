@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use os_core::{AgentRequest, OsError, Tier};
+use os_core::{AgentRequest, OsError, Quick, Tier};
 use serde_json::{Value, json};
 
 use super::Provider;
@@ -21,7 +21,7 @@ pub struct GatewayConfig {
     /// `https://api.anthropic.com`, or for example `http://localhost:11434/v1` for Ollama.
     pub base_url: String,
     pub key: ReadKey,
-    /// The large model, for requests and for ideas.
+    /// The large model, for requests and for most quick questions.
     pub architect_model: String,
     /// How much it thinks, one of [`Provider::efforts`]. Empty for [`Provider::usual_effort`].
     pub architect_effort: String,
@@ -31,8 +31,8 @@ pub struct GatewayConfig {
     pub bouncer_effort: String,
     /// What the architect always knows. Must not change during a task.
     pub system_prompt: String,
-    /// What a model knows when it has ideas.
-    pub ideas_prompt: String,
+    /// What a model knows for a question without tools.
+    pub quick_prompt: fn(Quick) -> String,
     /// A list of `{ name, description, input_schema }`, one for each kind of [`ToolCall`].
     pub tools: Value,
     /// The longest answer of the architect, including its thinking.
@@ -57,7 +57,7 @@ impl GatewayConfig {
             bouncer_model: bouncer.into(),
             bouncer_effort: String::new(),
             system_prompt: String::new(),
-            ideas_prompt: String::new(),
+            quick_prompt: |_| String::new(),
             tools: json!([]),
             max_tokens: 16_000,
             timeout: Duration::from_secs(10 * 60),

@@ -15,4 +15,10 @@ For `"tier": "ideas"`, the question has `about` and `state`. Answer with the ide
 {"id": 3, "ideas": [{"label": "Count the words", "msg_type": "os.ask", "prompt": "Show the number of words below the text"}]}
 ```
 
+`"tier": "changes"` has the same `about` and `state`, see "Going on". Answer with the changes and the `id`, or with an `error`:
+
+```json
+{"id": 4, "lines": [{"line": 3, "old": "milk", "new": ["[ ] Milk"], "unsure": ""}], "entries": [], "note": "", "cant": ""}
+```
+
 A line break inside a JSON string, such as Lua code, is `\n`.

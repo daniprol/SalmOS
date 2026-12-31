@@ -3,7 +3,7 @@
 //! | Tier | Where | What it does |
 //! | :-- | :-- | :-- |
 //! | 1, reflexes | an app's own `update` | Code. The harness has no part in it |
-//! | 2, ideas | `ideas` | A model says what the person could do next, when they ask for that |
+//! | 2, quick questions | `ideas` | A model answers one question without tools, such as what the person could do next |
 //! | 3, architect | `task` | A large model works on a request, one tool call at a time |
 //!
 //! Start reading in `task`, which leads every request from its first question to its end. `think`

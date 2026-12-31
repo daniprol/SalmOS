@@ -33,8 +33,12 @@ everybody else.
 | Tier | Code | Rule |
 | :-- | :-- | :-- |
 | Reflexes | The app's `update` | No model |
-| Ideas | `ideas.rs` | One question to the large model, only when the person asks for it. It gets the state of the window and what is selected, and offers up to three ideas. It never does anything |
+| Quick questions | `os-core/src/quick.rs`, `ideas.rs` | One question to a model without tools, only when the person asks for something. The answer has a fixed form |
 | Architect | `task.rs` | A large model with tools, only when a person asks, chooses an idea, has made a scheduled task, or agreed to a work that goes on |
+
+**There is one quick question for all.** `Brain::quick` takes what it is about (`Quick`) and a state, and the answer has one of two forms: up to three ideas,
+which do nothing by themselves, or a list of changes, which SalmOS checks and makes. No caller gets a free text. An app never brings its own call of a model, and
+a new use is one more `Quick` with its instructions, so costs, limits, errors and the choice of the model stay in one place.
 
 **No model watches.** SalmOS once asked a small model after each action. The buttons came when nobody wanted one, cost money all day, and sent windows
 to a provider without a request. So ideas come only for a key. The one exception is a switch in Mail that is off at first.

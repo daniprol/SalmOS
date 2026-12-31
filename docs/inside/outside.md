@@ -15,7 +15,7 @@ like every other, and its words are data that a stranger may have written.
 - **Servers don't always keep to their format**, so real answers of many of them are test data: `gateway/tests/recorded/README.md` says where they come from.
 - The large and the small model each have an effort (`gateway/config.rs`). Without one, a server at home doesn't even hear the word, because it may refuse it.
 - It streams answers, tries again when a server is busy, and counts tokens and money (`gateway/prices.rs`).
-- The engine sees a `Brain` with two questions: `reason` for the next step of a request, and `suggest` for ideas.
+- The engine sees a `Brain` with two questions: `reason` for the next step of a request, and `quick` for a question without tools, whose answer has a fixed form.
 - **The person waits for ideas, so the large model thinks little for them** (`gateway/ideas.rs`). It knows more than the small one, and one question on request costs
   less than many that nobody asked for. A step for a new letter comes from the small model.
 - **What ideas look like is in three places that must agree:** `harness/ideas_prompt.md`, the schema in `gateway/ideas.rs`, and

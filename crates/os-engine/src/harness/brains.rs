@@ -7,7 +7,10 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use os_core::{AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, Tier, ToolCall, Usage};
+use os_core::{
+    AgentRequest, Brain, Changes, Idea, OsError, Progress, Quick, QuickAnswer, Tier, ToolCall,
+    Usage,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -18,7 +21,7 @@ pub struct MockBrain {
     answers: VecDeque<Vec<ToolCall>>,
     /// The answers to each request, for several agents at once. Shared by all brains for them.
     scripts: Arc<Mutex<Vec<Script>>>,
-    ideas: VecDeque<Result<Vec<Idea>, OsError>>,
+    quick: VecDeque<Result<QuickAnswer, OsError>>,
     /// What each call costs.
     usage: Option<Usage>,
     unpaid: Vec<Usage>,
@@ -32,8 +35,8 @@ type Script = (String, VecDeque<Vec<ToolCall>>);
 #[derive(Debug, Default)]
 pub struct Seen {
     pub requests: Vec<AgentRequest>,
-    /// What it should have ideas for, with the state.
-    pub wishes: Vec<(IdeasAbout, Value)>,
+    /// The quick questions, with their state.
+    pub wishes: Vec<(Quick, Value)>,
 }
 
 impl MockBrain {
@@ -50,13 +53,19 @@ impl MockBrain {
 
     /// What it says when somebody wants ideas, one list for each time.
     pub fn with_ideas(mut self, ideas: Vec<Vec<Idea>>) -> Self {
-        self.ideas.extend(ideas.into_iter().map(Ok));
+        self.quick.extend(ideas.into_iter().map(|ideas| Ok(QuickAnswer::Ideas(ideas))));
         self
     }
 
-    /// After these ideas it fails once like this.
+    /// What it changes when somebody has a quick question for changes. They come in one order with the ideas.
+    pub fn with_changes(mut self, changes: Changes) -> Self {
+        self.quick.push_back(Ok(QuickAnswer::Changes(changes)));
+        self
+    }
+
+    /// After these answers it fails once like this.
     pub fn with_failure(mut self, why: &str) -> Self {
-        self.ideas.push_back(Err(OsError::Brain(why.into())));
+        self.quick.push_back(Err(OsError::Brain(why.into())));
         self
     }
 
@@ -81,11 +90,11 @@ impl Brain for MockBrain {
             .then(|| Box::new(MockBrain { scripts, seen, usage, ..MockBrain::default() }) as _)
     }
 
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.wishes.push((about, state.clone()));
         self.unpaid.extend(self.usage.clone());
-        self.ideas.pop_front().unwrap_or(Ok(Vec::new()))
+        self.quick.pop_front().unwrap_or(Ok(QuickAnswer::Ideas(Vec::new())))
     }
 
     fn reason(
@@ -111,9 +120,9 @@ impl Brain for MockBrain {
 #[derive(Serialize, Deserialize)]
 struct Line {
     tier: Tier,
-    /// `{ about, state }` for the bouncer, an [`AgentRequest`] for the architect.
+    /// `{ about, state }` for a quick question, an [`AgentRequest`] for the architect.
     request: Value,
-    /// A list of [`Idea`]s, or the architect's [`Answer`].
+    /// A [`QuickAnswer`], or the architect's [`Answer`].
     response: Value,
 }
 
@@ -151,17 +160,17 @@ impl Brain for RecordingBrain {
         self.inner.name()
     }
 
-    /// Ideas that can't be written are not used: the trace must tell the whole story.
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
-        let ideas = self.inner.suggest(about, state);
+    /// Answers that can't be written are not used: the trace must tell the whole story.
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
+        let answer = self.inner.quick(about, state);
         let request = json!({ "about": about, "state": state });
-        let answer = match &ideas {
-            Ok(ideas) => json!(ideas),
+        let written = match &answer {
+            Ok(answer) => json!(answer),
             Err(OsError::Brain(error)) => json!({ "error": error }),
             Err(error) => json!({ "error": error.to_string() }),
         };
-        self.write(Tier::Bouncer, request, answer)?;
-        ideas
+        self.write(Tier::Bouncer, request, written)?;
+        answer
     }
 
     fn reason(
@@ -190,14 +199,14 @@ impl Brain for RecordingBrain {
 
 /// Gives the answers of a recorded trace again, in order, without looking at the requests.
 pub struct ReplayBrain {
-    ideas: VecDeque<Result<Vec<Idea>, OsError>>,
+    quick: VecDeque<Result<QuickAnswer, OsError>>,
     answers: VecDeque<Answer>,
 }
 
 impl ReplayBrain {
     pub fn from_file(path: &Path) -> Result<Self, OsError> {
         let text = fs::read_to_string(path).map_err(|error| trace_error(path, error))?;
-        let mut brain = ReplayBrain { ideas: VecDeque::new(), answers: VecDeque::new() };
+        let mut brain = ReplayBrain { quick: VecDeque::new(), answers: VecDeque::new() };
         for (number, line) in (1..).zip(text.lines()).filter(|(_, line)| !line.trim().is_empty()) {
             brain
                 .add(line)
@@ -209,7 +218,7 @@ impl ReplayBrain {
     fn add(&mut self, line: &str) -> Result<(), OsError> {
         let Line { tier, response, .. } = serde_json::from_str(line)?;
         match tier {
-            Tier::Bouncer => self.ideas.push_back(match response["error"].as_str() {
+            Tier::Bouncer => self.quick.push_back(match response["error"].as_str() {
                 Some(error) => Err(OsError::Brain(error.into())),
                 None => Ok(serde_json::from_value(response)?),
             }),
@@ -224,8 +233,8 @@ impl Brain for ReplayBrain {
         "a recording".into()
     }
 
-    fn suggest(&mut self, _about: IdeasAbout, _state: &Value) -> Result<Vec<Idea>, OsError> {
-        self.ideas.pop_front().unwrap_or(Ok(Vec::new()))
+    fn quick(&mut self, _about: Quick, _state: &Value) -> Result<QuickAnswer, OsError> {
+        self.quick.pop_front().unwrap_or(Ok(QuickAnswer::Ideas(Vec::new())))
     }
 
     fn reason(
@@ -263,6 +272,7 @@ mod tests {
             on_copy: None,
             target: None,
             small_model: false,
+            just_did: Vec::new(),
             input: None,
             copied: None,
             state: json!({}),
@@ -288,7 +298,7 @@ mod tests {
         let (first, second) = (folder.path().join("1.jsonl"), folder.path().join("2.jsonl"));
         let call = ToolCall::RunCommand { command: "ls".into(), network: false };
         let idea = Idea { label: "Save".into(), msg_type: "save".into(), payload: json!({}) };
-        let (about, ideas) = (IdeasAbout::Window, vec![idea]);
+        let (about, ideas) = (Quick::Window, vec![idea]);
 
         let mock = MockBrain::new(vec![vec![call.clone()]])
             .with_ideas(vec![ideas.clone()])
@@ -302,9 +312,9 @@ mod tests {
             if path == Some(&first) {
                 brain = Box::new(RecordingBrain::new(brain, &second).unwrap());
             }
-            assert_eq!(brain.suggest(about, &json!({})), Ok(ideas.clone()));
+            assert_eq!(brain.quick(about, &json!({})), Ok(QuickAnswer::Ideas(ideas.clone())));
             let failure = Err(OsError::Brain("HTTP 404".into()));
-            assert_eq!(brain.suggest(about, &json!({})), failure);
+            assert_eq!(brain.quick(about, &json!({})), failure);
             assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![call.clone()]));
             match path {
                 None => assert_eq!(brain.reason(&request(), &mut |_| {}), Ok(vec![])),
