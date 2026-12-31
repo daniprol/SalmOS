@@ -6,10 +6,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, EventStore,
-    Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings, OsError,
-    PackageReader, PaperReader, People, PictureReader, Printer, Provider, Secrets, Services,
-    Settings, Speller, ThemeShelf,
+    AgentProgram, AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display,
+    EventStore, Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings,
+    OsError, PackageReader, PaperReader, People, PictureReader, Printer, Provider, Secrets,
+    Services, Settings, Speller, ThemeShelf,
 };
 
 use super::Runtime;
@@ -70,6 +70,8 @@ pub struct RuntimeConfig {
     pub brain: Option<Box<dyn Brain>>,
     /// Lets the person choose the AI in the settings. It takes the place of `brain`.
     pub agents: Option<Agents>,
+    /// Agents of others that can do a request instead, see [`AgentProgram`].
+    pub other_agents: Vec<AgentProgram>,
     /// Reads web pages for the Browser app.
     pub browser: Option<Browser>,
     /// Reads an app that somebody shares as a link.
@@ -128,6 +130,7 @@ impl RuntimeConfig {
             clock: Box::new(now_ms),
             brain: None,
             agents: None,
+            other_agents: Vec::new(),
             browser: None,
             package_reader: None,
             fetcher: None,
@@ -213,6 +216,8 @@ impl Runtime {
             next_reading_ms: 0,
             shown_second: 0,
             agents: config.agents,
+            other_programs: config.other_agents,
+            other_agents: Vec::new(),
             theme: String::new(),
             settings: Settings::default(),
             display: Display::default(),
@@ -285,6 +290,7 @@ impl Runtime {
         runtime.load_opened_documents()?;
         runtime.load_pause()?;
         runtime.connect_agent();
+        runtime.look_at_other_agents();
         runtime.go_online();
         runtime.look_at_date()?;
         runtime.restore_session()?;

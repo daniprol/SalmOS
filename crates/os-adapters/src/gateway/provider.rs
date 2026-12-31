@@ -37,7 +37,7 @@ pub(super) struct Answer {
 
 /// What one model read and wrote for one answer.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub(super) struct Tokens {
+pub(crate) struct Tokens {
     pub model: String,
     /// Everything the model read, also from the cache.
     pub input: u64,

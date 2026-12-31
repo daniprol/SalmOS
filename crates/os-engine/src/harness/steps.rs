@@ -200,6 +200,12 @@ impl Runtime {
                     name.clone(),
                 ),
             },
+            ToolCall::LetProgram { what, is_command, .. } => Words::new(
+                if *is_command { StepKind::Command } else { StepKind::Use },
+                "{what}",
+                "{what}",
+                cut_line(what, MAX_COMMAND),
+            ),
             ToolCall::FindTools { query } => Words::new(
                 StepKind::Look,
                 tr("Looking for {what}"),

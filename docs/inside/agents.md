@@ -28,6 +28,7 @@ everybody else.
 | `entries.rs`, `found.rs`, `handing.rs` | Entries from dropped files and from rows whose names don't fit, and the tool `hand_over` |
 | `going_on.rs`, `line_changes.rs`, `foreseen.rs` | "Go on with the rest": the question, new lines for a file, and what the messages for an app would do |
 | `going_on/cells.rs` | The same for the cells of a column |
+| `../other_agents/` | [Codex and Claude Code](#agents-of-others) |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
@@ -152,6 +153,17 @@ it, `matters/window.rs` its window, `matters/deciding.rs` what the person says a
 
 Nothing in the record but `window` and `saved` belongs to one computer, so another device of the person could go on with it. For that, one device at a time would have to be the one that wakes
 the agent. The looks of files in `files` are times and sizes of this computer, so the first look at another one would wake it once for nothing.
+
+## Agents of others
+
+[Codex and Claude Code](../agents/other-agents.md) can do a run instead of our agent. `other_agents/mod.rs` has what is different, and [the adapter](outside.md#agents-of-others) speaks with them.
+
+- **A run with a program is a usual run on a copy.** It has a `Brain` of its own (`Run.program` has its name), and all others share one. The brain lives as long as the run, because the program remembers
+  what it did.
+- **Its calls to windows are the usual tool calls**, with the same journal, gate, marks and Undo. It may change windows, unlike our own agent on a copy, because it has no other way to do that.
+- **Its own steps are only told.** They stand among the others in the list, and SalmOS learns from them which foreign words it read.
+- **It has more rounds**, 400, because each of its calls is one. The limits for money and tokens stop it in the middle of its work. Tokens from the cache don't count there, because such a program sends all it knows with each call.
+- **It starts no helpers of ours and waits for nothing.** It has its own.
 
 ## Skills
 

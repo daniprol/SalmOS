@@ -142,6 +142,7 @@ impl Runtime {
             shortcuts: self.shortcuts(),
             usage: self.harness.ledger.report.clone(),
             agent_setup: self.agent_setup(),
+            other_agents: self.other_agents.clone(),
             suggestion_problem: self.harness.suggestion_problem.clone(),
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
             schedule: self.schedule.tasks.clone(),

@@ -9,6 +9,7 @@ use super::agent_box::conversation_id;
 use super::card::Card;
 use super::on_copy::copy_rows;
 use super::view_state::{DESKTOP, ViewState};
+use super::with_other;
 
 /// The mode of the conversation, which opens the choice. With a name after it, such as
 /// `box.mode:auto`, it is a row of the choice.
@@ -54,7 +55,8 @@ pub fn mode_button(mode: Mode, is_choosing: bool) -> UiNode {
     button
 }
 
-/// One row for each mode, two for work on a copy, and one to take back what the agent did in YOLO. That
+/// One row for each mode, two for work on a copy, one for each agent of
+/// others, and one to take back what the agent did in YOLO. That
 /// is still possible when YOLO is over.
 pub fn mode_rows(
     now: Mode,
@@ -72,6 +74,7 @@ pub fn mode_rows(
     let mode_row = |mode: Mode| row(&row_id(mode), tr(mode.name()), icon_of(mode), mode == now);
     let mut rows: Vec<UiNode> = Mode::ALL.map(mode_row).into();
     rows.extend(copy_rows(view, &choosing.conversation));
+    rows.extend(with_other::rows(desktop, view, &choosing.conversation));
     if conversation(desktop, &choosing.conversation).is_some_and(|it| it.can_undo_yolo) {
         let label = tr("Undo everything since YOLO began");
         rows.push(row(BOX_UNDO_YOLO, label, IconName::Undo, false));

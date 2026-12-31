@@ -157,7 +157,7 @@ fn must_ask(attempt: &Attempt) -> bool {
     let Attempt { reach, has_foreign, mode, .. } = *attempt;
     let changes_file = changes_file(attempt.command);
     let does_more = match attempt.command {
-        Command::RunShell { .. } => !reach.only_reads,
+        Command::RunShell { .. } | Command::LetProgram { .. } => !reach.only_reads,
         Command::Browse { action, .. } => !action.only_looks(),
         // An address can carry something away.
         Command::ReadPackage { .. } | Command::Fetch { .. } | Command::Market { .. } => true,
@@ -202,8 +202,10 @@ fn mode_allows(attempt: &Attempt) -> bool {
             Mode::Auto | Mode::Yolo,
             Command::WriteFile { .. } | Command::EditDocument { .. } | Command::RenamePath { .. },
         ) => true,
-        (Mode::Auto, Command::RunShell { .. }) => attempt.reach.only_reads,
-        (Mode::Yolo, Command::RunShell { .. }) => true,
+        (Mode::Auto, Command::RunShell { .. } | Command::LetProgram { .. }) => {
+            attempt.reach.only_reads
+        }
+        (Mode::Yolo, Command::RunShell { .. } | Command::LetProgram { .. }) => true,
         (Mode::Yolo, Command::DeletePath { .. } | Command::Browse { .. }) => true,
         // Only the person adds a website to an app.
         (Mode::Yolo, Command::Fetch { .. }) => !attempt.limits.from_new_site,
@@ -265,6 +267,11 @@ fn usual(attempt: &Attempt) -> Verdict {
         // Somebody wanted it to be gone.
         Command::RestorePath { .. } if !trusted => Verdict::Ask,
         Command::RunShell { ask_first, .. } if *ask_first || !trusted => Verdict::Ask,
+        // It has the network, so this can carry the files of its copy away.
+        Command::LetProgram { .. } if *actor == agent() && !code_was_patched => Verdict::Ask,
+        Command::LetProgram { .. } => {
+            Verdict::Deny("only an agent of others can ask for a step of its own".into())
+        }
         // An address or a form can carry anything out of this computer. An agent may have read the
         // wish to do so on a page, so only the person's own hands send something.
         Command::Browse { action, ask_first }
@@ -399,7 +406,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         | Command::ListBin
         | Command::RestorePath { .. }
         | Command::EmptyBin { .. } => Some(Capability::FsDelete),
-        Command::RunShell { .. } => Some(Capability::Shell),
+        Command::RunShell { .. } | Command::LetProgram { .. } => Some(Capability::Shell),
         Command::AskAgent { .. } => Some(Capability::AskAgent),
         Command::Browse { .. }
         | Command::ReadPackage { .. }

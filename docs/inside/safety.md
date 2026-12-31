@@ -106,6 +106,26 @@ workspace, with an empty home that is gone afterwards, and without the network u
 - **SalmOS itself has all rights.** Whatever it does with files in the workspace must not follow a link that a command could have made
   (`effects/safe_write.rs`, `effects/reach.rs`).
 
+## Programs of others
+
+Codex and Claude Code carry out their own steps, so our gate can't stop them. What holds them is `effects/confine`, and `other_agents/` has no way around it:
+
+- **Without a copy and without limits, nothing starts.** `start_other` looks at both again just before, whatever the request says. They write into the copy and
+  a private home that is gone afterwards, and nowhere else. So no request can leave something for the next one.
+- **Their questions are our questions.** What they ask about becomes `Command::LetProgram`, and the gate decides. Only an agent may send it, with its original code. Changes of files in the
+  copy need no question.
+- **They have the network**, so a yes for a command is a yes to send something away. After foreign words each command asks, unless it only reads, in every mode.
+- **Their settings are ours.** Hooks and servers in a project could start programs before anybody is asked, so Claude Code reads no settings of the folder.
+- **The windows are offered on this computer only**, with a new secret for each request (`os-adapters/src/other_agents/offer.rs`).
+- **The account stays with SalmOS.** With a plan, Codex gets a copy of who the person is, without the part that gives new access. SalmOS has Codex renew it before a
+  request, outside of any (`os-adapters/src/other_agents/account.rs`). A request that could change it could send all later ones to the account of somebody else.
+- **SalmOS opens no files for them.** They run while it would, and could put a link in its way. So `fs_ops` is not offered, `check_on_copy` refuses it too, and
+  `Branches::out_of_reach` closes the copy for windows, such as Code and Copies, until the work is done.
+- **What they started ends with them** (`effects/confine/family.rs`). One that hides on purpose can live on, but it can't reach anything anymore: the person
+  looks at a new folder with the same files, and keeps files only out of that one (`branches/settling.rs`). This is so for every agent on a copy.
+- **What they read by themselves they tell us themselves.** Pages, papers and output of commands count as foreign as they do for our agent, but a program that lies about
+  it is not caught. The copy and the limits don't depend on it.
+
 ## What is never written down
 
 - **A key is never written down.** It goes from an input with stars to the function in `Secrets`. It is in no window, no event and no recording.

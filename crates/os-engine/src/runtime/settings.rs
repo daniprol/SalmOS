@@ -118,6 +118,7 @@ impl Runtime {
             secrets.names.extend(is_there.then(|| name.clone()));
         }
         self.service_key_kept(&name, is_there);
+        self.look_at_other_agents();
         if self.is_key_of_agent(&name) {
             self.try_agent();
         }

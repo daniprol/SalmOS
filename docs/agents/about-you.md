@@ -19,7 +19,7 @@ Dates like 24.12.2026, amounts like 12,50 €.
 
 ## Who gets it
 
-It goes to the company of your model with each request, so write no passwords. [Helpers](overview.md#helpers), scheduled tasks and
+It goes to the company of your model with each request, so write no passwords. [Codex and Claude Code](other-agents.md) get it as well. [Helpers](overview.md#helpers), scheduled tasks and
 [suggestions](overview.md#suggestions) have it too. These go without it:
 
 - What a guest asks in a window that you share, and what the [agents of other people](../get-started/people.md) ask yours.

@@ -62,6 +62,7 @@ pub(crate) use request::command_name;
 pub use request::{Outcome, Request};
 pub(crate) use results::files_changed;
 pub use shell::NAME as SHELL_NAME;
+pub(crate) use shell::environment;
 pub(crate) use touch::Hands;
 pub(crate) use web::PACKAGE_READ;
 use web::{PAGE_LOADED, PAGE_PICTURE};

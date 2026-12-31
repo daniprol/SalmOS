@@ -79,6 +79,7 @@ pub mod matter;
 pub mod memory_store;
 pub mod mode;
 pub mod online;
+pub mod other_agent;
 pub mod package;
 pub mod page;
 pub mod paper;
@@ -149,6 +150,7 @@ pub use mode::{Mode, yolo_warning};
 pub use online::{
     Arrived, GitHubState, GitHubStep, Listing, MarketAction, Online, Outgoing, Search,
 };
+pub use other_agent::{AgentProgram, HowToStart, OtherAgent, OtherState, Started};
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, Fetched, Fetcher, Page, PageAction, PagePart};
 pub use paper::{Paper, PaperReader, PictureForModel, Want};

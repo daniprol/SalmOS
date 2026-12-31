@@ -18,6 +18,7 @@
 | **Draw freely** | No games, no photo editor, no video |
 | **Take a dropped file on Wayland** | Copy it and press ++ctrl+v++, which [does the same](../get-started/files.md#bring-files-in) |
 | **Give a file to another computer** by dropping it | A window that shows another computer takes no files from this one, and neither does the demo in a web page |
+| **Let Codex or Claude Code work on macOS or Windows** | Only Linux can [keep them in a copy](../agents/other-agents.md) |
 | **Sort a table with a click** on its header | An app can offer a `Select` for the order |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |
@@ -45,6 +46,8 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
   of two people that ask each other, were only tried with prepared answers.
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
+- **Codex and Claude Code inside of SalmOS.** Codex was tried with a small model and a few requests, Claude Code only with prepared answers of a model. Nobody has tried
+  Codex with a plan.
 - **Skills written for other agents.** SalmOS reads their format, but some expect tools that only the other agent has.
 - **Reviews of apps** by your agent. They were tried with two apps, and one of these tried to fool the reader.
 - **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.

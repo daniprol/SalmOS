@@ -7,9 +7,12 @@ use std::sync::mpsc::Receiver;
 use os_adapters::brain_stdio::StdioBrain;
 use os_adapters::chat;
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider, ReadKey};
+use os_adapters::other_agents::{self, Teach};
 use os_adapters::secrets::Keys;
 use os_adapters::services;
-use os_core::{AgentRequest, AgentSettings, Brain, ChatConnect, OsError, Secrets, Services};
+use os_core::{
+    AgentProgram, AgentRequest, AgentSettings, Brain, ChatConnect, OsError, Secrets, Services,
+};
 use os_engine::harness::{DemoBrain, RecordingBrain, ReplayBrain, prompt};
 use os_engine::runtime::Agents;
 
@@ -22,6 +25,8 @@ use crate::options::{BrainChoice, Options};
 pub struct AgentParts {
     pub brain: Option<Box<dyn Brain>>,
     pub agents: Option<Agents>,
+    /// Agents of others, which work with any `brain` and without one.
+    pub programs: Vec<AgentProgram>,
     pub secrets: Option<Secrets>,
     pub services: Option<Services>,
     /// For the passwords of the mail, and for who the person is on the server.
@@ -32,15 +37,20 @@ pub struct AgentParts {
 /// `answers` are the lines from stdin that answer the stdio brain's questions.
 pub fn connect(options: &Options, answers: Receiver<String>) -> Result<AgentParts, OsError> {
     let keys = keys(options);
+    let file = options.env_file.as_deref().map(EnvFile::read).transpose()?.unwrap_or_default();
+    let variable = move |name: &str| variable(name).or_else(|| file.get(name));
+    let folder = keys_file(options).parent().map(PathBuf::from).unwrap_or_default();
+    // They start in another folder.
+    let folder = std::env::current_dir().map(|here| here.join(&folder)).unwrap_or(folder);
+    let key = |provider| variable(key_variable(provider));
     let safe = AgentParts {
         chat: Some(chat::connect(keys.clone())),
+        programs: other_agents::programs(&keys, &folder, key, &teach()),
         secrets: Some(secrets(&keys)),
         services: Some(services::connect(keys.clone(), options.workspace.clone())),
         keys: Some(keys.clone()),
         ..AgentParts::default()
     };
-    let file = options.env_file.as_deref().map(EnvFile::read).transpose()?.unwrap_or_default();
-    let variable = move |name: &str| variable(name).or_else(|| file.get(name));
     let brain: Box<dyn Brain> = match options.brain() {
         BrainChoice::Settings => return Ok(from_settings(keys, safe, variable)),
         BrainChoice::None => return Ok(safe),
@@ -189,6 +199,15 @@ fn new_config(provider: Provider) -> GatewayConfig {
         tools: prompt::tool_schemas(),
         render: render_without_history,
         ..GatewayConfig::new(provider, Arc::new(|| Ok(None)))
+    }
+}
+
+/// What programs of others learn about SalmOS.
+fn teach() -> Teach {
+    Teach {
+        tools: prompt::tool_schemas(),
+        guide: prompt::system_prompt(),
+        render: prompt::for_program,
     }
 }
 

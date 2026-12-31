@@ -101,7 +101,7 @@ impl Shell {
 }
 
 /// A confined command has some variables of its own.
-fn environment(limits: Option<&Confinement>) -> impl Iterator<Item = (&'static str, OsString)> {
+pub fn environment(limits: Option<&Confinement>) -> impl Iterator<Item = (&'static str, OsString)> {
     let ours = ENVIRONMENT.iter().filter_map(|name| Some((*name, env::var_os(name)?)));
     let own = limits.into_iter().flat_map(Confinement::environment);
     ours.chain(own.map(|(name, value)| (name, value.into())))

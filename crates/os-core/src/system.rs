@@ -15,6 +15,7 @@ use crate::event::{Actor, EventRecord};
 use crate::foreign::Source;
 use crate::language::Language;
 use crate::matter::{Matter, Tells};
+use crate::other_agent::OtherAgent;
 use crate::package::{Installed, May};
 use crate::review::Review;
 use crate::run::Run;
@@ -105,6 +106,9 @@ pub struct SystemInfo {
     /// How to choose the agent. `None` when it was chosen for this start already.
     #[serde(default)]
     pub agent_setup: Option<AgentSetup>,
+    /// The agents of others, such as Codex, also when they are not ready.
+    #[serde(default)]
+    pub other_agents: Vec<OtherAgent>,
     /// Why the small model gave no answer the last time.
     #[serde(default)]
     pub suggestion_problem: Option<String>,

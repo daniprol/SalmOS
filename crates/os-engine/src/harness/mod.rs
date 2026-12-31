@@ -131,6 +131,8 @@ pub struct AgentPrompt {
     /// How many copies of the files the person wants the work on: none, one, or one for each of several
     /// attempts. Without a choice it goes on with the copy that waits in the conversation.
     pub copies: Option<usize>,
+    /// The id of the program of others that does it, see [`os_core::OtherAgent`]. The person chose it.
+    pub with: Option<String>,
     /// It is one of several attempts.
     pub attempt: Option<Attempt>,
     /// The person did the first part by hand, and this goes on with it, see `going_on`.

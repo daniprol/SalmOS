@@ -2,7 +2,7 @@
 
 SalmOS can run without a window and talk through stdin and stdout. A program can then be the user, the
 model, or both. This is good for tests, for experiments without a key, and for agents that have their
-own way to call a model.
+own way to call a model. For Codex and Claude Code there is [a simpler way](other-agents.md).
 
 ## As the user
 

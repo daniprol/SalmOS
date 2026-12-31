@@ -91,7 +91,7 @@ const GEMINI: [Price; 7] = [
 ];
 
 /// The estimated cost in US dollars. `None` when nobody here knows the price.
-pub(super) fn estimate(provider: Provider, tokens: &Tokens) -> Option<f64> {
+pub(crate) fn estimate(provider: Provider, tokens: &Tokens) -> Option<f64> {
     let prices: &[Price] = match provider {
         Provider::Anthropic => &ANTHROPIC,
         Provider::OpenAi => &OPENAI,

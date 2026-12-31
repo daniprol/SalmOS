@@ -24,7 +24,7 @@ pub(super) struct Writing {
 }
 
 impl Runtime {
-    pub(super) fn begin_step(&mut self, id: &str, kind: StepKind, label: String, input: String) {
+    pub(crate) fn begin_step(&mut self, id: &str, kind: StepKind, label: String, input: String) {
         let (at_ms, state) = ((self.clock)(), StepState::Running);
         let input = cut_middle(&input, MAX_DETAIL);
         let step =
@@ -33,7 +33,7 @@ impl Runtime {
     }
 
     /// Changes the step that a run is at.
-    fn change_step(&mut self, id: &str, change: impl FnOnce(&mut RunStep)) {
+    pub(crate) fn change_step(&mut self, id: &str, change: impl FnOnce(&mut RunStep)) {
         self.change_run(id, |run| {
             let step = run.steps.last_mut();
             if let Some(step) = step.filter(|step| step.state == StepState::Running) {
@@ -54,6 +54,9 @@ impl Runtime {
 
     /// A tool call has its result.
     pub(super) fn show_result(&mut self, id: &str, call: &ToolCall, result: &ToolResult) {
+        if result.ok && matches!(call, ToolCall::LetProgram { .. }) {
+            return self.forget_asking_step(id);
+        }
         let now = (self.clock)();
         // Only now a new app has its title.
         let did = match call {
@@ -106,11 +109,12 @@ impl Runtime {
                     task.writing = Writing { tool, input };
                 }
             }
+            own => self.show_own_step(id, own),
         }
     }
 
     /// The model has answered. What it thought stays, if there is something to read.
-    pub(super) fn end_thinking(&mut self, id: &str) {
+    pub(crate) fn end_thinking(&mut self, id: &str) {
         let now = (self.clock)();
         if let Some(task) = self.harness.task(id) {
             task.writing = Writing::default();
@@ -197,6 +201,7 @@ fn input_of(call: &ToolCall) -> String {
         }
         ToolCall::AskPeople { question, .. } => question.clone(),
         ToolCall::ReadPage { url, .. } => url.clone().unwrap_or_default(),
+        ToolCall::LetProgram { what, .. } => what.clone(),
         ToolCall::UseService { arguments, .. } => arguments_in_words(arguments),
         ToolCall::FindTools { query } => query.clone(),
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),

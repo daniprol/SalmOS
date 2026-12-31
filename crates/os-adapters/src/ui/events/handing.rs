@@ -44,7 +44,7 @@ impl Controller {
     fn rows_over(&self, from: &WidgetKey, rows: &[usize], scene: Scene) -> Option<HeldFiles> {
         let (x, y) = self.mouse;
         let given = rows_given(find::node(scene.desktop, from)?, rows)?;
-        let target = target_at(scene.desktop, scene.layout, x, y);
+        let target = target_at(scene.desktop, &self.view, scene.layout, x, y);
         let is_own = matches!(&target, Target::Window(id) if *id == from.window);
         if is_own || target == Target::Desktop {
             return None;

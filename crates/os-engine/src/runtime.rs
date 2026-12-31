@@ -37,10 +37,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use os_core::{
-    App, Browser, Calculator, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher,
-    FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online,
-    OsError, PackageReader, PaperReader, People, PictureReader, Printer, Reading, Secrets,
-    Settings, Space, ThemeShelf, ToolResult,
+    AgentProgram, App, Browser, Calculator, Circle, CopiedFiles, Display, EventRecord, EventStore,
+    Fetcher, FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice,
+    Online, OsError, OtherAgent, PackageReader, PaperReader, People, PictureReader, Printer,
+    Reading, Secrets, Settings, Space, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -127,6 +127,10 @@ pub struct Runtime {
     pub(crate) post: Post,
     gauge: Option<Gauge>,
     pub(crate) agents: Option<Agents>,
+    /// The programs of others that can do a request.
+    pub(crate) other_programs: Vec<AgentProgram>,
+    /// How they were when somebody last looked.
+    pub(crate) other_agents: Vec<OtherAgent>,
 
     pub(crate) theme: String,
     pub(crate) settings: Settings,

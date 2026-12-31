@@ -112,7 +112,7 @@ fn take_over(
     })
 }
 
-/// Copies one file out of the copy. Something that the agent left running could still change it.
+/// Copies one file out of the copy. Another program of the person could change it just then.
 fn copy_out(
     workspace: &Workspace,
     from: &Workspace,

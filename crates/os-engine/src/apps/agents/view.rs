@@ -233,6 +233,7 @@ impl Agents {
         let helpers = self.helpers(&run.id);
         let used = helpers.iter().fold(run.used.clone(), |sum, helper| add(sum, &helper.used));
         let mut facts: Vec<String> = self.copies.about(run).into_iter().collect();
+        facts.extend((!run.program.is_empty()).then(|| run.program.clone()));
         facts.push(match run.window_title.as_str() {
             "" => tr("Whole desktop").into(),
             title => title.into(),

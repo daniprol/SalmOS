@@ -50,6 +50,7 @@ app is agent code, so the second part applies.
 | Write, rename or delete a hidden file, such as `.git/config` | As above | Asks |
 | Read a private file, such as `.env` | Runs | Asks |
 | Read something at a connected service, such as GitHub | Runs | Asks, an app [once for all that it reads there](../get-started/connections.md#one-question-for-an-app). The agent itself doesn't, until it has something that is not from you. A request from a guest, or from an app that an agent made, isn't from you either |
+| Let [Codex or Claude Code](../agents/other-agents.md) run a command or read a page, in its copy of the files | | Only these two can ask, and they ask each time, or once for a request |
 | Change or send something at a connected service, or use a tool of [a server that you added](../get-started/connections.md#what-an-added-one-may-do) before you said that it only reads | Asks | Asks |
 | Say something on a [chat network](../get-started/chat.md), or connect to one | Runs | Asks each time, in every mode. The words of an agent begin with `[AI]` |
 | Move, mark or delete [mail](../get-started/mail.md), or put a file into a letter | Runs | Asks |

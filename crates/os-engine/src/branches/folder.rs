@@ -5,6 +5,7 @@
 //! | `branch.json` | [`os_core::Branch`] |
 //! | `base.json` | [`Base`]: the person's files as they were when the copy was made |
 //! | `files/` | The copy, where the agent works |
+//! | `settled` | See [`super::settling`] |
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, Metadata};
@@ -20,7 +21,7 @@ use crate::effects::with_slashes;
 use crate::permissions::paths::is_private;
 
 const BASE: &str = "base.json";
-const FILES: &str = "files";
+pub(super) const FILES: &str = "files";
 /// A larger file is left out. When everything together is larger than the second number, there is no copy.
 const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
