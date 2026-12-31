@@ -219,6 +219,7 @@ impl Model {
             MailChange::Snooze(until) => {
                 tr_with("Comes back: {time}", &[("time", &self.times.long(*until))])
             }
+            MailChange::StopWaiting => tr("It doesn't come back anymore").into(),
             MailChange::Delete => tr("Deleted for ever").into(),
         };
         let notice = Notice::of(text);
@@ -244,7 +245,7 @@ impl Model {
                 let at_ms = self.times.moment(later);
                 self.send(at_ms)
             }
-            None => Vec::new(),
+            Some(TimeFor::Answer) | None => Vec::new(),
         }
     }
 }

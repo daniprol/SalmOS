@@ -79,6 +79,8 @@ use os_bar::OsBar;
 use output::Output;
 use people::People;
 use schedule::Scheduled;
+#[cfg(test)]
+pub(crate) use settings::ABOUT_YOU;
 use settings::Settings;
 use share::Share;
 pub(crate) use talk::OPEN_CARD;

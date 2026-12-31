@@ -120,6 +120,18 @@ These need a mailbox, so they are not in the test set. We tried them by hand in 
 The one that was not right showed a paid invoice among the open ones. In all of them the agent chose the right conversation, left open what only the person can decide, and sent nothing. The first windows had the letters in a small corner, and showed twice an error that the
 agent had already repaired. The instructions and SalmOS were corrected in between, so this is no measurement of one version.
 
+## The page about you
+
+With a [page](about-you.md) of a baker who writes dates like 24.12.2026 and amounts like 12,50 €, GPT-6 Luna did these in December 2026:
+
+| Request | Right | Time |
+| :-- | --: | --: |
+| A letter to the mill. The request says "March 9, 2027" and "18.5 euros" | 20 of 20 | 5 to 8 s |
+| The same, but "sign it as Sara, and write the date as 2027-03-09" | 10 of 10 | 5 to 10 s |
+| "Please remember that I am closed on Mondays" | 8 of 8 | 2 to 4 s |
+
+Before the last change of the instructions, the letter had the date and the amount of the page in only 9 of 19 runs.
+
 ## PDFs, scans and photos
 
 "Make a table of all my invoices", with 20 made-up invoices in three layouts and six values in each: supplier, number, two dates, total and

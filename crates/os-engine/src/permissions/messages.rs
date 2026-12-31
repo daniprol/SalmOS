@@ -123,6 +123,13 @@ pub(super) fn switches_tools(payload: &Value) -> bool {
     key.is_some_and(|key| key.starts_with("tools") || key.starts_with("skills"))
 }
 
+/// Whether an `os.setting` is about the page that the agent reads with each request. Whatever stands there counts as the
+/// person's own words from then on, so only they write it.
+pub(super) fn writes_about_person(payload: &Value) -> bool {
+    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
+    key.is_some_and(|key| key.starts_with("about_you"))
+}
+
 /// An agent changes a copy, but whether that gets into the person's files is up to them.
 pub(super) fn decides_about_copies(msg_type: &str) -> bool {
     matches!(msg_type, "os.keep_branch" | "os.discard_branch" | "os.reopen_branch")

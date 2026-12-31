@@ -43,6 +43,7 @@ impl Runtime {
             copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
+            for_guest: is_guest,
             foreign,
             goes_on,
             ..AgentPrompt::default()
@@ -74,6 +75,7 @@ impl Runtime {
             input: Some(error),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
+            for_guest: is_guest,
             foreign: asked_by(&message.actor, tr(FIX_PROMPT)),
             ..AgentPrompt::default()
         };

@@ -5,6 +5,12 @@ app = {
   title = "Poll",
   icon = "todo",
   capabilities = {},
+  messages = { "new_poll", "add_answer" }, -- for agents
+  fields = {
+    new_poll = { question = "what people should answer. It takes the place of the poll that is there, with its votes",
+      answers = "a list of texts, one for each answer" },
+    add_answer = { value = "one more answer" },
+  },
   views = { "Card" }, -- what the talk of a workspace shows. People read tr("Card")
 }
 
@@ -21,16 +27,24 @@ function update(m, msg)
     m.question = msg.value
   elseif msg.type == "answer" then
     m.draft = msg.value
-    if msg.submit and m.draft:find("%S") then
-      table.insert(m.answers, { text = m.draft, votes = {} })
-      m.draft = ""
-    end
+    if msg.submit and add_answer(m, m.draft) then m.draft = "" end
+  elseif msg.type == "add_answer" then
+    add_answer(m, msg.value)
+  elseif msg.type == "new_poll" then
+    m.question, m.answers = msg.question or "", {}
+    for _, text in ipairs(msg.answers or {}) do add_answer(m, text) end
   elseif msg.type == "remove" then
     table.remove(m.answers, tonumber(msg.arg))
   elseif msg.type == "vote" then
     vote(m.answers[tonumber(msg.arg)], msg.actor)
   end
   return m
+end
+
+function add_answer(m, text)
+  if type(text) ~= "string" or not text:find("%S") then return false end
+  table.insert(m.answers, { text = text, votes = {} })
+  return true
 end
 
 -- A second click takes the vote back.

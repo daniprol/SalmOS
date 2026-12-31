@@ -168,6 +168,7 @@ impl Visit {
         loop {
             self.engine.speak();
             self.do_urgent()?;
+            let looks_ms = self.engine.now_ms();
             if wishes.all || Instant::now() >= next_all {
                 self.sync_all(wishes.all)?;
                 next_all = Instant::now() + ALL_FOLDERS;
@@ -175,6 +176,9 @@ impl Visit {
                 self.sync_inbox()?;
             }
             self.set_state(MailState::Ready);
+            // Somebody may wait to know whether there was an answer.
+            self.office.set_looked(looks_ms);
+            self.engine.ring_outbox();
             let is_watched = self.office.is_watched.load(Ordering::SeqCst);
             let next = if is_watched { ALL_FOLDERS } else { INBOX };
             let left = next_all.saturating_duration_since(Instant::now());

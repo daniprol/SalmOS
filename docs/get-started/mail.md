@@ -37,7 +37,7 @@ your mail server. The connection is encrypted, and a server without a valid cert
 ## Go through your letters
 
 Each row can have a dotted button with the next step: copy the code to sign in, open the ticket or the invoice, or
-answer the invitation. ++tab++ does it. Mail finds these on this computer, without a model.
+answer the invitation, or write a reminder. ++tab++ does it. Mail finds these on this computer, without a model.
 
 | To do this | Press |
 | :-- | :-- |
@@ -64,6 +64,16 @@ A letter is saved while you write. After **Send** you have ten seconds to take i
 time that you choose, while SalmOS runs. If you write about a file and there is none, Mail tells you before it sends. If a
 server doesn't take a letter, it goes back to **Drafts** with the reason.
 
+### If nobody answers
+
+Do you need an answer? Choose a day under **If nobody answers**, beside **Send**. When somebody answers before that day, nothing happens. Otherwise your
+letter is on top of your inbox again. Open it, and a short reminder is ready beside it: press **Send**, or change it first. SalmOS never sends one
+on its own.
+
+- An automatic answer, such as that somebody is on holiday, doesn't count.
+- Until that day the letter is under **Snoozed**, and it says there when it comes back. **Don't bring it back** below the letter ends the wait.
+- SalmOS first looks for new mail, so a letter doesn't come back while there is no network.
+
 ## See who really wrote
 
 - **Mail reads letters as text.** Nothing comes from the network, so the sender doesn't learn that you opened one. The
@@ -78,6 +88,8 @@ Ask the agent about your mail with ++ctrl+k++, for example *What did Pedro want 
 search, read, and write drafts. What it reads goes to the company of your model.
 
 - **It never sends anything**, in none of its [modes](../agents/modes.md). It writes a draft, and you read and send it.
+- **It can choose the day** when a letter comes back if nobody answers. You see the day beside **Send**.
+- **What it changes has [marks](../agents/marks.md)**, also a new address among those who get the letter.
 - **It asks before it moves letters** or puts a file into one, and the question names them.
 - What others write is [not from you](../agents/modes.md), so a letter can't give orders to the agent without a question to you.
 

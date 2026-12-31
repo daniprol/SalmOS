@@ -10,12 +10,14 @@
 //! - `folders`, `list`, `changes`, `offers`, `keys`: finding conversations, and putting them in order.
 //! - `reader`, `letter`, `invite`, `links`: reading.
 //! - `writing`, `saving`, `files`, `sending`, `people`, `editor`: writing.
+//! - `waiting`: letters that come back when nobody answers.
 //! - `part`: a conversation in the window of another app.
 //! - `setup`, `setup_page`, `accounts`: connecting accounts.
 //! - `agent`, `guests`: what others than the person see and can do.
 
 mod accounts;
 mod agent;
+mod agent_messages;
 mod answers;
 mod calendar;
 mod changes;
@@ -42,6 +44,7 @@ mod setup;
 mod setup_page;
 mod times;
 mod view;
+mod waiting;
 mod writing;
 
 use os_core::{
@@ -79,9 +82,13 @@ impl App for Mail {
     fn available_messages(&self) -> Vec<String> {
         ["opened", "closing", "news", "secret_kept"]
             .iter()
-            .chain(&agent::FOR_AGENTS)
+            .chain(&agent_messages::FOR_AGENTS)
             .map(ToString::to_string)
             .collect()
+    }
+
+    fn message_fields(&self) -> MessageFields {
+        agent_messages::fields_for_agents()
     }
 
     /// Each sender has a method of its own, as in every private app: see [`super::private_app`].
@@ -217,6 +224,7 @@ impl Model {
             "part_open" => return self.open_whole(),
             "dismiss" => self.notice = None,
             "typed_time" => return self.type_time(msg),
+            "typed_day" => return self.type_day(msg),
             "no_time" => self.asks_time = None,
             _ => {}
         }

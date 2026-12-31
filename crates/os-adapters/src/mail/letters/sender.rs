@@ -158,16 +158,27 @@ fn mail_address(url: &url::Url) -> String {
     clean_address(path.split(',').next().unwrap_or_default())
 }
 
+/// Whether a machine wrote it because it got a letter: out of office, or that nobody has this address (RFC 3834).
+pub fn is_automatic(headers: &Headers, from: &Person) -> bool {
+    let has = |name: &str| headers.contains(name.to_string());
+    let is_automatic = value(headers, "Auto-Submitted").to_lowercase();
+    let precedence = value(headers, "Precedence").to_lowercase();
+    let name = from.address.split('@').next().unwrap_or_default().to_lowercase();
+    !matches!(is_automatic.as_str(), "" | "no")
+        || precedence == "auto_reply"
+        || ["X-Autoreply", "X-Autorespond"].into_iter().any(has)
+        || matches!(name.as_str(), "mailer-daemon" | "postmaster")
+}
+
 /// Whether it went to many people, or a machine wrote it.
 pub fn is_bulk(headers: &Headers, from: &Person) -> bool {
     let has = |name: &str| headers.contains(name.to_string());
-    let is_automatic = value(headers, "Auto-Submitted").to_lowercase();
     let precedence = value(headers, "Precedence").to_lowercase();
     let name = from.address.split('@').next().unwrap_or_default().to_lowercase();
     let name: String = name.chars().filter(|it| it.is_alphanumeric()).collect();
     let machines = ["noreply", "donotreply", "notification", "newsletter", "mailerdaemon"];
     ["List-Id", "List-Unsubscribe", "Feedback-ID"].into_iter().any(has)
-        || !matches!(is_automatic.as_str(), "" | "no")
+        || is_automatic(headers, from)
         || matches!(precedence.as_str(), "bulk" | "list" | "junk")
         || machines.iter().any(|it| name.contains(it))
 }

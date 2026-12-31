@@ -8,7 +8,7 @@ use os_core::mail::{FolderRole, MailPlace};
 use rusqlite::{Connection, params};
 
 use super::threads::ThreadInfo;
-use super::{from_word, integer, rows, run, unsigned};
+use super::{from_word, integer, reminders, rows, run, unsigned};
 
 pub const INBOX: i64 = -1;
 pub const STARRED: i64 = -2;
@@ -120,7 +120,20 @@ pub fn refresh(db: &Connection, thread: i64) -> Result<(), OsError> {
             run(db, "UPDATE letters SET seen_in = ?2 WHERE id = ?1", params![id, bits])?;
         }
     }
-    for (place, (at_ms, unread)) in places_of(&letters, info.snoozed_ms, info.back_ms) {
+    let mut places = places_of(&letters, info.snoozed_ms, info.back_ms);
+    let reminder = reminders::of_thread(db, thread)?.into_iter().next();
+    // What the person put away until another day stays away until then.
+    let is_away = info.snoozed_ms.is_some();
+    if let Some((latest, unread)) = places.get(&ALL).copied()
+        && let Some(reminder) = reminder.filter(|it| !it.is_back || !is_away)
+    {
+        for (place, due_ms) in reminders::places(db, &info.account, reminder)? {
+            let at_ms = if reminder.is_back { latest.max(due_ms) } else { due_ms };
+            let known = places.entry(place).or_insert((at_ms, unread));
+            known.0 = if reminder.is_back { known.0.max(at_ms) } else { known.0.min(at_ms) };
+        }
+    }
+    for (place, (at_ms, unread)) in places {
         run(
             db,
             "INSERT INTO shelves (place, thread, account, at_ms, unread)
