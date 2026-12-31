@@ -135,10 +135,12 @@ impl Projects {
         check_path(path)?;
         let mut files = project.files.clone();
         files.remove(path);
-        self.change_code(id, files, now_ms, |folder| match folder.existing(path) {
-            Ok(file) => fs::remove_file(file).map_err(|error| OsError::File(error.to_string())),
-            // Somebody else removed it already.
-            Err(_) => Ok(()),
+        self.change_code(id, files, now_ms, |folder| {
+            match folder.existing(path).and_then(|_| folder.inside(path)) {
+                Ok(file) => fs::remove_file(file).map_err(|error| OsError::File(error.to_string())),
+                // Somebody else removed it already.
+                Err(_) => Ok(()),
+            }
         })
     }
 

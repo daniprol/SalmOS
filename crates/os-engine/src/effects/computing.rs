@@ -102,11 +102,7 @@ fn open(
     files: &[String],
     name_of: impl Fn(&str) -> String,
 ) -> Result<Vec<(String, File)>, OsError> {
-    let open = |path: &String| {
-        let file = File::open(workspace.existing(path)?);
-        let file = file.map_err(|error| OsError::File(format!("{path}: {error}")))?;
-        Ok((name_of(path), file))
-    };
+    let open = |path: &String| Ok((name_of(path), workspace.existing_file(path)?));
     files.iter().map(open).collect()
 }
 

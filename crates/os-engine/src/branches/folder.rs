@@ -58,10 +58,9 @@ impl Base {
     /// Whether the file still is as it was, in the copy or in the workspace.
     pub fn is_same(&self, path: &str, workspace: &Workspace) -> bool {
         let Some(stamp) = self.files.get(path) else { return false };
-        let full = workspace.root().join(path);
         file_at(workspace, path).is_some_and(|details| {
             (stamp.size, stamp.modified) == (details.len(), modified(&details))
-                && (stamp.content.is_none() || stamp.content == number_of(&full))
+                && (stamp.content.is_none() || stamp.content == number_of(workspace.root(), path))
         })
     }
 
@@ -94,8 +93,10 @@ pub fn make(workspace: &Workspace, folder: &Path) -> Result<Made, OsError> {
     }
     let to = folder.join(FILES);
     fs::create_dir_all(&to).map_err(failed)?;
-    let folders = look.folders.iter().filter(|path| !is_built(&look, path)).cloned();
-    let mut base = Base { folders: folders.collect(), ..Base::default() };
+    let is_readable = |path: &&String| !look.unreadable.contains(*path);
+    let folders = look.folders.iter().filter(|path| !is_built(&look, path)).filter(is_readable);
+    let left_out = look.unreadable.iter().filter(|path| !path.is_empty()).cloned().collect();
+    let mut base = Base { folders: folders.cloned().collect(), left_out, ..Base::default() };
     for path in &base.folders {
         fs::create_dir_all(to.join(path)).map_err(failed)?;
     }
@@ -129,20 +130,20 @@ pub fn open(folder: &Path) -> Result<Workspace, OsError> {
 
 /// Fails for nobody: a file that can't be copied is left out.
 fn copy_file(root: &Path, to: &Path, path: &str) -> Option<Stamp> {
-    let (from, to) = (root.join(path), to.join(path));
+    let from = root.join(path);
     for _ in 0..TRIES {
         let details = from.symlink_metadata().ok()?;
         let (size, modified_at) = (details.len(), modified(&details));
-        copy(&from, &to).ok()?;
+        copy(root, path, &to.join(path)).ok()?;
         let now = from.symlink_metadata().ok()?;
         if now.is_file() && (now.len(), modified(&now)) == (size, modified_at) {
             let moment = SAME_MOMENT.as_nanos() as u64;
             let is_recent = modified_at + moment > nanoseconds(SystemTime::now());
-            let content = is_recent.then(|| number_of(&to)).flatten();
+            let content = is_recent.then(|| number_of(to, path)).flatten();
             return Some(Stamp { size, modified: modified_at, content });
         }
     }
-    let _ = fs::remove_file(to);
+    let _ = fs::remove_file(to.join(path));
     None
 }
 
@@ -167,6 +168,20 @@ pub fn place(workspace: &Workspace) -> PathBuf {
     let root = workspace.root();
     let name = root.file_name().unwrap_or_default().to_string_lossy();
     root.with_file_name(format!(".{name}-copies"))
+}
+
+/// Everything in the copy. A folder that can't be read is an error, because all files in it would look as if the agent had
+/// deleted them.
+pub fn look_at(files: &Path) -> Result<Look, OsError> {
+    let look = Look::at(files)
+        .ok_or_else(|| OsError::File(tr("the copy has too many files by now").into()))?;
+    let Some(folder) = look.unreadable.first() else { return Ok(look) };
+    let folder = if folder.is_empty() { "." } else { folder };
+    let error = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    Err(OsError::File(tr_with(
+        "can't read `{path}`: {error}",
+        &[("path", &folder), ("error", &error)],
+    )))
 }
 
 /// The file at a path of the workspace, and nothing for a folder, a link or an empty place.

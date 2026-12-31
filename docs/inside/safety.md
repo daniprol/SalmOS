@@ -105,6 +105,13 @@ workspace, with an empty home that is gone afterwards, and without the network u
 - `permissions/commands.rs` has the commands that only read, for the mode Auto. A line that it can't take apart completely isn't one.
 - **SalmOS itself has all rights.** Whatever it does with files in the workspace must not follow a link that a command could have made
   (`effects/safe_write.rs`, `effects/reach.rs`).
+- **To look first and then open is not enough**, because a link can come in between. `Workspace::inside`, `resolve` and `target` return a `Place`
+  whose folder is held open, and `effects/beneath.rs` opens files without following any link (`openat2`). A full path from `Workspace::root` is only good
+  to look whether something is there. macOS and Windows have no such call, and nothing confines a command there: it can change all files by itself.
+- **What a confined command started ends with it** (`effects/confine/family.rs`), before SalmOS looks at what changed. From Linux 6.12 on, a thread with the same limits finds
+  all of it, because Linux lets it end exactly these programs. It is done only when nothing has started
+  since the last look, because a program can start its successor and leave.
+- **What can't be read is not gone.** `Look.unreadable` has the folders that nobody could look into. A copy with one can't be kept, and Undo of a command leaves their files alone.
 
 ## Programs of others
 
@@ -121,7 +128,7 @@ Codex and Claude Code carry out their own steps, so our gate can't stop them. Wh
   request, outside of any (`os-adapters/src/other_agents/account.rs`). A request that could change it could send all later ones to the account of somebody else.
 - **SalmOS opens no files for them.** They run while it would, and could put a link in its way. So `fs_ops` is not offered, `check_on_copy` refuses it too, and
   `Branches::out_of_reach` closes the copy for windows, such as Code and Copies, until the work is done.
-- **What they started ends with them** (`effects/confine/family.rs`). One that hides on purpose can live on, but it can't reach anything anymore: the person
+- **What they started ends with them** (`effects/confine/family.rs`). On a Linux before 6.12, one that hides on purpose can live on, but it can't reach anything anymore: the person
   looks at a new folder with the same files, and keeps files only out of that one (`branches/settling.rs`). This is so for every agent on a copy.
 - **What they read by themselves they tell us themselves.** Pages, papers and output of commands count as foreign as they do for our agent, but a program that lies about
   it is not caught. The copy and the limits don't depend on it.

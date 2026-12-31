@@ -5,7 +5,7 @@ use std::path::Path;
 
 use os_core::{ChangeKind, Handed, OsError, tr, tr_with};
 
-use super::making::{copy_all, remove};
+use super::making::remove;
 use super::names::{are_ordinary, plain, with_slashes};
 use super::{Workspace, file_error};
 
@@ -73,7 +73,7 @@ impl Workspace {
             return Err(failed(std::io::Error::from(std::io::ErrorKind::InvalidInput)));
         }
         let wanted = in_folder(&name);
-        if self.resolve(&wanted)?.starts_with(&source) {
+        if self.find_file(&wanted)?.starts_with(&source) {
             return Err(OsError::File(tr_with(
                 "`{path}` can't be copied into itself",
                 &[("path", &shown)],
@@ -81,10 +81,11 @@ impl Workspace {
         }
         let made_folder = self.missing_folder(&wanted);
         let copy = self.take_free_name(&wanted, source.is_dir())?;
-        let target = self.resolve(&copy)?;
-        if let Err(error) = copy_all(&source, &target) {
+        let around = source.parent().unwrap_or(&source);
+        let inner = source.strip_prefix(around).unwrap_or(&source);
+        if let Err(error) = self.fill(&copy, around, inner) {
             // Half a copy is of no use, and nobody has seen it yet.
-            let _ = remove(&target);
+            let _ = remove(&self.resolve(&copy)?);
             return Err(failed(error));
         }
         let change = ChangeKind::PathMade { path: copy.clone(), kept: None };
@@ -94,7 +95,7 @@ impl Workspace {
     /// The path of a file that needs no copy.
     fn is_here(&self, source: &Path, to: &Destination) -> Option<String> {
         let path = with_slashes(source.strip_prefix(self.root()).ok()?);
-        if path.is_empty() || self.resolve(&path).is_err() {
+        if path.is_empty() || self.find_file(&path).is_err() {
             return None;
         }
         let around = path.rsplit_once('/').map_or("", |(folder, _)| folder);

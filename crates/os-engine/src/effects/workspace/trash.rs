@@ -21,7 +21,8 @@ pub fn place(root: &Path) -> PathBuf {
     // Moving the folder itself also takes along what an older SalmOS has put there. And it shows whether
     // the files of the workspace can move to this place.
     let _ = fs::create_dir(&inside);
-    let has_moved = is_folder(&inside) && fs::rename(&inside, &outside).is_ok();
+    let has_moved =
+        is_folder(&inside) && fs::rename(&inside, &outside).is_ok() && is_folder(&outside);
     if has_moved { outside } else { inside }
 }
 

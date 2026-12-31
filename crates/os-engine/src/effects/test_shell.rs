@@ -101,3 +101,33 @@ impl Gate {
 pub fn wait_for_the_end(mut connection: impl Read) {
     let _ = connection.read_to_end(&mut Vec::new());
 }
+
+/// A folder that nobody can read, until this is gone.
+#[cfg(unix)]
+pub struct Closed(std::path::PathBuf);
+
+#[cfg(unix)]
+impl Closed {
+    /// `None` for root, who can read everything.
+    pub fn new(folder: &Path) -> Option<Self> {
+        let closed = Closed(folder.into());
+        closed.set(0);
+        if std::fs::read_dir(folder).is_ok() {
+            eprintln!("SKIPPED: root can read every folder");
+            return None;
+        }
+        Some(closed)
+    }
+
+    fn set(&self, mode: u32) {
+        let permissions = std::os::unix::fs::PermissionsExt::from_mode(mode);
+        std::fs::set_permissions(&self.0, permissions).unwrap();
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Closed {
+    fn drop(&mut self) {
+        self.set(0o755);
+    }
+}

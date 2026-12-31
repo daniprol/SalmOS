@@ -39,7 +39,7 @@ impl Shell {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut child = confine::start(limits, || shell.spawn()).map_err(failed)?;
-        let family = match Family::of(&child) {
+        let family = match Family::of(&child, limits) {
             Ok(family) => self.started(family),
             Err(error) => {
                 // Nobody could stop it later.

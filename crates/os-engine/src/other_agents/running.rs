@@ -59,9 +59,9 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // First the ones that it started, because nobody knows them anymore when it is gone. One that hides on purpose
-        // can stay, but by then nothing is left for it to change, see `branches/settling.rs`.
-        self.limits.end_family(self.child.id());
+        // Together with the ones that it started. On a Linux before 6.12, one that hides on purpose can stay, but nothing
+        // is left for it to change, see `branches/settling.rs`.
+        self.limits.end(self.child.id());
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

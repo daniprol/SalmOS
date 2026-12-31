@@ -2,15 +2,21 @@
 //! it, which then takes its place. When the disk is full or the power goes out, the old text is
 //! still there.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 
+use super::beneath::to_write;
+
 pub fn write(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
     // The file behind a link changes, and not the link.
-    let path = &path.canonicalize().unwrap_or_else(|_| path.into());
+    replace(&path.canonicalize().unwrap_or_else(|_| path.into()), content)
+}
+
+/// The same for a path that is no link. It can be that of a [`super::beneath::Place`].
+pub fn replace(path: &Path, content: impl AsRef<[u8]>) -> io::Result<()> {
     // A file that must not be written says so here. Replacing it would work all the same.
-    let permissions = match OpenOptions::new().write(true).open(path) {
+    let permissions = match to_write().open(path) {
         Ok(old) => Some(old.metadata()?.permissions()),
         Err(error) if error.kind() == ErrorKind::NotFound => None,
         Err(error) => return Err(error),

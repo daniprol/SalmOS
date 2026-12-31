@@ -4,13 +4,13 @@
 //! For each deleted thing, a small file next to it says where it was.
 
 use std::fs;
-use std::path::PathBuf;
 
 use os_core::{ChangeKind, OsError, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::making::{missing, remove};
 use super::{DELETED, TRASH, Workspace, file_error, is_present};
+use crate::effects::beneath::Place;
 use crate::lua::local_times;
 
 /// How the small file is called: `from-1766765400123`, with the number of the deleted thing.
@@ -19,17 +19,19 @@ const FROM: &str = "from";
 const FIRST_TIME: u64 = 1_000_000_000_000;
 
 impl Workspace {
-    fn place_file(&self, number: u64) -> PathBuf {
-        self.trash.join(format!("{FROM}-{number}"))
+    fn place_file(&self, number: u64) -> Result<Place, OsError> {
+        self.inside(&format!("{TRASH}/{FROM}-{number}"))
     }
 
     pub(super) fn knows_place(&self, number: u64) -> bool {
-        is_present(&self.place_file(number))
+        self.place_file(number).is_ok_and(|file| is_present(&file))
     }
 
     /// Writes down where something was. Without it, it goes back to the top of the workspace.
     pub(super) fn remember_place(&self, number: u64, path: &str) {
-        let _ = fs::write(self.place_file(number), path);
+        if let Ok(file) = self.place_file(number) {
+            let _ = fs::write(file, path);
+        }
     }
 
     /// The latest first.
@@ -60,9 +62,9 @@ impl Workspace {
     /// Where something in the bin was.
     pub fn place_of(&self, item: &str) -> String {
         let number = parts(item).map(|(number, _)| number);
-        let path = number.and_then(|number| fs::read_to_string(self.place_file(number)).ok());
+        let path = number.and_then(|number| fs::read_to_string(self.place_file(number).ok()?).ok());
         // Nobody but SalmOS writes there, but a path that leads out would be worse than a lost one.
-        let path = path.filter(|path| self.resolve(path).is_ok_and(|full| full != self.root));
+        let path = path.filter(|path| self.find_file(path).is_ok_and(|full| full != self.root));
         path.unwrap_or_else(|| name_of(item).unwrap_or(item).into())
     }
 
@@ -80,10 +82,10 @@ impl Workspace {
         let mut result = Ok(());
         for item in items {
             let (number, name) = parts(item).ok_or_else(|| missing(TRASH))?;
-            let full = self.trash.join(item);
+            let full = self.inside(&format!("{TRASH}/{item}"))?;
             let removed = if is_present(&full) { remove(&full) } else { Ok(()) };
             if removed.is_ok() {
-                let _ = fs::remove_file(self.place_file(number));
+                let _ = self.place_file(number).map(fs::remove_file);
             }
             result =
                 result.and(removed.map_err(|error| {
@@ -94,9 +96,10 @@ impl Workspace {
     }
 
     /// Only what the bin shows.
-    pub(super) fn in_bin(&self, item: &str) -> Result<PathBuf, OsError> {
-        let full = self.trash.join(item);
-        if parts(item).is_some() && is_present(&full) { Ok(full) } else { Err(missing(TRASH)) }
+    pub(super) fn in_bin(&self, item: &str) -> Result<Place, OsError> {
+        parts(item).ok_or_else(|| missing(TRASH))?;
+        let full = self.inside(&format!("{TRASH}/{item}"))?;
+        if is_present(&full) { Ok(full) } else { Err(missing(TRASH)) }
     }
 }
 

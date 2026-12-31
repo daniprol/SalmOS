@@ -7,6 +7,8 @@
 //! - read the person's skills, which can have scripts,
 //! - use the network only when it was asked for and allowed.
 //!
+//! When it ends, everything that it started ends too, see `family.rs`.
+//!
 //! On Linux this is Landlock for files and seccomp for the network, see `linux.rs`
 //! and `calls.rs`. Both are in the
 //! kernel, so nothing has to be installed. Other systems have nothing here yet, and then the question
@@ -28,6 +30,10 @@ mod tests;
 
 use std::io;
 
+#[cfg(target_os = "linux")]
+pub use family::Family;
+#[cfg(all(unix, not(target_os = "linux")))]
+pub use system::Family;
 pub use system::{Confinement, is_possible};
 
 /// Starts a program with these limits, or without any.

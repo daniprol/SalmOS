@@ -5,9 +5,8 @@ use std::fs;
 use os_core::{OsError, tr, tr_with};
 
 use super::super::copies::modified;
-use super::super::safe_write;
 use super::super::text_file;
-use super::{MEGABYTE, Workspace, file_error, making, too_large};
+use super::{MEGABYTE, Workspace, making, too_large};
 
 /// A key in a document of this size takes a few milliseconds.
 const MAX_DOCUMENT_BYTES: u64 = 10 * MEGABYTE;
@@ -49,16 +48,8 @@ impl Workspace {
 
     /// The same for a file that is no text.
     pub(crate) fn read_whole_document(&self, path: &str) -> Result<Vec<u8>, OsError> {
-        let full = self.existing(path)?;
-        match self.stamp(path) {
-            // A pipe would never end.
-            None => Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)]))),
-            Some(stamp) if stamp.size > MAX_FILE_BYTES => {
-                Err(too_large(tr("`{path}` is larger than {size} MB"), path, MAX_FILE_BYTES))
-            }
-            Some(_) => fs::read(full)
-                .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error)),
-        }
+        self.find_file(path)?;
+        self.bytes_up_to(path, MAX_FILE_BYTES)?.ok_or_else(|| making::missing(path))
     }
 
     pub(crate) fn save_whole_document(
@@ -66,18 +57,15 @@ impl Workspace {
         path: &str,
         bytes: &[u8],
     ) -> Result<Option<Stamp>, OsError> {
-        let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
-        let place = self.resolve(path)?;
-        if let Some(folder) = place.parent() {
-            fs::create_dir_all(folder).map_err(failed)?;
-        }
-        safe_write::write(&place, bytes).map_err(failed)?;
+        self.find_file(path)?;
+        self.write_bytes(path, bytes)?;
         Ok(self.stamp(path))
     }
 
     /// `None` when there is no such file.
     pub(crate) fn stamp(&self, path: &str) -> Option<Stamp> {
-        let details = fs::metadata(self.resolve(path).ok()?).ok().filter(fs::Metadata::is_file)?;
+        let details =
+            fs::metadata(self.find_file(path).ok()?).ok().filter(fs::Metadata::is_file)?;
         Some(Stamp { size: details.len(), modified: modified(&details) })
     }
 }

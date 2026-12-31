@@ -20,6 +20,7 @@ mod tests;
 mod tool;
 mod updates;
 
+use std::fs;
 use std::path::Path;
 
 use os_core::package::Address;
@@ -32,7 +33,7 @@ use serde_json::json;
 
 use crate::desktop::text;
 use crate::drawer::part;
-use crate::effects::{Outcome, PACKAGE_READ, Request};
+use crate::effects::{Outcome, PACKAGE_READ, Request, with_slashes};
 use crate::origin::add_all;
 use crate::runtime::Runtime;
 pub(crate) use folder::is_outside;
@@ -260,17 +261,24 @@ impl Runtime {
             _ => words.clone(),
         };
         let place = if folder::is_outside(&words) {
-            folder::real_place(&words)
+            folder::real_place(&words).map(|place| (place, None))
         } else {
-            self.workspace.resolve(&words)
+            self.workspace.find_file(&words).map(|place| (place, Some(self.workspace.clone())))
         };
-        let place = match place {
+        let (place, workspace) = match place {
             Ok(place) => place,
             Err(error) => return self.finish(request, Err(error)),
         };
         let unpack = self.unpack;
         self.run_in_background(request, move || {
-            let package = read_path(&place, unpack)?;
+            let package = match workspace {
+                None => read_path(&place, unpack)?,
+                Some(workspace) => {
+                    let spot = workspace.real_spot(&place);
+                    let (root, path) = spot.map_err(|error| folder::failed(&place, &error))?;
+                    folder::read_at(&place, root, &path, unpack)?
+                }
+            };
             let source = PackageSource::File { path: folder };
             let payload = json!({ "address": words, "package": package, "source": source });
             Ok(Outcome { msg_type: PACKAGE_READ, payload, ..Outcome::default() })
@@ -281,16 +289,22 @@ impl Runtime {
     /// that the agent wrote for the person into their folder. Without what the person has already.
     pub(crate) fn find_skills(&mut self, request: Request) {
         let places = self.skill_places.clone();
-        let own = self.workspace.resolve(EXPORTS).ok().filter(|place| place.is_dir());
+        let workspace = self.workspace.clone();
+        let own = self.workspace.find_file(EXPORTS).ok().filter(|place| place.is_dir());
         let known: Vec<String> = self.skill_shelf.skills().map(|skill| skill.id.clone()).collect();
         self.run_in_background(request, move || {
             let places: Vec<&Path> = places.iter().map(|place| place.as_path()).collect();
-            let mut found: Vec<NearbySkill> = own.iter().flat_map(|own| nearby(&[own])).collect();
+            let read_own = |file: &Path| {
+                let path = file.strip_prefix(workspace.root()).ok()?;
+                workspace.read(&with_slashes(path)).ok()
+            };
+            let mut found: Vec<NearbySkill> =
+                own.iter().flat_map(|own| nearby(&[own], read_own)).collect();
             for skill in &mut found {
                 let name = Path::new(&skill.path).file_name().unwrap_or_default();
                 skill.path = format!("{EXPORTS}/{}", name.to_string_lossy());
             }
-            for skill in nearby(&places) {
+            for skill in nearby(&places, |file| fs::read_to_string(file).ok()) {
                 if !found.iter().any(|known| known.name == skill.name) {
                     found.push(skill);
                 }

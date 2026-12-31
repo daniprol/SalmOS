@@ -131,7 +131,7 @@ pub fn tool_schemas() -> Value {
             "Runs a shell command in the person's folder, for at most 30 seconds. Most have to \
              be allowed by the person first. Returns stdout, stderr and the exit code. Use fs_ops for files. \
              Most computers confine it: it can change only that folder, reads nothing else of \
-             the person, and has an empty home that is gone afterwards. It has no network unless \
+             the person, and has an empty home that is gone afterwards, like every program that it started. It has no network unless \
              network is true.",
             json!({
                 "command": text(&format!("The command for {SHELL_NAME}")),

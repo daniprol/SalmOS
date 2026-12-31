@@ -4,16 +4,16 @@
 //! folder, also after the person looked at the changes, because Linux gives such a right for a folder and not for its
 //! name. So the person looks at the new one, and keeps files out of that one only.
 
-use std::fs::{self, File, FileTimes};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use os_core::{OsError, fill, tr};
 
-use super::folder::{FILES, failed, is_built};
-use crate::effects::confine;
+use super::folder::{FILES, failed, is_built, look_at};
 use crate::effects::copies::Look;
+use crate::effects::{beneath, confine};
 
 /// It is there while no agent works on the copy.
 const SETTLED: &str = "settled";
@@ -63,10 +63,8 @@ fn remove(folder: &Path) -> Result<(), OsError> {
 }
 
 fn copy_all(from: &Path, to: &Path) -> Result<(), OsError> {
-    let look = Look::at(from)
-        .ok_or_else(|| OsError::File(tr("the copy has too many files by now").into()))?;
+    let look = look_at(from)?;
     fs::create_dir_all(to).map_err(failed)?;
-    let root = File::open(from).map_err(failed)?;
     for path in &look.folders {
         fs::create_dir_all(to.join(path)).map_err(failed)?;
     }
@@ -75,7 +73,7 @@ fn copy_all(from: &Path, to: &Path) -> Result<(), OsError> {
     let is_copied =
         |path: &&String| !is_built(&look, path) || path.ends_with("target/CACHEDIR.TAG");
     for path in look.files.keys().filter(is_copied) {
-        let copied = open(&root, from, path).and_then(|file| copy_file(file, &to.join(path)));
+        let copied = beneath::copy(from, Path::new(path), &to.join(path));
         match copied {
             // It would look as if the agent had deleted it.
             Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -87,38 +85,6 @@ fn copy_all(from: &Path, to: &Path) -> Result<(), OsError> {
     }
     copy_links(&look, from, to);
     Ok(())
-}
-
-/// Opens a file of the copy, and never one that a link leads to: somebody could put one there just now.
-#[cfg(target_os = "linux")]
-fn open(root: &File, from: &Path, path: &str) -> io::Result<File> {
-    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-
-    // Without waiting, in case it is a pipe by now.
-    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
-    let resolve = ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS;
-    match openat2(root, path, flags, Mode::empty(), resolve) {
-        // Before Linux 5.6, which can't confine anything either.
-        Err(rustix::io::Errno::NOSYS) => File::open(from.join(path)),
-        opened => Ok(opened?.into()),
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn open(_: &File, from: &Path, path: &str) -> io::Result<File> {
-    File::open(from.join(path))
-}
-
-/// It keeps its time, because that tells whether it is still the same.
-fn copy_file(mut from: File, to: &Path) -> io::Result<()> {
-    let details = from.metadata()?;
-    if !details.is_file() {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let mut new = File::create_new(to)?;
-    io::copy(&mut from, &mut new)?;
-    new.set_times(FileTimes::new().set_modified(details.modified()?))?;
-    new.set_permissions(details.permissions())
 }
 
 /// As they are, for an agent that goes on here. Nobody follows them when the person keeps the files.
@@ -133,19 +99,3 @@ fn copy_links(look: &Look, from: &Path, to: &Path) {
 
 #[cfg(not(unix))]
 fn copy_links(_: &Look, _: &Path, _: &Path) {}
-
-#[cfg(all(test, target_os = "linux"))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_link_that_somebody_put_there_just_now_is_not_followed() {
-        let (copy, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        fs::write(outside.path().join("a.txt"), "secret").unwrap();
-        std::os::unix::fs::symlink(outside.path(), copy.path().join("d")).unwrap();
-        fs::write(copy.path().join("b.txt"), "mine").unwrap();
-        let root = File::open(copy.path()).unwrap();
-        assert!(open(&root, copy.path(), "d/a.txt").is_err());
-        assert!(open(&root, copy.path(), "b.txt").is_ok());
-    }
-}

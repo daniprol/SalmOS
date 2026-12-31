@@ -20,6 +20,7 @@ mod folder;
 mod keep;
 mod list;
 mod on_copy;
+mod rows;
 mod settling;
 #[cfg(test)]
 mod tests;

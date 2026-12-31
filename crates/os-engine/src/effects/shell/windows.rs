@@ -79,7 +79,7 @@ pub fn exit_code(status: ExitStatus) -> i32 {
 pub struct Family(Arc<Mutex<Option<Job>>>);
 
 impl Family {
-    pub fn of(child: &Child) -> io::Result<Self> {
+    pub fn of(child: &Child, _: Option<&Confinement>) -> io::Result<Self> {
         Family::with(child.as_raw_handle())
     }
 

@@ -5,6 +5,7 @@
 //! message, or to the agent that waits for it. Results come from [`Actor::System`], so what an
 //! app does next because of a result gets no person's rights.
 
+pub(crate) mod beneath;
 mod chat;
 mod computing;
 pub(crate) mod confine;

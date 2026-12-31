@@ -1,7 +1,7 @@
 //! Files of any kind that come from a letter or go into one, as they are.
 
-use std::fs;
-use std::io::{ErrorKind, Write};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
 
 use os_core::{MailFile, OsError, tr, tr_with};
@@ -15,16 +15,18 @@ const MAX_NUMBER: usize = 1000;
 
 impl Workspace {
     pub(crate) fn file_to_send(&self, path: &str) -> Result<MailFile, OsError> {
-        let full = self.existing(path)?;
+        let mut file = self.existing_file(path)?;
         let failed = |error| file_error(tr("can't read `{path}`: {error}"), &path, error);
-        if fs::metadata(&full).map_err(failed)?.len() > MAX_TO_SEND {
+        if file.metadata().map_err(failed)?.len() > MAX_TO_SEND {
             return Err(OsError::File(tr_with(
                 "`{path}` is larger than 25 MB, and most mail servers refuse that",
                 &[("path", &path)],
             )));
         }
-        let name = full.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        Ok(MailFile { name, bytes: fs::read(&full).map_err(failed)? })
+        let name = Path::new(path).file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(failed)?;
+        Ok(MailFile { name, bytes })
     }
 
     /// Writes a file into a folder, which it makes if needed, and returns its path. When there is one with
@@ -38,10 +40,10 @@ impl Workspace {
             let number = if number == 1 { String::new() } else { format!("-{number}") };
             let path = format!("{folder}/{stem}{number}{end}");
             let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
-            let full = self.resolve(&path)?;
-            fs::create_dir_all(full.parent().unwrap_or(self.root())).map_err(failed)?;
+            self.find_file(&path)?;
+            self.make_around(&path).map_err(failed)?;
             // Never writes over anything, also not when something else makes this file right now.
-            match fs::File::create_new(&full) {
+            match File::create_new(self.resolve(&path)?) {
                 Ok(mut new) => {
                     new.write_all(&file.bytes).map_err(failed)?;
                     return Ok(path);
@@ -55,10 +57,12 @@ impl Workspace {
 
     /// Writes a file to exactly this path. Fails when there is something already.
     pub(crate) fn keep_at(&self, path: &str, bytes: &[u8]) -> Result<(), OsError> {
-        let full = self.new_file(path)?;
+        self.new_file(path)?;
         let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
-        fs::create_dir_all(full.parent().unwrap_or(self.root())).map_err(failed)?;
-        fs::File::create_new(&full).and_then(|mut new| new.write_all(bytes)).map_err(failed)
+        self.make_around(path).map_err(failed)?;
+        File::create_new(self.resolve(path)?)
+            .and_then(|mut new| new.write_all(bytes))
+            .map_err(failed)
     }
 }
 

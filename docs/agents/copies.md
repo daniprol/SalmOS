@@ -28,6 +28,8 @@ is different:
 ![The page Copies with five files. One has no check mark, because the person changed it too](../images/copies.png)
 
 - Files with a check mark are kept. Take it away from those that you don't want.
+- With more than 500 changes, the files of a folder are one row, and their names stand below. Without the check mark, nothing in this folder is
+  kept.
 - A file that you changed too, since the copy was made, stands at the top without a check mark. You decide which version
   you want. SalmOS doesn't mix the two.
 - **Keep** puts the files into your folder. This is one step in the [history](../how-it-works/history.md), so Undo takes all

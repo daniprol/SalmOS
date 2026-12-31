@@ -48,7 +48,9 @@ pub fn keep(
         Err(error) => {
             let place = workspace.trash().join(place);
             // Unless something of the person could not go back to its place.
-            if Look::at(&place.join("before")).is_none_or(|it| it.files.is_empty()) {
+            if Look::at(&place.join("before"))
+                .is_none_or(|it| it.files.is_empty() && it.unreadable.is_empty())
+            {
                 let _ = fs::remove_dir_all(place);
             }
             Err(error)
@@ -72,7 +74,7 @@ fn take_over(
         for path in gone.into_iter().chain(new) {
             let before = file_at(workspace, path).map(|details| {
                 let kept = format!("{TRASH}/{place}/before/{path}");
-                version_of(&details, &workspace.root().join(path), kept)
+                version_of(&details, workspace.root(), path, kept)
             });
             if before.is_none() && is_there(path) && !comparison.gone_folders.contains(path) {
                 let text = tr_with("`{path}` is not a file", &[("path", path)]);
@@ -122,16 +124,17 @@ fn copy_out(
     let changing =
         || OsError::File(tr_with("`{path}` is changing just now. Try again", &[("path", &path)]));
     let kept = format!("{TRASH}/{place}/after/{path}");
-    let (source, target) = (from.inside(path)?, workspace.inside(&kept)?);
+    let inner = format!("{place}/after/{path}");
+    let target = workspace.trash().join(&inner);
     let before = file_at(from, path).ok_or_else(changing)?;
-    copy(&source, &target).map_err(failed)?;
+    copy(from.root(), path, &target).map_err(failed)?;
     let now = file_at(from, path).ok_or_else(changing)?;
     let is_same = (before.len(), modified(&before)) == (now.len(), modified(&now));
     if !is_same || from.inside(path).is_err() {
         return Err(changing());
     }
     let details = target.symlink_metadata().map_err(failed)?;
-    Ok(version_of(&details, &target, kept))
+    Ok(version_of(&details, workspace.trash(), &inner, kept))
 }
 
 /// All or nothing.
@@ -151,7 +154,7 @@ fn swap(workspace: &Workspace, change: ChangeKind) -> Result<ChangeKind, OsError
         let _ = fs::remove_dir(workspace.inside(folder)?);
     }
     for folder in gone_folders {
-        fs::create_dir_all(workspace.inside(folder)?).map_err(failed)?;
+        workspace.make_folder_again(folder).map_err(failed)?;
     }
     for file in files {
         if let Some(before) = file.before.as_ref().filter(|before| is_in_trash(&before.kept)) {

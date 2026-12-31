@@ -1,5 +1,7 @@
 //! Commands that try to get out. They run with the real shell and the real limits of the system.
 
+mod leaving;
+
 use std::fs;
 use std::net::TcpListener;
 use std::os::unix::fs::symlink;
