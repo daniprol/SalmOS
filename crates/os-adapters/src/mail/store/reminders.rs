@@ -71,12 +71,14 @@ pub fn follow_sent(
 }
 
 /// Somebody else wrote a letter in the conversation, so nobody has to be reminded of what came before it. An old
-/// letter that is only found now is no answer.
-pub fn note_answer(db: &Connection, letter: i64) -> Result<(), OsError> {
+/// letter that is only found now is no answer. One that names the letter is always one, also when the clock of this
+/// computer is wrong.
+pub fn note_answer(db: &Connection, letter: i64, names: &[String]) -> Result<(), OsError> {
     let sql = "DELETE FROM reminders WHERE letter IN (
          SELECT own.id FROM letters answer JOIN letters own ON own.thread = answer.thread
-         WHERE answer.id = ?1 AND own.id != answer.id AND answer.at_ms >= own.at_ms - ?2)";
-    run(db, sql, [letter, CLOCKS_MS]).map(|_| ())
+         WHERE answer.id = ?1 AND own.id != answer.id 
+           AND (answer.at_ms >= own.at_ms - ?2 OR own.key IN (SELECT value FROM json_each(?3))))";
+    run(db, sql, params![letter, CLOCKS_MS, serde_json::to_string(names)?]).map(|_| ())
 }
 
 /// Those that wait and whose day has come.

@@ -87,6 +87,24 @@ fn an_answer_ends_the_wait_and_a_machine_does_not() {
     assert_eq!((desk.reminder(thread), desk.rows(MailPlace::Snoozed).len()), (None, 0));
 }
 
+/// The clock of this computer is some days ahead of the one of the server.
+#[test]
+fn an_answer_counts_when_the_clock_is_wrong() {
+    let folder = tempfile::tempdir().unwrap();
+    let desk = desk(folder.path(), |_| {});
+    desk.turn_clock(5 * DAY);
+    let draft = Draft { remind_ms: Some(NOW + 9 * DAY), ..desk.write("ben@b.example", "Offer") };
+    let id = desk.send(draft, NOW + 5 * DAY);
+    desk.until_told(|news| *news == MailNews::Sent { draft: id });
+    desk.imap.until(|state| state.folder("Sent").subjects().contains(&"Offer".to_string()));
+    let thread = desk.thread(MailPlace::Sent, "Offer");
+    assert!(desk.reminder(thread).is_some());
+    desk.ben_writes("answer@b", "INBOX", 1, "");
+    desk.act(MailAction::Refresh);
+    desk.until(|desk| desk.letters(thread).len() == 2);
+    assert_eq!(desk.reminder(thread), None);
+}
+
 /// The computer was off for a week, and the answer is only on the server.
 #[test]
 fn it_looks_for_an_answer_before_it_says_that_there_is_none() {

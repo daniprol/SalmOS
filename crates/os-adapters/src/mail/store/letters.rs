@@ -114,7 +114,7 @@ pub fn add(
     }
     // A machine that says "I am on holiday" has answered nothing.
     if !is_own && !read.is_automatic && !is_spam(db, new.folder)? {
-        reminders::note_answer(db, letter)?;
+        reminders::note_answer(db, letter, &read.references)?;
     }
     Ok(Added { letter, thread, is_new: true })
 }
