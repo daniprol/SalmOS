@@ -17,6 +17,7 @@
 
 mod accounts;
 mod agent;
+mod agent_messages;
 mod answers;
 mod calendar;
 mod changes;
@@ -81,13 +82,13 @@ impl App for Mail {
     fn available_messages(&self) -> Vec<String> {
         ["opened", "closing", "news", "secret_kept"]
             .iter()
-            .chain(&agent::FOR_AGENTS)
+            .chain(&agent_messages::FOR_AGENTS)
             .map(ToString::to_string)
             .collect()
     }
 
     fn message_fields(&self) -> MessageFields {
-        agent::fields_for_agents()
+        agent_messages::fields_for_agents()
     }
 
     /// Each sender has a method of its own, as in every private app: see [`super::private_app`].

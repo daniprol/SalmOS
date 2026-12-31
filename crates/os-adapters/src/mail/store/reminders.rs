@@ -76,7 +76,7 @@ pub fn follow_sent(
 pub fn note_answer(db: &Connection, letter: i64, names: &[String]) -> Result<(), OsError> {
     let sql = "DELETE FROM reminders WHERE letter IN (
          SELECT own.id FROM letters answer JOIN letters own ON own.thread = answer.thread
-         WHERE answer.id = ?1 AND own.id != answer.id 
+         WHERE answer.id = ?1 AND own.id != answer.id
            AND (answer.at_ms >= own.at_ms - ?2 OR own.key IN (SELECT value FROM json_each(?3))))";
     run(db, sql, params![letter, CLOCKS_MS, serde_json::to_string(names)?]).map(|_| ())
 }
