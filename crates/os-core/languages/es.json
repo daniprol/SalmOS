@@ -2968,7 +2968,7 @@
   "only the agent can find out what belongs here, and it can't be asked now": "solo el agente puede averiguar qué va aquí, y ahora no se le puede preguntar",
   "there is no empty cell to fill in this column": "no hay ninguna celda vacía que rellenar en esta columna",
   "write the first one or two by hand, and then the rest can be filled like them": "escribe a mano la primera o las dos primeras, y el resto se podrá rellenar igual",
-  "the table has changed in the meantime": "la tabla ha cambiado mientras tanto"
+  "the table has changed in the meantime": "la tabla ha cambiado mientras tanto",
   "About you": "Sobre ti",
   "Such as: I am Ana, I have a bakery. Short letters, please.": "Por ejemplo: Soy Ana, tengo una panadería. Cartas cortas.",
   "{count} letters. It can have {most}": "{count} letras. Puede tener {most}",
