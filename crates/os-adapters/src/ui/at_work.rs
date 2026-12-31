@@ -65,6 +65,8 @@ fn working_line(run: &Run, desktop: &Desktop, about: &str) -> String {
         }
     };
     match run.branch {
+        // It always works on a copy, and who it is says more.
+        Some(_) if !run.program.is_empty() => format!("{}: {line}", run.program),
         Some(_) => tr_with("On a copy: {step}", &[("step", &line)]),
         None => line,
     }

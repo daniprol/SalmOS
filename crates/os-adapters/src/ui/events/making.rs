@@ -22,11 +22,12 @@ impl Controller {
     }
 
     /// The agent writes down how it did this, so that it does it the same way the next time.
-    pub(super) fn ask_for_skill(&mut self, run: &Run) -> Message {
+    pub(super) fn ask_for_skill(&mut self, run: &Run, desktop: &Desktop) -> Message {
         self.view.agent_box.answer = None;
         let wish =
             tr("Make a skill from what you just did, so that you can do it again the same way.");
-        let request = self.request(&format!("{MAKE_A_SKILL} {wish}"), &run.conversation);
+        let words = format!("{MAKE_A_SKILL} {wish}");
+        let request = self.request(&words, &run.conversation, desktop);
         os_message(&run.window_id, "os.ask", request)
     }
 

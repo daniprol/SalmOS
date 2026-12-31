@@ -5,6 +5,7 @@ use os_core::{Branch, BranchState, ButtonKind, Desktop, IconName, Run, UiNode, t
 
 use super::agent_box::numbered;
 use super::view_state::ViewState;
+use super::with_other;
 
 /// With a number after it, it chooses how many copies the next requests get. See
 /// [`super::view_state::BoxState::copies`].
@@ -68,6 +69,10 @@ pub fn chip_label(
 ) -> Option<(&'static str, IconName)> {
     if goes_on(desktop, view, conversation) {
         return Some((tr("On the same copy"), IconName::Copy));
+    }
+    if with_other::chosen(desktop, view, conversation).is_some() {
+        // They always do.
+        return None;
     }
     match copies(view, conversation)? {
         0 => None,

@@ -7,6 +7,7 @@ use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr, tr_with};
 use super::{FILE, FILES, WIDGET, WINDOW, numbered};
 use crate::ui::on_copy::{self, DROP_COPY};
 use crate::ui::view_state::{DESKTOP, ViewState};
+use crate::ui::with_other;
 
 const MAX_NAME: usize = 24;
 const MAX_FILES: usize = 2;
@@ -33,6 +34,7 @@ pub fn chips(
         chips.push(chip(WIDGET, &name_of(widget), None));
     }
     chips.extend(file_chips(&view.agent_box.files));
+    chips.extend(with_other::chip(desktop, view, about));
     if let Some((label, icon)) = on_copy::chip_label(desktop, view, about) {
         chips.push(chip(DROP_COPY, label, Some(icon)));
     }

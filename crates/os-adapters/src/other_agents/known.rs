@@ -26,6 +26,7 @@ const CERTIFICATES: [&str; 2] = ["SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"];
 /// What is different between the programs, besides their [`Manner`].
 struct Known {
     id: &'static str,
+    company: &'static str,
     /// What npm gets, and the script that starts it.
     packages: &'static str,
     script: &'static str,
@@ -35,6 +36,7 @@ struct Known {
 
 const CLAUDE: Known = Known {
     id: "claude",
+    company: "Anthropic",
     packages: "@agentclientprotocol/claude-agent-acp@0.120.1",
     script: "@agentclientprotocol/claude-agent-acp/dist/index.js",
     // Anthropic leaves open whether a person's plan may be used by a program like SalmOS, so only a key works.
@@ -42,6 +44,7 @@ const CLAUDE: Known = Known {
 };
 const CODEX: Known = Known {
     id: "codex",
+    company: "OpenAI",
     packages: "@agentclientprotocol/codex-acp@2.18.0 @openai/codex@0.180.0",
     script: "@agentclientprotocol/codex-acp/dist/index.js",
     sign_in: Some("@openai/codex/bin/codex.js"),
@@ -138,7 +141,7 @@ impl Place {
             ),
             sign_in: sign_in.unwrap_or_default(),
             key: id.into(),
-            key_from: self.provider.name().into(),
+            key_from: self.known.company.into(),
         }
     }
 

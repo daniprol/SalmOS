@@ -15,6 +15,7 @@ use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{Parts, Placed, is_window_button, window_of_button};
 use crate::ui::mode::{BOX_UNDO_YOLO, MODE};
 use crate::ui::on_copy::{COPY, DROP_COPY};
+use crate::ui::with_other::WITH;
 
 /// The width of a name above the dock.
 const MOST_TIP: f32 = 320.0;
@@ -86,7 +87,7 @@ impl Painter<'_> {
                 let key = if let Parts::Ask(key) = &placed.parts { key.as_str() } else { "" };
                 self.ui.ask(placed.rect.into(), label, key, is_loud, state);
             }
-            WINDOW | WIDGET | MAKING | DROP_COPY | FILES => self.chip(placed),
+            WINDOW | WIDGET | MAKING | DROP_COPY | WITH | FILES => self.chip(placed),
             id if number_of(FILE, id).is_some() => self.chip(placed),
             GROW => self.grow_button(placed),
             LEAVE_FULL_SCREEN => {
@@ -95,7 +96,7 @@ impl Painter<'_> {
             }
             MODE => self.mode_button(placed),
             // The rows below the mode, such as `box.mode:auto` and `box.copy:3`.
-            id if id == BOX_UNDO_YOLO || id.starts_with(MODE) || id.starts_with(COPY) => {
+            id if id == BOX_UNDO_YOLO || [MODE, COPY, WITH].iter().any(|it| id.starts_with(it)) => {
                 self.mode_row(placed)
             }
             id if [ASK_ROW, GO_ON].contains(&id)

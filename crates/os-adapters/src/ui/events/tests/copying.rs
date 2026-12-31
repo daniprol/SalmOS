@@ -1,6 +1,8 @@
 //! Work on a copy, from the agent box.
 
-use os_core::{Attempt, Branch, BranchChanges, BranchState, Conversation, Outcome, Run};
+use os_core::{
+    Attempt, Branch, BranchChanges, BranchState, Conversation, OtherAgent, OtherState, Outcome, Run,
+};
 
 use super::asking::run;
 use super::*;
@@ -8,6 +10,7 @@ use crate::ui::agent_box::{RETRY, content};
 use crate::ui::mode::MODE;
 use crate::ui::on_copy::{COPY, DISCARD_COPY, DROP_COPY, KEEP_COPY, LOOK_AT_COPY};
 use crate::ui::view_state::DESKTOP;
+use crate::ui::with_other::WITH;
 
 const ON_A_COPY: &str = "box.copy:1";
 const THREE_TIMES: &str = "box.copy:3";
@@ -136,4 +139,35 @@ fn a_guest_reads_about_the_copy_and_decides_nothing() {
     for button in [LOOK_AT_COPY, KEEP_COPY, DISCARD_COPY, DROP_COPY, COPY, ON_A_COPY] {
         assert!(!person.has(button), "{button}");
     }
+}
+
+fn codex() -> OtherAgent {
+    let (id, name) = ("codex".into(), "Codex".into());
+    OtherAgent { id, name, state: OtherState::Ready, ..OtherAgent::default() }
+}
+
+#[test]
+fn another_agent_does_the_requests_until_it_is_dropped() {
+    let mut person = person_with_box();
+    person.desktop.agent.others = vec![codex()];
+    person.picks_copies("box.with:codex");
+    assert!(person.has(WITH) && !person.has(DROP_COPY));
+    assert_sent(&person.asks("one"), &[r#"notes os.ask {"prompt":"one","with":"codex"}"#]);
+    // Only the agent of SalmOS tries it three times.
+    person.picks_copies(THREE_TIMES);
+    assert_sent(&person.asks("two"), &[r#"notes os.ask {"copies":3,"prompt":"two"}"#]);
+    person.picks_copies("box.with:codex");
+    person.clicks(DESKTOP, WITH);
+    assert!(!person.has(WITH));
+    assert_sent(&person.asks("three"), &[r#"notes os.ask {"prompt":"three"}"#]);
+}
+
+#[test]
+fn the_box_works_with_only_another_agent_but_not_for_a_guest() {
+    let mut person = person_with_box();
+    person.desktop.agent.connected = false;
+    person.desktop.agent.others = vec![codex()];
+    assert_sent(&person.asks("one"), &[r#"notes os.ask {"prompt":"one","with":"codex"}"#]);
+    person.controller.view.agent_box.can_search = false;
+    assert!(!person.has(WITH));
 }

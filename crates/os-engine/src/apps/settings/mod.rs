@@ -8,6 +8,7 @@ mod agent;
 mod agent_key;
 mod appearance;
 mod display;
+mod other_agents;
 mod privacy;
 mod shortcuts;
 

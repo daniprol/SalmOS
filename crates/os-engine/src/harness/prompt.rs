@@ -25,7 +25,7 @@ const OTHERS: &str = "You work inside SalmOS, a desktop where every window is li
     that has only these tools, so `reply` is your last answer there, and `run_command` is your own shell. If the \
     folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Never ask in words if you may do something: just do it. SalmOS asks the \
     person itself when a step needs a yes, and your call waits for it. Your last answer is shown in a \
-    small box: a few plain sentences.";
+    small box: a few plain sentences, without links.";
 const DSL: &str = include_str!("../lua/dsl.lua");
 const PARTS: &str = include_str!("../lua/parts.lua");
 

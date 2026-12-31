@@ -246,8 +246,8 @@ impl ProgramBrain {
         if !problem.is_empty() {
             return Err(self.problem(problem));
         }
-        let words = words.trim();
-        Ok(ToolCall::Reply { text: if words.is_empty() { tr("Done.") } else { words }.into() })
+        let words = without_links(words.trim(), &self.folder);
+        Ok(ToolCall::Reply { text: if words.is_empty() { tr("Done.").into() } else { words } })
     }
 
     fn result(&self, mut message: Value) -> Result<Value, OsError> {
@@ -318,6 +318,20 @@ fn choice(options: &Value, is_allowed: bool) -> Value {
         }
         None => json!({ "outcome": { "outcome": "cancelled" } }),
     }
+}
+
+/// Links to files in the copy are of no use when it is gone, so `[a.txt](/copy/a.txt)` becomes `a.txt`.
+fn without_links(text: &str, folder: &str) -> String {
+    let target = format!("]({folder}/");
+    let mut text = text.to_string();
+    while let Some(at) = text.find(&target) {
+        let start = text[..at].rfind('[');
+        let path = at + target.len();
+        let (Some(start), Some(length)) = (start, text[path..].find(')')) else { break };
+        let name = text[path..path + length].to_string();
+        text.replace_range(start..=path + length, &name);
+    }
+    text.replace(&format!("{folder}/"), "")
 }
 
 /// The model of a new session, which some programs say only here.

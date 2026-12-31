@@ -18,6 +18,7 @@ use crate::ui::hit::widget_at;
 use crate::ui::mode::{BOX_NO_YOLO, BOX_START_YOLO, BOX_UNDO_YOLO, MODE};
 use crate::ui::on_copy::{COPY, DISCARD_COPY, KEEP_COPY, LOOK_AT_COPY};
 use crate::ui::view_state::{Caret, DESKTOP, WidgetKey};
+use crate::ui::with_other::{WITH, can_ask};
 
 /// The page of Settings that explains how to connect an agent.
 const AGENT_PAGE: usize = 2;
@@ -178,11 +179,11 @@ impl Controller {
         if request.is_empty() {
             return self.go_on(desktop);
         }
-        if !desktop.agent.connected {
+        if !can_ask(desktop, &self.view) {
             return self.open_setup();
         }
         let window = about_window(desktop, &self.view);
-        let mut payload = self.request(&request, conversation_id(desktop, &self.view));
+        let mut payload = self.request(&request, conversation_id(desktop, &self.view), desktop);
         if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
         }
@@ -250,14 +251,14 @@ impl Controller {
                 return Some(show);
             }
             MAKE_APP => self.start_making(answer?),
-            MAKE_SKILL => return Some(self.ask_for_skill(answer?)),
+            MAKE_SKILL => return Some(self.ask_for_skill(answer?, desktop)),
             MAKING => self.view.agent_box.making = None,
             BOX_STOP => {
                 let run = &asking_run(desktop, about)?.id;
                 return Some(os_message(DESKTOP, "os.cancel", json!({ "id": run })));
             }
             RESUME => return Some(os_message(DESKTOP, "os.resume_agent", json!({}))),
-            RETRY => return Some(self.ask_again(answer?)),
+            RETRY => return Some(self.ask_again(answer?, desktop)),
             SHOW_CHANGES => {
                 let Run { id, changed, .. } = answer?;
                 let (from, to) = (*changed)?;
@@ -323,6 +324,7 @@ impl Controller {
                 return Some(os_message(DESKTOP, "os.sign_in", json!({ "service": service })));
             }
             other if other.starts_with(COPY) => return self.press_copy(other, scene),
+            other if other.starts_with(WITH) => self.choose_other(other, scene),
             // The mode button itself, and its rows such as `box.mode:auto`.
             other if other.starts_with(MODE) => return self.press_mode(other, scene),
             BOX_START_YOLO | BOX_NO_YOLO | BOX_UNDO_YOLO => return self.press_mode(button, scene),

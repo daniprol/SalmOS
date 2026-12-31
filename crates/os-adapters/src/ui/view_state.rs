@@ -262,6 +262,8 @@ pub struct BoxState {
     /// For each conversation in which the person chose it: how many copies of the files a request gets. 1 is
     /// work on a copy, more are as many attempts, and 0 is work on the person's files although a copy waits.
     pub copies: HashMap<String, usize>,
+    /// For each conversation in which the person chose it: the id of the agent of others that does its requests.
+    pub with: HashMap<String, String>,
     /// The id of the run that the person makes an app from. What they write is then what should be
     /// different each time.
     pub making: Option<String>,

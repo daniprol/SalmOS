@@ -178,11 +178,11 @@ fn a_program_works_and_its_last_words_are_the_answer() {
         let usage = json!({ "inputTokens": 1_000, "cachedReadTokens": 400, "outputTokens": 50 });
         program.update(json!({ "sessionUpdate": "token_usage", "usage": usage }));
         program.text("All ");
-        program.text("tidy.");
+        program.text("tidy: [a](/copy/b/a.txt), /copy/c.txt.");
         program.end(&prompt);
     });
     let (told, call) = next(&mut brain, Vec::new());
-    assert_eq!(call, Ok(ToolCall::Reply { text: "All tidy.".into() }));
+    assert_eq!(call, Ok(ToolCall::Reply { text: "All tidy: b/a.txt, c.txt.".into() }));
     program.join().unwrap();
 
     assert!(told.contains(&Progress::Doing("ls -a".into())), "{told:?}");
