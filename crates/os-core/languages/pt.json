@@ -2939,5 +2939,12 @@
   "parts|{count} notes": "{count} notas",
   "parts|1 to look at": "1 a rever",
   "parts|{count} to look at": "{count} a rever",
-  "this can't be put back alone. Undo takes back all of it": "isto não pode ser reposto sozinho. Anular desfaz tudo"
+  "this can't be put back alone. Undo takes back all of it": "isto não pode ser reposto sozinho. Anular desfaz tudo",
+  "About you": "Sobre si",
+  "Such as: I am Ana, I have a bakery. Short letters, please.": "Por exemplo: Sou a Ana, tenho uma padaria. Cartas curtas.",
+  "{count} letters. It can have {most}": "{count} letras. Pode ter {most}",
+  "Nothing here yet": "Ainda não há nada aqui",
+  "Saved. Your agent reads it from the next request on": "Guardado. O seu agente lê-o a partir do próximo pedido",
+  "What should your agent always know? Who you are, whom you work with, how you like things done.": "O que deve o seu agente saber sempre? Quem é, com quem trabalha, como gosta que as coisas sejam feitas.",
+  "It goes to the company of your model with each request, so write no passwords. Only you write here, never the agent. Requests of guests go without it.": "Vai para a empresa do seu modelo com cada pedido, por isso não escreva palavras-passe. Só você escreve aqui, nunca o agente. Os pedidos dos convidados vão sem isto."
 }

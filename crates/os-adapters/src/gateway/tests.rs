@@ -44,6 +44,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         prompt: "Add a counter".into(),
         now: String::new(),
         language: Default::default(),
+        about_person: String::new(),
         background: false,
         mode: Mode::default(),
         on_copy: None,

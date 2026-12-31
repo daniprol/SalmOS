@@ -2939,5 +2939,12 @@
   "parts|{count} notes": "{count} notas",
   "parts|1 to look at": "1 por revisar",
   "parts|{count} to look at": "{count} por revisar",
-  "this can't be put back alone. Undo takes back all of it": "esto no se puede deshacer por separado. Deshacer lo quita todo"
+  "this can't be put back alone. Undo takes back all of it": "esto no se puede deshacer por separado. Deshacer lo quita todo",
+  "About you": "Sobre ti",
+  "Such as: I am Ana, I have a bakery. Short letters, please.": "Por ejemplo: Soy Ana, tengo una panadería. Cartas cortas.",
+  "{count} letters. It can have {most}": "{count} letras. Puede tener {most}",
+  "Nothing here yet": "Aún no hay nada",
+  "Saved. Your agent reads it from the next request on": "Guardado. Tu agente lo lee desde la próxima petición",
+  "What should your agent always know? Who you are, whom you work with, how you like things done.": "¿Qué debería saber siempre tu agente? Quién eres, con quién trabajas, cómo te gusta que se hagan las cosas.",
+  "It goes to the company of your model with each request, so write no passwords. Only you write here, never the agent. Requests of guests go without it.": "Va a la empresa de tu modelo con cada petición, así que no escribas contraseñas. Aquí solo escribes tú, nunca el agente. Las peticiones de los invitados van sin esto."
 }

@@ -102,7 +102,9 @@ impl Runtime {
                 let mut foreign = self.foreign_for_agent(request);
                 // The agent may read more than whoever asks it here, so it has to know that these are
                 // not the person's words.
-                add_all(&mut foreign, self.asker(request).into_iter().collect());
+                let asker = self.asker(request);
+                let for_guest = matches!(asker, Some(Source::Guest { .. }));
+                add_all(&mut foreign, asker.into_iter().collect());
                 foreign.extend(input.as_deref().map(Source::input));
                 let prompt = AgentPrompt {
                     window_id,
@@ -110,6 +112,7 @@ impl Runtime {
                     input,
                     background,
                     by_person,
+                    for_guest,
                     foreign,
                     ..AgentPrompt::default()
                 };
