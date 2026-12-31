@@ -36,7 +36,7 @@ pub struct WayIn {
 pub enum CallerNews {
     /// `caller` is the number of its connection, and no two have the same while the door is open. `name` is what it says
     /// about itself, so anything can stand there.
-    Called { caller: u64, name: String, call: ToolCall, answer: AnswerCaller },
+    Called { caller: u64, name: String, call: Box<ToolCall>, answer: AnswerCaller },
     /// The connection is over.
     Left { caller: u64 },
 }

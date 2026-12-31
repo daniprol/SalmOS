@@ -31,8 +31,8 @@ use crate::runtime::screens::moves_windows;
 use crate::runtime::shortcuts::KeyChange;
 
 use messages::{
-    changes_builds, changes_desktop, changes_drawer, decides_about_copies, opens_door, shares_desktop,
-    switches_tools, writes_about_person,
+    changes_builds, changes_desktop, changes_drawer, decides_about_copies, opens_door,
+    shares_desktop, switches_tools, writes_about_person,
 };
 pub use messages::{changes_people, changes_servers, is_from_person, is_personal, may_send};
 pub use services::Access;

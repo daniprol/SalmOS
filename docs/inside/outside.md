@@ -40,6 +40,19 @@ program in its copy, see [the agents](agents.md#agents-of-others).
 
 To try a new version for real, put it in place of the old one in the folder `programs/` beside the keys.
 
+## The door
+
+`door/` lets [agents outside](agents.md#agents-outside) in. Such a program starts `salmos mcp serve`, and that is only a pipe to the SalmOS that is open (`pipe.rs`).
+
+- **SalmOS is the MCP server** (`desk.rs`), so the pipe needs no rules and no updates of its own. It has a few of our tools, and `guide`, `done` and `wait`.
+- **It listens on 127.0.0.1**, on both systems in the same way. The address and two secrets are in `<data>.door.json`, which only the account can read, and they are new each time the door opens. With the first
+  secret the pipe shows that it may come in. With the second one SalmOS shows that it is SalmOS, before the pipe passes on anything. Commands that SalmOS confines can't read the file.
+- **A call waits 45 seconds at most**, because programs give up on a tool after a minute. Then the answer is that the person has not decided yet, and `wait` gets the result later. An answer that is dropped
+  means that it will never happen.
+- **The name comes from the program**: in newer versions of MCP with each call, in older ones with the first message.
+
+To try it: `codex mcp add salmos -- target/debug/salmos mcp serve --data <FILE>`, with the `--data` of a SalmOS that runs, also with `--headless`.
+
 ## Keys
 
 `secrets.rs` keeps all keys in the keyring of the computer, or in a file for this account alone when there is none. Each adapter gets a function for its own keys, and

@@ -3,6 +3,7 @@
 
 use os_core::{Actor, Command, Invite, Role, Scope, Source};
 
+use crate::callers::caller_of;
 use crate::effects::{Request, site_in};
 use crate::harness::agent;
 use crate::runtime::Runtime;
@@ -170,7 +171,13 @@ impl Runtime {
 
     /// A run has read something new that is not from the person, and may want something else now. A yes to one text
     /// stays: the run wrote it before, and the yes counts for nothing else and only until it thinks again.
+    ///
+    /// An agent outside of SalmOS can read anything at any time, without SalmOS knowing. Its questions say so, and a yes that
+    /// lasts for one file was given with that in mind.
     pub(crate) fn forget_lasting_grants(&mut self, run: &str) {
+        if self.harness.run(run).is_some_and(|run| caller_of(&run.conversation).is_some()) {
+            return;
+        }
         self.grants.retain(|grant| grant.text.is_some() || !grant.is_for_run(run));
     }
 

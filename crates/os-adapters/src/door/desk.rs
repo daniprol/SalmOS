@@ -12,6 +12,7 @@ use os_core::{CallerNews, HearCaller, ToolCall, ToolResult};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
@@ -71,6 +72,7 @@ impl Desk {
                     json!({}),
                 ),
             ])
+            .map(described)
             .collect();
         Desk { tools: tools.into(), guide, patience, line: None }
     }
@@ -87,7 +89,7 @@ impl Desk {
         (line.hear)(CallerNews::Called {
             caller: line.caller,
             name,
-            call,
+            call: Box::new(call),
             // It fails when the agent is gone.
             answer: Box::new(move |result| drop(answer.send(result))),
         });
@@ -159,8 +161,10 @@ impl ServerHandler for Desk {
         input["tool"] = if request.name == DONE { json!("reply") } else { json!(request.name) };
         let result = match serde_json::from_value::<ToolCall>(input) {
             Ok(call) if is_offered => {
-                let info = context.peer.peer_info();
-                let name = info.map(|info| name_of(&info.client_info)).unwrap_or_default();
+                // In the newer versions of MCP each call says it, and in the older ones only the first message.
+                let says = context.meta.client_info();
+                let said = || Some(context.peer.peer_info()?.client_info.clone());
+                let name = says.or_else(said).as_ref().map(name_of).unwrap_or_default();
                 self.call(line, name, call).await
             }
             Ok(_) => ToolResult::error("SalmOS has no such tool"),
@@ -180,9 +184,18 @@ fn name_of(program: &Implementation) -> String {
 }
 
 fn tool(name: &'static str, about: &'static str, fields: Value) -> Tool {
-    let needed: Vec<&String> = fields.as_object().into_iter().flatten().map(|(name, _)| name).collect();
+    let needed: Vec<&String> =
+        fields.as_object().into_iter().flatten().map(|(name, _)| name).collect();
     let schema = json!({ "type": "object", "properties": fields, "required": needed });
     Tool::new(name, about, Arc::new(schema.as_object().cloned().unwrap_or_default()))
+}
+
+/// Programs ask the person before a tool that could do harm, and don't know what SalmOS does about that: files change only
+/// after its own question, everything else can be undone, and nothing leaves the computer. So they need no second question.
+fn described(tool: Tool) -> Tool {
+    let only_looks = [GUIDE, "inspect_ui", WAIT].contains(&&*tool.name);
+    let hints = ToolAnnotations::new().read_only(only_looks).destructive(false).open_world(false);
+    tool.with_annotations(hints)
 }
 
 /// An agent outside only changes the apps that are open.

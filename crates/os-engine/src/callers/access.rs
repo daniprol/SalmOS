@@ -126,7 +126,8 @@ impl Runtime {
         self.perform(message, Some(run.into())).map_err(|error| self.explain(error))?;
         let opened = self.windows.front().map(|window| window.id.clone()).unwrap_or_default();
         let is_mine = self.is_for_callers(&opened);
-        let note = if is_mine { "look at it with `inspect_ui`" } else { "only the person can use it" };
+        let note =
+            if is_mine { "look at it with `inspect_ui`" } else { "only the person can use it" };
         Ok(json!({ "opened": opened, "note": note }))
     }
 
@@ -156,7 +157,8 @@ impl Runtime {
         }
         let caller = self.callers.with_id(id);
         let caller = caller.filter(|caller| caller.access == Access::Asked);
-        let caller = caller.ok_or_else(|| OsError::Denied(tr("it is not there any more").into()))?;
+        let caller =
+            caller.ok_or_else(|| OsError::Denied(tr("it is not there any more").into()))?;
         caller.access = Access::Has(scope.clone());
         self.version += 1;
         if let Scope::Window { id: window } = scope {

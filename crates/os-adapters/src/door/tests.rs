@@ -41,7 +41,7 @@ fn room() -> Room {
 impl Room {
     fn called(&self) -> (u64, String, ToolCall, AnswerCaller) {
         match self.news.recv_timeout(Duration::from_secs(20)).unwrap() {
-            CallerNews::Called { caller, name, call, answer } => (caller, name, call, answer),
+            CallerNews::Called { caller, name, call, answer } => (caller, name, *call, answer),
             CallerNews::Left { .. } => panic!("it left"),
         }
     }
@@ -193,4 +193,17 @@ fn the_pipe_passes_on_both_ways() {
     pass_on(&room.file, io::Cursor::new(format!("{hello}\n")), &mut said).unwrap();
     let said = String::from_utf8(said).unwrap();
     assert!(said.contains("SalmOS") && said.contains("Begin with"), "{said}");
+}
+
+#[test]
+fn a_program_that_never_says_hello_has_a_name_too() {
+    let room = room();
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "inspect_ui", "arguments": {}, "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": { "name": "codex-mcp-client", "version": "1" } } } });
+    let mut said = Vec::new();
+    pass_on(&room.file, io::Cursor::new(format!("{call}\n")), &mut said).unwrap();
+    assert_eq!(room.called().1, "Codex", "{}", String::from_utf8_lossy(&said));
 }

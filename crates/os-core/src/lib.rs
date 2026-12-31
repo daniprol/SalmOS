@@ -115,9 +115,7 @@ pub use app::{App, AppState, CARD, Capability, MessageFields, PartNames, message
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use calendar::{Date, weekday_names};
-pub use caller::{
-    AnswerCaller, Caller, CallerNews, Door, HearCaller, OpenDoor, Outside, WayIn,
-};
+pub use caller::{AnswerCaller, Caller, CallerNews, Door, HearCaller, OpenDoor, Outside, WayIn};
 pub use changes::{Changes, Entry, JustDid, LineChange};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,

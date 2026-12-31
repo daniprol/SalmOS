@@ -181,6 +181,12 @@ at the start, it doesn't run.
 All commands but your own in Terminal stop after 30 seconds. None sees the environment variables of SalmOS, such
 as an API key.
 
+## Agents outside of SalmOS
+
+[An agent in your terminal](../agents/from-outside.md) gets the windows that you choose, and only those of apps that can't reach further than their own window: apps that use files at
+most. It always counts as an agent that has read something from elsewhere, so it asks before it changes a file, in every mode. It can't close, move or share windows, change
+settings or answer questions.
+
 ## The code of apps
 
 App code runs in a sandbox, in Lua and in [WebAssembly](../apps/webassembly.md). It has no access to files or the network.

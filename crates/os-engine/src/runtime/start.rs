@@ -6,10 +6,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use os_core::language::spoken;
 use os_core::{
-    AgentProgram, AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display, Door,
-    EventStore, Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online, OnlineSettings,
-    OsError, PackageReader, PaperReader, People, PictureReader, Printer, Provider, Secrets,
-    Services, Settings, Speller, ThemeShelf,
+    AgentProgram, AgentSettings, App, Brain, Browser, Calculator, ChatConnect, Circle, Display,
+    Door, EventStore, Fetcher, FileFormat, FitCheck, Gauge, JoinDesktop, Mail, Online,
+    OnlineSettings, OsError, PackageReader, PaperReader, People, PictureReader, Printer, Provider,
+    Secrets, Services, Settings, Speller, ThemeShelf,
 };
 
 use super::Runtime;

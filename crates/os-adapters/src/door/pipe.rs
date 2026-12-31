@@ -7,7 +7,6 @@ use std::time::Duration;
 use std::{fs, thread};
 
 use aws_lc_rs::constant_time::verify_slices_are_equal;
-use os_core::OsError;
 
 use super::Address;
 
@@ -21,16 +20,16 @@ pub fn pass_on(
     file: &Path,
     mut input: impl Read + Send + 'static,
     mut output: impl Write,
-) -> Result<(), OsError> {
-    let mut stream = connect(file).map_err(|_| OsError::Denied(NOBODY.into()))?;
-    let failed = |error: io::Error| OsError::Network(error.to_string());
-    let mut to_salmos = stream.try_clone().map_err(failed)?;
+) -> io::Result<()> {
+    let mut stream = connect(file).map_err(|_| io::Error::other(NOBODY))?;
+    let mut to_salmos = stream.try_clone()?;
     // It ends with this program when SalmOS goes first.
     thread::spawn(move || {
         let _ = io::copy(&mut input, &mut to_salmos);
         let _ = to_salmos.shutdown(Shutdown::Write);
     });
-    io::copy(&mut stream, &mut output).and_then(|_| output.flush()).map_err(failed)
+    io::copy(&mut stream, &mut output)?;
+    output.flush()
 }
 
 /// Nothing of the agent goes there before it is clear that it is SalmOS.

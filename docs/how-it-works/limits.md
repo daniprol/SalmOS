@@ -48,6 +48,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **Excel and Word themselves.** Files that Sheets and Write saved were opened again with LibreOffice and other libraries, not with the programs of Microsoft.
 - **Codex and Claude Code inside of SalmOS.** Codex was tried with a small model and a few requests, Claude Code only with prepared answers of a model. Nobody has tried
   Codex with a plan.
+- **Agents outside of SalmOS.** Codex was tried with a small model and a few requests, Claude Code only with prepared answers of a model. Nobody has tried it on macOS or Windows.
 - **Skills written for other agents.** SalmOS reads their format, but some expect tools that only the other agent has.
 - **Reviews of apps** by your agent. They were tried with two apps, and one of these tried to fool the reader.
 - **Input methods**, such as those for Chinese and Japanese, outside of Linux with X11.

@@ -86,7 +86,10 @@ impl Drop for Open {
 impl Open {
     fn new(file: &Path, desk: Desk, hear: HearCaller) -> Result<Open, OsError> {
         let failed = |error: io::Error| {
-            OsError::Network(tr_with("SalmOS can't offer its windows: {error}", &[("error", &error)]))
+            OsError::Network(tr_with(
+                "SalmOS can't offer its windows: {error}",
+                &[("error", &error)],
+            ))
         };
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
         let runtime = runtime.map_err(failed)?;

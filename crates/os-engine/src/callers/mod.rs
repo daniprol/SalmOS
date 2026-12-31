@@ -32,6 +32,8 @@ use crate::runtime::Runtime;
 const CALLER: &str = "caller:";
 /// How many can be connected at the same time. Each one can ask the person something.
 const MAX_CALLERS: usize = 8;
+/// How many calls of one can wait for their turn.
+const MAX_IN_LINE: usize = 32;
 const MAX_NAME: usize = 40;
 const OVER: &str = "the person did not let you in, or ended it. Don't try again by yourself. If they want it after all, \
                     they have to connect you to SalmOS again";
@@ -123,7 +125,7 @@ impl Runtime {
         }
         match news {
             CallerNews::Called { caller, name, call, answer } => {
-                if let Err((problem, answer)) = self.take_call(caller, &name, call, answer) {
+                if let Err((problem, answer)) = self.take_call(caller, &name, *call, answer) {
                     answer(ToolResult::error(problem));
                 }
             }
@@ -176,6 +178,9 @@ impl Runtime {
         let caller = &mut self.callers.all[index];
         if caller.access == Access::Over {
             return Err((OVER, answer));
+        }
+        if caller.calls.len() >= MAX_IN_LINE {
+            return Err(("too many calls at the same time", answer));
         }
         caller.called_ms = now;
         caller.calls.push_back((call, answer));

@@ -83,8 +83,10 @@ fn quoted(path: &Path) -> String {
 pub fn run(job: &McpJob, keys: Option<PathBuf>, options: &Options) -> Result<ExitCode, OsError> {
     if let McpJob::Serve { data } = job {
         let data = data.as_ref().unwrap_or(&options.data);
-        door::pass_on(&door_file(data), std::io::stdin(), std::io::stdout())?;
-        return Ok(ExitCode::SUCCESS);
+        let ended = door::pass_on(&door_file(data), std::io::stdin(), std::io::stdout());
+        // The other agent shows this or keeps it in its log.
+        ended.as_ref().inspect_err(|problem| eprintln!("{problem}")).ok();
+        return Ok(if ended.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE });
     }
     let keys =
         keys.map(|file| Arc::new(Keys::in_file(file))).unwrap_or_else(|| brains::keys(options));

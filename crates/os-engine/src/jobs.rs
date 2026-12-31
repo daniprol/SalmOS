@@ -14,8 +14,8 @@ use std::time::Duration;
 use os_core::document::results::Results;
 use os_core::language::{speak, spoken};
 use os_core::{
-    CallerNews, Check, FoundServer, Heard, Idea, Language, OsError, QuickAnswer, SignInPage, ToolCall,
-    Transport, Usage,
+    CallerNews, Check, FoundServer, Heard, Idea, Language, OsError, QuickAnswer, SignInPage,
+    ToolCall, Transport, Usage,
 };
 use serde_json::Value;
 

@@ -4,8 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use os_core::{
-    Actor, CallerNews, Door, HearCaller, Outcome, Run, Source, ToolCall,
-    ToolResult, UiNode, WayIn,
+    Actor, CallerNews, Door, HearCaller, Outcome, Run, Source, ToolCall, ToolResult, UiNode, WayIn,
 };
 use serde_json::{Value, json};
 
@@ -78,7 +77,7 @@ impl TestDesk {
         self.os.hear_caller(CallerNews::Called {
             caller,
             name: format!("Toy {caller}"),
-            call,
+            call: Box::new(call),
             answer: Box::new(move |result| *given.lock().unwrap() = Some(result)),
         });
         self.rest();
@@ -180,7 +179,7 @@ fn a_visit_is_one_step_to_undo_and_the_next_call_begins_another() {
     let run = desk.visits().pop().unwrap();
     assert_eq!((run.program.as_str(), run.window_id.as_str()), ("Toy 1", "pad"));
     assert_eq!(run.foreign, [Source::Program { name: "Toy 1".into() }]);
-    assert!(matches!(run.outcome, Outcome::Done { .. }), "{:?}", run.outcome);
+    assert!(run.outcome == Outcome::Done, "{:?}", run.outcome);
     desk.person("desktop", "os.undo_run", json!({ "arg": run.id }));
     assert_eq!(desk.model("pad")["body"], "mine");
 

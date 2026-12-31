@@ -68,6 +68,40 @@ fn what_changes_files_asks_with_its_name() {
 }
 
 #[test]
+fn a_yes_can_last_for_one_file_until_the_visit_ends() {
+    const SAVES: &str = r#"
+app = { title = "Saver", capabilities = { "fs_write" } }
+function init() return { body = "" } end
+function update(m, msg)
+  if msg.type == "body" then
+    m.body = msg.value
+    return m, { cmd.write_file(msg.path, msg.value) }
+  end
+  return m
+end
+function view(m) return Window("Saver", { Input { id = "body", value = m.body } }) end"#;
+    let (mut desk, _line) = desk();
+    desk.os.open_app_from_source(Actor::Human, "saver", SAVES).unwrap();
+    desk.write("a.txt", "mine");
+    let save =
+        |path: &str, value: &str| send("saver", "body", json!({ "path": path, "value": value }));
+    desk.call(1, look("saver"));
+    desk.answer("os.permit", json!({}));
+    desk.call(1, save("a.txt", "1"));
+    desk.answer("os.permit", json!({ "always": true }));
+    // Whatever it reads in between: the person knew that it can.
+    for text in ["2", "3"] {
+        assert!(desk.result_of(1, look("saver")).ok);
+        assert!(desk.result_of(1, save("a.txt", text)).ok);
+        assert_eq!(desk.read("a.txt").as_deref(), Some(text));
+    }
+    desk.result_of(1, ToolCall::Reply { text: "Done.".into() });
+    assert!(is_waiting(&desk.call(1, save("a.txt", "4"))), "the next visit asks again");
+    desk.answer("os.permit", json!({ "always": true }));
+    assert!(is_waiting(&desk.call(1, save("b.txt", "5"))), "and another file does");
+}
+
+#[test]
 fn the_person_ends_it() {
     // In the settings, by stopping what it does, or by closing the window.
     let ends: [fn(&mut TestDesk); 3] = [
@@ -100,7 +134,10 @@ fn one_question_at_a_time_and_not_too_many_callers() {
     desk.call(1, look("pad"));
     let second = desk.result_of(2, look("pad"));
     assert!(second.output.to_string().contains("another agent waits"), "{second:?}");
-    desk.answer("os.permit", json!({}));
+    // Nobody has to answer who is not there any more.
+    desk.os.hear_caller(CallerNews::Left { caller: 1 });
+    assert_eq!(desk.question(), None);
+    desk.let_in(1);
     for caller in 2..=MAX_CALLERS as u64 {
         desk.let_in(caller);
     }

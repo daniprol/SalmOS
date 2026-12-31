@@ -60,6 +60,7 @@ nav = [
     { "Skills" = "agents/skills.md" },
     { "Work on a copy" = "agents/copies.md" },
     { "Codex and Claude Code" = "agents/other-agents.md" },
+    { "Agents outside of SalmOS" = "agents/from-outside.md" },
     { "The tools of the agent" = "agents/tools.md" },
     { "Drive SalmOS from a program" = "agents/programs.md" },
     { "How well a model does it" = "agents/tests.md" },

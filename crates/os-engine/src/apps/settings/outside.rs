@@ -2,7 +2,8 @@
 //! ask for windows, how they learn about SalmOS, and who is in now.
 
 use os_core::{
-    ButtonKind, Caller, Command, Message, Outside, Scope, SystemInfo, TextStyle, UiNode, tr, tr_with,
+    ButtonKind, Caller, Command, Message, Outside, Scope, SystemInfo, TextStyle, UiNode, tr,
+    tr_with,
 };
 use serde_json::json;
 
@@ -26,7 +27,8 @@ pub(super) fn view(system: &SystemInfo) -> Option<UiNode> {
         tr("Agents outside of SalmOS may ask for my windows"),
         is_open,
     );
-    let about = tr("Such as a Claude Code or Codex that you start in a terminal of this computer. \
+    let about =
+        tr("Such as a Claude Code or Codex that you start in a terminal of this computer. \
          Each one asks you first, and you choose what it gets.");
     let mut parts = vec![switch, dim(about)];
     if !outside.problem.is_empty() {
