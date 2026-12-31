@@ -124,7 +124,7 @@ impl Live {
         let (brain, answer) = if question["request"].is_null() {
             let about: Quick = serde_json::from_value(question["about"].clone()).map_err(wrong)?;
             let brain = brains.entry(String::new()).or_insert_with(new);
-            let answer = brain.quick(about, &question["state"]).map(|answer| match answer {
+            let answer = brain.quick(about, &question["state"], &[]).map(|answer| match answer {
                 QuickAnswer::Ideas(ideas) => json!({ "ideas": ideas }),
                 QuickAnswer::Changes(changes) => json!(changes),
             });

@@ -85,6 +85,7 @@ pub fn icon_list(
         depths: Vec::new(),
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         id: id.into(),
         items,
         icons,
@@ -212,6 +213,7 @@ pub fn table(
     UiNode::Table {
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         id: id.into(),
         headers: headers.iter().map(|header| header.to_string()).collect(),
         rows,

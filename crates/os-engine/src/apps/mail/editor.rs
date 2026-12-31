@@ -227,6 +227,7 @@ fn view_picker(picker: &FilePicker) -> Vec<UiNode> {
             selected_index: None,
             selected: None,
             drops: Vec::new(),
+            gives: Vec::new(),
             tones: Vec::new(),
         });
     } else if !picker.words.trim().is_empty() && picker.answered == picker.words {

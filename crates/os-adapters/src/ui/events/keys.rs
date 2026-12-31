@@ -69,6 +69,9 @@ impl Controller {
         if self.move_in_choice(key, scene) {
             return Vec::new();
         }
+        if let Some(messages) = self.paste_rows(key, mods, scene) {
+            return messages;
+        }
         if let Some(messages) = self.document_key(key, mods, scene) {
             return messages;
         }
@@ -85,6 +88,9 @@ impl Controller {
             && let Some(message) = self.item_key(key, mods, scene)
         {
             return vec![message];
+        }
+        if let Some(messages) = self.copy_rows(key, mods, scene) {
+            return messages;
         }
         let message = match key {
             Key::Tab => {

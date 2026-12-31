@@ -38,7 +38,7 @@ const NOT_BESIDE: [&str; 10] = [
 
 impl Runtime {
     /// Whether nothing of a window goes to a model that the person didn't ask about just this.
-    pub(super) fn is_closed_to_models(&self, window_id: &str) -> bool {
+    pub(crate) fn is_closed_to_models(&self, window_id: &str) -> bool {
         let talks = |app: &dyn os_core::App| app.capabilities().contains(&Capability::Chat);
         self.app(window_id).is_none_or(talks)
             || self.is_private_window(window_id)
@@ -57,6 +57,7 @@ impl Runtime {
             GoOn::Rest if did.is_empty() => return Ok(None),
             GoOn::Rest => self.file_changed_in(window_id),
             GoOn::Selected => self.file_selected_in(window_id),
+            GoOn::Entries => return Ok(None),
         };
         let mut state = json!({ "window": self.title_of(window_id), "did": did });
         if let Some(path) = &path {

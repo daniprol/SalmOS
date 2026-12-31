@@ -104,6 +104,12 @@ impl Times {
         }
     }
 
+    /// Such as `2026-12-25`, for a table or another app.
+    pub fn date_only(&self, at_ms: u64) -> String {
+        let Local { year, month, day_of_month, .. } = self.at(at_ms);
+        if year == 0 { String::new() } else { format!("{year}-{month:02}-{day_of_month:02}") }
+    }
+
     pub fn clock(&self, at_ms: u64) -> String {
         clock(self.at(at_ms).minutes)
     }

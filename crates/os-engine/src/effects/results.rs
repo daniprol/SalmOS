@@ -136,6 +136,10 @@ impl Runtime {
                 self.note_costs(&window_id, Some(&task_id), usage);
                 self.take_changes(&task_id, changes);
             }
+            JobResult::Found { task_id, window_id, found, usage } => {
+                self.note_costs(&window_id, Some(&task_id), usage);
+                self.take_found(&task_id, found);
+            }
             JobResult::Progress { task_id, news } => self.take_progress(&task_id, &news),
             JobResult::Ideas { number, window_id, ideas, usage } => {
                 self.take_ideas(number, &window_id, ideas, usage);

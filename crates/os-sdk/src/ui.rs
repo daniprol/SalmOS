@@ -126,6 +126,7 @@ pub fn list(id: &str, items: Vec<String>, selected_index: Option<usize>) -> UiNo
         selected_index,
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         tones: Vec::new(),
     }
 }

@@ -44,6 +44,31 @@ pub fn tool_schemas() -> Value {
             &["window_id", "msg_type"],
         ),
         tool(
+            "hand_over",
+            "Copies rows of one window into another one: into an app that has a message for new entries, or below \
+             the last row of a table in `sheets`. SalmOS copies the values, so all of them are exact, and you need \
+             not read them. Always better than writing rows again. When the names differ, the error says which ones \
+             there are.",
+            json!({
+                "from": window,
+                "widget": text("The id of the list, table or document there"),
+                "rows": {
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 0 },
+                    "description": "Which rows, from 0. In a CSV or Excel file the numbers of the rows, from 2, \
+                                    because row 1 has the names. Leave it out for all",
+                },
+                "to": text("The id of the open window that gets them"),
+                "names": {
+                    "type": "object",
+                    "description": "Only when the names are not the same: each name at the target with the name \
+                                    in the rows, such as { \"amount\": \"Total\" }",
+                },
+                "reply": reply,
+            }),
+            &["from", "widget", "to"],
+        ),
+        tool(
             "patch_window",
             "Changes a running app with Lua code, or opens a new app when new_window is true. \
              The code is tried in a copy first: when something goes wrong there, you get the errors, and \

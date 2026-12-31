@@ -62,6 +62,7 @@
 //! | `os.type` | `text`, `paste` or `key`, and `cols`, `rows` | Types into the program that runs in the window's terminal. It is not stored. Only [`Actor::Human`] |
 //! | `os.learn_word` | `word`, `forget?` | From now on, this word is spelled right in every document, or not any more. Only the person here |
 //! | `os.copy_lines` | `id` of a widget, `selection` | Copies lines of a long document that the screen doesn't have. Only the person here |
+//! | `os.hand_over` | `rows`: [`os_core::GivenRow`]s, `from?`, or `text` with `from?`, `widget?`, `column?` | The person let go of rows of the window `from` here, or pasted a text that has some, see [`os_core::handing`]. It is not stored. Only the person, see [`Actor::is_owner`] |
 //! | `os.edit` | `id` of a widget, `version`, `steps`, `selection?`, `put?` | What somebody typed in a document. It goes through the gate as a command of the window. Only a person, here or remote |
 //! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
 //! | `os.touch` | `touch`, an [`os_core::page::Touch`] | A click, a turn of the wheel or a key on the picture of a web page. It is not stored. Only [`Actor::Human`] |

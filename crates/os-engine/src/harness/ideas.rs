@@ -118,7 +118,7 @@ impl Runtime {
         self.jobs.spawn(
             move || {
                 let ask = |brain: &mut dyn os_core::Brain| {
-                    (brain.quick(Quick::Window, &state).map(QuickAnswer::ideas), brain.take_usage())
+                    (brain.quick(Quick::Window, &state, &[]).map(QuickAnswer::ideas), brain.take_usage())
                 };
                 brain.call(ask)
             },

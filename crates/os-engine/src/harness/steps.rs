@@ -95,6 +95,12 @@ impl Runtime {
                     title(window_id),
                 ),
             },
+            ToolCall::HandOver { to, .. } => Words::new(
+                StepKind::Use,
+                tr("Bringing entries to {what}"),
+                tr("Brought entries to {what}"),
+                title(to),
+            ),
             ToolCall::PatchWindow { window_id, new_window: true, .. } => {
                 let what = title(window_id);
                 Words::new(

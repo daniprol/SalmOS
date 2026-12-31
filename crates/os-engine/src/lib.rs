@@ -51,6 +51,7 @@ pub mod search;
 pub mod services;
 pub mod skills;
 mod spelling;
+mod handing;
 mod taking;
 mod visits;
 mod wall;

@@ -46,7 +46,7 @@ pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
             "type": "json_schema", "name": "answer", "strict": true, "schema": quick::schema(question.form)
         } },
         "instructions": (config.quick_prompt)(question.about),
-        "input": [{ "role": "user", "content": question.text }]
+        "input": [{ "role": "user", "content": question.content(Provider::OpenAi) }]
     })
 }
 

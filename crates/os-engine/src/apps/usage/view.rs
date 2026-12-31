@@ -188,6 +188,7 @@ fn details(
     let windows = UiNode::Table {
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         id: "window".into(),
         headers: [tr("Window"), tr("Questions"), tr("Tokens"), tr("Spent")]
             .map(String::from)
@@ -207,6 +208,7 @@ fn details(
     let models = UiNode::Table {
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         id: "model".into(),
         headers: headers.map(String::from).to_vec(),
         rows: period.models.iter().map(model_row).collect(),

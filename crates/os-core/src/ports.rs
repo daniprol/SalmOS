@@ -24,6 +24,7 @@ use crate::event::{EventRecord, Message};
 use crate::history::{Change, JournalStep, Timer};
 use crate::language::tr;
 use crate::package::Package;
+use crate::paper::PictureForModel;
 use crate::picture::Picture;
 use crate::quick::{Quick, QuickAnswer};
 use crate::remote::{PictureName, Welcome};
@@ -90,7 +91,8 @@ pub trait EventStore {
 /// The AI. Calls may take seconds, so the engine makes them on a background thread.
 pub trait Brain: Send {
     /// A question without tools, see [`crate::quick`]. The instructions for it in the engine describe `state`.
-    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError>;
+    /// `pictures` belong to it, such as the pages of a scan.
+    fn quick(&mut self, about: Quick, state: &Value, pictures: &[PictureForModel]) -> Result<QuickAnswer, OsError>;
     /// `tell` may be called with news while the answer is on its way. The answer itself is only the
     /// result.
     fn reason(

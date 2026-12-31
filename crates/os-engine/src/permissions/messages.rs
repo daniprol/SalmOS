@@ -49,7 +49,7 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.trust_skill" => actor.is_owner(),
         _ if decides_about_copies(msg_type) => actor.is_owner(),
         // What the person pastes is what they copied, and nobody else says what that is.
-        "os.copy_files" | "os.copy_lines" => actor.is_owner(),
+        "os.copy_files" | "os.copy_lines" | "os.hand_over" => actor.is_owner(),
         // They see what is in the box, and it costs something.
         "os.suggest" | "os.accept_idea" => actor.is_owner(),
         // Nobody else says that the work of an agent is right.

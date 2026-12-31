@@ -180,6 +180,7 @@ fn window_of(call: &ToolCall) -> Option<&str> {
         ToolCall::SendMessage { window_id, .. } | ToolCall::ScheduleEvent { window_id, .. } => {
             Some(window_id.as_str())
         }
+        ToolCall::HandOver { to, .. } => Some(to.as_str()),
         _ => None,
     }
 }

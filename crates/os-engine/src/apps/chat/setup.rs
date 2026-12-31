@@ -38,6 +38,7 @@ impl Model {
                 depths: Vec::new(),
                 selected: None,
                 drops: Vec::new(),
+                gives: Vec::new(),
                 id: "network".into(),
                 items,
                 notes,

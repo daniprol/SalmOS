@@ -73,7 +73,7 @@ impl Controller {
     }
 }
 
-fn target_at(desktop: &Desktop, layout: &ScreenLayout, x: i32, y: i32) -> Target {
+pub(super) fn target_at(desktop: &Desktop, layout: &ScreenLayout, x: i32, y: i32) -> Target {
     let is_at = |boxes: &[Placed]| boxes.first().is_some_and(|it| it.rect.contains(x, y));
     if desktop.agent.connected && is_at(&layout.agent_box) {
         return Target::Agent;

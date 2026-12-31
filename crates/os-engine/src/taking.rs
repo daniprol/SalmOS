@@ -117,7 +117,20 @@ impl Runtime {
     fn use_brought(&mut self, arrival: &Arrival, all: Vec<Brought>) -> Result<(), OsError> {
         let Arrival { target, taking, step } = arrival;
         let window_id = window_of(target);
+        let mut step = step.clone();
         let paths: Vec<String> = all.iter().map(|it| it.path.clone()).collect();
+        let entries = match taking {
+            Taking::ByWindow { takes, .. } if self.still_takes(window_id, takes) => takes.entries,
+            _ => false,
+        };
+        let mut rows = None;
+        if let (true, Taking::ByWindow { takes, .. }) = (entries, taking) {
+            rows = self.rows_in_files(takes, &paths);
+            if rows.is_none() {
+                // What the model finds and the copies are one step.
+                step.run = Some(self.ask_about_files(window_id, takes, &paths, &step.label)?);
+            }
+        }
         for Brought { path, change, made_folder } in all {
             let Some(change) = change else { continue };
             self.mark_files([path.as_str()], &[Source::File { path: path.clone() }]);
@@ -137,6 +150,11 @@ impl Runtime {
         }
         self.announce_changed_files();
         match taking {
+            Taking::ByWindow { takes, .. } if entries => {
+                let rows = rows.unwrap_or_default();
+                self.mark_window(window_id, &paths_as_sources(&paths));
+                self.add_entries(window_id, takes, &rows, &step)?;
+            }
             Taking::ByWindow { takes, .. } if self.still_takes(window_id, takes) => {
                 let folder = self.folder_of_window(window_id);
                 let inner = |path: &String| {
@@ -187,6 +205,11 @@ impl Runtime {
         self.enqueue(Message::new(Actor::Human, DESKTOP_ID, "os.open", open), Cause::PartOf(None));
         Ok(())
     }
+}
+
+/// The copies count as foreign, and so does a window that shows what is in them.
+fn paths_as_sources(paths: &[String]) -> Vec<Source> {
+    paths.iter().map(|path| Source::File { path: path.clone() }).collect()
 }
 
 /// Only an app of SalmOS itself chooses the folder. A patch of such an app gets a view without it, and what it leaves

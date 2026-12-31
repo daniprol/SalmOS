@@ -4,6 +4,7 @@ use os_core::mail::{HintAction, MailHint, MailPlace, MailRow, Person};
 use os_core::ui::FeedRow;
 use os_core::{Command, IconName, MailAction, Message, UiNode, tr, tr_with};
 
+use super::giving::letter_as_values;
 use super::model::{Model, Next, Notice, Offer, Open, Page, mail};
 use super::times::Times;
 use crate::apps::widgets::{shorten, spaced, text};
@@ -73,6 +74,7 @@ impl Model {
             strong: row.unread,
             marked: self.marked.contains(&row.thread),
             hint: row.hint.as_ref().map(hint_in_words).unwrap_or_default(),
+            gives: letter_as_values(row, &self.times),
         }
     }
 

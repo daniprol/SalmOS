@@ -54,7 +54,7 @@ mod spelling;
 #[cfg(test)]
 mod spelling_tests;
 mod styling;
-mod table;
+pub(crate) mod table;
 #[cfg(test)]
 mod table_tests;
 #[cfg(test)]

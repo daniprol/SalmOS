@@ -174,7 +174,7 @@ fn before_the_first_piece_it_tries_again() {
 #[test]
 fn ideas_come_in_one_piece() {
     let (url, server) = serve(vec![("200 OK", json!({}))]);
-    brain(Provider::OwnServer, url).quick(Quick::Window, &json!({})).unwrap_err();
+    brain(Provider::OwnServer, url).quick(Quick::Window, &json!({}), &[]).unwrap_err();
     assert!(server.join().unwrap()[0].body["stream"].is_null());
 }
 

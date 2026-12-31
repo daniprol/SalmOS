@@ -55,7 +55,7 @@ fn a_question_is_one_flushed_line_and_the_ids_count_up() {
     answers.send(ideas.to_string()).unwrap();
     answers.send(json!({ "id": 2, "tools": [{ "tool": "inspect_ui" }] }).to_string()).unwrap();
 
-    let ideas = brain.quick(Quick::Window, &json!({ "text": "a\nb" }));
+    let ideas = brain.quick(Quick::Window, &json!({ "text": "a\nb" }), &[]);
     let sum = Idea { label: "Summarize".into(), msg_type: "sum".into(), payload: json!({}) };
     assert_eq!(ideas, Ok(QuickAnswer::Ideas(vec![sum])));
     let calls = brain.reason(&request(), &mut |_| {}).unwrap();
@@ -75,7 +75,7 @@ fn changes_come_in_their_own_form() {
     answers.send(json!({ "id": 1, "ideas": [] }).to_string()).unwrap();
     let line = json!({ "line": 2, "old": "a", "new": ["b"] });
     answers.send(json!({ "id": 1, "lines": [line] }).to_string()).unwrap();
-    let answer = brain.quick(Quick::GoOn, &json!({})).unwrap();
+    let answer = brain.quick(Quick::GoOn, &json!({}), &[]).unwrap();
     assert_eq!(answer.changes().unwrap().lines[0].new, ["b"]);
     let writes = writes.0.lock().unwrap();
     assert!(writes[0].starts_with(r#"{"id":1,"tier":"changes","about":"go_on""#), "{}", writes[0]);
@@ -86,7 +86,7 @@ fn changes_come_in_their_own_form() {
 fn late_answers_are_skipped() {
     let (mut brain, _, answers) = brain();
     brain.quick_timeout = Duration::ZERO;
-    let error = brain.quick(Quick::Window, &json!({})).unwrap_err().to_string();
+    let error = brain.quick(Quick::Window, &json!({}), &[]).unwrap_err().to_string();
     assert!(error.contains("no answer to question 1"), "{error}");
 
     answers.send(json!({ "id": 1, "ideas": [] }).to_string()).unwrap();
@@ -135,13 +135,13 @@ fn an_answer_with_bad_ideas_is_corrected_like_any_other() {
     let idea = |prompt: &str| json!({ "id": 1, "ideas": [{ "label": "Sum", "msg_type": "os.ask", "prompt": prompt }] });
     answers.send(idea("").to_string()).unwrap();
     answers.send(idea("Sum it up").to_string()).unwrap();
-    let ideas = brain.quick(Quick::Letter, &json!({})).unwrap().ideas();
+    let ideas = brain.quick(Quick::Letter, &json!({}), &[]).unwrap().ideas();
     assert_eq!(ideas[0].request(), Some("Sum it up"));
     let correction = writes.0.lock().unwrap()[2].clone();
     assert!(correction.contains("it needs `prompt`"), "{correction}");
 
     drop(answers);
-    let error = brain.quick(Quick::Window, &json!({})).unwrap_err().to_string();
+    let error = brain.quick(Quick::Window, &json!({}), &[]).unwrap_err().to_string();
     assert!(error.contains("the input closed"), "{error}");
 }
 

@@ -210,6 +210,7 @@ fn a_keystroke_is_much_smaller_than_the_desktop() {
             depths: Vec::new(),
             selected: None,
             drops: Vec::new(),
+            gives: Vec::new(),
             notes: Vec::new(),
             id: "open".into(),
             items,

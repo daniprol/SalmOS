@@ -32,6 +32,7 @@ impl Model {
             endings: vec!["*".into()],
             folder: self.folder.clone(),
             folders: true,
+            ..Takes::default()
         }
     }
 
@@ -120,6 +121,7 @@ impl Model {
             selected_index: cursor.or(selected.first().copied()),
             selected: Some(selected),
             drops: rows_of(&|entry| entry.is_dir),
+            gives: Vec::new(),
             id: "pick".into(),
             headers: [tr("Name"), tr("Changed"), tr("Size")].map(String::from).to_vec(),
             rows: self.entries.iter().map(row).collect(),

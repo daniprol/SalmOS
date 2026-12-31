@@ -251,6 +251,12 @@ fn for_a_guest(mut window: UiNode) -> UiNode {
         if let UiNode::Input { value, own: true, .. } = node {
             value.clear();
         }
+        // Values that nobody sees, for windows that are not here.
+        match node {
+            UiNode::List { gives, .. } | UiNode::Table { gives, .. } => gives.clear(),
+            UiNode::Feed { rows, .. } => rows.iter_mut().for_each(|row| row.gives.clear()),
+            _ => {}
+        }
     });
     window
 }

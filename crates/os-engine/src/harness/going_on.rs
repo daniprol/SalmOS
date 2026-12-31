@@ -36,6 +36,8 @@ pub enum GoOn {
     Rest,
     /// Only what is selected.
     Selected,
+    /// New entries from files or rows that the person gave, see `entries`.
+    Entries,
 }
 
 impl Runtime {
@@ -51,6 +53,9 @@ impl Runtime {
             || review_of(&window_id).is_some();
         if is_apart || self.is_closed_to_models(&window_id) || self.branch_of(Some(id)).is_some() {
             return Ok(false);
+        }
+        if how == GoOn::Entries {
+            return self.look_for_entries(id);
         }
         let Some((state, shown)) = self.state_to_go_on(&window_id, how)? else { return Ok(false) };
         let brain = self.harness.brain_of(id);
@@ -69,7 +74,7 @@ impl Runtime {
         self.begin_step(id, StepKind::Think, tr("Looking at what you did").into(), String::new());
         let task_id = id.to_string();
         self.jobs.spawn(
-            move || brain.call(|brain| (brain.quick(Quick::GoOn, &state), brain.take_usage())),
+            move || brain.call(|brain| (brain.quick(Quick::GoOn, &state, &[]), brain.take_usage())),
             move |answer| {
                 let (answer, usage) =
                     answer.unwrap_or_else(|crash| (Err(OsError::Brain(crash)), Vec::new()));
@@ -106,6 +111,7 @@ impl Runtime {
         let path = match how {
             GoOn::Rest => self.file_changed_in(&window_id),
             GoOn::Selected => self.file_selected_in(&window_id),
+            GoOn::Entries => return,
         };
         let Some((mut calls, unsure)) = self.calls_for(&window_id, path, &changes, how) else {
             return;
@@ -225,7 +231,7 @@ fn name_of(msg_type: &str) -> &str {
 }
 
 /// What a person would look for in the window.
-fn first_text(payload: &Value) -> String {
+pub(super) fn first_text(payload: &Value) -> String {
     let texts = payload.as_object().into_iter().flatten();
     let mut texts = texts.filter(|(name, _)| *name != "arg").filter_map(|(_, it)| it.as_str());
     texts.next().map_or_else(|| payload.to_string(), String::from)
@@ -244,11 +250,17 @@ fn in_words(what: &str, changes: &Changes, unsure: &[Unsure]) -> String {
     if !note.is_empty() {
         text = format!("{text} {note}");
     }
-    if !unsure.is_empty() {
-        text = format!("{text}\n\n{}", tr("Please look at this:"));
-        for it in unsure {
-            text = format!("{text}\n- {}: {}", cut_line(&it.text, MAX_DOUBT), it.why);
-        }
+    text + &doubts_in_words(unsure)
+}
+
+/// Where the person should look, for the end of a reply.
+pub(super) fn doubts_in_words(unsure: &[Unsure]) -> String {
+    if unsure.is_empty() {
+        return String::new();
+    }
+    let mut text = format!("\n\n{}", tr("Please look at this:"));
+    for it in unsure {
+        text = format!("{text}\n- {}: {}", cut_line(&it.text, MAX_DOUBT), it.why);
     }
     text
 }

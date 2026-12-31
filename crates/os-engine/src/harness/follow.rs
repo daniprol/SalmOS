@@ -7,9 +7,12 @@ use serde_json::{Value, json};
 
 use super::brief;
 use super::inspect::private_note;
+use super::agent;
 use super::tools::Ran;
 use crate::effects::Request;
-use crate::runtime::Runtime;
+use crate::handing::entry_message;
+use crate::history::Step;
+use crate::runtime::{Cause, Runtime};
 
 /// A model that begins to click in Files needs twenty turns for what `fs_ops` does in two.
 const NOT_FOR_AGENTS: &str = "This app is for the person. If you have to do something with files, use `fs_ops`: \
@@ -45,8 +48,38 @@ impl Runtime {
             }
             return Ok(Ran::Now(output));
         }
-        let seq = self.last_seq() + 1;
-        let window_id = self.who_hears(&message.window_id);
+        self.follow(id, &message.window_id, self.last_seq() + 1);
+        match self.perform(message, run) {
+            Ok(()) => Ok(Ran::Followed),
+            Err(error) => {
+                let followed = self.outcome(id);
+                Err(followed.err().unwrap_or_else(|| self.explain(error)))
+            }
+        }
+    }
+
+    /// Gives an app one message for each entry. All that follows from them is one step.
+    pub(super) fn send_entries(
+        &mut self,
+        id: &str,
+        window_id: &str,
+        message: &str,
+        entries: Vec<Value>,
+        step: Step,
+    ) -> Result<Ran, String> {
+        self.follow(id, window_id, step.seq);
+        for entry in entries {
+            let message = entry_message(&agent(), window_id, message, entry);
+            let message = self.for_part(message).map_err(|error| error.to_string())?;
+            self.enqueue(message, Cause::Handed(step.clone()));
+        }
+        self.settle().map_err(|error| error.to_string())?;
+        Ok(Ran::Followed)
+    }
+
+    /// From now on the task waits for everything that follows from the event `seq`.
+    fn follow(&mut self, id: &str, window_id: &str, seq: u64) {
+        let window_id = self.who_hears(window_id);
         let window = self.windows.get_mut(&window_id);
         let followed = Followed {
             window_id,
@@ -59,13 +92,6 @@ impl Runtime {
             let own = task.own_error.take();
             followed.old_error = followed.old_error.filter(|error| own.as_ref() != Some(error));
             task.followed = Some(followed);
-        }
-        match self.perform(message, run) {
-            Ok(()) => Ok(Ran::Followed),
-            Err(error) => {
-                let followed = self.outcome(id);
-                Err(followed.err().unwrap_or_else(|| self.explain(error)))
-            }
         }
     }
 

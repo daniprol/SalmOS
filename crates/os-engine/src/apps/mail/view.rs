@@ -247,6 +247,7 @@ fn view_keys() -> UiNode {
         selected_index: None,
         selected: None,
         drops: Vec::new(),
+        gives: Vec::new(),
         tones: Vec::new(),
         tone_column: None,
     };

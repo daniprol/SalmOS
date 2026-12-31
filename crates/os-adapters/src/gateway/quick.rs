@@ -2,10 +2,11 @@
 //! provider enforces. The person waits for most of them, so the large model answers, and thinks little. A small model
 //! is enough for a letter.
 
-use os_core::{Form, OsError, Quick, QuickAnswer, Tier};
+use os_core::{Form, OsError, PictureForModel, Quick, QuickAnswer, Tier};
 use serde_json::{Value, json};
 
-use super::GatewayConfig;
+use super::provider::Provider;
+use super::{GatewayConfig, pictures};
 
 /// Room for the step for a letter, and a little thinking. Whoever wants more of that needs more room.
 const LETTER_ROOM: u32 = 1024;
@@ -18,21 +19,22 @@ pub(super) struct Question<'a> {
     pub effort: Option<&'a str>,
     /// How long the answer may be. The thinking counts too.
     pub room: u32,
-    pub text: String,
+    text: String,
+    pictures: &'a [PictureForModel],
 }
 
 impl<'a> Question<'a> {
-    pub fn new(config: &'a GatewayConfig, about: Quick, state: &Value) -> Self {
+    pub fn new(config: &'a GatewayConfig, about: Quick, state: &Value, pictures: &'a [PictureForModel]) -> Self {
         let text = json!({ "about": about, "state": state }).to_string();
         let form = about.form();
         let usual = config.provider.usual_effort(Tier::Bouncer);
         match about {
-            Quick::Window | Quick::GoOn => {
+            Quick::Window | Quick::GoOn | Quick::Entries => {
                 // Less than usual only when somebody chose that.
                 let chosen = Some(config.architect_effort.as_str());
                 let effort = chosen.filter(|it| ["none", "minimal"].contains(it)).or(usual);
                 let (model, room) = (&config.architect_model, config.max_tokens);
-                Question { about, form, model, effort, room, text }
+                Question { about, form, model, effort, room, text, pictures }
             }
             Quick::Letter => {
                 let chosen = config.bouncer_effort.as_str();
@@ -41,9 +43,19 @@ impl<'a> Question<'a> {
                     _ => config.max_tokens,
                 };
                 let effort = Some(chosen).filter(|it| !it.is_empty()).or(usual);
-                Question { about, form, model: &config.bouncer_model, effort, room, text }
+                Question { about, form, model: &config.bouncer_model, effort, room, text, pictures }
             }
         }
+    }
+
+    /// The content of the one message: a text, or blocks when there are pictures.
+    pub fn content(&self, provider: Provider) -> Value {
+        if self.pictures.is_empty() {
+            return json!(self.text);
+        }
+        let mut blocks = vec![pictures::text(provider, &self.text)];
+        blocks.extend(pictures::blocks(provider, self.pictures));
+        json!(blocks)
     }
 }
 
