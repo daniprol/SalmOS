@@ -162,6 +162,10 @@ impl Runtime {
                 let command = self.change_lines(id, &path, &changes)?;
                 self.start_command(id, window_id, command)
             }
+            ToolCall::FillCells { fill, cells } => {
+                let command = self.command_to_fill(id, &fill, &cells)?;
+                self.start_command(id, window_id, command)
+            }
             ToolCall::CheckApp {} => {
                 Err("only the agent of a build can use this. Start one with `start_build`".into())
             }

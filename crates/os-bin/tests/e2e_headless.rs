@@ -569,3 +569,28 @@ fn the_apps_that_come_with_it_show_everything_when_they_open() {
         assert_eq!(check(window), [""; 0], "{app}");
     }
 }
+
+/// Lists may have none, because their rows say enough.
+#[test]
+fn a_screen_reader_gets_a_name_for_everything_that_can_be_used() {
+    let apps = "calculator code notes poll sheets showcase todo write files viewer browser mail chat \
+                terminal drawer agents activity history usage settings bin people";
+    let mut commands = Vec::new();
+    for app in apps.split_whitespace() {
+        commands.extend([format!("open {app}"), "hear".into()]);
+    }
+    let commands: Vec<&str> = commands.iter().map(String::as_str).collect();
+    let heard = Computer::new().run_ok(&[], &commands);
+    let roles = "Button CheckBox ComboBox Image Link MultilineTextInput PasswordInput RadioButton Slider \
+                 Tab TextInput";
+    let mut nameless = Vec::new();
+    for line in heard.lines() {
+        let (role, rest) =
+            line.trim_start_matches([' ', '>']).split_once(' ').unwrap_or((line.trim(), ""));
+        if roles.split_whitespace().any(|it| it == role) && !rest.starts_with('"') {
+            nameless.push(line);
+        }
+    }
+    assert!(nameless.is_empty(), "{nameless:?}");
+    assert!(heard.contains("Window \"People\""), "{heard}");
+}

@@ -119,7 +119,13 @@ impl Runtime {
     }
 
     /// Sends the steps that somebody typed through the gate, as a command of their window.
-    fn submit_edit(&mut self, message: &Message, path: String, steps: Vec<Step>, seen: u64) {
+    pub(super) fn submit_edit(
+        &mut self,
+        message: &Message,
+        path: String,
+        steps: Vec<Step>,
+        seen: u64,
+    ) {
         let window_id = message.window_id.clone();
         let step = crate::history::Step {
             seq: self.last_seq(),
@@ -183,12 +189,12 @@ impl Runtime {
     }
 
     /// The document behind a path that a window has open.
-    fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
+    pub(super) fn document_of(&self, window_id: &str, path: &str) -> Result<&Document, OsError> {
         self.documents.opened_by(window_id, &plain(&self.whole_path(window_id, path)))
     }
 
     /// The document that a widget shows, as its app calls it, the sheet of a book, and how it shows it.
-    fn shown_in(
+    pub(super) fn shown_in(
         &self,
         window_id: &str,
         widget: &str,

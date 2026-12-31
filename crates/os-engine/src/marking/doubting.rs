@@ -130,8 +130,9 @@ impl Runtime {
     pub(super) fn take_unsure(&mut self, run: &str) {
         let (mut window, mut unsure) = (String::new(), Vec::new());
         self.change_run(run, |it| (window, unsure) = (it.window_id.clone(), it.unsure.clone()));
-        for Unsure { text, why, .. } in unsure {
-            let remark = Remark { value: text, words: why, is_doubt: true, ..Remark::default() };
+        for Unsure { text, beside, why, .. } in unsure {
+            let (value, words) = (text, why);
+            let remark = Remark { value, beside, words, is_doubt: true, source: None };
             self.remark(run, &window, remark);
         }
     }
@@ -192,6 +193,12 @@ impl Runtime {
             cells,
             around: [None, None],
         };
+        // The same place can be unclear again, and one note about it is enough.
+        let is_old = |it: &FileMark| {
+            matches!(it.difference.kind, MarkKind::Note { .. })
+                && (&it.difference.new, it.difference.part) == (&difference.new, part)
+        };
+        marks.retain(|it| !is_old(it));
         marks.push(FileMark { window: String::new(), about, difference });
         true
     }

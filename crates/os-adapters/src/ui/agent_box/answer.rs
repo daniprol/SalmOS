@@ -3,8 +3,8 @@
 use os_core::{ButtonKind, Desktop, NeededService, NeededState, Outcome, Run, UiNode, tr, tr_with};
 
 use super::{
-    CONNECT, KEEP, MAKE_APP, MAKE_SKILL, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, SIGN_IN, STEPS,
-    UNDO, build_of,
+    CONNECT, COPY_CELLS, KEEP, MAKE_APP, MAKE_SKILL, RETRY, SAVE, SEE_BUILD, SHOW_CHANGES, SIGN_IN,
+    STEPS, UNDO, build_of,
 };
 use crate::ui::at_work::place_of;
 use crate::ui::card::short;
@@ -99,6 +99,12 @@ pub fn answer(run: &Run, desktop: &Desktop, view: &ViewState, about: &str) -> Op
     }
     if run.changed.is_some() && run.can_undo {
         buttons.push(UiNode::button(SHOW_CHANGES, tr("Show changes"), ButtonKind::Normal));
+    }
+    // The corner of the selection was dragged, and that copies in every other spreadsheet.
+    let is_dragged = run.fill.as_ref().is_some_and(|fill| fill.from.is_some());
+    if is_dragged && run.can_undo && view.agent_box.can_search {
+        let label = tr("Copy the cells instead");
+        buttons.push(UiNode::button(COPY_CELLS, label, ButtonKind::Normal));
     }
     if run.can_undo {
         buttons.push(UiNode::button(UNDO, tr("Undo"), ButtonKind::Normal));

@@ -7,7 +7,7 @@ license.workspace = true
 
 [features]
 default = []
-gui = ["dep:winit", "dep:softbuffer", "dep:arboard", "dep:notify-rust", "dep:x11rb", "dep:mouse_position", "os-look/threads"]
+gui = ["dep:winit", "dep:accesskit_winit", "dep:softbuffer", "dep:arboard", "dep:notify-rust", "dep:x11rb", "dep:mouse_position", "os-look/threads"]
 
 [dependencies]
 os-core.workspace = true
@@ -51,7 +51,9 @@ keyring.workspace = true
 base64.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
+accesskit.workspace = true
 winit = { workspace = true, optional = true }
+accesskit_winit = { workspace = true, optional = true }
 softbuffer = { workspace = true, optional = true }
 notify-rust = { workspace = true, optional = true }
 arboard = { workspace = true, optional = true }
@@ -78,6 +80,7 @@ sysinfo = { workspace = true, features = ["disk"] }
 # The other end of `online`.
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 os-server.workspace = true
+accesskit_consumer.workspace = true
 
 [lints]
 workspace = true

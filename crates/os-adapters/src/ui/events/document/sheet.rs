@@ -27,6 +27,11 @@ impl Controller {
     ) -> Option<Vec<Message>> {
         let typed = self.view.cell.as_ref().filter(|cell| cell.key == *id);
         let is_typing = typed.is_some();
+        if key == Key::Char('e') && mods.ctrl {
+            // What is in the cell now is an example too.
+            let typed = self.put_typed_cell(scene).map(|(_, message)| message);
+            return Some(typed.into_iter().chain(self.fill_rest(id, scene)).collect());
+        }
         let stays_in_cell = match key {
             Key::Enter | Key::Tab | Key::Escape => false,
             Key::Up | Key::Down | Key::PageUp | Key::PageDown => false,

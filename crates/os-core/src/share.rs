@@ -233,7 +233,7 @@ impl Scope {
         let Some(window) = part.windows.iter().find(is_there) else { return false };
         match message.msg_type.as_str() {
             // The app says which file that is, and the rules for changing it are the same as for an app.
-            "os.edit" | "os.look" => {
+            "os.edit" | "os.fill" | "os.look" => {
                 let document = message.text("id").and_then(|id| window.find(id));
                 matches!(document, Some(UiNode::Document { .. }))
             }
@@ -360,7 +360,11 @@ mod tests {
             let message = Message::new(Actor::Human, window, msg_type, json!({ "id": id }));
             scope.allows(&message, &part)
         };
-        assert!(allows("notes", "os.edit", "text") && allows("notes", "os.look", "text"));
+        assert!(
+            allows("notes", "os.edit", "text")
+                && allows("notes", "os.fill", "text")
+                && allows("notes", "os.look", "text")
+        );
         assert!(!allows("notes", "os.edit", "title") && !allows("notes", "os.edit", "other"));
         assert!(!allows("files", "os.edit", "text"), "another window");
         assert!(!allows("notes", "os.copy_lines", "text"), "the clipboard is the person's");

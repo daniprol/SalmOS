@@ -218,7 +218,9 @@ fn every_provider_gets_the_same_schema_for_quick_questions() {
     let inside = |schema: &Value, list: &str| schema["properties"][list]["items"].clone();
     let [idea, line] = [inside(&schemas[0], "ideas"), inside(&changes, "lines")];
     let entry = inside(&changes, "entries");
-    for object in [&schemas[0], &changes, &idea, &line, &entry] {
+    let cells = quick::schema(Quick::Fill.form());
+    let row = inside(&cells, "cells");
+    for object in [&schemas[0], &changes, &cells, &idea, &line, &entry, &row] {
         let fields = object["properties"].as_object().unwrap();
         let required = object["required"].as_array().unwrap();
         assert_eq!(

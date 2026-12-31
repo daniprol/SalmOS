@@ -23,6 +23,7 @@ not written anything yet always gets the five seconds. Type into it with `write`
 | Command | |
 | :-- | :-- |
 | `tree` | All widgets as an outline, with their ids. Of a feed, the rows that show |
+| `hear` | What a [screen reader](../get-started/screen-readers.md) gets: roles, names, and `>` before what has the keyboard |
 | `ascii` | The screen, drawn with characters |
 | `json` | The whole desktop as JSON |
 | `windows` | The open windows, back to front, also the minimized ones |

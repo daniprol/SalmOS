@@ -38,6 +38,7 @@
 //! - [`chat_log`]: what only a conversation does.
 //! - [`program`]: keys for a program that runs in a terminal.
 //! - [`touching`]: the mouse and the keys on the picture of a web page.
+//! - [`assisting`]: what a person does with a screen reader.
 //! - [`asking`]: the agent box.
 //! - [`answering`]: the questions in the agent box.
 //! - [`choosing`]: the mode of the conversation.
@@ -47,6 +48,7 @@
 
 mod answering;
 mod asking;
+mod assisting;
 mod calendar;
 mod carrying;
 mod chat_log;
@@ -100,6 +102,7 @@ use serde_json::Value;
 use super::layout::ScreenLayout;
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 use answering::ShownCard;
+pub use assisting::{Assist, Goal};
 use carrying::MovedIcon;
 use document::following::{Known, TypedLines};
 use document::pasting::CopiedCells;
@@ -159,6 +162,8 @@ pub enum Input {
     Text(String),
     /// What an input method shows before it is sure. Empty when it is done.
     Composing(String),
+    /// Something that came from a screen reader.
+    Assist(Assist),
     /// The person did nothing, but the desktop looks different now. A page may have to know its size.
     News,
 }
@@ -307,6 +312,7 @@ impl Controller {
                 self.view.composing = text;
                 Vec::new()
             }
+            Input::Assist(assist) => self.assist(assist, scene),
             Input::News => Vec::new(),
         };
         messages.extend(self.tell_size(scene));

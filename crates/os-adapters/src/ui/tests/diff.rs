@@ -53,6 +53,20 @@ fn old_and_new_lines_are_side_by_side_where_there_is_room() {
 }
 
 #[test]
+fn a_row_with_one_more_cell_is_right_below_the_old_one() {
+    let row = |kind, at: u32, end: &str| line(kind, at, &format!("shop {at},{end}"));
+    let lines = [
+        row(DiffKind::Removed, 1, ""),
+        row(DiffKind::Removed, 2, ""),
+        row(DiffKind::Added, 1, "Food"),
+        row(DiffKind::Added, 2, "Stock"),
+    ];
+    let narrow = DiffPart::new(&lines, 300, &theme("shadcn"));
+    let left: Vec<_> = sides(&narrow).into_iter().map(|[left, _]| left).collect();
+    assert_eq!(left, ["1 shop 1,", "1 shop 1,Food", "2 shop 2,", "2 shop 2,Stock"]);
+}
+
+#[test]
 fn a_new_file_has_one_column() {
     let new = vec![line(DiffKind::Added, 1, "a"), line(DiffKind::Added, 2, "b")];
     assert_eq!(DiffPart::new(&new, 800, &theme("shadcn")).columns, [800, 0]);

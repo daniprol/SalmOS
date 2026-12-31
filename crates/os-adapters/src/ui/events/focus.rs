@@ -2,11 +2,12 @@
 
 use os_core::ui::{RECORD_KEYS, USE_SKILL};
 use os_core::{Interaction, Message, UiNode};
+use serde_json::json;
 
 use super::scrolling::area_of;
 use super::selecting::list_of_several;
-use super::{Controller, Key, Scene, find, message};
-use crate::ui::layout::{CARD_DETAIL, Parts, Placed};
+use super::{Controller, Key, Scene, find, message, os_message};
+use crate::ui::layout::{CARD_DETAIL, DISMISS, Parts, Placed};
 use crate::ui::view_state::{DESKTOP, FIX, WidgetKey};
 
 impl Controller {
@@ -55,6 +56,9 @@ impl Controller {
 
     /// Enter or a click on a widget that does one thing.
     pub(super) fn activate(&mut self, key: &WidgetKey, scene: Scene) -> Option<Message> {
+        if key.widget == DISMISS {
+            return Some(os_message(&key.window, DISMISS, json!({})));
+        }
         if key.window == DESKTOP {
             return self.press_in_box(&key.widget, scene);
         }
@@ -73,7 +77,7 @@ impl Controller {
             UiNode::Terminal { .. } if key.widget == FIX => Interaction::Click,
             UiNode::Preview { .. } => Interaction::Click,
             UiNode::Checkbox { checked, .. } => Interaction::Toggle(!checked),
-            UiNode::Select { .. } | UiNode::DateInput { .. } => {
+            UiNode::Select { .. } | UiNode::DateInput { .. } | UiNode::Menu { .. } => {
                 self.view.open = Some(key.clone());
                 return None;
             }
@@ -127,7 +131,7 @@ impl Controller {
                 (index < choices.len()).then(|| pick(index)).flatten()
             }
             UiNode::Slider { .. } => self.slider_key(key, &focus, scene),
-            UiNode::Select { .. } | UiNode::DateInput { .. }
+            UiNode::Select { .. } | UiNode::DateInput { .. } | UiNode::Menu { .. }
                 if matches!(key, Key::Up | Key::Down) =>
             {
                 self.activate(&focus, scene)
@@ -218,6 +222,7 @@ fn can_focus(placed: &Placed) -> bool {
                 | UiNode::Input { .. }
                 | UiNode::Checkbox { .. }
                 | UiNode::Radio { .. }
+                | UiNode::Menu { .. }
                 | UiNode::Select { .. }
                 | UiNode::DateInput { .. }
                 | UiNode::Slider { .. }

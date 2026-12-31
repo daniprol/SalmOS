@@ -4,12 +4,15 @@
 //! Desktop ──► layout ──► ScreenLayout ──► draw ──► Sheet (window, PNG)
 //!                             ├─────────► hit      (what is under the mouse?)
 //!                             ├─────────► ascii    (for agents and tests)
-//!                             └─────────► fits     (what is cut off?)
+//!                             ├─────────► fits     (what is cut off?)
+//!                             └─────────► access   (for screen readers)
 //! ```
 //!
 //! Drawing and the mouse use the same boxes, so what you see is what you click. One drawer
 //! serves every theme: how a button or a window looks is in the crate `os_look`.
 
+#[cfg(not(target_family = "wasm"))]
+pub mod access;
 pub mod agent_box;
 pub mod draw;
 pub mod events;

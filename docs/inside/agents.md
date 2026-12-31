@@ -26,6 +26,7 @@ everybody else.
 | `../skills/` | The [skills](../agents/skills.md) of the agent: the folder, the tool, updates |
 | `just_did.rs` | What the person changed last by hand in a window |
 | `going_on.rs`, `line_changes.rs`, `foreseen.rs` | "Go on with the rest": the question, new lines for a file, and what the messages for an app would do |
+| `going_on/cells.rs` | The same for the cells of a column |
 | `../other_agents/` | [Codex and Claude Code](#agents-of-others) |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
@@ -39,8 +40,8 @@ everybody else.
 | Quick questions | `os-core/src/quick.rs`, `ideas.rs` | One question to a model without tools, only when the person asks for something. The answer has a fixed form |
 | Architect | `task.rs` | A large model with tools, only when a person asks, chooses an idea, has made a scheduled task, or agreed to a work that goes on |
 
-**There is one quick question for all.** `Brain::quick` takes what it is about (`Quick`) and a state, and the answer has one of two forms: up to three ideas,
-which do nothing by themselves, or a list of changes, which SalmOS checks and makes. No caller gets a free text. An app never brings its own call of a model, and
+**There is one quick question for all.** `Brain::quick` takes what it is about (`Quick`) and a state, and the answer has one of three forms: up to three ideas,
+which do nothing by themselves, a list of changes, or cells for a table. SalmOS checks and makes these. No caller gets a free text. An app never brings its own call of a model, and
 a new use is one more `Quick` with its instructions, so costs, limits, errors and the choice of the model stay in one place.
 
 **"Go on with the rest" is a usual run with another first turn.** `going_on.rs` asks the quick question `Quick::GoOn` instead of the large one. The answer becomes calls: `ChangeLines` for an open
@@ -53,6 +54,13 @@ architect, who gets `just_did` too.
   texts that it would write. The question shows the last one, and the yes counts for exactly these texts, once. Another text is a new question.
 - **The same copy finds messages that miss.** When they change nothing, or take away a row that the person has just added, they aren't sent, and the architect does it.
 - **All of it is one step for Undo**: `History::join_run` gives the changes of the run one `seq` when it ends. After a no, what the app did already is taken back.
+
+**Filling a column is "Go on with the rest" for cells.** `documents/table/by_example.rs` finds out what plain code can do, and which rows are examples. Only the others are in the question, `Quick::Fill`, and its answer becomes
+one call, `FillCells`.
+
+- **The answer has only cells and numbers of rows.** So it is short, a wrong one can't get anywhere else, and SalmOS writes the quotes of a CSV file. A row that the person changed in the meantime is left out.
+- **A formula in the answer is refused**, because it could read other places than the person thinks. The formulas of the person are copied without a model.
+- **A doubt goes to its own cell.** The same word can be in many rows, so `Unsure.beside` has the other cells of the row.
 
 **No model watches.** SalmOS once asked a small model after each action. The buttons came when nobody wanted one, cost money all day, and sent windows
 to a provider without a request. So ideas come only for a key. The one exception is a switch in Mail that is off at first.

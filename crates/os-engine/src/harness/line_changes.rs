@@ -1,37 +1,17 @@
 //! The changes of lines that a model wants, as steps for a document. Each says which text it is about, so none gets
 //! into the wrong line, and one that doesn't fit spoils all: a job that is half done looks as if it was complete.
 
-use std::ops::RangeInclusive;
-
 use os_core::document::cells::{cells_of, separator_of};
-use os_core::{Command, Line, LineChange, LineKind, Selection, Step};
+use os_core::{Command, Line, LineChange, LineKind, Step};
 
 use super::edits::edit_all;
 use crate::documents::is_table;
-
-/// The only part of a file that somebody wants changed.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct Area {
-    /// From 0.
-    pub lines: RangeInclusive<usize>,
-    /// Of a table, from 0.
-    pub columns: Option<RangeInclusive<usize>>,
-}
-
-impl Area {
-    pub fn of(selection: Selection, path: &str) -> Self {
-        let block = selection.block();
-        let columns = is_table(path).then_some(block.left..=block.right);
-        Area { lines: block.top..=block.bottom, columns }
-    }
-}
 
 /// The command that makes all of them at once. `lines` is the whole document.
 pub(super) fn command_for(
     path: String,
     lines: &[Line],
     changes: &[LineChange],
-    area: Option<&Area>,
 ) -> Result<Command, String> {
     let words: Vec<String> = lines.iter().map(Line::in_words).collect();
     let mut steps: Vec<(usize, Step)> = Vec::new();
@@ -50,7 +30,6 @@ pub(super) fn command_for(
         if new == [words[at].clone()] {
             continue;
         }
-        check_area(area, at, &words, &new)?;
         check_cells(&path, lines, &words, at, &new)?;
         steps.push((at, step(at, &words[at..=at], &new)));
     }
@@ -58,7 +37,7 @@ pub(super) fn command_for(
     steps.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let mut steps: Vec<Step> = steps.into_iter().map(|(_, step)| step).collect();
     if !added.is_empty() {
-        steps.insert(0, at_the_end(&path, lines, &words, added, area)?);
+        steps.insert(0, at_the_end(&path, lines, &words, added)?);
     }
     if steps.is_empty() { Err("nothing would change".into()) } else { Ok(edit_all(path, steps)) }
 }
@@ -69,12 +48,8 @@ fn at_the_end(
     lines: &[Line],
     words: &[String],
     mut added: Vec<String>,
-    area: Option<&Area>,
 ) -> Result<Step, String> {
     let end = words.iter().rposition(|line| !line.trim().is_empty()).map_or(0, |last| last + 1);
-    if area.is_some_and(|area| *area.lines.end() < end + added.len() - 1) {
-        return Err("the new lines are not in the area".into());
-    }
     if let (true, Some(first)) = (is_table(path), words.first().filter(|_| end > 0)) {
         let separator = separator_of(first);
         let wanted = cells_of(first, separator).len();
@@ -111,30 +86,6 @@ fn place_of(change: &LineChange, words: &[String]) -> Result<usize, String> {
         (Some((at, _)), None) if !change.old.trim().is_empty() => Ok(at),
         _ => Err(format!("line {} is not `{}`", change.line, change.old)),
     }
-}
-
-fn check_area(
-    area: Option<&Area>,
-    at: usize,
-    words: &[String],
-    new: &[String],
-) -> Result<(), String> {
-    let Some(area) = area else { return Ok(()) };
-    let is_fine = match &area.columns {
-        _ if !area.lines.contains(&at) => false,
-        None => true,
-        Some(columns) => {
-            let separator = separator_of(&words[0]);
-            let cells = |row: &str| cells_of(row, separator);
-            let old = cells(&words[at]);
-            let others = |cells: Vec<String>| -> Vec<String> {
-                let outside = cells.into_iter().enumerate().filter(|(at, _)| !columns.contains(at));
-                outside.map(|(_, cell)| cell).collect()
-            };
-            new.len() == 1 && others(cells(&new[0])) == others(old)
-        }
-    };
-    if is_fine { Ok(()) } else { Err(format!("line {} is not in the area", at + 1)) }
 }
 
 /// A row keeps its number of cells. The line `at` is the row that they take the place of, or the one before them.

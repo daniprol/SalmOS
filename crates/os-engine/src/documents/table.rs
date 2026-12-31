@@ -1,5 +1,7 @@
 //! A document as a table: what a widget has to know about the whole file, and what is selected in it.
 //!
+//! - [`by_example`]: the rest of a column, filled the way the person began it.
+//! - [`without_model`]: the cells of it that plain code can do.
 //! - [`changes`]: the steps for new rows, for columns that go away, and so on.
 //! - [`finding`]: words in cells.
 //! - [`charts`]: the charts of an Excel file.
@@ -11,6 +13,7 @@
 
 #[cfg(test)]
 mod book_tests;
+mod by_example;
 mod changes;
 #[cfg(test)]
 mod changes_tests;
@@ -21,6 +24,7 @@ mod reading;
 mod shifting;
 mod sorting;
 mod styling;
+mod without_model;
 
 use os_core::document::cells::{cells_of, rows_of};
 use os_core::document::content::{Content, has_comma, meaning};
@@ -31,6 +35,8 @@ use os_core::document::{Block, Rows, TableShape, selected_lines, selected_text, 
 use os_core::{DocumentLook, Line, OsError, Selection, Spot, Step, TableChange};
 use serde_json::{Value, json};
 
+pub(crate) use self::by_example::AskedRow;
+pub(super) use self::by_example::named;
 use self::changes::steps_for;
 pub(super) use self::finding::{mark_cells, places_in, replace_in};
 use self::reading::Part;

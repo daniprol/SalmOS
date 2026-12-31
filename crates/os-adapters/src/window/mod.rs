@@ -13,6 +13,7 @@
 //!
 //! - [`screen`]: the open window, and what it does with each event.
 //! - [`input`]: from winit's events to our [`Input`].
+//! - [`access`]: what a screen reader hears and does.
 //! - [`clipboard`]: copy and paste with other programs.
 //! - `identity`: the icon and the name of the window for the computer around it.
 //! - [`dropping`]: files that the person drags here from another program.
@@ -21,6 +22,7 @@
 //! - [`pace`]: when to draw, and when to tick.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
+mod access;
 mod clipboard;
 mod dropping;
 mod identity;
@@ -86,10 +88,25 @@ pub struct News {
 /// arrived. The same type as [`crate::net::Wake`].
 pub type Waker = Box<dyn Fn() + Send + Sync>;
 
+/// What wakes the event loop.
+#[derive(Debug)]
+pub enum Wake {
+    /// See [`Waker`].
+    Tick,
+    /// From a screen reader.
+    Asked(accesskit_winit::Event),
+}
+
+impl From<accesskit_winit::Event> for Wake {
+    fn from(event: accesskit_winit::Event) -> Wake {
+        Wake::Asked(event)
+    }
+}
+
 /// A window that is about to open.
 pub struct DesktopWindow {
     options: WindowOptions,
-    event_loop: EventLoop<()>,
+    event_loop: EventLoop<Wake>,
     clipboard: Clipboard,
 }
 
@@ -97,7 +114,7 @@ impl DesktopWindow {
     /// Connects to the screen. Fails when there is none. Call it on the main thread, and only
     /// once in a program.
     pub fn new(options: WindowOptions) -> Result<Self, OsError> {
-        let event_loop = EventLoop::new().map_err(screen_error)?;
+        let event_loop = EventLoop::with_user_event().build().map_err(screen_error)?;
         Ok(DesktopWindow { options, event_loop, clipboard: Clipboard::connect() })
     }
 
@@ -105,7 +122,7 @@ impl DesktopWindow {
         let proxy = self.event_loop.create_proxy();
         Box::new(move || {
             // It fails when the window is closed, and then there is nothing to wake.
-            let _ = proxy.send_event(());
+            let _ = proxy.send_event(Wake::Tick);
         })
     }
 
@@ -122,7 +139,8 @@ impl DesktopWindow {
         scale: Option<u16>,
         step: impl FnMut(UiEvent) -> Result<News, OsError>,
     ) -> Result<(), OsError> {
-        let mut screen = Screen::new(self.options, themes, self.clipboard, step);
+        let proxy = self.event_loop.create_proxy();
+        let mut screen = Screen::new(self.options, themes, self.clipboard, proxy, step);
         screen.wanted = scale;
         self.event_loop.run_app(&mut screen).map_err(screen_error)?;
         // What ends after this can take some seconds, such as sending the last letter.

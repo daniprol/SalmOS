@@ -160,6 +160,15 @@ impl DiffPart {
             }
             return;
         }
+        // Lines that only go on, such as rows of a table with one more cell: what is new shows at once.
+        let goes_on = |(old, new): (&&DiffLine, &&DiffLine)| new.text.starts_with(&*old.text);
+        if removed.len() == added.len() && removed.iter().zip(added).all(goes_on) {
+            for (line, changed) in (0..added.len()).flat_map(|at| [old(at), new(at)]).flatten() {
+                let cell = self.cell(line, 0, changed);
+                self.add_lines([Some(cell), None]);
+            }
+            return;
+        }
         let old = (0..removed.len()).filter_map(old);
         for (line, changed) in old.chain((0..added.len()).filter_map(new)) {
             let cell = self.cell(line, 0, changed);

@@ -71,7 +71,7 @@ impl SliderPart {
 
     /// The closest value that is some whole steps after the smallest one. The largest one always
     /// counts. Without a sensible range the value stays as it is.
-    fn nearest(&self, value: f64) -> f64 {
+    pub fn nearest(&self, value: f64) -> f64 {
         let (min, max) = (self.range.min, self.range.max);
         let steps = ((value - min) / self.step()).round();
         let stepped = (min + steps * self.step()).max(min).min(max);

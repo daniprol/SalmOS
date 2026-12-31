@@ -132,9 +132,9 @@ impl Runtime {
                 self.note_costs(&window_id, Some(&task_id), usage);
                 self.take_answer(&task_id, answer);
             }
-            JobResult::WentOn { task_id, window_id, changes, usage } => {
+            JobResult::WentOn { task_id, window_id, answer, asked, usage } => {
                 self.note_costs(&window_id, Some(&task_id), usage);
-                self.take_changes(&task_id, changes);
+                self.take_quick_answer(&task_id, answer, &asked);
             }
             JobResult::Progress { task_id, news } => self.take_progress(&task_id, &news),
             JobResult::Ideas { number, window_id, ideas, usage } => {

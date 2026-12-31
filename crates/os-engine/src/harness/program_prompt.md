@@ -21,4 +21,10 @@ For `"tier": "ideas"`, the question has `about` and `state`. Answer with the ide
 {"id": 4, "lines": [{"line": 3, "old": "milk", "new": ["[ ] Milk"], "unsure": ""}], "entries": [], "note": "", "cant": ""}
 ```
 
+`"tier": "cells"` is about the cells of a table, see "Filling cells":
+
+```json
+{"id": 5, "cells": [{"row": 5, "text": ["Food"], "unsure": ""}], "note": "", "cant": ""}
+```
+
 A line break inside a JSON string, such as Lua code, is `\n`.
