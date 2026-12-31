@@ -123,6 +123,7 @@ impl Model {
                 ),
             ])
         }));
+        parts.extend(letter.reminder.map(|reminder| self.view_reminder(letter, reminder)));
         spaced(10, parts)
     }
 
@@ -155,6 +156,8 @@ impl Model {
             "reply" => return Some(self.begin(Next::Reply)),
             "reply_all" => return Some(self.begin(Next::ReplyAll)),
             "forward" => return Some(self.begin(Next::Forward)),
+            "remind" => return Some(self.begin(Next::Remind)),
+            "stop_waiting" => return Some(self.stop_waiting()),
             "close" => {
                 if matches!(self.page, Page::Letters | Page::Write(_)) {
                     self.open = None;

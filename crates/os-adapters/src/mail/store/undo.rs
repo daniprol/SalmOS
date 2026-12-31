@@ -9,6 +9,7 @@ use rusqlite::{Connection, params};
 
 use super::changes::Step;
 use super::marks::{Spot, add_place, flag_name, remove_place, set_flag, set_snooze, spots};
+use super::reminders::{self, Reminder};
 use super::shelves::bit;
 use super::tasks::{self, Kind, Task};
 use super::{accounts, integer, letters, row, run, shelves};
@@ -34,9 +35,10 @@ pub fn undo(db: &Connection, change: i64, now_ms: u64) -> Result<Vec<i64>, OsErr
                 threads.insert(thread);
                 continue;
             }
-            Step::Mark { letter, .. } | Step::Move { letter, .. } | Step::Copy { letter, .. } => {
-                *letter
-            }
+            Step::Mark { letter, .. }
+            | Step::Move { letter, .. }
+            | Step::Copy { letter, .. }
+            | Step::Remind { letter, .. } => *letter,
         };
         // The letter can be gone in the meantime.
         let (Some(account), Some(thread)) =
@@ -102,6 +104,9 @@ fn take_back(db: &Connection, account: &str, step: &Step, now_ms: u64) -> Result
                 let task = Task { target, ..Task::new(*letter, Kind::Move, *to, uid) };
                 tasks::add(db, account, None, &task)?;
             }
+        }
+        Step::Remind { letter, before: (due_ms, is_back) } => {
+            reminders::put(db, Reminder { letter: *letter, due_ms: *due_ms, is_back: *is_back })?;
         }
         Step::Snooze { .. } => {}
     }

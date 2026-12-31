@@ -550,7 +550,7 @@ function changes(m)
     Text(text, "dim"),
     Button { id = "previous_change", icon = "up", tip = tr("Previous"), disabled = none },
     Button { id = "next_change", label = tr("Next"), disabled = none },
-    Button { id = "take_back", label = tr("Take this change back"), disabled = none },
+    Button { id = "take_back", label = tr("Put it back"), disabled = none },
   }
 end
 

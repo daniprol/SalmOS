@@ -218,7 +218,8 @@ impl Model {
             return Vec::new();
         };
         let invites = letters.iter().filter_map(|letter| letter.invite.as_ref()).flat_map(moments);
-        self.times.learn(letters.iter().map(|letter| letter.at_ms).chain(invites));
+        let returns = letters.iter().filter_map(|it| it.reminder.map(|it| it.at_ms));
+        self.times.learn(letters.iter().map(|letter| letter.at_ms).chain(invites).chain(returns));
         // The letter that was last until now, and whether it was open, before anything changes.
         let before = open.letters.last().map(|letter| letter.id).filter(|it| *it != last);
         let before = before.map(|it| (it, !open.turned.contains(&it)));
@@ -240,6 +241,7 @@ impl Model {
     }
 
     fn take_draft(&mut self, action: MailAction, draft: Draft) -> Vec<Command> {
+        self.times.learn(draft.remind_ms);
         match action {
             MailAction::KeepDraft { draft: sent } => self.take_saved(sent, draft),
             MailAction::AttachFile { .. } | MailAction::DetachFile { .. } => {
@@ -250,10 +252,13 @@ impl Model {
             }
             MailAction::Answer { .. } | MailAction::Forward { .. } => {
                 let is_untouched = matches!(action, MailAction::Answer { .. });
-                let writing = Writing { is_untouched, ..Writing::kept(draft) };
+                let mut writing = Writing { is_untouched, ..Writing::kept(draft) };
                 match self.words_for(&action) {
                     Some(words) => self.write_words(writing, words),
-                    None => self.write(writing),
+                    None => {
+                        self.write_reminder(&mut writing.draft);
+                        self.write(writing)
+                    }
                 }
             }
             MailAction::Unsend { .. } => {

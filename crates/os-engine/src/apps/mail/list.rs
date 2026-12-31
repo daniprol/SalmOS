@@ -146,7 +146,11 @@ impl Model {
                 self.explain_outbox(thread);
                 Vec::new()
             }
-            _ => self.open_thread(thread, false),
+            _ => {
+                let opens = self.open_thread(thread, false);
+                self.begin_reminder(thread);
+                opens
+            }
         };
         [commands, next].concat()
     }
@@ -191,7 +195,7 @@ impl Model {
                 vec![Command::Copy { text: code }]
             }
             MailHint::File { letter, file, .. } => self.open_file(letter, file),
-            MailHint::Invite { .. } => self.show(thread),
+            MailHint::Invite { .. } | MailHint::Remind { .. } => self.show(thread),
             MailHint::Suggested { action } => {
                 self.marked.clear();
                 self.chosen = Some(thread);
@@ -218,6 +222,7 @@ fn hint_in_words(hint: &MailHint) -> String {
         MailHint::Code { code } => tr_with("Copy {code}", &[("code", &shorten(code, 12))]),
         MailHint::File { name, .. } => tr_with("Open {name}", &[("name", &shorten(name, 24))]),
         MailHint::Invite { .. } => tr("Answer the invitation").into(),
+        MailHint::Remind { .. } => tr("Write a reminder").into(),
         MailHint::Suggested { action } => match action {
             HintAction::Reply => tr("Reply"),
             HintAction::Archive => tr("act|Archive"),

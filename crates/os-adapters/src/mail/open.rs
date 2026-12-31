@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use os_core::mail::{Letter, LetterPart, LetterWords, MailAnswer, Person, Reply};
+use os_core::mail::{Letter, LetterPart, LetterWords, MailAnswer, Person, Reminder, Reply};
 use os_core::{MailFile, OsError, tr};
 use rusqlite::Connection;
 
@@ -11,7 +11,7 @@ use super::letters::original::{draw, original_page, outside_pictures};
 use super::pictures;
 use super::store::letters::Receivers;
 use super::store::shelves::bit;
-use super::store::{from_word, rows, threads, unsigned};
+use super::store::{from_word, reminders, rows, threads, unsigned};
 use super::tools::{read_file, read_letter};
 
 impl Engine {
@@ -20,7 +20,14 @@ impl Engine {
     pub fn open(&self, thread: i64) -> Result<MailAnswer, OsError> {
         let (current, known) = self.store.read(|db| {
             let current = threads::current(db, thread)?;
-            Ok((current, letters_of(db, current)?))
+            let mut known = letters_of(db, current)?;
+            for (letter, _, _) in &mut known {
+                letter.reminder = reminders::of_letter(db, letter.id)?.map(|it| Reminder {
+                    at_ms: u64::try_from(it.due_ms).unwrap_or(0),
+                    is_back: it.is_back,
+                });
+            }
+            Ok((current, known))
         })?;
         if known.is_empty() {
             return Err(OsError::Invalid(tr("this conversation is not here anymore").into()));
@@ -109,8 +116,8 @@ fn whole(head: Letter, raw: &[u8], reply: Option<Reply>) -> Letter {
         invite.answered = reply.or(invite.answered);
         invite
     });
-    let Letter { id, thread, account, at_ms, unread, starred, .. } = head;
-    Letter { id, thread, account, at_ms, unread, starred, invite, ..read }
+    let Letter { id, thread, account, at_ms, unread, starred, reminder, .. } = head;
+    Letter { id, thread, account, at_ms, unread, starred, invite, reminder, ..read }
 }
 
 fn without_text(head: Letter, problem: &str) -> Letter {

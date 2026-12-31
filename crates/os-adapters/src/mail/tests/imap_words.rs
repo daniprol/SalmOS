@@ -1,6 +1,7 @@
 //! What the IMAP server of the tests does with each command.
 
 use super::imap_server::{Folder, Letter, State, uids};
+use crate::mail::dates::write_imap_time;
 use crate::mail::imap::parse::Value;
 
 type Answer = (Vec<u8>, String, Option<String>);
@@ -136,8 +137,11 @@ fn has(letter: &Letter, flag: &str) -> bool {
 
 fn fetch(answer: &mut Vec<u8>, at: usize, letter: &Letter, what: &str) {
     let (uid, flags, size) = (letter.uid, letter.flags.join(" "), letter.raw.len());
+    let head = String::from_utf8_lossy(&letter.raw).into_owned();
+    let date = head.lines().find_map(|line| line.strip_prefix("X-Came: ")?.parse().ok());
+    let date = date.map_or("17-Jul-2026 10:00:00 +0000".into(), write_imap_time);
     let start = format!(
-        "* {at} FETCH (UID {uid} FLAGS ({flags}) INTERNALDATE \"17-Jul-2026 10:00:00 +0000\" RFC822.SIZE {size}"
+        "* {at} FETCH (UID {uid} FLAGS ({flags}) INTERNALDATE \"{date}\" RFC822.SIZE {size}"
     );
     answer.extend(start.bytes());
     let head = letter.raw.windows(4).position(|end| end == b"\r\n\r\n").unwrap() + 4;

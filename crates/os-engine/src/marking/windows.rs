@@ -4,7 +4,7 @@ use os_core::{App, AppState, MarkKind, Message, UiNode};
 use serde_json::Value;
 
 use super::comparing::{Difference, differences};
-use super::doubting::{Doubt, doubt_in_window};
+use super::doubting::{Doubt, doubt_in_window, new_address};
 use super::model::Model;
 use super::pieces::are_alike;
 use super::reversing::find_changes;
@@ -83,13 +83,24 @@ impl Runtime {
     }
 
     /// Of a private app only the fields count, and nobody knows what was in one that has just come. So its first text
-    /// is the one before the work.
+    /// is the one before the work. But a line that was empty, beside others that were not, is on the same page as
+    /// before: whoever wrote there added something, such as one more receiver of a letter.
     fn look_at_new_fields(&mut self, window: &str) {
         let Some(app) = self.app(window) else { return };
         let things = things_in(&app.view());
         let Some(work) = self.marking.open.get_mut(window) else { return };
-        let known: Vec<String> = work.before.things.iter().map(|it| it.widget.clone()).collect();
-        work.before.things.extend(things.into_iter().filter(|it| !known.contains(&it.widget)));
+        let known = &work.before.things;
+        let is_beside = |it: &Thing, other: &Thing| {
+            other.widget.starts_with("input:") && other.path.first() == it.path.first()
+        };
+        let is_added = |it: &Thing| {
+            let is_line = it.is_field && it.widget.starts_with("input:");
+            is_line && known.iter().any(|other| is_beside(it, other))
+        };
+        let is_known = |it: &Thing| known.iter().any(|other| other.widget == it.widget);
+        let first: Vec<Thing> =
+            things.into_iter().filter(|it| !is_known(it) && !is_added(it)).collect();
+        work.before.things.extend(first);
     }
 
     /// The work in a window is over, or somebody else goes on there.
@@ -148,7 +159,7 @@ impl Runtime {
                 let was = text_in(&before.things, &it.thing.widget);
                 let is = text_in(&after.things, &it.thing.widget);
                 // Another letter in the same field, or all of a new one, is no change of this one.
-                !was.is_empty() && (it.thing.is_field || are_alike(&was, &is))
+                it.thing.is_field || !was.is_empty() && are_alike(&was, &is)
             };
             found.retain(is_same);
         }
@@ -165,7 +176,8 @@ impl Runtime {
                 let about = About { doubt, ..marking.about(&run) };
                 marks.push(WindowMark { about, difference, left, change: None });
             };
-            match doubt_in_window(&difference, &moments) {
+            let address = is_private.then(|| new_address(&difference, &moments.0)).flatten();
+            match doubt_in_window(&difference, &moments).or(address) {
                 Some(Doubt { words, column: Some(at) }) => {
                     add(difference.clone(), None);
                     add(Difference { part: Some((at, at + 1)), ..difference }, Some(words));

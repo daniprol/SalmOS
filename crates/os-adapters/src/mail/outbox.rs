@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use os_core::mail::{FolderRole, MailAccount, MailNews, MailPlace};
+use os_core::mail::{FolderRole, MailAccount, MailNews, MailPlace, MailState};
 use os_core::{OsError, tr};
 
 use super::engine::{Engine, SECOND_THOUGHTS_MS};
@@ -18,7 +18,7 @@ use super::store::accounts::{self, Folder};
 use super::store::letters::{Arrived, add, note_people};
 use super::store::parcels::{self, Parcel};
 use super::store::tasks::{self, Kind, Task};
-use super::store::{changes, lists, marks, row, shelves, undo};
+use super::store::{changes, lists, marks, reminders, row, shelves, undo};
 use super::tools::read_letter;
 use super::trouble::Trouble;
 use super::{advice, imap, saves_sent};
@@ -27,6 +27,8 @@ use super::{advice, imap, saves_sent};
 const LONGEST: Duration = Duration::from_secs(30);
 /// The waits between tries to send a letter, in seconds.
 const WAITS: [u64; 6] = [30, 60, 120, 300, 600, 1800];
+/// The least time that people have for an answer.
+const LEAST_WAIT_MS: u64 = 24 * 60 * 60 * 1000;
 /// A server that has no time for this many tries, about two days, never will.
 const MOST_TRIES: u32 = 100;
 
@@ -63,6 +65,7 @@ impl Engine {
     fn do_due(&self, is_leaving: bool) -> Result<Duration, OsError> {
         if !is_leaving {
             self.wake_snoozed()?;
+            self.bring_back_unanswered()?;
         }
         let ahead_ms = if is_leaving { SECOND_THOUGHTS_MS } else { 0 };
         while !self.stopper.is_stopped()
@@ -75,7 +78,8 @@ impl Engine {
             let sql = "SELECT MIN(snoozed_ms) FROM threads WHERE snoozed_ms IS NOT NULL";
             let snoozed = row(db, sql, [], |row| row.get::<_, Option<i64>>(0))?.flatten();
             let snoozed = snoozed.and_then(|at| u64::try_from(at).ok());
-            Ok(parcels::next_time(db)?.into_iter().chain(snoozed).min())
+            let unanswered = reminders::next_time(db, self.now_ms())?;
+            Ok(parcels::next_time(db)?.into_iter().chain(snoozed).chain(unanswered).min())
         })?;
         let left = next.map(|at| Duration::from_millis(at.saturating_sub(self.now_ms())));
         Ok(left.unwrap_or(LONGEST).min(LONGEST))
@@ -101,6 +105,27 @@ impl Engine {
         self.tell(MailNews::Accounts);
         if !rows.is_empty() {
             self.tell(MailNews::New { count: rows.len(), rows });
+        }
+        Ok(())
+    }
+
+    /// Letters that should have an answer by now. Before one comes back, SalmOS looks if the answer is on the server.
+    fn bring_back_unanswered(&self) -> Result<(), OsError> {
+        let now_ms = self.now_ms();
+        let mut has_changed = false;
+        for due in self.store.read(|db| reminders::due(db, now_ms))? {
+            let Some(office) = self.office(&due.account) else { continue };
+            if office.has_looked_since(u64::try_from(due.reminder.due_ms).unwrap_or(0)) {
+                self.store.write(|db| reminders::bring_back(db, &due, now_ms))?;
+                has_changed = true;
+            } else if office.state() == MailState::Ready {
+                office.wish(|wishes| wishes.all = true);
+            }
+        }
+        if has_changed {
+            self.send_tasks();
+            self.tell(MailNews::Changed);
+            self.tell(MailNews::Accounts);
         }
         Ok(())
     }
@@ -186,6 +211,9 @@ impl Engine {
                 let task = Task::new(added.letter, Kind::Append, sent.id, None);
                 tasks::add(db, &account.id, None, &task)?;
             }
+            // A letter that left late still has a day to be answered.
+            let remind_ms = parcel.draft.remind_ms.map(|at| at.max(now_ms + LEAST_WAIT_MS));
+            reminders::follow_sent(db, added.thread, added.letter, remind_ms)?;
             shelves::refresh_all(db, &BTreeSet::from([added.thread]))
         })?;
         self.send_tasks();

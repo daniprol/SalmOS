@@ -252,6 +252,8 @@ pub enum MailChange {
     Move(i64),
     /// Away from the inbox until this time.
     Snooze(u64),
+    /// Its letters don't come back anymore when nobody answers, see [`Draft::remind_ms`].
+    StopWaiting,
     /// For ever. Only for what is in the trash or in spam.
     Delete,
 }

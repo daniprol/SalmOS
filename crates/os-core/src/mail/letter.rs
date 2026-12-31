@@ -49,6 +49,8 @@ pub enum MailHint {
     File { letter: i64, file: usize, name: String },
     /// Somebody waits for an answer to an invitation.
     Invite { letter: i64 },
+    /// Nobody answered this letter of the person, so they may want to remind them.
+    Remind { letter: i64 },
     /// What the small model suggests, from a fixed list.
     Suggested { action: HintAction },
 }
@@ -91,6 +93,17 @@ pub struct Letter {
     /// Pictures that would be loaded from the network, and so tell the sender that it was read.
     pub outside_pictures: usize,
     pub warnings: Vec<LetterWarning>,
+    /// The person wrote it, and it comes back if nobody answers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reminder: Option<Reminder>,
+}
+
+/// When a letter comes back to the person who sent it, because nobody has answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reminder {
+    pub at_ms: u64,
+    /// It is back in the inbox.
+    pub is_back: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -204,6 +217,9 @@ pub struct Draft {
     pub forwards: Option<i64>,
     /// The text of that letter goes below the body.
     pub with_original: bool,
+    /// If nobody answers until then, it comes back to the person.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remind_ms: Option<u64>,
     /// An agent wrote some of it, and no person has changed it since.
     pub by_agent: bool,
     /// Why the last try to send it failed.
