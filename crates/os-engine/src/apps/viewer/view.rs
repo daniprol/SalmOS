@@ -56,7 +56,7 @@ impl Model {
         let has_file = self.file.is_some();
         let open = tr("Open in Viewer");
         tools.push(UiNode::icon_button("open_whole", IconName::Picture, open, has_file));
-        UiNode::Row { gap: None, children: tools }
+        UiNode::Row { gives: Default::default(), gap: None, children: tools }
     }
 
     fn page_buttons(&self) -> (UiNode, UiNode) {
@@ -80,7 +80,11 @@ impl Model {
         if self.file.is_none() {
             let place = if self.folder == ROOT { tr("Home") } else { &self.folder };
             let up = UiNode::icon_button("up", IconName::Up, tr("Up"), self.folder != ROOT);
-            return UiNode::Row { gap: None, children: vec![up, name(place)] };
+            return UiNode::Row {
+                gives: Default::default(),
+                gap: None,
+                children: vec![up, name(place)],
+            };
         }
         let button = UiNode::icon_button;
         // In a document the arrows turn its pages, and otherwise they go through the files.
@@ -96,6 +100,7 @@ impl Model {
         let fit = self.fit_button();
         let list = button("list", IconName::Menu, tr("All files"), true);
         UiNode::Row {
+            gives: Default::default(),
             gap: None,
             children: vec![list, back, forward, name(&self.where_it_is()), fit],
         }

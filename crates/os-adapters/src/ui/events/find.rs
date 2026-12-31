@@ -1,7 +1,7 @@
 //! Finds widgets by their key: in the desktop, to know what they are, and in the layout, to know
 //! where they are.
 
-use os_core::{Desktop, Seen, UiNode};
+use os_core::{Desktop, GIVING_ROW, Seen, UiNode};
 
 use crate::ui::agent_box::ANSWER;
 use crate::ui::hit::Hit;
@@ -28,6 +28,9 @@ pub fn node<'d>(desktop: &'d Desktop, key: &WidgetKey) -> Option<&'d UiNode> {
         return Some(link);
     }
     let window = window(desktop, &key.window)?;
+    if key.widget.starts_with(GIVING_ROW) {
+        return window.find(&key.widget);
+    }
     let found = window.children().into_iter().find_map(|child| child.find(&key.widget));
     found.or_else(|| fixable(window).filter(|_| key.widget == FIX))
 }
@@ -92,6 +95,11 @@ pub fn conversation_line(node: &UiNode) -> Option<&str> {
 
 /// The box of a widget, of a whole window for [`WINDOW_BODY`], or of the agent box for [`ANSWER`].
 pub fn placed<'l, 'd>(layout: &'l ScreenLayout<'d>, key: &WidgetKey) -> Option<&'l Placed<'d>> {
+    if let Some(number) = key.widget.strip_prefix(GIVING_ROW) {
+        let gives = |placed: &&Placed| matches!(&*placed.node, UiNode::Row { gives, .. } if !gives.is_empty());
+        let mut rows = layout.all().filter(|placed| placed.window == key.window).filter(gives);
+        return rows.nth(number.parse().ok()?);
+    }
     layout.all().find(|placed| {
         placed.window == key.window
             && match placed.parts {

@@ -38,7 +38,7 @@ pub fn least_height(node: &UiNode, width: i32, theme: &Theme) -> i32 {
             let (page_w, around) = tab_page_space(children, width, theme);
             around + stacked(children, page_w, px(theme.gap))
         }
-        UiNode::Row { gap, children } => {
+        UiNode::Row { gap, children, .. } => {
             let sizes = row_sizes(children, width, gap_or_default(*gap, theme), theme);
             let least =
                 children.iter().zip(sizes).map(|(child, size)| least_height(child, size.w, theme));

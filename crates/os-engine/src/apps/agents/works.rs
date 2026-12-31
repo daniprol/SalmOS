@@ -167,7 +167,9 @@ impl Works {
                 button("answer", tr("Send"), can_send),
             ]));
         }
-        if !matter.steps.is_empty() {
+        // The agent doesn't tick off the last ones when it ends the work. What came of it is in `said`.
+        let is_done = matter.state != MatterState::Over || matter.steps.iter().all(|it| it.done);
+        if !matter.steps.is_empty() && is_done {
             parts.push(section(tr("Steps"), vec![steps("", plan_of(matter), None)]));
         }
         if !matter.waits.is_empty() && matter.state != MatterState::Working {

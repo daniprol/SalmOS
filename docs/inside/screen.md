@@ -38,6 +38,8 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
   say where files are held, so `window/pointer.rs` asks X11 or Windows, and elsewhere they go to the window in front.
 - **Rows for another window have one rule too.** `os_core::where_rows_go` says it from the names of the rows and the `fields` of the target. `events/handing.rs` shows the answer
   while the person holds them, and Ctrl+V asks the same. In its own window, a drag is still for the app and its `drops`.
+  A text with several cells in each line never goes into a one-line field, because most small apps begin with the keyboard in one. A `Row` with `gives` is held wherever nothing in it can be pressed
+  (`Hit::Given`), and is found as `os.row:3`, the fourth that gives in its window from 0.
 - **A tone is a meaning, not a color.** Each theme has three `tones`. `Ui::tone_ink` makes one as dark or as light as its ground needs, so a text in it can
   always be read. The tests check every theme.
 - **The OS draws what people must be able to trust.** The question before something dangerous, the signs below a title, the agent box and the

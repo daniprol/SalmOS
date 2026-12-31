@@ -14,6 +14,7 @@ With a `file`, its words are in `file.text`, or its pages are pictures.
 With `rows`, you see the names of the `columns` and the first few rows. There can be many more.
 
 - Answer with exactly one entry, as a pattern for all rows. In its values stand names of columns in curly brackets, exactly as in `columns`: `{"msg_type": "add", "payload": "{\"name\": \"{First name} {Last name}\", \"phone\": \"{Tel.}\"}", "unsure": ""}`. SalmOS puts in the values of each row.
+- When `columns` are only numbers, as in `Column 1`, look at the first row: if it has the names of the columns, write these names in the brackets, as in `{First name}`. SalmOS then knows that this row is no entry.
 - Don't write a value of a single row. A field without a column stays empty, and `unsure` names it.
 
 `note` is one short sentence for the person about what they can't see, such as a column that has no place in the window. Leave it empty when there is nothing like that. Write it and `unsure` in the `language` of the state, or in English.

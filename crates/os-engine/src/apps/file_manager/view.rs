@@ -64,7 +64,7 @@ impl Model {
                 ),
             ]
         };
-        UiNode::Row { gap: None, children }
+        UiNode::Row { gives: Default::default(), gap: None, children }
     }
 
     fn places(&self) -> UiNode {

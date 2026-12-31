@@ -177,7 +177,8 @@ impl Runtime {
     }
 
     /// Completes what an app says that it takes: the names of the fields, and the files that can become entries. An app
-    /// that says nothing still takes rows, when it has a message for something new and says what belongs into it.
+    /// that says nothing still takes rows, when it has a message for something new. When it also says what belongs into it,
+    /// it takes files too.
     pub(crate) fn fill_takes(&self, window: &Window, view: &mut UiNode) {
         let UiNode::Window { takes, .. } = view else { return };
         if window.trial.is_some() {
@@ -191,12 +192,20 @@ impl Runtime {
         }
         if takes.is_empty() {
             let mut fields = self.fields_of(&window.id, ADD);
+            let endings = if fields.is_empty() { &[][..] } else { &READABLE[..] };
+            let endings = endings.iter().map(|it| it.to_string()).collect();
             if fields.is_empty() && matches!(view.find(ADD), Some(UiNode::Input { .. })) {
                 fields.push("value".into());
             }
             let UiNode::Window { takes, .. } = view else { return };
             if !fields.is_empty() {
-                takes.push(Takes { id: ADD.into(), entries: true, fields, ..Takes::default() });
+                takes.push(Takes {
+                    id: ADD.into(),
+                    entries: true,
+                    fields,
+                    endings,
+                    ..Takes::default()
+                });
             }
         }
     }

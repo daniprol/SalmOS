@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use crate::language::{tr, tr_with};
 use crate::taking::{Takes, Target};
-use crate::ui::{Desktop, UiNode};
+use crate::ui::{Desktop, TextStyle, UiNode};
 pub use cells::{as_text, rows_in_table, rows_in_text};
 
 /// What a row has, by the names of its columns or fields.
@@ -113,6 +113,9 @@ pub fn rows_given(node: &UiNode, rows: &[usize]) -> Option<Vec<GivenRow>> {
                 }
                 Some(GivenRow::new(plain.line, row.gives.clone()))
             }
+            UiNode::Row { gives, .. } if !gives.is_empty() => {
+                Some(GivenRow::new(words_in(node, gives).join(", "), gives.clone()))
+            }
             UiNode::Checkbox { label, checked, done_style: true, .. } => {
                 let values = [(LINE.to_string(), json!(label)), ("done".into(), json!(checked))];
                 Some(GivenRow { line: label.clone(), values: Map::from_iter(values) })
@@ -122,6 +125,20 @@ pub fn rows_given(node: &UiNode, rows: &[usize]) -> Option<Vec<GivenRow>> {
     };
     let rows: Vec<GivenRow> = rows.iter().filter_map(|at| row(*at)).collect();
     (!rows.is_empty()).then_some(rows)
+}
+
+/// What a person reads in a `Row`, without what only says how things stand: its labels, and boxes such as `Returned`
+/// whose words are none of the values.
+fn words_in(row: &UiNode, gives: &Values) -> Vec<String> {
+    match row {
+        UiNode::Text { content, style, .. } if *style != TextStyle::Badge => {
+            Some(content.trim()).filter(|it| !it.is_empty()).map(String::from).into_iter().collect()
+        }
+        UiNode::Checkbox { label, .. } if gives.values().any(|it| it == label) => {
+            vec![label.clone()]
+        }
+        _ => row.children().into_iter().flat_map(|it| words_in(it, gives)).collect(),
+    }
 }
 
 /// How the names of a row fit the fields of a message.

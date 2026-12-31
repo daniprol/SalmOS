@@ -186,9 +186,9 @@ pub use taking::{
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{
-    ASK_VIEW, AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, IconName,
-    Interaction, MenuItem, Notice, Outlined, OutlinedPart, PictureFit, Series, TITLE_MENU,
-    TextAlign, TextStyle, Tone, UiNode, WidgetMenu, WindowSign,
+    ASK_VIEW, AgentStatus, AnswerWords, ButtonKind, ChartKind, Desktop, FeedRow, GIVING_ROW,
+    IconName, Interaction, MenuItem, Notice, Outlined, OutlinedPart, PictureFit, Series,
+    TITLE_MENU, TextAlign, TextStyle, Tone, UiNode, WidgetMenu, WindowSign,
 };
 pub use usage::{CallStatus, LlmCall, Period, Tier, Usage, UsageReport, Used};
 pub use version::Version;

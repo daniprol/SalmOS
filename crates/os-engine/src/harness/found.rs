@@ -57,11 +57,12 @@ impl Found {
         let mut entries = match (self.rows.as_slice(), changes.entries.as_slice()) {
             ([], all) => all.to_vec(),
             (rows, [template]) => {
-                let filled = |row| {
+                let filled = |row: &Values| {
                     let payload = filled(&template.payload, row)?;
                     Some(Entry { payload, ..template.clone() })
                 };
-                rows.iter().map(filled).collect::<Option<Vec<_>>>().ok_or(None)?
+                let all = |rows: &[Values]| rows.iter().map(filled).collect::<Option<Vec<_>>>();
+                all(rows).or_else(|| all(&named_by_the_first(rows)?)).ok_or(None)?
             }
             _ => return Err(None),
         };
@@ -123,6 +124,19 @@ fn ask(brain: &SharedBrain, mut state: Value, part: Part) -> (Found, Vec<Usage>)
     let (answer, usage) =
         brain.call(|brain| (brain.quick(Quick::Entries, &state, &pictures), brain.take_usage()));
     (Found { file, words, rows, changes: answer.and_then(QuickAnswer::changes) }, usage)
+}
+
+/// Rows from another program often begin with the names of their columns, and only the model saw that. Then the names in
+/// its answer are the values of the first row.
+fn named_by_the_first(rows: &[Values]) -> Option<Vec<Values>> {
+    let (names, rows) = rows.split_first().filter(|(_, rows)| !rows.is_empty())?;
+    let named = |row: &Values| {
+        let value = |(column, name): (&String, &Value)| {
+            Some((name.as_str()?.trim().to_string(), row.get(column)?.clone()))
+        };
+        names.iter().filter_map(value).collect()
+    };
+    Some(rows.iter().map(named).collect())
 }
 
 /// The template with the values of a row. `None` when it has a name that no column has.

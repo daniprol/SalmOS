@@ -55,7 +55,7 @@ fn width(node: &UiNode) -> i32 {
     let letters = |text: &str| text.chars().count() as i32 * LETTER;
     let widest = |children: &[UiNode]| children.iter().map(width).max().unwrap_or(0);
     let width = match node {
-        UiNode::Row { gap, children } => {
+        UiNode::Row { gap, children, .. } => {
             let gaps = (children.len() as i32 - 1).max(0) * space(*gap);
             children.iter().map(width).sum::<i32>() + gaps
         }

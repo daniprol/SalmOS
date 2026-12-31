@@ -52,6 +52,9 @@ architect, who gets `just_did` too.
 whose names don't fit, the model sees the names and the first eight, and answers with one pattern such as `{ "name": "{First} {Last}" }`. SalmOS fills it in, so that
 a thousand rows cost as much as one and no value goes through the model. Then plain code looks for accounts that can't be right and days with two readings.
 
+**An app that says what an entry has takes files and rows.** `handing.rs` gives a window without `takes` its entry `add` when `app.fields` has it, so a new app needs no line for it.
+`system_prompt.md` has an example of such an app, with `fields`, `gives` and `tells`, because that is how a new app works with all others.
+
 **An agent never copies rows by writing them.** `hand_over` names a widget and a target, and the names where they differ. The error for names that don't fit lists both sides, so that the next try is right.
 
 - **What the person did comes from the history**, not from the keys. `just_did.rs` reads the changes of the last hour that the person made in this window, puts what belongs together into one, and

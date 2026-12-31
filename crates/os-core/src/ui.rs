@@ -33,6 +33,7 @@ pub use desktop::{
 };
 pub use interaction::{Interaction, RECORD_KEYS, USE_SKILL};
 pub use menu::{ASK_VIEW, MenuItem, TITLE_MENU, WidgetMenu};
+pub use node::GIVING_ROW;
 pub use notice::Notice;
 pub use steps::{Stage, StepItem};
 pub use style::{
@@ -77,6 +78,14 @@ pub enum UiNode {
         children: Vec<UiNode>,
     },
     Row {
+        /// What the row has, by name, for other windows, when it is about one thing, such as one bill. People can drag it
+        /// there then, see [`crate::handing`].
+        #[serde(
+            default,
+            skip_serializing_if = "Values::is_empty",
+            deserialize_with = "crate::handing::given"
+        )]
+        gives: Values,
         /// Pixels between children. The theme decides when it is left out.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         gap: Option<u16>,

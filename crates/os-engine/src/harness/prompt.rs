@@ -191,8 +191,8 @@ mod tests {
         let prompt = system_prompt();
         let blocks: Vec<&str> =
             prompt.split("```lua\n").skip(1).filter_map(|rest| rest.split("```").next()).collect();
-        let [word_count, shout, tip, _garden, _language] = blocks[..] else {
-            panic!("expected 4 examples and the widget language, not {}", blocks.len())
+        let [word_count, shout, tip, _repairs, _garden, _language] = blocks[..] else {
+            panic!("expected 5 examples and the widget language, not {}", blocks.len())
         };
         let mut pad = load("pad", APP).unwrap();
         pad.apply_lua_patch(word_count).unwrap();
@@ -206,9 +206,28 @@ mod tests {
     }
 
     #[test]
+    fn the_example_of_an_app_for_things_works() {
+        let prompt = system_prompt();
+        let repairs = prompt.split("```lua\n").nth(4).unwrap().split("```").next().unwrap();
+        let mut app = load("repairs", repairs).unwrap();
+        let mut send = |name: &str, payload| {
+            app.update(os_core::Message::new(super::super::agent(), "repairs", name, payload))
+        };
+        // From a file or another app, then from the form.
+        send("add", json!({ "what": "Tap", "room": "Kitchen" }));
+        send("what", json!({ "value": "Lamp" }));
+        send("add", json!({}));
+        let told = format!("{:?}", send("done", json!({ "arg": "2", "checked": true })));
+        assert!(told.contains("repaired") && told.contains("Lamp"), "{told}");
+        assert_eq!(app.state_json()["repairs"].as_array().unwrap().len(), 2);
+        let view = format!("{:?}", app.view());
+        assert!(view.contains("Kitchen") && view.contains("done:2"), "{view}");
+    }
+
+    #[test]
     fn the_example_of_one_window_for_a_goal_works() {
         let prompt = system_prompt();
-        let garden = prompt.split("```lua\n").nth(4).unwrap().split("```").next().unwrap();
+        let garden = prompt.split("```lua\n").nth(5).unwrap().split("```").next().unwrap();
         let mut app = load("garden", garden).unwrap();
         let mut send = |name: &str, payload| {
             app.update(os_core::Message::new(super::super::agent(), "garden", name, payload))
