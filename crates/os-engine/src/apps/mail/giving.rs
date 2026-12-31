@@ -13,7 +13,8 @@ pub fn letter_as_values(row: &MailRow, times: &Times) -> Values {
     let subject = subject(&row.subject);
     let from = row.people.first().map(name_of).unwrap_or_default();
     let words: [(&str, &dyn std::fmt::Display); 2] = [("subject", &subject), ("name", &from)];
-    let text = if from.is_empty() { subject.clone() } else { tr_with("{subject} ({name})", &words) };
+    let text =
+        if from.is_empty() { subject.clone() } else { tr_with("{subject} ({name})", &words) };
     let address = row.people.first().map(|it| it.address.clone()).unwrap_or_default();
     let values = [
         ("text", text),

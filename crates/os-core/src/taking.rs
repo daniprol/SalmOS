@@ -42,9 +42,8 @@ pub struct Takes {
 }
 
 /// The files that entries can be made of.
-pub const READABLE: [&str; 13] = [
-    "pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "csv", "tsv", "txt", "md", "xlsx", "docx",
-];
+pub const READABLE: [&str; 13] =
+    ["pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "csv", "tsv", "txt", "md", "xlsx", "docx"];
 
 impl Takes {
     /// Rows in a file with the right names need no model. That shows only when somebody reads it.

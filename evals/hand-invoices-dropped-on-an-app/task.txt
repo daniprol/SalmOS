@@ -1,0 +1,20 @@
+# Drop three invoices as PDFs and the photo of one on an app that collects claims
+#
+# Each one has two dates and several amounts, written as in Spain. The app says in which form it wants them, and
+# every file is a question of its own.
+
+app evals/apps/claims
+open claims
+drop files/inv00.pdf, files/inv01.pdf, files/inv02.pdf, files/photo.jpg to claims
+allow
+wait
+assert 4 claims
+assert Aguas del Sur | 232.54 | 2027-09-03
+assert Papelería Sol | 3503.47 | 2027-02-06
+assert Aguas del Sur | 723.62 | 2027-08-19
+assert Gráficas Mar | 4171.26 | 2027-03-12
+undo
+assert 0 claims
+
+check
+only

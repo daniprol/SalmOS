@@ -130,7 +130,8 @@ pub use event::{Actor, Command, EventRecord, Message};
 pub use foreign::Source;
 pub use found::Found;
 pub use handing::{
-    Fit, GivenRow, HeldRows, RowsGo, Values, as_text, how_many, rows_given, rows_in_table, rows_in_text, where_rows_go,
+    Fit, GivenRow, HeldRows, RowsGo, Values, as_text, how_many, is_same_name, rows_given,
+    rows_in_table, rows_in_text, where_rows_go,
 };
 pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,

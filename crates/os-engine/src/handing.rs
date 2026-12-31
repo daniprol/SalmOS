@@ -217,7 +217,12 @@ fn fields_in(desktop: &os_core::Desktop, window_id: &str) -> Vec<String> {
 }
 
 /// The part of an id behind `:` is the `arg`, as for a widget.
-pub(crate) fn entry_message(actor: &os_core::Actor, window_id: &str, id: &str, mut entry: Value) -> Message {
+pub(crate) fn entry_message(
+    actor: &os_core::Actor,
+    window_id: &str,
+    id: &str,
+    mut entry: Value,
+) -> Message {
     let (msg_type, arg) = id.split_once(':').map_or((id, None), |(name, arg)| (name, Some(arg)));
     if let Some(arg) = arg {
         entry["arg"] = json!(arg);

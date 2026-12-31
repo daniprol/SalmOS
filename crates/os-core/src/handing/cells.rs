@@ -27,9 +27,8 @@ pub fn as_text(node: &UiNode, rows: &[usize]) -> String {
 /// somebody wants. In all other cases it is a row like the others, because nobody should lose the first task of a list.
 pub fn rows_in_text(text: &str, names: Option<&[String]>, fields: &[String]) -> Vec<GivenRow> {
     let mut rows = cells_in(text, '\t');
-    let has_names = names.is_none()
-        && rows.len() > 1
-        && matches!(fit(&rows[0], fields), Fit::ByName { .. });
+    let has_names =
+        names.is_none() && rows.len() > 1 && matches!(fit(&rows[0], fields), Fit::ByName { .. });
     let own = if has_names { rows.remove(0) } else { Vec::new() };
     let names = names.unwrap_or(&own);
     rows.iter().map(|row| GivenRow::of_cells(names, row)).collect()

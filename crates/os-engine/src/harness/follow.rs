@@ -5,9 +5,9 @@
 use os_core::{Message, OsError};
 use serde_json::{Value, json};
 
+use super::agent;
 use super::brief;
 use super::inspect::private_note;
-use super::agent;
 use super::tools::Ran;
 use crate::effects::Request;
 use crate::handing::entry_message;

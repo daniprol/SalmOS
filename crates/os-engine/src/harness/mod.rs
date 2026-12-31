@@ -35,7 +35,10 @@ mod edits;
 mod entries;
 mod follow;
 mod foreseen;
+mod found;
 mod going_on;
+mod handed_names;
+mod handed_rows;
 mod handing;
 mod helpers;
 mod ideas;
@@ -68,8 +71,8 @@ use os_core::{Actor, Attempt, Brain, Capability, Connection, Conversation, Run, 
 
 pub use brains::{MockBrain, RecordingBrain, ReplayBrain};
 pub use demo::DemoBrain;
-pub(crate) use entries::Found;
 pub use entries::Wanted;
+pub(crate) use found::Found;
 pub use going_on::GoOn;
 pub(crate) use inspect::{brief, brief_widgets, is_cut, shorten_texts};
 pub(crate) use pause::BY_PERSON;

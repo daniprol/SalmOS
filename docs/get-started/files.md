@@ -38,6 +38,7 @@ Drag files from your computer onto SalmOS. While you hold them, a label says wha
 | A Word file in Write | Pictures go into the text |
 | The [agent box](../agents/overview.md) | They go along with your question |
 | The desktop | They become icons |
+| To-do, or an app that [collects things](#files-that-become-entries) | What is in them becomes entries |
 | Any other window | One file opens in the app for it. Several show in Files |
 
 ++ctrl+v++ does the same with files that you copied in another program, and with a screenshot. They go to the window in front.
@@ -47,6 +48,39 @@ Drag files from your computer onto SalmOS. While you hold them, a label says wha
 - **An app never learns** where a file was on your computer. It gets the copy.
 - An app that you made can [take files](../apps/widgets.md#files-from-outside) too.
 - On Linux with Wayland, use ++ctrl+v++. Dropping doesn't work there yet.
+
+## Files that become entries
+
+Drop bills, photos of receipts, a bank statement or a letter on **To-do** or on an app that collects things. Your agent reads each file and
+adds what is in it: one entry for each bill, one for each line of a statement.
+
+- The label says **with AI** before you let go. A CSV file whose columns have the names that the app wants needs none, and works
+  without an agent.
+- Each new entry has a [mark](../agents/marks.md) that says which file it is from. What the agent couldn't read well has a doubt on it. Compare amounts and
+  accounts with the paper before you use them.
+- ++ctrl+z++ takes back all entries and the copies of the files in one step.
+- An app that you made needs [one line](../apps/widgets.md#files-from-outside) for it.
+
+## From one app to another
+
+Drag rows out of a table or a list, a task out of To-do, or a letter out of Mail, and let go over another window. Or press
+++ctrl+c++, go there, and press ++ctrl+v++. In Sheets, select cells and copy them.
+
+| Take | To | What happens |
+| :-- | :-- | :-- |
+| Rows of Sheets, or of any app | To-do | One task for each |
+| Rows, tasks | An app that has a message for new entries | One entry for each, every value under its name |
+| Rows, tasks | Sheets | Copy them, click on a cell, and paste: one row for each |
+| A letter | To-do | A task with its subject and who wrote it |
+| Anything | A text that you write | It arrives as text |
+| Anything | The [agent box](../agents/overview.md) | You ask about it |
+
+- **It is a copy.** Where it was, nothing changes.
+- **Nothing is guessed.** When both sides call it `Amount`, SalmOS puts it there itself, letter by letter. When the names are different, the label says
+  **with AI**: the agent sees the names and a few rows, and says which column goes where. SalmOS still copies the values, also of a thousand rows.
+- **++ctrl+z++ takes back all of it** in one step.
+- **The apps don't know each other.** One hears only of what you give it, and the other hears nothing.
+- You can also tell the agent: "bring the open bills to my claims". It can't take anything out of Mail or a chat, only you can.
 
 ## The bin
 

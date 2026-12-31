@@ -52,7 +52,7 @@ fn all_selected_rows_go_along_and_the_label_says_where() {
     let from = person.row_of(1);
     person.presses_mouse(from.0, from.1);
     person.moves(THERE.0, THERE.1);
-    assert_eq!(person.label().unwrap(), ["Add 2 entries", "2 entries · claims"]);
+    assert_eq!(person.label().unwrap(), ["Add 2 entries", "claims"]);
     let sent = person.releases_mouse(THERE.0, THERE.1);
     assert_sent(&sent, &["claims os.focus {}", TWO]);
     assert_eq!(person.label(), None);
@@ -76,7 +76,7 @@ fn names_that_do_not_fit_need_an_agent() {
     let from = person.row_of(0);
     person.presses_mouse(from.0, from.1);
     person.moves(THERE.0, THERE.1);
-    assert_eq!(person.label().unwrap()[1], "2 entries · claims · with AI");
+    assert_eq!(person.label().unwrap()[1], "claims · with AI");
     person.releases_mouse(THERE.0, THERE.1);
 
     person.desktop.agent.connected = false;
@@ -108,7 +108,11 @@ fn copied_rows_become_entries_where_they_are_pasted() {
     person.releases_mouse(at.0, at.1);
     person.presses_ctrl(Key::Char('c'));
     let text = person.controller.clipboard.clone();
-    assert!(text.starts_with("Ruiz\t3,50\nPaz"), "a text for others: {text:?} {:?}", person.view().focus);
+    assert!(
+        text.starts_with("Ruiz\t3,50\nPaz"),
+        "a text for others: {text:?} {:?}",
+        person.view().focus
+    );
     person.desktop.windows.rotate_left(1);
     person.desktop.focused = Some("claims".into());
     let sent = person.does(Input::Key { key: Key::Char('v'), mods: CTRL });
@@ -159,6 +163,9 @@ fn a_letter_of_a_feed_goes_along_with_what_its_app_gives() {
     let rect = person.feed().lines[1].rect;
     let from = (rect.x + rect.w / 2, rect.y + 8);
     let sent = person.drags(from, THERE);
-    let handed = sent.iter().find(|it| it.msg_type == "os.hand_over").unwrap_or_else(|| panic!("{sent:?} {from:?}"));
+    let handed = sent
+        .iter()
+        .find(|it| it.msg_type == "os.hand_over")
+        .unwrap_or_else(|| panic!("{sent:?} {from:?}"));
     assert_eq!(handed.payload["rows"][0]["line"], "Boat (Ann)");
 }

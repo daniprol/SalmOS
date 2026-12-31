@@ -67,7 +67,10 @@ fn each_bill_is_an_entry_and_all_are_one_step() {
     let marks: Vec<_> = marks.get("claims").unwrap().marks.iter().collect();
     let sources = marks.iter().filter_map(|it| it.source.as_ref()).map(|it| it.path.as_str());
     let sources: std::collections::BTreeSet<_> = sources.collect();
-    assert!(sources.contains("Downloads/a.txt") && sources.contains("Downloads/b.txt"), "{marks:?}");
+    assert!(
+        sources.contains("Downloads/a.txt") && sources.contains("Downloads/b.txt"),
+        "{marks:?}"
+    );
     assert!(marks.iter().any(|it| it.doubt.is_some()), "{marks:?}");
     assert!(!desk.os.foreign_in("claims").is_empty());
 
@@ -112,7 +115,11 @@ fn a_file_with_nothing_to_add_says_so() {
 
 #[test]
 fn a_model_can_send_nothing_but_entries() {
-    let other = Entry { msg_type: "delete_all".into(), payload: json!({ "shop": "x" }), unsure: String::new() };
+    let other = Entry {
+        msg_type: "delete_all".into(),
+        payload: json!({ "shop": "x" }),
+        unsure: String::new(),
+    };
     let brain = MockBrain::new(vec![vec![os_core::ToolCall::Reply { text: "I can't.".into() }]])
         .with_changes(Changes { entries: vec![other], ..Changes::default() });
     let mut desk = desk_with(&[], Some(Box::new(brain)));

@@ -43,13 +43,14 @@ impl GivenRow {
             Some(name) => name.to_string(),
         };
         let values = cells.iter().enumerate().map(|(at, cell)| (name(at), json!(cell)));
-        let full: Vec<&str> = cells.iter().map(|it| it.trim()).filter(|it| !it.is_empty()).collect();
+        let full: Vec<&str> =
+            cells.iter().map(|it| it.trim()).filter(|it| !it.is_empty()).collect();
         GivenRow { line: full.join(", "), values: values.collect() }
     }
 
     /// The value with this name, also when one is written `Due date` and the other `due_date`.
     pub fn value(&self, name: &str) -> Option<&Value> {
-        self.values.iter().find(|(known, _)| is_same(known, name)).map(|(_, value)| value)
+        self.values.iter().find(|(known, _)| is_same_name(known, name)).map(|(_, value)| value)
     }
 
     /// What the message for an entry has. `None` when the names of the row don't fit.
@@ -119,21 +120,23 @@ pub fn fit(names: &[String], fields: &[String]) -> Fit {
     match fields {
         [] => Fit::WithModel,
         [_] => Fit::AsText,
-        _ if fields.iter().all(|field| names.iter().any(|name| is_same(name, field))) => {
-            let is_left = |name: &&String| !fields.iter().any(|field| is_same(name, field));
+        _ if fields.iter().all(|field| names.iter().any(|name| is_same_name(name, field))) => {
+            let is_left = |name: &&String| !fields.iter().any(|field| is_same_name(name, field));
             Fit::ByName { left_out: names.iter().filter(is_left).cloned().collect() }
         }
         _ => Fit::WithModel,
     }
 }
 
-/// `Due date` is `due_date`.
-fn is_same(name: &str, field: &str) -> bool {
+/// Whether two names mean the same: `Due date` is `due_date`.
+pub fn is_same_name(name: &str, field: &str) -> bool {
     let plain = |text: &str| {
         let letters = text.chars().filter(|letter| letter.is_alphanumeric());
         letters.flat_map(char::to_lowercase).collect::<String>()
     };
-    plain(name) == plain(field)
+    let (one, other) = (plain(name), plain(field));
+    // Signs such as `%` have no letters.
+    if one.is_empty() { name.trim() == field.trim() } else { one == other }
 }
 
 /// What the screen knows of rows that the person holds.
@@ -162,11 +165,17 @@ impl HeldRows {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RowsGo {
     /// The window gets a message for each. `title` is that of the window.
-    In { takes: Takes, title: String, fit: Fit },
+    In {
+        takes: Takes,
+        title: String,
+        fit: Fit,
+    },
     /// They go along with a question to the agent.
     Asked,
     /// Only a model could say what goes where, and there is none.
-    NeedsAgent { title: String },
+    NeedsAgent {
+        title: String,
+    },
     Nowhere,
 }
 
@@ -193,16 +202,22 @@ impl RowsGo {
         let rows = how_many(count);
         match self {
             RowsGo::In { takes, title, fit } => {
-                let usual = || tr_with("Add {rows}", &[("rows", &rows)]);
-                let label = if takes.label.is_empty() { usual() } else { takes.label.clone() };
+                let (label, count) = if takes.label.is_empty() {
+                    (tr_with("Add {rows}", &[("rows", &rows)]), String::new())
+                } else {
+                    (takes.label.clone(), format!("{rows} · "))
+                };
                 let more = match fit {
                     Fit::WithModel => format!(" · {}", tr("with AI")),
                     Fit::ByName { left_out } if !left_out.is_empty() => {
-                        format!(" · {}", tr_with("without {names}", &[("names", &left_out.join(", "))]))
+                        format!(
+                            " · {}",
+                            tr_with("without {names}", &[("names", &left_out.join(", "))])
+                        )
                     }
                     _ => String::new(),
                 };
-                [label, format!("{rows} · {title}{more}")]
+                [label, format!("{count}{title}{more}")]
             }
             RowsGo::Asked => [tr_with("Ask about {files}", &[("files", &rows)]), String::new()],
             RowsGo::NeedsAgent { title } => [

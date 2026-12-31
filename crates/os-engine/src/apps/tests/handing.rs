@@ -20,7 +20,8 @@ function view(m)
 end
 "#;
 
-const BILLS: &str = "Shop,Amount,Day,Note\nRuiz,\"1,385.00\",2026-12-03,lamp\nPaz,007,03/04/2026,\nNúñez,12.5,,x\n";
+const BILLS: &str =
+    "Shop,Amount,Day,Note\nRuiz,\"1,385.00\",2026-12-03,lamp\nPaz,007,03/04/2026,\nNúñez,12.5,,x\n";
 
 impl Desk {
     pub(super) fn wait(&mut self) {
@@ -70,7 +71,10 @@ fn rows_of_a_sheet_become_tasks_and_one_undo_takes_all_back() {
     desk.open_sheet("bills.csv");
     desk.open("todo");
     desk.wait();
-    desk.paste_cells("Ruiz\t1,385.00\t2026-12-03\tlamp\nPaz\t007\t03/04/2026\t\nNúñez\t12.5\t\tx", "todo");
+    desk.paste_cells(
+        "Ruiz\t1,385.00\t2026-12-03\tlamp\nPaz\t007\t03/04/2026\t\nNúñez\t12.5\t\tx",
+        "todo",
+    );
     let all =
         ["milk", "Ruiz, 1,385.00, 2026-12-03, lamp", "Paz, 007, 03/04/2026", "Núñez, 12.5, x"];
     assert_eq!(desk.todo_list(), all);
@@ -91,7 +95,10 @@ fn an_app_that_nobody_changed_gets_each_value_to_the_letter() {
     let mut desk = desk(&[("bills.csv", BILLS)]);
     desk.open_sheet("bills.csv");
     desk.start_app("claims", CLAIMS);
-    desk.paste_cells("Shop\tAmount\tDay\tNote\nRuiz\t1,385.00\t2026-12-03\tlamp\nPaz\t007\t03/04/2026\t", "claims");
+    desk.paste_cells(
+        "Shop\tAmount\tDay\tNote\nRuiz\t1,385.00\t2026-12-03\tlamp\nPaz\t007\t03/04/2026\t",
+        "claims",
+    );
     let rows = json!([["Ruiz", "1,385.00", "2026-12-03"], ["Paz", "007", "03/04/2026"]]);
     assert_eq!(desk.model("claims")["rows"], rows, "without the names of the columns");
     // And from there to another window of the same app.
@@ -153,13 +160,15 @@ fn a_letter_becomes_a_task_and_stays_foreign() {
     let Some(UiNode::Feed { id, first, .. }) = find_feed(&view) else { panic!("no list") };
     let (id, first) = (id.clone(), *first);
     let rows = rows_given(view.find(&id).unwrap(), &[first]).unwrap();
-    post.desk.os.dispatch(Message::new(
-        Actor::Human,
-        "todo",
-        "os.hand_over",
-        json!({ "from": MAIL, "rows": rows }),
-    ))
-    .unwrap();
+    post.desk
+        .os
+        .dispatch(Message::new(
+            Actor::Human,
+            "todo",
+            "os.hand_over",
+            json!({ "from": MAIL, "rows": rows }),
+        ))
+        .unwrap();
     post.wait();
     let tasks = post.desk.todo_list();
     assert_eq!(tasks.len(), 1, "{tasks:?}");
@@ -207,7 +216,11 @@ fn an_agent_sees_what_goes_where_and_the_values_stay_as_they_are() {
     let state = seen.lock().unwrap().wishes[0].1.clone();
     assert_eq!(state["rows"].as_array().unwrap().len(), 8, "only the first few");
     let run = desk.os.agent_status().runs.pop().unwrap();
-    assert!(run.reply.contains("60 entries") && run.reply.contains("The year is missing"), "{}", run.reply);
+    assert!(
+        run.reply.contains("60 entries") && run.reply.contains("The year is missing"),
+        "{}",
+        run.reply
+    );
     desk.os("os.undo", json!({}));
     assert_eq!(desk.model("claims")["rows"], json!([]), "one step");
 }
@@ -216,7 +229,10 @@ fn an_agent_sees_what_goes_where_and_the_values_stay_as_they_are() {
 fn without_an_agent_rows_that_do_not_fit_stay_where_they_are() {
     let mut desk = desk(&[]);
     desk.start_app("claims", CLAIMS);
-    let row = GivenRow { line: "a".into(), values: serde_json::Map::from_iter([("x".into(), json!("a"))]) };
+    let row = GivenRow {
+        line: "a".into(),
+        values: serde_json::Map::from_iter([("x".into(), json!("a"))]),
+    };
     let error = desk.hands_over("", &[row], "claims").unwrap_err().to_string();
     assert!(error.contains("needs an agent"), "{error}");
     assert_eq!(desk.model("claims")["rows"], json!([]));

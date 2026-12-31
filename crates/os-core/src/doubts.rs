@@ -106,7 +106,8 @@ pub fn wrong_account(value: &str) -> Option<String> {
         let value = letter.to_digit(36)?;
         Some((rest * if value > 9 { 100 } else { 10 } + value) % 97)
     });
-    (rest != Some(1)).then(|| tr("This account number can't be right. Compare it digit by digit").into())
+    (rest != Some(1))
+        .then(|| tr("This account number can't be right. Compare it digit by digit").into())
 }
 
 #[cfg(test)]

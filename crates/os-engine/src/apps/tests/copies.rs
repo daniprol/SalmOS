@@ -6,7 +6,6 @@ use os_core::{Branch, BranchState, ToolCall};
 use super::*;
 use crate::harness::MockBrain;
 
-
 fn files(op: FsOp, path: &str, content: &str) -> ToolCall {
     let (path, content, old) = (path.into(), content.into(), String::new());
     ToolCall::FsOps {

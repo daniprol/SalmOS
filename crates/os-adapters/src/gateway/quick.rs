@@ -24,7 +24,12 @@ pub(super) struct Question<'a> {
 }
 
 impl<'a> Question<'a> {
-    pub fn new(config: &'a GatewayConfig, about: Quick, state: &Value, pictures: &'a [PictureForModel]) -> Self {
+    pub fn new(
+        config: &'a GatewayConfig,
+        about: Quick,
+        state: &Value,
+        pictures: &'a [PictureForModel],
+    ) -> Self {
         let text = json!({ "about": about, "state": state }).to_string();
         let form = about.form();
         let usual = config.provider.usual_effort(Tier::Bouncer);

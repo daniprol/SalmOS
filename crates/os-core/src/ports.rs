@@ -92,7 +92,12 @@ pub trait EventStore {
 pub trait Brain: Send {
     /// A question without tools, see [`crate::quick`]. The instructions for it in the engine describe `state`.
     /// `pictures` belong to it, such as the pages of a scan.
-    fn quick(&mut self, about: Quick, state: &Value, pictures: &[PictureForModel]) -> Result<QuickAnswer, OsError>;
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError>;
     /// `tell` may be called with news while the answer is on its way. The answer itself is only the
     /// result.
     fn reason(

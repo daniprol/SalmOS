@@ -45,18 +45,26 @@ pub fn tool_schemas() -> Value {
         ),
         tool(
             "hand_over",
-            "Copies rows of one window into another one: into an app that has a message for new entries, or below \
-             the last row of a table in `sheets`. SalmOS copies the values, so all of them are exact, and you need \
-             not read them. Always better than writing rows again. When the names differ, the error says which ones \
-             there are.",
+            "Copies rows of a window or a CSV file into another window: into an app that has a message for new \
+             entries, or below the last row of a table in `sheets`. SalmOS copies the values, so all of them are \
+             exact. For more than two rows this is the way, and not one `send_message` for each. When the names \
+             differ, say it in `names`, or the error tells you which ones \
+             there are. You know how many rows it was only after it, so name no number in the same answer.",
             json!({
-                "from": window,
-                "widget": text("The id of the list, table or document there"),
+                "from": text("The id of an open window, or the path of a CSV file, such as `bills.csv`"),
+                "widget": text("The id of the list, table or document in that window. Not for a file"),
                 "rows": {
                     "type": "array",
                     "items": { "type": "integer", "minimum": 0 },
                     "description": "Which rows, from 0. In a CSV or Excel file the numbers of the rows, from 2, \
-                                    because row 1 has the names. Leave it out for all",
+                                    because row 1 has the names: row 5 is line 5 of the file, when no cell has \
+                                    several lines. Leave it out for all",
+                },
+                "where": {
+                    "type": "object",
+                    "additionalProperties": { "type": "array", "items": { "type": "string" } },
+                    "description": "Better than counting `rows`, when a column says which ones: only rows with one \
+                                    of these values there. The bills that nobody paid: { \"Paid\": [\"\", \"no\"] }",
                 },
                 "to": text("The id of the open window that gets them"),
                 "names": {
@@ -66,7 +74,7 @@ pub fn tool_schemas() -> Value {
                 },
                 "reply": reply,
             }),
-            &["from", "widget", "to"],
+            &["from", "to"],
         ),
         tool(
             "patch_window",
@@ -369,7 +377,8 @@ mod tests {
         let examples = [
             json!({ "window_id": "notes", "code_lines": [1, 2] }),
             json!({ "window_id": "notes", "msg_type": "save", "payload": {}, "reply": "" }),
-            json!({ "from": "sheets", "widget": "table", "rows": [2, 3], "to": "todo", "names": {},
+            json!({ "from": "sheets", "widget": "table", "rows": [2, 3],
+                    "where": { "Paid": [""] }, "to": "todo", "names": {},
                     "reply": "" }),
             json!({ "window_id": "notes", "lua": "", "new_window": true, "old": "", "reply": "" }),
             json!({ "op": "edit", "path": "a.txt", "content": "", "lines": [1, 2],

@@ -4,8 +4,8 @@
 //! An app does nothing for that. The keys that it has itself come first, such as those of Files.
 
 use os_core::{
-    Fit, GivenRow, HeldRows, Message, RowsGo, Target, UiNode, as_text, rows_given, rows_in_text, tr,
-    where_rows_go,
+    Fit, GivenRow, HeldRows, Message, RowsGo, Target, UiNode, as_text, rows_given, rows_in_text,
+    tr, where_rows_go,
 };
 use serde_json::json;
 
@@ -138,7 +138,8 @@ impl Controller {
         let given = rows_given(node, &rows)?;
         let text = as_text(node, &rows);
         self.clipboard.clone_from(&text);
-        self.copied_rows = Some(CopiedRows { text, window: focus.window, what: Copied::Rows(given) });
+        self.copied_rows =
+            Some(CopiedRows { text, window: focus.window, what: Copied::Rows(given) });
         Some(Vec::new())
     }
 
@@ -150,7 +151,12 @@ impl Controller {
 
     /// Ctrl+V in a window that makes an entry of each row. `None` when it is a usual paste: in a text that takes it, and
     /// for a single line in a field.
-    pub(super) fn paste_rows(&mut self, key: Key, mods: Mods, scene: Scene) -> Option<Vec<Message>> {
+    pub(super) fn paste_rows(
+        &mut self,
+        key: Key,
+        mods: Mods,
+        scene: Scene,
+    ) -> Option<Vec<Message>> {
         if key != Key::Char('v') || mods != CTRL || self.is_in_box() {
             return None;
         }
@@ -163,7 +169,10 @@ impl Controller {
         let is_field = match focused.and_then(|focus| find::node(scene.desktop, focus)) {
             Some(UiNode::Input { rows: 1, secret: false, .. }) => true,
             Some(
-                UiNode::Input { .. } | UiNode::Document { .. } | UiNode::Terminal { .. } | UiNode::BitmapBox { .. },
+                UiNode::Input { .. }
+                | UiNode::Document { .. }
+                | UiNode::Terminal { .. }
+                | UiNode::BitmapBox { .. },
             ) => return None,
             _ => false,
         };

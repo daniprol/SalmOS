@@ -8,11 +8,12 @@ use os_core::ToolCall;
 use super::handing::CLAIMS;
 use super::mail_post::{MAIL, post_with};
 use super::*;
-use crate::harness::brains::Seen;
 use crate::harness::MockBrain;
+use crate::harness::brains::Seen;
 use crate::runtime::test_app::SharedStore;
 
-const BILLS: &str = "Shop,Total,Day\nRuiz,\"1,385.00\",2026-12-03\nPaz,007,03/04/2026\nNúñez,12.5,\n";
+const BILLS: &str =
+    "Shop,Total,Day\nRuiz,\"1,385.00\",2026-12-03\nPaz,007,03/04/2026\nNúñez,12.5,\n";
 
 fn give(from: (&str, &str), rows: &[usize], to: &str, names: &[(&str, &str)]) -> ToolCall {
     let names = names.iter().map(|(name, column)| (name.to_string(), column.to_string()));
@@ -20,6 +21,7 @@ fn give(from: (&str, &str), rows: &[usize], to: &str, names: &[(&str, &str)]) ->
         from: from.0.into(),
         widget: from.1.into(),
         rows: rows.to_vec(),
+        only: BTreeMap::new(),
         to: to.into(),
         names: names.collect::<BTreeMap<_, _>>(),
     }
@@ -39,7 +41,8 @@ fn desk_for(files: &[(&str, &str)], calls: Vec<ToolCall>) -> (Desk, Arc<Mutex<Se
 
 impl Desk {
     fn ask(&mut self, window: &str) {
-        let ask = Message::new(Actor::Human, window, "os.ask", json!({ "prompt": "Bring them over" }));
+        let ask =
+            Message::new(Actor::Human, window, "os.ask", json!({ "prompt": "Bring them over" }));
         self.os.dispatch(ask).unwrap();
         self.wait();
     }
@@ -52,22 +55,61 @@ fn results(seen: &Mutex<Seen>) -> String {
 #[test]
 fn rows_of_a_sheet_go_to_an_app_that_nobody_changed() {
     let sheet = ("sheets", "table");
-    let calls = vec![
-        give(sheet, &[], "claims", &[]),
-        give(sheet, &[], "claims", &[("amount", "Total")]),
-    ];
+    let calls =
+        vec![give(sheet, &[], "claims", &[]), give(sheet, &[], "claims", &[("amount", "Total")])];
     let (mut desk, seen) = desk_for(&[("bills.csv", BILLS)], calls);
     desk.open_sheet("bills.csv");
     desk.start_app("claims", CLAIMS);
     desk.ask("claims");
     assert_eq!(
         desk.model("claims")["rows"],
-        json!([["Ruiz", "1,385.00", "2026-12-03"], ["Paz", "007", "03/04/2026"], ["Núñez", "12.5", ""]])
+        json!([
+            ["Ruiz", "1,385.00", "2026-12-03"],
+            ["Paz", "007", "03/04/2026"],
+            ["Núñez", "12.5", ""]
+        ])
     );
     let first = format!("{:?}", seen.lock().unwrap().requests[1].history);
     assert!(first.contains("the names don't fit") && first.contains("Total"), "{first}");
     desk.os("os.undo", json!({}));
     assert_eq!(desk.model("claims")["rows"], json!([]), "one step");
+}
+
+#[test]
+fn a_file_needs_no_window_but_a_private_one_stays_closed() {
+    let calls = vec![
+        give((".env/keys.csv", ""), &[], "claims", &[]),
+        give(("bills.csv", ""), &[4, 2], "claims", &[("amount", "Total")]),
+    ];
+    let files = [("bills.csv", BILLS), (".env/keys.csv", "Shop,Amount,Day\na,b,c\n")];
+    let (mut desk, seen) = desk_for(&files, calls);
+    desk.start_app("claims", CLAIMS);
+    desk.ask("claims");
+    let rows = json!([["Núñez", "12.5", ""], ["Ruiz", "1,385.00", "2026-12-03"]]);
+    assert_eq!(desk.model("claims")["rows"], rows, "{}", results(&seen));
+    assert!(results(&seen).contains("is private"), "{}", results(&seen));
+}
+
+#[test]
+fn a_column_says_which_rows_and_names_may_be_turned_around() {
+    let only = |name: &str, values: &[&str], names: &[(&str, &str)]| {
+        let mut call = give(("bills.csv", ""), &[], "claims", names);
+        let ToolCall::HandOver { only, .. } = &mut call else { unreachable!() };
+        only.insert(name.into(), values.iter().map(|it| it.to_string()).collect());
+        call
+    };
+    let calls = vec![
+        only("Payed", &["x"], &[]),
+        only("day", &["never"], &[]),
+        only("day", &["", "03/04/2026"], &[("total", "Amount"), ("Shop", "shop")]),
+    ];
+    let (mut desk, seen) = desk_for(&[("bills.csv", BILLS)], calls);
+    desk.start_app("claims", CLAIMS);
+    desk.ask("claims");
+    let rows = json!([["Paz", "007", "03/04/2026"], ["Núñez", "12.5", ""]]);
+    let said = results(&seen);
+    assert_eq!(desk.model("claims")["rows"], rows, "{said}");
+    assert!(said.contains("have no `Payed`") && said.contains("`day` has: ["), "{said}");
 }
 
 #[test]
@@ -107,7 +149,8 @@ fn rows_of_an_app_go_below_the_last_one_of_a_sheet() {
         desk.wait();
     }
     let file = desk.file("bills.csv").unwrap();
-    let rows = "Day,Shop,Total\n2026-12-01,Ruiz,3\n1/2,\"Say \"\"hi\"\"\",0012\nx,\"a,b\",=SUM(A1)\n";
+    let rows =
+        "Day,Shop,Total\n2026-12-01,Ruiz,3\n1/2,\"Say \"\"hi\"\"\",0012\nx,\"a,b\",=SUM(A1)\n";
     assert_eq!(file, rows, "{}", results(&seen));
 }
 
@@ -127,7 +170,10 @@ fn mail_gives_nothing_to_an_agent() {
 
 #[test]
 fn a_mistake_says_what_there_is() {
-    let calls = vec![give(("claims", "row"), &[], "todo", &[]), give(("claims", "rows"), &[9], "todo", &[])];
+    let calls = vec![
+        give(("claims", "row"), &[], "todo", &[]),
+        give(("claims", "rows"), &[9], "todo", &[]),
+    ];
     let (mut desk, seen) = desk_for(&[], calls);
     let app = CLAIMS.replace("{ rows = {} }", "{ rows = { { 'a', 'b', 'c' } } }");
     desk.start_app("claims", &app);

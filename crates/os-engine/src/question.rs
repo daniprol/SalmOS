@@ -94,7 +94,8 @@ impl Runtime {
         }
         // The person may have edited a file while the question was open.
         if question.requests().map(|it| self.old_text(it)).ne(question.before.iter().cloned()) {
-            let Question { request, also, foreign, asks_only_for_foreign, is_joined, .. } = question;
+            let Question { request, also, foreign, asks_only_for_foreign, is_joined, .. } =
+                question;
             let question = self.question(request, also, foreign, asks_only_for_foreign);
             let question = Question { is_joined, ..question };
             self.questions.push_front(question);

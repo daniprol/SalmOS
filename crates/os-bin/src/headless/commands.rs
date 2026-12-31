@@ -103,7 +103,8 @@ impl Headless {
             "shift-click" => self.mouse_click(rest, Mods { shift: true, ..Mods::default() }),
             "mouse-double-click" => self.mouse_double_click(rest),
             "right-click" => self.right_click(rest),
-            "drag" => self.drag(rest),
+            "drag" => self.drag(rest, true),
+            "hold-drag" => self.drag(rest, false),
 
             "hold-files" => self.hold_files(rest),
             "drop" => self.drop_files(rest),

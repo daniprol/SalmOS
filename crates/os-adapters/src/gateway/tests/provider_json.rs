@@ -207,8 +207,9 @@ fn every_provider_gets_the_same_schema_for_quick_questions() {
     ]
     .map(|(provider, place)| {
         let config = config(provider);
-        let [window, letter] = [Quick::Window, Quick::Letter]
-            .map(|about| provider.quick_body(&config, &Question::new(&config, about, &json!({}), &[])));
+        let [window, letter] = [Quick::Window, Quick::Letter].map(|about| {
+            provider.quick_body(&config, &Question::new(&config, about, &json!({}), &[]))
+        });
         assert_eq!((&window["model"], &letter["model"]), (&json!("large"), &json!("small")));
         window.pointer(place).cloned().unwrap()
     });

@@ -18,7 +18,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use os_core::agent::with_reply;
-use os_core::{AgentRequest, Brain, Form, OsError, PictureForModel, Progress, Quick, QuickAnswer, ToolCall};
+use os_core::{
+    AgentRequest, Brain, Form, OsError, PictureForModel, Progress, Quick, QuickAnswer, ToolCall,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -138,7 +140,12 @@ impl Brain for StdioBrain {
         "a program on this computer".into()
     }
 
-    fn quick(&mut self, about: Quick, state: &Value, pictures: &[PictureForModel]) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         let id = self.next_id();
         let tier = match about.form() {
             Form::Ideas => "ideas",

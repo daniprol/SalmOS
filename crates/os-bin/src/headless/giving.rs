@@ -39,9 +39,7 @@ impl Headless {
     fn hold_there(&mut self, rest: &str) -> Result<Vec<Handed>, String> {
         let (files, place) = rest.rsplit_once(" to ").ok_or(HOW)?;
         let files = self.read_files(files)?;
-        // A window is a widget of itself.
-        let whole = format!("{place} {place}");
-        let at = self.find_place(if place.contains(' ') { place } else { &whole })?;
+        let at = self.find_place(place)?;
         let held: Vec<Held> = files.iter().map(Handed::look).collect();
         self.look()?.hold_files(held, at);
         Ok(files)

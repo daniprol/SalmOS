@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use os_core::agent::FsOp;
 use os_core::mail::{MailNews, Person};
 use os_core::{
-    AgentRequest, Happened, Matter, MatterEvent, MatterState, Mode, PlanItem, PictureForModel, Progress, Quick,
-    QuickAnswer, Round, StepState, ToolCall, Wait,
+    AgentRequest, Happened, Matter, MatterEvent, MatterState, Mode, PictureForModel, PlanItem,
+    Progress, Quick, QuickAnswer, Round, StepState, ToolCall, Wait,
 };
 
 use super::mail_agents::tell;
@@ -313,7 +313,12 @@ fn closing_its_window_stops_nothing_and_it_comes_back() {
 struct Shaky(MockBrain, usize);
 
 impl Brain for Shaky {
-    fn quick(&mut self, about: Quick, state: &Value, pictures: &[PictureForModel]) -> Result<QuickAnswer, OsError> {
+    fn quick(
+        &mut self,
+        about: Quick,
+        state: &Value,
+        pictures: &[PictureForModel],
+    ) -> Result<QuickAnswer, OsError> {
         self.0.quick(about, state, pictures)
     }
 

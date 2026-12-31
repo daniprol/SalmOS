@@ -92,8 +92,8 @@ impl Runtime {
                 let message = self.message_from_agent(&window_id, &msg_type, payload)?;
                 self.send_message(id, message)
             }
-            ToolCall::HandOver { from, widget, rows, to, names } => {
-                self.hand_over_rows(id, HandedOver { from, widget, rows, to, names })
+            ToolCall::HandOver { from, widget, rows, only, to, names } => {
+                self.hand_over_rows(id, HandedOver { from, widget, rows, only, to, names })
             }
             ToolCall::PatchWindow { window_id, lua, new_window, old } => self
                 .change_app(AppChange { run: id.into(), window_id, lua, old, is_new: new_window }),

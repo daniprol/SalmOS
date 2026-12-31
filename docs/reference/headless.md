@@ -95,6 +95,7 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 | `mouse-double-click <place>` | Click twice, fast |
 | `right-click <place>` | Open the menu for what is there |
 | `drag <place> to <place>` | Press at the first place, move, and let go at the second |
+| `hold-drag <place> to <place>` | The same without letting go. A screenshot shows what would happen |
 
 | `drop <files> to <place>` | Drop files from outside of the workspace there, as from another program. Put commas between several. The place can also be just a window |
 | `hold-files <files> to <place>` | The same without letting go. Prints what would happen, and a screenshot shows it |

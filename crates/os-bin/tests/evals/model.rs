@@ -9,7 +9,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Arc;
 
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider};
-use os_core::{AgentRequest, Brain, Quick, QuickAnswer};
+use os_core::{AgentRequest, Brain, PictureForModel, Quick, QuickAnswer};
 use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
@@ -123,11 +123,16 @@ impl Live {
         // A quick question has no request, see `os_core::Quick`.
         let (brain, answer) = if question["request"].is_null() {
             let about: Quick = serde_json::from_value(question["about"].clone()).map_err(wrong)?;
+            let pictures: Vec<PictureForModel> = match &question["pictures"] {
+                Value::Null => Vec::new(),
+                all => serde_json::from_value(all.clone()).map_err(wrong)?,
+            };
             let brain = brains.entry(String::new()).or_insert_with(new);
-            let answer = brain.quick(about, &question["state"], &[]).map(|answer| match answer {
-                QuickAnswer::Ideas(ideas) => json!({ "ideas": ideas }),
-                QuickAnswer::Changes(changes) => json!(changes),
-            });
+            let answer =
+                brain.quick(about, &question["state"], &pictures).map(|answer| match answer {
+                    QuickAnswer::Ideas(ideas) => json!({ "ideas": ideas }),
+                    QuickAnswer::Changes(changes) => json!(changes),
+                });
             (brain, answer)
         } else {
             let request: AgentRequest =
