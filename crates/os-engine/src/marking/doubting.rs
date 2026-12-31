@@ -42,6 +42,16 @@ pub fn doubt_in_window(it: &Difference, moments: &(Moment, Moment)) -> Option<Do
     }
 }
 
+/// In a private app, such as Mail, an address in a line says who gets something.
+pub fn new_address(it: &Difference, before: &Moment) -> Option<Doubt> {
+    if !it.thing.is_field || matches!(it.kind, MarkKind::Gone { .. }) {
+        return None;
+    }
+    let fields = before.things.iter().filter(|thing| thing.widget.starts_with("input:"));
+    let known = fields.map(Thing::text).collect::<Vec<_>>().join("\n");
+    about_all(doubts::new_address(&known, &it.thing.text()))
+}
+
 pub fn doubt_in_file(it: &LineDifference, before: &[Line], after: &[Line]) -> Option<Doubt> {
     let all = || text_of(after);
     match &it.kind {

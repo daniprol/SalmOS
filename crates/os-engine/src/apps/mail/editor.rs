@@ -7,7 +7,7 @@ use os_core::{
 use super::files::{ATTACH_FILES, FilePicker};
 use super::model::{Model, Page, mail};
 use super::reader::size_in_words;
-use super::writing::{TEXT, Writing};
+use super::writing::Writing;
 use crate::apps::file_icon;
 use crate::apps::widgets::{checkbox, dim, input, row, spaced, text};
 use crate::question::capitalized;
@@ -158,9 +158,8 @@ impl Model {
                     return self.send_now();
                 }
                 *text = value.into();
-                if !is_guest {
-                    writing.is_read(TEXT);
-                }
+                // Whoever writes on has read it.
+                writing.draft.by_agent &= is_guest;
                 (writing.doubt, writing.finding.people) = (None, Vec::new());
                 if sends {
                     return self.send_now();

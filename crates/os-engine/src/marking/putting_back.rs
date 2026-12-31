@@ -181,6 +181,10 @@ fn typed_back(mark: &WindowMark, now: &str) -> Option<String> {
         MarkKind::Changed { old } | MarkKind::Gone { old } => old.clone(),
         _ => String::new(),
     };
+    if row.is_none() && it.part.is_none() && it.count > 0 {
+        // All of a field with one line.
+        return (cells.first()? == now).then_some(old);
+    }
     let mut lines: Vec<Line> = now.split('\n').map(Line::from).collect();
     let is_gone = it.count == 0;
     let wanted = LineDifference {

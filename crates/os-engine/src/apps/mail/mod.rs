@@ -84,6 +84,10 @@ impl App for Mail {
             .collect()
     }
 
+    fn message_fields(&self) -> MessageFields {
+        agent::fields_for_agents()
+    }
+
     /// Each sender has a method of its own, as in every private app: see [`super::private_app`].
     fn update(&mut self, msg: Message) -> Vec<Command> {
         match &msg.actor {
