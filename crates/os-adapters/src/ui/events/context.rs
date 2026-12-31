@@ -8,10 +8,12 @@ use super::feed::{is_in_feed, place_of_chosen};
 use super::mouse::bring_to_front;
 use super::{Controller, Key, Mods, Scene, find, os_message};
 use crate::ui::context_menu::{About, ContextMenu, Does, entries, is_text, menu_of};
-use crate::ui::hit::{Hit, hit, widget_at};
+use crate::ui::hit::{Hit, hit, mark_at, widget_at};
 use crate::ui::layout::{Parts, Popup, is_icon_of, window_of_button};
 use crate::ui::view_state::{BOX_INPUT, Caret, DESKTOP, Selected, WidgetKey};
 
+/// From where a menu opens with keys up to what it is about.
+const ABOVE: i32 = 4;
 const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false, meta: false };
 
 impl Controller {
@@ -160,8 +162,12 @@ impl Controller {
     }
 
     fn open_context(&mut self, about: About, at: (i32, i32), by_keys: bool, scene: Scene) {
-        if !entries(&about, scene.desktop, &self.view, scene.layout).is_empty() {
-            self.view.context = Some(ContextMenu { about, at, picked: None, by_keys });
+        // With keys it opens below the row or the letter that it is about.
+        let (x, y) = if by_keys { (at.0, at.1 - ABOVE) } else { at };
+        let mark = mark_at(scene.layout, x, y).map(|it| it.mark.id);
+        let menu = ContextMenu { about, mark, at, picked: None, by_keys };
+        if !entries(&menu, scene.desktop, &self.view, scene.layout).is_empty() {
+            self.view.context = Some(menu);
         }
     }
 
@@ -171,7 +177,7 @@ impl Controller {
         let key = match &about {
             About::Widget(key) | About::Place(key) => key.clone(),
             About::Window { icon: Some(icon), .. } => WidgetKey::new("", icon),
-            About::Window { id, .. } => WidgetKey::new(id, ""),
+            About::Window { id, .. } | About::Mark { window: id } => WidgetKey::new(id, ""),
         };
         let to_window = |msg_type: &str, payload| match &about {
             About::Window { id, .. } => Some(os_message(id, msg_type, payload)),
@@ -196,6 +202,14 @@ impl Controller {
             Does::Learn { word, forget } => {
                 let payload = json!({ "word": word, "forget": forget });
                 Some(os_message(&key.window, "os.learn_word", payload))
+            }
+            Does::PutBack(id) => Some(os_message(&key.window, "os.put_back", json!({ "id": id }))),
+            Does::IsRight(id) => {
+                let payload = id.map_or(json!({}), |id| json!({ "id": id }));
+                Some(os_message(&key.window, "os.is_right", payload))
+            }
+            Does::OpenSource(path) => {
+                Some(os_message(&key.window, "os.open_path", json!({ "path": path })))
             }
             Does::Show => to_window("os.focus", json!({})),
             Does::Zoom => to_window("os.zoom", json!({})),

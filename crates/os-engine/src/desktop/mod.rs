@@ -77,6 +77,9 @@
 //! | `os.save_app` | | Keeps the window's app in the drawer, if an agent made it. The messages about the drawer are only for [`Actor::Human`] |
 //! | `os.keep_changes` | `run?` | From now on, the installed app of the window opens with what agents changed in it. With the id of a run, these are all the apps that it changed |
 //! | `os.show_changes` | | Each screen outlines what an agent changed in the app of the window, for a moment |
+//! | `os.put_back` | `id` or `arg`: that of a mark | Puts back a single thing that an agent did in the window, see [`os_core::AgentMark`]. This and the next one are only for the person, see [`Actor::is_owner`] |
+//! | `os.is_right` | `id?` or `arg?` | The person has looked at a mark, or at all in the window, and it goes away |
+//! | `os.remark` | an [`os_core::Remark`] | An agent says something about a place in the window: a note, or a doubt. It is not stored. Nobody else hears it |
 //! | `os.remove_changes` | | The installed app of the window is the original again, here and whenever it opens |
 //! | `os.import_app` | `package`, `source` | Keeps an app that the person has looked at in the drawer |
 //! | `os.tag_app` | `app`, `tags` | Gives a saved app these tags, separated by commas |
@@ -275,6 +278,9 @@ impl Runtime {
             "os.save_app" => self.save_app(message)?,
             "os.keep_changes" => self.keep_changes(message, by)?,
             "os.show_changes" => self.show_changes(id)?,
+            "os.put_back" => self.put_back(message, by)?,
+            "os.remark" => self.take_remark(message, by)?,
+            "os.is_right" => self.accept_marks(message)?,
             "os.remove_changes" => self.remove_changes(id, by)?,
             "os.import_app" => self.import_app(message)?,
             "os.try_app" => self.try_app(message)?,

@@ -68,7 +68,7 @@ Few things do, and each has a reason:
 | :-- | :-- | :-- |
 | Keys for a running program (`os.type`) | From the keyboard to the program (`effects/shell`), only for the person | They can be a password. The live output is not stored either, only what `shell_done` has |
 | Clicks and keys on the picture of a web page (`os.touch`) | To the page (`effects/touch.rs`) | The same |
-| A key for a model or a service (`os.secret`) | To the function in `Secrets` (`runtime/settings.rs`) | It is in no window, no event and no recording. Only the names of keys can be read |
+| A key for a model or a service (`os.secret`) | To the function in `Secrets` (`runtime/settings.rs`) | It is in no window, no event and no recording. Only the names of keys can be read. A private app that has `secret_kept` among its messages hears the name of one that was kept, so that Mail can go on and connect |
 | Words to a private app, such as Mail | Through the loop, but the bus stores the message without them (`runtime/private.rs`) | See [private apps](safety.md#what-is-never-written-down) |
 | Hover, focus, scroll, caret, open menus | They stay in the renderer | Every person has their own |
 | Words in the agent box and what they find | `Runtime::search` is called directly | They are the person's own until ++enter++ |

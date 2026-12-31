@@ -15,7 +15,7 @@ fn icon(id: &str, label: &str) -> UiNode {
 }
 
 fn with_menu(about: About, at: (i32, i32)) -> ViewState {
-    let context = ContextMenu { about, at, picked: None, by_keys: false };
+    let context = ContextMenu { about, mark: None, at, picked: None, by_keys: false };
     ViewState { context: Some(context), ..ViewState::default() }
 }
 

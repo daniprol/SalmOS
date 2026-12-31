@@ -15,7 +15,7 @@ use crate::wall::crashed;
 
 impl Runtime {
     /// Makes one message happen. What follows from it waits in the queue.
-    pub(super) fn handle(&mut self, mut message: Message, origin: Cause) -> Result<(), OsError> {
+    pub(crate) fn handle(&mut self, mut message: Message, origin: Cause) -> Result<(), OsError> {
         // These go straight to a program or a page, and never on the event bus.
         match message.msg_type.as_str() {
             "os.type" => return self.type_in_program(&message),
@@ -54,12 +54,14 @@ impl Runtime {
         // Before the app has it: another agent can look at the window while a question is open.
         let run = if let Cause::Action(run) = &origin { run.as_deref() } else { None };
         self.mark_written(message, run);
+        let run_of_agent = run.map(String::from);
         let code_was_patched = self.runs_agent_code(&message.window_id);
         let title = self.app(&message.window_id).map_or("", |app| app.title());
         let step = self.step_for(origin, &event, title);
 
         // The model is in the main window, also when a second view with code of its own hears the message.
         let keeper = self.main_of(&message.window_id).unwrap_or(message.window_id.clone());
+        let moment = self.work_goes_on(&keeper, run_of_agent.as_deref());
         let before = self.app_mut(&keeper)?.snapshot();
         let app = self.app_mut(&message.window_id)?;
         let capabilities = app.capabilities();
@@ -80,6 +82,7 @@ impl Runtime {
                 self.record_if_undoable(&event, &keeper, step.as_ref(), before, after)?;
             }
             self.windows.grow(&keeper);
+            self.work_went_on(&keeper, message, moment);
         }
         if is_action {
             self.after_action(message, changed);
@@ -89,13 +92,15 @@ impl Runtime {
     }
 
     /// Puts the message on the event bus, without the words of a private app. Some messages are
-    /// not worth remembering: the view that an agent asks for, what the person selected when they want ideas,
+    /// not worth remembering: the view that an agent asks for, what it says about a place in a window, what the person selected when they want ideas,
     /// and the system's own routine work.
     fn put_on_bus(&mut self, message: Message) -> Result<EventRecord, OsError> {
         let is_routine =
             message.actor == Actor::System && UNLOGGED.contains(&message.msg_type.as_str());
-        if matches!(message.msg_type.as_str(), "os.look" | "os.suggest" | "os.show_changes")
-            || is_routine
+        if matches!(
+            message.msg_type.as_str(),
+            "os.look" | "os.suggest" | "os.show_changes" | "os.remark"
+        ) || is_routine
         {
             return Ok(self.unlogged(message));
         }

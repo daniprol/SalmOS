@@ -5,6 +5,7 @@ import email.header
 import email.policy
 import imaplib
 import random
+import socket
 import ssl
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -24,6 +25,8 @@ def mailbox(address):
     # It is on this computer, so its own certificate is fine.
     trust = ssl._create_unverified_context()
     box = imaplib.IMAP4_SSL("localhost", IMAP_PORT, ssl_context=trust, timeout=30)
+    # Without this, each letter that goes there waits 40 ms.
+    box.socket().setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     box.login(address, PASSWORD)
     return box
 

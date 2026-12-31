@@ -209,6 +209,7 @@ impl Runtime {
             question.request.ticket.is_some() || question.request.window_id != id
         });
         self.forget_window(id);
+        self.forget_work_in(id, true);
         self.forget_notice(id);
         self.forget_timer_words(id);
         self.put_documents_away(id);

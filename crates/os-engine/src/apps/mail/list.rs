@@ -84,7 +84,7 @@ impl Model {
             let name = match people.len() {
                 1 => name,
                 _ if self.is_own(person) => tr("me"),
-                _ => name.split([' ', '@']).next().unwrap_or(name).trim_end_matches(','),
+                _ => first_name(name),
             };
             if !names.contains(&name) {
                 names.push(name);
@@ -229,6 +229,17 @@ fn hint_in_words(hint: &MailHint) -> String {
     }
 }
 
+/// Companies often write `Lopez, Ana`. In `Acme, Inc.` nobody is called Inc.
+fn first_name(name: &str) -> &str {
+    let first = |text: &'_ str| text.split([' ', '@']).next().map(str::len).unwrap_or(text.len());
+    let after = name.split_once(", ").map(|(_, after)| after.trim_start());
+    let is_kind = |word: &str| word.contains('.') || ["Inc", "LLC", "Ltd", "GmbH"].contains(&word);
+    match after.map(|after| &after[..first(after)]) {
+        Some(word) if !word.is_empty() && !is_kind(word) => word,
+        _ => name[..first(name)].trim_end_matches(','),
+    }
+}
+
 pub fn name_of(person: &Person) -> &str {
     if person.name.trim().is_empty() { &person.address } else { person.name.trim() }
 }
@@ -236,4 +247,25 @@ pub fn name_of(person: &Person) -> &str {
 /// All moments that the rows show.
 pub fn learn_times(times: &mut Times, rows: &[MailRow]) {
     times.learn(rows.iter().flat_map(|row| [Some(row.at_ms), row.due_ms]).flatten());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_name;
+
+    #[test]
+    fn a_first_name_can_come_last() {
+        for (name, first) in [
+            ("Ana Lopez", "Ana"),
+            ("Lopez, Ana", "Ana"),
+            ("Lopez Vega, Ana María (Office)", "Ana"),
+            ("Acme, Inc.", "Acme"),
+            ("Boats, GmbH", "Boats"),
+            ("Ana,", "Ana"),
+            ("ana@home.example", "ana"),
+            ("林 小雨", "林"),
+        ] {
+            assert_eq!(first_name(name), first, "{name}");
+        }
+    }
 }

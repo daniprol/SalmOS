@@ -82,6 +82,7 @@ These messages control the desktop itself. Send them to the window they are abou
 | `os.move` | `{ "x": 120, "y": 40 }` |
 | `os.resize` | `{ "w": 480, "h": 340 }` |
 | `os.theme` | `{ "id": "win95" }` |
+| `os.remark` | `{ "value": "1,900 €", "words": "The letter says 1,800 €", "is_doubt": true }` puts a word of yours beside this text in the window, only for the person. Works in every app. With `is_doubt` the place stands out: use it for each value that you are not sure of, and say what is unclear. Without it, it is a quiet note. `"beside": ["Luna"]` says which row, `"source": { "path": "a.pdf", "words": "Total 1,800 €" }` where a value is from |
 | `os.schedule` | `{ "prompt": "Sum up the new notes", "repeat": "daily", "time": "08:00" }` gives you a task for later. `repeat` is `once`, `hourly`, `daily`, `weekdays`, or `weekly` with `"day": "monday"`. With the `id` of a task it changes that one |
 | `os.schedule_switch` | `{ "id": 1, "checked": false }` turns a task off or on |
 | `os.unschedule`, `os.run_scheduled` | `{ "id": 1 }` deletes a task, or starts it now |
