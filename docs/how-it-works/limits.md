@@ -1,6 +1,6 @@
 # What it can't do yet
 
-*A short and honest list, for version 0.7.0.*
+*A short and honest list, for version 0.8.0.*
 
 ## What it can't do
 

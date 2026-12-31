@@ -167,15 +167,25 @@ param(
         $new
     }
 
+    # Windows and virus scanners can hold a folder for a moment after a program in it has ended.
+    function Move-Folder($from, $to) {
+        foreach ($try in 1..20) {
+            try { return [IO.Directory]::Move($from, $to) } catch {
+                if ($try -eq 20) { throw }
+                Start-Sleep -Milliseconds 250
+            }
+        }
+    }
+
     # Moves the program to the folder $new. `Move-Item` would leave half of it behind when a file in it is in use.
     function Move-Program($new) {
         # Windows lets a program that runs move to another folder, but its own folder has to stay.
         if ($caller) { [IO.File]::Move("$program\salmos.exe", "$new\running.exe") }
-        if (Test-Path -LiteralPath $program) { [IO.Directory]::Move($program, "$new\old") }
+        if (Test-Path -LiteralPath $program) { Move-Folder $program "$new\old" }
     }
 
     function Restore-Program($new) {
-        if (Test-Path "$new\old") { [IO.Directory]::Move("$new\old", $program) }
+        if (Test-Path "$new\old") { Move-Folder "$new\old" $program }
         if (Test-Path "$new\running.exe") { [IO.File]::Move("$new\running.exe", "$program\salmos.exe") }
     }
 
@@ -223,7 +233,7 @@ param(
 
             try {
                 Move-Program $new
-                [IO.Directory]::Move("$new\salmos", $program)
+                Move-Folder "$new\salmos" $program
             } catch {
                 Restore-Program $new
                 throw "can't replace ${program}: $_. Nothing was changed"
