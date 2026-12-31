@@ -5,7 +5,8 @@
 use std::fmt::Display;
 
 use os_core::{
-    AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, ToolCall, to_translate, tr, tr_with,
+    AgentRequest, Brain, Idea, OsError, Progress, Quick, QuickAnswer, ToolCall, to_translate, tr,
+    tr_with,
 };
 use serde_json::{Value, json};
 
@@ -72,12 +73,15 @@ impl Brain for DemoBrain {
         "the demo".into()
     }
 
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
         let model = &state["model"];
         let has_words = model["body"].as_str().is_some_and(|body| !body.trim().is_empty());
         let mut ideas = Vec::new();
-        if about == IdeasAbout::Letter {
-            return Ok(ideas);
+        if about == Quick::GoOn {
+            return Err(OsError::Brain("the demo can't do this".into()));
+        }
+        if about == Quick::Letter {
+            return Ok(QuickAnswer::Ideas(ideas));
         }
         let mut add = |label: &str, prompt: &str| {
             let payload = json!({ "prompt": prompt });
@@ -87,7 +91,7 @@ impl Brain for DemoBrain {
             add(tr("Count the words"), tr(COUNT_WORDS));
         }
         add(tr("Make a timer"), tr(MAKE_A_TIMER));
-        Ok(ideas)
+        Ok(QuickAnswer::Ideas(ideas))
     }
 
     fn reason(
@@ -160,6 +164,6 @@ mod tests {
 
     fn ideas(app: &dyn App) -> usize {
         let state = json!({ "model": app.state_json(), "messages": app.available_messages() });
-        DemoBrain::default().suggest(IdeasAbout::Window, &state).unwrap().len()
+        DemoBrain::default().quick(Quick::Window, &state).unwrap().ideas().len()
     }
 }

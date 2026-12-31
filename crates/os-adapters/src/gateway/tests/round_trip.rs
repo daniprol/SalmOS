@@ -135,8 +135,8 @@ fn somebody_who_wants_ideas_hears_why_there_are_none() {
     ]);
     let mut brain = brain(Provider::Anthropic, url);
     let state = json!({ "model": "TODO" });
-    assert_eq!(brain.suggest(IdeasAbout::Window, &state).unwrap()[0].label, "Plan");
-    let mut error = || brain.suggest(IdeasAbout::Window, &state).unwrap_err().to_string();
+    assert_eq!(brain.quick(Quick::Window, &state).unwrap().ideas()[0].label, "Plan");
+    let mut error = || brain.quick(Quick::Window, &state).unwrap_err().to_string();
     assert!(error().contains("can't be used: it needs `label`"));
     let refused = error();
     assert!(refused.contains("HTTP 404: no model `large`"), "{refused}");
@@ -158,8 +158,8 @@ fn an_idea_arrives_with_its_request_or_its_payload() {
     ]);
     let mut brain = brain(Provider::Anthropic, url);
     let mut payload = || {
-        let ideas = brain.suggest(IdeasAbout::Letter, &json!({}));
-        ideas.map(|mut ideas| ideas.remove(0).payload).map_err(|error| error.to_string())
+        let ideas = brain.quick(Quick::Letter, &json!({}));
+        ideas.map(|answer| answer.ideas().remove(0).payload).map_err(|error| error.to_string())
     };
     assert_eq!(payload(), Ok(json!({ "prompt": "Add a short summary" })));
     assert_eq!(payload(), Ok(json!({ "value": "milk" })));

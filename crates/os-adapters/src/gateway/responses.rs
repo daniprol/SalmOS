@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
 use super::provider::{Answer, Tokens, count, marked_text};
-use super::{GatewayConfig, Question, ideas};
+use super::{GatewayConfig, Question, quick};
 
 /// OpenAI must not keep the conversation (`store`). The thinking comes back encrypted, and goes
 /// with the next request.
@@ -36,16 +36,16 @@ pub(super) fn architect_body(
     })
 }
 
-pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
+pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
     json!({
         "model": question.model,
         "store": false,
         "max_output_tokens": question.room,
         "reasoning": { "effort": question.effort },
         "text": { "format": {
-            "type": "json_schema", "name": "ideas", "strict": true, "schema": ideas::schema()
+            "type": "json_schema", "name": "answer", "strict": true, "schema": quick::schema(question.form)
         } },
-        "instructions": config.ideas_prompt,
+        "instructions": (config.quick_prompt)(question.about),
         "input": [{ "role": "user", "content": question.text }]
     })
 }
