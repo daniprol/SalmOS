@@ -3,6 +3,8 @@
 ++f1++ shows all keys on the screen. On a Mac, use ++cmd++ instead of ++ctrl++, and ++option++ instead of
 ++alt++.
 
+Everything here also works [with a screen reader](screen-readers.md).
+
 ## Shortcuts
 
 These work everywhere, and you can [change all of them](#change-the-shortcuts).

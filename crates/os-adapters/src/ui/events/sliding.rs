@@ -46,6 +46,18 @@ impl Controller {
             Key::Enter => return self.press_main_button(scene),
             _ => return None,
         };
+        self.slide_to(slider, value, scene)
+    }
+
+    /// A value beyond its ends or between two steps becomes the nearest one that it can have.
+    pub(super) fn slide_to(
+        &mut self,
+        slider: &WidgetKey,
+        value: f64,
+        scene: Scene,
+    ) -> Option<Message> {
+        let part = slider_part(slider, scene)?;
+        let value = part.nearest(value);
         if value == part.value {
             return None;
         }

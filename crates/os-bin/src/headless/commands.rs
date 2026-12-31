@@ -25,6 +25,7 @@ impl Headless {
             "help" => Ok(HELP.into()),
             "tree" => Ok(self.look()?.tree()),
             "ascii" => Ok(self.look()?.ascii()),
+            "hear" => Ok(self.look()?.spoken()),
             "json" => self.look()?.json().map_err(text),
             "windows" => Ok(self.windows()),
             "state" => {

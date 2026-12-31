@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use os_core::{Desktop, Display, Held, Message, OsError, Renderer};
 
+#[cfg(not(target_family = "wasm"))]
+use super::access::{Heard, describe, spoken};
 use super::ascii::ascii;
 use super::draw::{Sheet, paint};
 use super::events::{Controller, Input};
@@ -134,6 +136,14 @@ impl HeadlessRenderer {
     pub fn tree(&self) -> String {
         let layout = self.layout(&self.desktop);
         outline(&with_visible_rows(&self.desktop, &layout))
+    }
+
+    /// What a screen reader gets, as an outline.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn spoken(&self) -> String {
+        let (view, heard) = (&self.controller.view, Heard::default());
+        let told = describe(&self.desktop, &self.layout(&self.desktop), view, &heard, 1.0);
+        spoken(&told)
     }
 
     /// The screen drawn with characters.

@@ -136,3 +136,15 @@ fn only_the_buttons_of_a_question_work_and_not_before_it_can_be_read() {
     person.asked("8");
     assert_sent(&person.clicks("8", ALLOW), &[]);
 }
+
+#[test]
+fn a_menu_in_a_window_works_without_a_mouse() {
+    let menu =
+        json!([{ "type": "menu", "id": "more", "label": "More", "items": ["Copy", "Print"] }]);
+    let mut person = person(vec![window("app", [100, 40, 400, 300], menu)]);
+    person.presses(Key::Tab);
+    assert_eq!(person.view().focus, Some(key("app", "more")));
+    assert_sent(&person.presses(Key::Enter), &[]);
+    person.presses(Key::Down);
+    assert_sent(&person.presses(Key::Enter), &[r#"app more {"index":0}"#]);
+}

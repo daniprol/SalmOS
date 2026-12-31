@@ -65,7 +65,7 @@ use os_core::UiNode;
 use os_look::Theme;
 
 pub use agent_box::{BoxPart, TalkPart};
-pub use calendar::CalendarPart;
+pub use calendar::{CalendarPart, STEPS};
 pub use card::CARD_DETAIL;
 pub use chat_log::{ChatPart, ChatRow, ChatTarget};
 pub use diff::DiffPart;
@@ -78,7 +78,7 @@ pub use flow::Fragment;
 pub use icons::{CarriedPart, is_icon_of};
 pub use mark_card::{MarkCard, file_name};
 pub use marks::{MarkBox, MarkShape, joined, placed_at};
-pub use notices::NoticePart;
+pub use notices::{DISMISS, NoticePart};
 pub use permission::{ALLOW, ALWAYS, DENY, PERMISSION_DETAIL};
 pub use popup::Popup;
 pub use rows::RowsPart;

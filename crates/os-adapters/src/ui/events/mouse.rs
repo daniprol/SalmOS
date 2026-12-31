@@ -7,7 +7,7 @@ use super::scrolling::area_of;
 use super::windows::drag_window;
 use super::{Controller, Mods, Scene, find, os_message};
 use crate::ui::hit::{Hit, hit, hover, quiet_at};
-use crate::ui::layout::Parts;
+use crate::ui::layout::{DISMISS, Parts};
 use crate::ui::rect::Rect;
 use crate::ui::view_state::{DESKTOP, WidgetKey};
 
@@ -311,6 +311,9 @@ pub(super) fn is_in_dock(key: &WidgetKey, scene: Scene) -> bool {
 
 /// Clicking on a window behind others brings it to the front. The click itself still counts.
 pub(super) fn bring_to_front(hit: &Hit, scene: Scene) -> Vec<Message> {
+    if matches!(hit, Hit::Button(key) if key.widget == DISMISS) {
+        return Vec::new();
+    }
     let window = find::window_of(hit).filter(|id| scene.desktop.focused.as_deref() != Some(id));
     window.map(|id| os_message(id, "os.focus", json!({}))).into_iter().collect()
 }

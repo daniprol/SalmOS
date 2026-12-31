@@ -57,6 +57,17 @@ processor is enough.
 would have worked against both. The web as the surface was no choice either: a browser below every window is what we wanted to
 avoid.
 
+### Screen readers get the widgets, not a second description
+
+What a [screen reader](../get-started/screen-readers.md) says comes from the same widgets and boxes as the picture, through [AccessKit](https://accesskit.dev).
+
+**Why:** a program that paints its own letters is silent for a screen reader. Most apps here are written by agents or by other people, and nobody would keep a second
+description of them up to date. The widgets are data already, so every app can be read without knowing about it.
+
+**Price:** it is only as good as the words of an app. A picture without a label stays without one, and SalmOS doesn't guess what it could mean.
+
+**Said no to:** a field in each widget with words only for screen readers. It would be empty in most apps, and nobody who sees would notice a wrong one.
+
 ### One box for everything, on one key
 
 ++ctrl+k++ opens a box in which you search, start apps and talk to the agent.
