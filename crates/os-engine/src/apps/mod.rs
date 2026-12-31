@@ -185,8 +185,8 @@ fn add(
     icon: IconName,
     make: fn() -> Box<dyn App>,
 ) {
-    let parts = make().parts();
-    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts };
+    let (parts, tells) = (make().parts(), make().tells());
+    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts, tells };
     registry.add(
         info,
         Box::new(move || Ok(make())),

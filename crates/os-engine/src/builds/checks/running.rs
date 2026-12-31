@@ -54,6 +54,8 @@ pub struct Running {
     pub fetch_answers: BTreeMap<String, Value>,
     /// The title and the text of what the app told the person last.
     pub notified: Option<(String, String)>,
+    /// The event that it told last, with its fields.
+    pub told: Option<(String, Value)>,
     /// What it opened last in another app, and at which line.
     pub opened: Option<(String, Option<usize>)>,
     /// The documents that it asked for, by their paths.
@@ -137,6 +139,7 @@ impl Running {
         self.queue.clear();
         self.troubles.clear();
         self.notified = None;
+        self.told = None;
         self.opened = None;
         self.documents.clear();
         self.part = None;

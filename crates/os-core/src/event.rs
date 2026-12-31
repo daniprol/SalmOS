@@ -1,5 +1,6 @@
 //! What can happen in the OS (messages) and what an app can ask the OS to do (commands).
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -446,6 +447,13 @@ pub enum Command {
         #[serde(default)]
         text: String,
     },
+    /// Something that is in [`crate::App::tells`] happened. Whoever waits for just this goes on, see [`crate::matter`].
+    /// Nobody gets the fields: SalmOS only compares them with what was waited for.
+    Tell {
+        event: String,
+        #[serde(default)]
+        fields: BTreeMap<String, Value>,
+    },
     /// Shows an error on the window, with a `[Fix]` button that calls the agent.
     ReportError { error: String },
 }
@@ -462,6 +470,7 @@ impl Command {
                 | Command::AskPeople { .. }
                 | Command::AnswerPerson { .. }
                 | Command::Copy { .. }
+                | Command::Tell { .. }
         )
     }
 }

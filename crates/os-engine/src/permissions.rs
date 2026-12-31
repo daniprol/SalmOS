@@ -412,6 +412,7 @@ fn needed_capability(attempt: &Attempt) -> Option<Capability> {
         Command::UseService { .. }
         // It only talks to the person, and the OS says which app it is.
         | Command::Notify { .. }
+        | Command::Tell { .. }
         // The same file for everybody, and it goes nowhere but to the OS.
         | Command::Dictionary { .. }
         | Command::ReportError { .. }

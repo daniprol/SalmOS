@@ -155,6 +155,8 @@
 --     cmd.notify(title, text)              tells the person something while they look at something else, such
 --                                             as that a timer is over. Two short lines, and a window has one
 --                                             notification at a time. A click on it leads to this window
+--     cmd.tell(event, fields)              says that something of `app.tells` happened, such as `cmd.tell("failed",
+--                                             { site = "shop" })`. The agent can wait for it. Nobody sees the fields
 --     cmd.error(text)                      shows an error with a [Fix] button
 --   Named fields work too: `cmd.write_file { path = "a.txt", content = m.body }`.
 --
@@ -490,6 +492,7 @@ define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },
 define_command("use_service", "use_service", { "tool", "arguments" }, { tool = text },
   { arguments = fields })
 define_command("notify", "notify", { "title", "text" }, { title = text }, { text = text })
+define_command("tell", "tell", { "event", "fields" }, { event = text }, { fields = fields })
 define_command("error", "report_error", { "error" }, { error = text }, {})
 
 ---------------------------------------------------------------------------------------------------

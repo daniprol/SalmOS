@@ -2860,5 +2860,12 @@
   "{name} has another version of SalmOS. Update both to see everything": "{name} tiene otra versión de SalmOS. Actualizad los dos para verlo todo",
   "another version of SalmOS": "otra versión de SalmOS",
   "It needs SalmOS {needs} or newer, and this is SalmOS {own}. Update SalmOS first": "Necesita SalmOS {needs} o más nuevo, y este es SalmOS {own}. Actualiza SalmOS primero",
-  "This is for a newer SalmOS": "Esto es para un SalmOS más nuevo"
+  "This is for a newer SalmOS": "Esto es para un SalmOS más nuevo",
+  "it is {time}": "sea {time}",
+  "something changes in {path}": "algo cambie en {path}",
+  "a letter from {sender} comes": "llegue un correo de {sender}",
+  "{app} tells: {event}": "{app} avise: {event}",
+  "The agent works on it": "El agente está en ello",
+  "Needs you": "Te necesita",
+  "Over": "Terminado"
 }

@@ -13,6 +13,7 @@
 //! | `app.model` | A copy of the model as it is now |
 //! | `app.error` | The error that the last `send` or `wait` led to, or nil |
 //! | `app.notified` | What the app told the person last with `cmd.notify`: `{ title, text }`, or nil |
+//! | `app.told` | What the app told last with `cmd.tell`: `{ event, fields }`, or nil |
 //! | `app.opened` | What the app opened last with `cmd.open`: `{ path, line }`, or nil |
 //! | `app:answer_shell(command, answer)` | What a command will print |
 //! | `app:answer_service(tool, answer)` | What a tool of an outside service will answer |
@@ -110,6 +111,13 @@ impl UserData for Handle {
             let notice =
                 notice.map_or(Value::Null, |(title, text)| json!({ "title": title, "text": text }));
             to_lua(lua, &notice).map_err(mlua::Error::external)
+        });
+        fields.add_field_method_get("told", |lua, this| {
+            let app = this.app.borrow();
+            let told = app.told.as_ref();
+            let told = told
+                .map_or(Value::Null, |(event, fields)| json!({ "event": event, "fields": fields }));
+            to_lua(lua, &told).map_err(mlua::Error::external)
         });
         fields.add_field_method_get("opened", |lua, this| {
             let app = this.app.borrow();
