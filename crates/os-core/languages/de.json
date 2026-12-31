@@ -2961,7 +2961,7 @@
   "these are too many entries at once": "das sind zu viele Einträge auf einmal",
   "with AI": "mit KI",
   "without {names}": "ohne {names}",
-  "{subject} ({name})": "{subject} ({name})"
+  "{subject} ({name})": "{subject} ({name})",
   "About you": "Über dich",
   "Such as: I am Ana, I have a bakery. Short letters, please.": "Etwa: Ich bin Ana und habe eine Bäckerei. Kurze Briefe, bitte.",
   "{count} letters. It can have {most}": "{count} Zeichen. Es dürfen {most} sein",
