@@ -109,7 +109,8 @@ workspace, with an empty home that is gone afterwards, and without the network u
   whose folder is held open, and `effects/beneath.rs` opens files without following any link (`openat2`). A full path from `Workspace::root` is only good
   to look whether something is there. macOS and Windows have no such call, and nothing confines a command there: it can change all files by itself.
 - **What a confined command started ends with it** (`effects/confine/family.rs`), before SalmOS looks at what changed. From Linux 6.12 on, a thread with the same limits finds
-  all of it, because Linux lets it end exactly these programs.
+  all of it, because Linux lets it end exactly these programs. It is done only when nothing has started
+  since the last look, because a program can start its successor and leave.
 - **What can't be read is not gone.** `Look.unreadable` has the folders that nobody could look into. A copy with one can't be kept, and Undo of a command leaves their files alone.
 
 ## Programs of others

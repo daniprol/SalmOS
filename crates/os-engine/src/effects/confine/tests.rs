@@ -1,5 +1,7 @@
 //! Commands that try to get out. They run with the real shell and the real limits of the system.
 
+mod leaving;
+
 use std::fs;
 use std::net::TcpListener;
 use std::os::unix::fs::symlink;
@@ -276,34 +278,4 @@ fn what_can_not_be_confined_does_not_start() {
     let limits = Confinement::new(place.all.path(), place.all.path(), false).unwrap();
     assert_eq!(start(&limits, 3).unwrap(), 3);
     assert!(start(&limits, 20).is_err());
-}
-
-/// It has a session of its own and no parent that still runs, and then also none of our variables.
-#[test]
-fn a_program_that_a_command_leaves_ends_with_it() {
-    let Some(place) = Place::new() else { return };
-    let knows_all = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
-    let mut version = knows_all.split('.').map(|part| part.parse::<u32>().unwrap_or(0));
-    let knows_all = (version.next(), version.next()) >= (Some(6), Some(12));
-    let ready = place.all.path().join("work/ready");
-    for (hides, on_an_old_linux) in [("env -i", false), ("", false), ("", true)] {
-        if !hides.is_empty() && !knows_all {
-            eprintln!("SKIPPED: this Linux can't find a program that hides");
-            continue;
-        }
-        let left = "echo $$ > id; mv id ready; exec sleep 20";
-        let left = format!("({hides} setsid sh -c '{left}' > /dev/null 2>&1 &)");
-        let command = format!("{left}; until [ -e ready ]; do :; done");
-        let result = if on_an_old_linux {
-            place.run_on_an_old_linux(&command)
-        } else {
-            place.run(&command, false)
-        };
-        assert_eq!(result["code"], 0, "{result}");
-        let id = fs::read_to_string(&ready).unwrap();
-        fs::remove_file(&ready).unwrap();
-        let state = fs::read_to_string(format!("/proc/{}/stat", id.trim())).unwrap_or_default();
-        let is_over = state.is_empty() || state.contains(") Z ") || state.contains(") X ");
-        assert!(is_over, "{state}");
-    }
 }
