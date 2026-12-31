@@ -62,7 +62,7 @@ impl<'a, 'v> Placer<'a, 'v> {
                 self.place_window(node, WindowPart::new(rect, true, theme), inside)
             }
             UiNode::Row { .. } if is_menu_bar(node) => self.place_menu_bar(node, rect, inside),
-            UiNode::Row { gap, children } => {
+            UiNode::Row { gap, children, .. } => {
                 self.add(node, rect, inside, Parts::None);
                 let gap = gap_or_default(*gap, theme);
                 self.place_row(children, rect, gap, inside);

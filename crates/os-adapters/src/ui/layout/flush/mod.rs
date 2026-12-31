@@ -98,7 +98,7 @@ impl<'a> Placer<'a, '_> {
 
     /// The buttons at the top of a window.
     fn place_tools(&mut self, node: &'a UiNode, rect: Rect, inside: Inside<'a>) {
-        let UiNode::Row { gap, children } = node else { return };
+        let UiNode::Row { gap, children, .. } = node else { return };
         self.add(node, rect, inside, Parts::Strip(Strip::Tools));
         let left = edge_of(children.first(), true, self.theme);
         let room = Rect::new(rect.x + left, rect.y, rect.w - left * 2, rect.h - 1);
@@ -174,7 +174,7 @@ impl<'a> Placer<'a, '_> {
                     self.place_on_page(right, right_rect, within(right_rect, Surface::Page));
                 }
             }
-            UiNode::Row { gap, children } => {
+            UiNode::Row { gap, children, .. } => {
                 self.add(node, rect, inside, Parts::None);
                 let left = edge_of(children.first(), false, theme);
                 let right = edge_of(children.last(), false, theme);

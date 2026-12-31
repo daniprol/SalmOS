@@ -338,7 +338,7 @@ pub(super) fn window_view(window: &Window, has_agent: bool) -> UiNode {
             line.push(UiNode::button("os.fix", tr("Fix"), ButtonKind::Fix));
         }
         line.push(UiNode::icon_button("os.dismiss_error", IconName::Close, tr("Dismiss"), true));
-        children.push(UiNode::Row { gap: None, children: line });
+        children.push(UiNode::Row { gives: Default::default(), gap: None, children: line });
     }
     view
 }

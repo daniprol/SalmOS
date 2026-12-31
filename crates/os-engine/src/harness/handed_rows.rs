@@ -30,6 +30,13 @@ impl Runtime {
         if let Some(sheet) = node.and_then(sheet_of) {
             return self.rows_of_sheet(&what.from, &sheet, &what.rows);
         }
+        // Rows with buttons are widgets of their own, so the window is their list.
+        if node.is_none()
+            && !view.giving_rows().is_empty()
+            && !all_in(&view).into_iter().any(is_source)
+        {
+            return given_by(&view, &what.rows);
+        }
         let count = match node {
             Some(UiNode::List { items, .. }) => items.len(),
             Some(UiNode::Table { rows, .. }) => rows.len(),
@@ -106,6 +113,19 @@ fn rows_below_names(cells: &[Vec<String>], wanted: &[usize]) -> Result<Vec<Given
         })
     };
     wanted.iter().map(row).collect()
+}
+
+/// What the `Row`s of a window have for others.
+fn given_by(view: &UiNode, wanted: &[usize]) -> Result<Vec<GivenRow>, String> {
+    let all = view.giving_rows();
+    let row = |at: usize| {
+        let row = all.get(at).and_then(|row| rows_given(row, &[0])?.into_iter().next());
+        row.ok_or_else(|| format!("this window has {} rows, from 0, and no row {at}", all.len()))
+    };
+    if wanted.is_empty() {
+        return (0..all.len()).map(row).collect();
+    }
+    wanted.iter().map(|at| row(*at)).collect()
 }
 
 fn is_source(node: &UiNode) -> bool {

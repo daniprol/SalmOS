@@ -108,6 +108,7 @@ impl Model {
             *select_all = true;
         }
         UiNode::Row {
+            gives: Default::default(),
             gap: None,
             children: vec![
                 UiNode::icon_button("back", IconName::Back, tr("Back"), can_go_back),

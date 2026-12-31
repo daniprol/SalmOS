@@ -107,7 +107,7 @@ impl App for TestApp {
             children.push(serde_json::from_value(document).unwrap());
         }
         if self.id == super::BAR_ID {
-            children = vec![UiNode::Row { gap: None, children }];
+            children = vec![UiNode::Row { gives: Default::default(), gap: None, children }];
         }
         UiNode::Window {
             menus: Vec::new(),

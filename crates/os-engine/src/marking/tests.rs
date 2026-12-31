@@ -31,6 +31,24 @@ function view(m)
   })
 end"#;
 
+/// Every row begins with a box of the same name.
+const LENT: &str = r#"
+app = { title = "Lent", messages = { "back" } }
+function init()
+  return { things = { { name = "Drill" }, { name = "Tent" }, { name = "Ladder", back = true } } }
+end
+function update(m, msg)
+  if msg.type == "back" then m.things[tonumber(msg.arg)].back = msg.checked end
+  return m
+end
+function view(m)
+  local rows = {}
+  for i, it in ipairs(m.things) do
+    rows[i] = Row { Checkbox { id = "back:" .. i, label = "Returned", checked = it.back }, Text(it.name) }
+  end
+  return Window("Lent", rows)
+end"#;
+
 const LETTER: &str =
     "# Offer\n\nWe fit the kitchen in three days.\n\nIt costs 1,900 euros.\n\nBye\n";
 
@@ -113,6 +131,21 @@ fn tasks_that_an_agent_adds_have_marks_until_undo() {
     assert_eq!(desk.marks("todo").words, ["1 new"]);
     desk.undo_once();
     assert_eq!(desk.marks("todo").words, ["2 new"]);
+}
+
+#[test]
+fn a_box_among_others_with_its_name_goes_back_alone() {
+    let back = |arg| send("lent", "back", json!({ "arg": arg, "checked": true }));
+    let mut desk = desk("lent", LENT, vec![vec![back("1"), back("2")]]);
+    desk.agent_works_in("lent");
+    let marks = desk.marks("lent").marks;
+    assert_eq!(marks.len(), 2, "{marks:#?}");
+    assert!(marks.iter().all(|mark| mark.can_put_back), "{marks:#?}");
+
+    desk.put_back("lent", &marks[1]);
+    let things = desk.model("lent")["things"].clone();
+    let is_back = |at: usize| things[at]["back"] == true;
+    assert!(is_back(0) && !is_back(1) && is_back(2), "{things}");
 }
 
 #[test]

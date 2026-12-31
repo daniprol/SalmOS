@@ -42,7 +42,8 @@ pub fn taskbar<'a>(
             std::mem::take(&mut placer.placed)
         }
         None => {
-            let nothing = UiNode::Row { gap: None, children: Vec::new() };
+            let nothing =
+                UiNode::Row { gives: Default::default(), gap: None, children: Vec::new() };
             vec![add_own(&nothing, rect, inside, Parts::MenuBar)]
         }
     };

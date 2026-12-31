@@ -20,7 +20,7 @@ pub fn sized_window(title: &str, (width, height): (i32, i32), children: Vec<UiNo
 }
 
 pub fn row(children: Vec<UiNode>) -> UiNode {
-    UiNode::Row { gap: None, children }
+    UiNode::Row { gives: Default::default(), gap: None, children }
 }
 
 pub fn column(children: Vec<UiNode>) -> UiNode {

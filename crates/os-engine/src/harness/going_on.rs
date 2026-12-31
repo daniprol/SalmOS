@@ -265,7 +265,11 @@ pub(super) fn first_text(payload: &Value) -> String {
 /// The answer to the person: how much, what to look at, and what the model says about it.
 fn in_words(what: &str, changes: &Changes, unsure: &[Unsure]) -> String {
     let lines: usize = changes.lines.iter().map(|it| it.new.len().max(1)).sum();
+    // Several kinds of messages can be one change for the person, such as each field of a form and its button.
+    let mut kinds = changes.entries.windows(2);
+    let is_one_kind = kinds.all(|two| name_of(&two[0].msg_type) == name_of(&two[1].msg_type));
     let mut text = match lines + changes.entries.len() {
+        _ if !is_one_kind => tr_with("Went on in {what}.", &[("what", &what)]),
         1 => tr_with("Went on in {what}: 1 change.", &[("what", &what)]),
         count => {
             tr_with("Went on in {what}: {count} changes.", &[("what", &what), ("count", &count)])

@@ -107,7 +107,7 @@ pub fn dock<'a>(desktop: &'a Desktop, theme: &Theme, view: &ViewState, screen: R
     let boxes: Vec<Rect> = boxes.into_iter().map(Rect::from).collect();
     let mut placer = Placer::new(theme, view);
     let inside = Inside { window: "", clip: screen, surface: Surface::MenuBar };
-    let nothing = UiNode::Row { gap: None, children: Vec::new() };
+    let nothing = UiNode::Row { gives: Default::default(), gap: None, children: Vec::new() };
     placer.placed.push(add_own(&nothing, ground.into(), inside, Parts::Dock));
     let after = desktop.icons.len();
     let items = without_carried(items, &desktop.icons, view);

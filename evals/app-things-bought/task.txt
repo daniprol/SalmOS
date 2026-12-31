@@ -1,0 +1,22 @@
+# A new app with four fields. A PDF and the photo of a receipt become its entries
+
+ask desktop I want an app for the guarantees of the things I bought: what it is, the shop, the price, and until when it is guaranteed.
+allow
+install
+wait
+paste-files files/laptop.pdf, files/toaster.jpg
+allow
+wait
+assert Laptop Aro 14
+assert 2029-12-03
+assert Toaster
+assert 27.95
+assert 2028-12-18
+undo
+gone Laptop Aro 14
+
+check
+only
+called has gives =
+called lacks ask_agent
+called lacks cmd.ask

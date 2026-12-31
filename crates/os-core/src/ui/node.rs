@@ -2,6 +2,9 @@
 
 use super::{ButtonKind, IconName, MenuItem, TextAlign, TextStyle, Tone, UiNode};
 
+/// Such a row has no id of its own, because it sends nothing. The screen calls the first one in a window `os.row:0`.
+pub const GIVING_ROW: &str = "os.row:";
+
 impl UiNode {
     /// A window as an app returns it. The OS decides its id and place.
     pub fn window(title: &str, children: Vec<UiNode>) -> Self {
@@ -214,10 +217,23 @@ impl UiNode {
 
     /// Finds a widget by id in this tree.
     pub fn find(&self, wanted: &str) -> Option<&UiNode> {
+        if let Some(number) = wanted.strip_prefix(GIVING_ROW) {
+            return self.giving_rows().get(number.parse::<usize>().ok()?).copied();
+        }
         if self.id() == Some(wanted) {
             return Some(self);
         }
         self.children().into_iter().find_map(|child| child.find(wanted))
+    }
+
+    /// Every `Row` below this widget that has something for other windows, in reading order.
+    pub fn giving_rows(&self) -> Vec<&UiNode> {
+        let mut rows = Vec::new();
+        if matches!(self, UiNode::Row { gives, .. } if !gives.is_empty()) {
+            rows.push(self);
+        }
+        self.children().into_iter().for_each(|child| rows.extend(child.giving_rows()));
+        rows
     }
 
     /// True when the tree has the node that only the OS may create. App and agent trees that do
@@ -266,7 +282,11 @@ mod tests {
         };
         let tree = UiNode::Group {
             label: "Harmless".into(),
-            children: vec![UiNode::Row { gap: None, children: vec![fake] }],
+            children: vec![UiNode::Row {
+                gives: Default::default(),
+                gap: None,
+                children: vec![fake],
+            }],
         };
         assert!(tree.contains_os_only());
         assert!(!UiNode::Separator.contains_os_only());

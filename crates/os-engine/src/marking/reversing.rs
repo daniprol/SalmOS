@@ -60,9 +60,15 @@ pub fn find_changes(
         if app.crash().is_some() {
             continue;
         }
-        let back: Vec<usize> =
-            (0..marks.len()).filter(|at| is_back(&marks[*at], things, &now)).collect();
+        let back = |in_its_row: bool| -> Vec<usize> {
+            (0..marks.len()).filter(|at| is_back(&marks[*at], things, &now, in_its_row)).collect()
+        };
+        let mut back = back(false);
         let thing = |at: &usize| &marks[*at].difference.thing;
+        // Every row can have a box with the same name. Then the other words of the row say which one it was.
+        if back.len() > 1 && back.windows(2).all(|two| thing(&two[0]).is_like(thing(&two[1]))) {
+            back.retain(|at| is_back(&marks[*at], things, &now, true));
+        }
         if back.windows(2).all(|two| thing(&two[0]) == thing(&two[1])) {
             for at in back {
                 marks[at].change.get_or_insert_with(|| change.clone());
@@ -72,11 +78,13 @@ pub fn find_changes(
 }
 
 /// Whether a view has no difference any more there.
-fn is_back(mark: &WindowMark, marked: &[Thing], now: &[Thing]) -> bool {
+fn is_back(mark: &WindowMark, marked: &[Thing], now: &[Thing], in_its_row: bool) -> bool {
     let thing = &mark.difference.thing;
-    let count = |things: &[Thing]| {
-        things.iter().filter(|it| it.is_like(thing) && it.is_on == thing.is_on).count()
+    let is_it = |it: &&Thing| {
+        let is_there = !in_its_row || it.around == thing.around;
+        it.is_like(thing) && it.is_on == thing.is_on && is_there
     };
+    let count = |things: &[Thing]| things.iter().filter(is_it).count();
     match &mark.difference.kind {
         MarkKind::Gone { .. } if mark.difference.part.is_none() => {
             times_there(&mark.difference.kind, now) > mark.left

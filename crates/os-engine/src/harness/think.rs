@@ -10,9 +10,9 @@ use os_core::{
 };
 use serde_json::Value;
 
-use super::AgentPrompt;
 use super::calls::{REASON_NOT_KEPT, SKIPPED};
 use super::task::Wait;
+use super::{AgentPrompt, GoOn};
 use crate::builds::build_of;
 use crate::builds::look::shorten_steps;
 use crate::jobs::JobResult;
@@ -26,6 +26,11 @@ use crate::runtime::Runtime;
 /// hears that there is something new, and then takes all of it.
 #[derive(Clone, Default)]
 pub struct News(Arc<Mutex<Vec<Progress>>>);
+
+/// What the usual agent reads when the quick question about new entries had no useful answer.
+const BRINGS: &str = "They are what the person brought to this window just now: the rows after PIPED IN, or the files that \
+                      come with the request. Add an entry for each of them, and nothing else. A first row with only the \
+                      names of the columns is no entry";
 
 impl News {
     /// Returns whether the OS has to hear about it.
@@ -67,8 +72,12 @@ impl Runtime {
             with_copied,
             by_person,
             for_guest,
+            goes_on,
             ..
         } = task.prompt.clone();
+        // What the person did before has nothing to do with what they bring now.
+        let brings = goes_on == Some(GoOn::Entries);
+        let prompt = if brings { format!("{prompt}. {BRINGS}") } else { prompt };
         if let Some(build) = build_of(&window_id) {
             shorten_steps(self.builds.get(build)?, &mut history);
         }
@@ -102,7 +111,11 @@ impl Runtime {
             given,
             small_model: background && self.must_save(),
             copied,
-            just_did: if is_shown && by_person { self.just_did(&window_id) } else { Vec::new() },
+            just_did: if is_shown && by_person && !brings {
+                self.just_did(&window_id)
+            } else {
+                Vec::new()
+            },
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

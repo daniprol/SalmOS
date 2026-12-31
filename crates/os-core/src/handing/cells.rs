@@ -1,6 +1,6 @@
 //! Rows as text: a tab between the cells and a line for each row, as every spreadsheet copies them.
 
-use super::{Fit, GivenRow, fit};
+use super::{Fit, GivenRow, Values, fit};
 use crate::document::cells::{cells_of, rows_of, separator_of};
 use crate::document::{as_copied, lines_of, text_of};
 use crate::ui::UiNode;
@@ -16,11 +16,21 @@ pub fn as_text(node: &UiNode, rows: &[usize]) -> String {
                 let row = rows.get(at.checked_sub(*first)?)?;
                 vec![row.title.clone(), row.line.clone(), row.note.clone()]
             }
+            UiNode::Row { gives, .. } => {
+                super::words_in(node, gives).into_iter().map(|it| value_in(it, gives)).collect()
+            }
             _ => return None,
         };
         Some(cells.iter().map(|cell| as_copied(cell)).collect::<Vec<_>>().join("\t"))
     };
     rows.iter().filter_map(row).collect::<Vec<_>>().join("\n")
+}
+
+/// Only the value of `Due 2027-01-10`, so that a table can count and sort it.
+fn value_in(words: String, gives: &Values) -> String {
+    let texts = gives.values().map(|it| it.as_str().map_or_else(|| it.to_string(), String::from));
+    let is_word = |text: &String| words.split_whitespace().any(|it| it == text);
+    texts.filter(is_word).max_by_key(String::len).unwrap_or(words)
 }
 
 /// The rows of such a text, from any program. Without `names`, the first row has them when they are just the `fields` that

@@ -137,11 +137,33 @@ fn copied_rows_become_entries_where_they_are_pasted() {
 }
 
 #[test]
+fn a_table_never_goes_into_the_field_where_the_keyboard_is() {
+    let mut person = bills(&["where", "price"]);
+    person.desktop.windows.rotate_left(1);
+    person.desktop.focused = Some("claims".into());
+    person.clicks("claims", "add");
+    person.controller.clipboard = "Sol\t1\nLuna\t2\n".into();
+    let sent = person.presses_ctrl(Key::Char('v'));
+    assert_sent(&sent, &[r#"claims os.hand_over {"text":"Sol\t1\nLuna\t2\n"}"#]);
+
+    // Lines without cells can be anything.
+    person.controller.clipboard = "Sol\nLuna\n".into();
+    person.waits();
+    assert_eq!(person.presses_ctrl(Key::Char('v'))[0].msg_type, "add");
+}
+
+#[test]
 fn over_a_field_of_an_app_that_takes_no_rows_they_are_a_text() {
     let mut person = bills(&[]);
     if let UiNode::Window { takes, .. } = &mut person.desktop.windows[0] {
         takes.clear();
     }
+    // The one that gives them takes entries too, and stays in front until they are dropped.
+    if let UiNode::Window { takes, .. } = &mut person.desktop.windows[1] {
+        let entries = json!([{ "id": "add", "entries": true, "fields": ["a", "b"] }]);
+        *takes = serde_json::from_value(entries).unwrap();
+    }
+    person.desktop.focused = Some("bills".into());
     person.controller.clipboard = "kept".into();
     let (from, to) = (person.row_of(1), person.middle_of("claims", "about"));
     person.presses_mouse(from.0, from.1);
@@ -168,4 +190,35 @@ fn a_letter_of_a_feed_goes_along_with_what_its_app_gives() {
         .find(|it| it.msg_type == "os.hand_over")
         .unwrap_or_else(|| panic!("{sent:?} {from:?}"));
     assert_eq!(handed.payload["rows"][0]["line"], "Boat (Ann)");
+}
+
+#[test]
+fn a_row_with_a_button_can_be_dragged_and_its_button_still_works() {
+    let row = |id: &str, who: &str| {
+        json!({ "type": "row", "gives": { "who": who, "what": "Drill" }, "children": [
+            { "type": "text", "content": who }, { "type": "button", "id": id, "label": "Back" }] })
+    };
+    let list = json!([row("back:1", "Marta"), row("back:2", "Jon")]);
+    let mut todo =
+        window("todo", [330, 40, 280, 300], json!([{ "type": "text", "content": "Tasks" }]));
+    if let UiNode::Window { takes, .. } = &mut todo {
+        let entries = json!([{ "id": "add", "entries": true, "fields": ["value"] }]);
+        *takes = serde_json::from_value(entries).unwrap();
+    }
+    let mut person = person(vec![todo, window("lent", [20, 40, 280, 300], list)]);
+    let button =
+        person.look_at(&key("lent", "back:2"), |placed| (placed.rect.x + 9, placed.rect.y + 9));
+    let from =
+        person.look_at(&key("lent", "os.row:1"), |placed| (placed.rect.x + 3, placed.rect.y + 9));
+
+    person.presses_mouse(from.0, from.1);
+    assert_sent(&person.releases_mouse(from.0, from.1), &[]);
+    person.presses_mouse(from.0, from.1);
+    person.moves(THERE.0, THERE.1);
+    assert_eq!(person.label().unwrap(), ["Add 1 entry", "todo"]);
+    let given = r#"todo os.hand_over {"from":"lent","rows":[{"line":"Jon","values":{"what":"Drill","who":"Jon"}}]}"#;
+    assert_sent(&person.releases_mouse(THERE.0, THERE.1), &["todo os.focus {}", given]);
+
+    person.presses_mouse(button.0, button.1);
+    assert_sent(&person.releases_mouse(button.0, button.1), &["lent back {\"arg\":\"2\"}"]);
 }

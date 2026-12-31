@@ -53,7 +53,7 @@ pub fn with_takes(mut window: UiNode, all: Vec<Takes>) -> UiNode {
 }
 
 pub fn row(children: Vec<UiNode>) -> UiNode {
-    UiNode::Row { gap: None, children }
+    UiNode::Row { gives: Default::default(), gap: None, children }
 }
 
 pub fn column(children: Vec<UiNode>) -> UiNode {

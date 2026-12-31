@@ -467,6 +467,12 @@ List { id = "bills", items = m.lines, gives = m.bills } -- { { shop = "Ruiz", am
 - Choose names that others would choose too. `text` is how the row reads in one line, for a window that wants only a text.
 - Give only what the person can see in your window or expects in it.
 
+When you draw each entry as a `Row`, give the row its values. Then the person can drag it wherever nothing in it can be pressed:
+
+```lua
+Row { gives = bill, Text(bill.shop), Text("Due " .. bill.day, "dim"), Button { id = "paid:" .. i, label = "Paid" } }
+```
+
 And your app gets rows without a line of code, when it has a message `add` and says in `app.fields` what belongs into it:
 
 ```lua
@@ -544,15 +550,13 @@ end
 - As in a button, `id` can have more behind a colon: `add_receipts:7` gives you `msg.arg == "7"`. Use this to know what was open when they
   let go, because a large copy takes a moment.
 
-An app that collects things can leave the reading to SalmOS:
-
-```lua
-Window { title = "Claims", takes = { { id = "add", entries = true } }, ... }
-```
+An app that collects things can leave the reading to SalmOS. The `add` in `app.fields` [above](#rows-for-another-window) is enough,
+as long as the window has no `takes` of its own.
 
 - The agent of the person [reads the files](../get-started/files.md#files-that-become-entries), and your app gets an `add` for each entry that is in them, with what
   `app.fields.add` says. Describe the fields well, because the model learns from it what you want.
-- It needs no `label`. Without `endings` it is for PDFs, pictures, tables and texts.
+- It is for PDFs, pictures, tables and texts. For other `endings`, or a message with another name:
+  `takes = { { id = "new_bill", entries = true, endings = { "pdf" } } }`. It needs no `label`.
 - Your app gets no `paths`. When it wants the files themselves, leave `entries` out.
 
 ## From edge to edge
