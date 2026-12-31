@@ -141,6 +141,7 @@ end
 | `cmd.send(msg_type, payload, window_id)` | `desktop` | Sends a message to another window |
 | `cmd.open(path, line)` | `fs_read` | Opens a file or a folder in the app for it, or a web page in the Browser. See [below](#from-one-app-to-another) |
 | `cmd.schedule(delay_ms, msg_type, payload)` | nothing | Sends a message to this window later, also after a restart. At most 100 can wait, and they go off at most about 60 times a second |
+| `cmd.tell(event, fields)` | nothing | Tells that something of `app.tells` happened. See [below](#telling-others) |
 | `cmd.notify(title, text)` | nothing | Tells the person something, such as that a timer is over. See [below](#notifications) |
 | `cmd.error(text)` | nothing | Shows an error with a **Fix** button that calls the agent |
 
@@ -169,7 +170,7 @@ For the widget [`Document`](widgets.md#documentid-path-look).
 | `cmd.find_in_document(path, words, from, back)` | `fs_read` | `document_found` | `path`, `words`, `total`: how many places there are, `index` and `selection` of the next one, and its `sheet` in an Excel file |
 | `cmd.outline_document(path)` | `fs_read` | `document_outline` | `path`, `version`, `words`: how many, `letters`, `titles`, each with `line`, `level` and `text`, and the `comments` of a Word file |
 | `cmd.export_document(path, new_path)` | `fs_write` | `document_exported` | Makes a PDF. `path`, `new_path`: another one when the name was taken |
-| `cmd.insert_picture(path, picture)` | `fs_write` | `picture_inserted` | Puts the file `picture` into the open Word file `path`, where the person is. `path`, `selection` for the field `show` |
+| `cmd.insert_picture(path, picture, more)` | `fs_write` | `picture_inserted` | Puts the file `picture` into the open Word file `path`, where the person is, and then those in the list `more`. `path`, `selection` for the field `show` |
 | `cmd.dictionary(language, get)` | | `dictionary` | `language`, `name`: as its speakers write it, `is_here`, `kilobytes`, `licence`, `site`. For `spelling` of a `Document` |
 
 - With `"document"` in `app.messages`, the message comes again whenever the text has changed or was saved, or something else is selected.
@@ -264,6 +265,22 @@ taskbar. A click opens the window. While the person uses another program, the co
 Each window has one notification, and a new one replaces it. It stays until the person opens the window or sends it away. Use it for what the
 person waits for, and not for what they just did: while the window is in front, there is only the notification of the
 computer.
+
+## Telling others
+
+```lua
+app = { title = "Shop", tells = { failed = { site = "the name of the site" } } }
+
+return m, { cmd.tell("failed", { site = "shop" }) }
+```
+
+An app says in `tells` what can happen in it, and `cmd.tell` says that it happened. It is for things that somebody could wait
+for: a letter came, a site is down, a number is above a limit.
+
+- An event that is not in `tells`, or a field that is not there, is an error.
+- Nobody gets the fields. SalmOS only compares them with what was waited for, so a private app can tell too.
+- An app tells only while its window is open.
+- `app.told` is the last one in a [test](builds.md#tests).
 
 ## When a command fails
 

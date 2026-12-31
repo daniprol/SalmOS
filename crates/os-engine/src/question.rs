@@ -9,7 +9,7 @@ mod read;
 mod reading;
 mod words;
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::iter;
 
 use os_core::document::text_of;
@@ -29,7 +29,7 @@ pub use self::grants::Grant;
 pub struct Question {
     pub id: u64,
     pub request: Request,
-    /// More files that the same answer of the agent overwrites, or that the same step deletes. A yes counts
+    /// More texts that the same answer of the agent writes, or files that the same step deletes. A yes counts
     /// for them too.
     also: Vec<Request>,
     /// What was in the files when the person was asked.
@@ -48,6 +48,11 @@ impl Question {
     /// Everything that a yes counts for.
     fn requests(&self) -> impl Iterator<Item = &Request> {
         std::iter::once(&self.request).chain(&self.also)
+    }
+
+    /// How many files a yes would write. One of them can get several texts, one after the other.
+    fn files_to_write(&self) -> usize {
+        self.requests().filter_map(path_to_write).collect::<BTreeSet<_>>().len()
     }
 }
 
@@ -188,7 +193,8 @@ impl Runtime {
             self.questions.push_back(question);
             return;
         }
-        let also = self.next_writes(&request, asks_only_for_foreign);
+        let mut also = self.next_writes(&request, asks_only_for_foreign);
+        also.extend(self.foreseen_writes(&request));
         let question = self.question(request, also, foreign, asks_only_for_foreign);
         self.questions.push_back(question);
     }
@@ -216,7 +222,9 @@ impl Runtime {
         };
         let mut diff = Vec::new();
         question.before = question.requests().map(|it| self.old_text(it)).collect();
-        for (request, before) in question.requests().zip(&question.before) {
+        let requests: Vec<&Request> = question.requests().collect();
+        let files = question.files_to_write();
+        for (index, (request, before)) in requests.iter().zip(&question.before).enumerate() {
             if let Command::EditDocument { path, steps, .. } = &request.command {
                 let texts = self.texts_around(path, steps);
                 diff.extend(
@@ -224,7 +232,11 @@ impl Runtime {
                 );
             }
             let Command::WriteFile { path, content } = &request.command else { continue };
-            if !question.also.is_empty() {
+            // Of a file that is written again and again, the last text is what stays.
+            if requests[index + 1..].iter().any(|it| path_to_write(it) == Some(path)) {
+                continue;
+            }
+            if files > 1 {
                 diff.push(compare::line(DiffKind::File, path.clone()));
             }
             diff.extend(compare::compare(before.as_deref().unwrap_or_default(), content));
@@ -344,6 +356,10 @@ impl Runtime {
         let is_known = |asker: &String| self.refused.contains(asker);
         request.ticket.is_none() && self.askers(request).iter().any(is_known)
     }
+}
+
+fn path_to_write(request: &Request) -> Option<&String> {
+    if let Command::WriteFile { path, .. } = &request.command { Some(path) } else { None }
 }
 
 fn is_delete(request: &Request) -> bool {

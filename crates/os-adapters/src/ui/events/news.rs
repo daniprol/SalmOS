@@ -55,7 +55,7 @@ impl Controller {
         // Several can end between two looks. What was there before the first look is no news.
         for run in finished.into_iter().filter(|_| known.is_some()) {
             // The terminal shows the answers to its own questions. Only what can be undone is here too.
-            let is_news = !run.shown_in_window || run.can_undo;
+            let is_news = (!run.shown_in_window || run.can_undo) && !run.is_round();
             if !is_news || known.iter().flatten().any(|known| *known == run.id) {
                 continue;
             }

@@ -9,7 +9,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Arc;
 
 use os_adapters::gateway::{Gateway, GatewayConfig, Provider};
-use os_core::{AgentRequest, Brain};
+use os_core::{AgentRequest, Brain, Quick, QuickAnswer};
 use os_engine::harness::prompt;
 use serde_json::{Value, json};
 
@@ -82,6 +82,7 @@ impl Model {
         config.architect_effort = variable("SALMOS_EFFORT").unwrap_or_default();
         config.system_prompt = prompt::system_prompt();
         config.tools = prompt::tool_schemas();
+        config.quick_prompt = prompt::quick_prompt;
         config.render = |request| {
             prompt::render_request(&AgentRequest { history: Vec::new(), ..request.clone() })
         };
@@ -115,12 +116,26 @@ impl Model {
 
 impl Live {
     fn answer(&mut self, question: &Value) -> Result<Value, String> {
-        let request: AgentRequest = serde_json::from_value(question["request"].clone())
-            .map_err(|error| format!("the question {question}: {error}"))?;
+        let wrong = |error| format!("the question {question}: {error}");
         let config = &self.config;
-        let brain = self.brains.entry(request.task_id.clone());
-        let brain = brain.or_insert_with(|| Gateway::new(config.clone()));
-        let calls = brain.reason(&request, &mut |_| {});
+        let brains = &mut self.brains;
+        let new = || Gateway::new(config.clone());
+        // A quick question has no request, see `os_core::Quick`.
+        let (brain, answer) = if question["request"].is_null() {
+            let about: Quick = serde_json::from_value(question["about"].clone()).map_err(wrong)?;
+            let brain = brains.entry(String::new()).or_insert_with(new);
+            let answer = brain.quick(about, &question["state"]).map(|answer| match answer {
+                QuickAnswer::Ideas(ideas) => json!({ "ideas": ideas }),
+                QuickAnswer::Changes(changes) => json!(changes),
+            });
+            (brain, answer)
+        } else {
+            let request: AgentRequest =
+                serde_json::from_value(question["request"].clone()).map_err(wrong)?;
+            let brain = brains.entry(request.task_id.clone()).or_insert_with(new);
+            let calls = brain.reason(&request, &mut |_| {});
+            (brain, calls.map(|calls| json!({ "tools": calls })))
+        };
         for usage in brain.take_usage() {
             self.spent.seconds += usage.latency_ms as f64 / 1000.0;
             self.spent.input += usage.input_tokens;
@@ -128,7 +143,7 @@ impl Live {
             self.spent.output += usage.output_tokens;
             self.spent.dollars += usage.cost_usd.unwrap_or_default();
         }
-        let answer = json!({ "tools": calls.map_err(|error| error.to_string())? });
+        let answer = answer.map_err(|error| error.to_string())?;
         writeln!(self.recording, "{answer}").map_err(|error| error.to_string())?;
         Ok(answer)
     }

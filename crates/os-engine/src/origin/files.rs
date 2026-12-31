@@ -127,8 +127,10 @@ impl Runtime {
             Command::WriteFile { .. }
             | Command::EditDocument { .. }
             | Command::MakeFolder { .. } => {}
-            Command::InsertPicture { picture, .. } => {
-                add_all(&mut sources, self.foreign_around(&self.real_path(picture)));
+            Command::InsertPicture { picture, more, .. } => {
+                for picture in std::iter::once(picture).chain(more) {
+                    add_all(&mut sources, self.foreign_around(&self.real_path(picture)));
+                }
             }
             // The file is gone, but the folder that it was in can still be a link.
             Command::RenamePath { path, .. }

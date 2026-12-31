@@ -145,7 +145,7 @@ id of the copy.
 
 | Message | Fields | |
 | :-- | :-- | :-- |
-| `os.ask` | `prompt`, `target?`, `copies?` | Asks the agent. `target` is the id of a widget. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person, here or at [another computer of theirs](../devices.md), can choose that. Neither an agent nor its code can send this |
+| `os.ask` | `prompt`, `target?`, `files?`, `copies?`, `go_on?`, `in_selection?` | Asks the agent. `target` is the id of a widget. `files` are paths in the workspace that go along with the question, and only the person can give some. With `go_on`, it does the [rest of what the person began](../agents/overview.md#go-on-with-the-rest) in this window, and needs no `prompt`. With `in_selection` too, it fills only what is selected in the open file. With `copies` 1 the agent works on a copy of your files, with 2 or 3 as many agents try it, each on a copy, and with 0 it works on your files although a copy waits in this conversation. Only the person, here or at [another computer of theirs](../devices.md), can choose that. Neither an agent nor its code can send this |
 | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
 | `os.mode` | `id`, `mode`, `understood?` | Sets the mode `ask`, `auto` or `yolo` of a conversation, or of the one run with this id. `yolo` needs `understood`, which says that the person read the warning. Only the person at this computer. See [Ask, Auto and YOLO](../agents/modes.md) |
@@ -154,6 +154,15 @@ id of the copy.
 | `os.dismiss_error` | | Removes the error |
 | `os.suggest` | `selected?` | Asks a model for up to three [ideas](../agents/overview.md#suggestions) for the window, or for the text in `selected`. Only the person, here or at another computer of theirs. It is never stored, because it can have a private text in it |
 | `os.accept_idea` | `index` or `arg` | Does one of these ideas, as the agent would. The first is 0. Only the person, here or at another computer of theirs |
+
+## Work that takes weeks
+
+| Message | Fields | |
+| :-- | :-- | :-- |
+| `os.matter` | `id`, `do` or `arg` | Decides about [a work](../agents/long-work.md): `show` its window, `pause`, `resume` or `stop` |
+| `os.answer_matter` | `id`, `value` | Says something about it to the agent |
+
+Only the person sends these, here or at another computer of their own. `os.wait_for` belongs to the agent's tool `wait_for`, and nobody else can send it.
 
 ## Scheduled tasks
 

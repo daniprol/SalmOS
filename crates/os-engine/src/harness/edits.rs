@@ -80,9 +80,13 @@ fn edit_of_lines(path: String, lines: &[Line], old: &str, new: &str) -> Result<C
 }
 
 fn edit(path: String, step: Step) -> Command {
+    edit_all(path, vec![step])
+}
+
+pub(super) fn edit_all(path: String, steps: Vec<Step>) -> Command {
     Command::EditDocument {
         path,
-        steps: vec![step],
+        steps,
         replace: None,
         table: Vec::new(),
         take_back: None,

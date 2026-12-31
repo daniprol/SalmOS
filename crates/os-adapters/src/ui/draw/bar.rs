@@ -8,7 +8,8 @@ use os_look::widgets::{Task, bar_boxes};
 
 use super::Painter;
 use crate::ui::agent_box::{
-    ASK, ASK_ROW, FOUND, GROW, IDEA, LEAVE_FULL_SCREEN, MAKING, WIDGET, WINDOW, number_of,
+    ASK, ASK_ROW, FILE, FILES, FOUND, GO_ON, GROW, IDEA, LEAVE_FULL_SCREEN, MAKING, WIDGET, WINDOW,
+    number_of,
 };
 use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{Parts, Placed, is_window_button, window_of_button};
@@ -85,7 +86,8 @@ impl Painter<'_> {
                 let key = if let Parts::Ask(key) = &placed.parts { key.as_str() } else { "" };
                 self.ui.ask(placed.rect.into(), label, key, is_loud, state);
             }
-            WINDOW | WIDGET | MAKING | DROP_COPY => self.chip(placed),
+            WINDOW | WIDGET | MAKING | DROP_COPY | FILES => self.chip(placed),
+            id if number_of(FILE, id).is_some() => self.chip(placed),
             GROW => self.grow_button(placed),
             LEAVE_FULL_SCREEN => {
                 let state = self.state(placed, false, false);
@@ -96,7 +98,10 @@ impl Painter<'_> {
             id if id == BOX_UNDO_YOLO || id.starts_with(MODE) || id.starts_with(COPY) => {
                 self.mode_row(placed)
             }
-            id if id == ASK_ROW || number_of(IDEA, id).is_some() || id.starts_with(FOUND) => {
+            id if [ASK_ROW, GO_ON].contains(&id)
+                || number_of(IDEA, id).is_some()
+                || id.starts_with(FOUND) =>
+            {
                 self.found_row(placed)
             }
             _ => self.button(placed),

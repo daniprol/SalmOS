@@ -88,6 +88,9 @@ pub struct Manifest {
     /// What other windows can show of it, see [`App::parts`]. `view(m, name)` knows these names too.
     #[serde(deserialize_with = "part_names")]
     parts: PartNames,
+    /// What it tells others when it happens, see [`App::tells`].
+    #[serde(deserialize_with = "events")]
+    tells: BTreeMap<String, Names>,
 }
 
 /// How long the words about a part can be. Every request to the agent has them.
@@ -115,6 +118,14 @@ fn part_names<'de, D: Deserializer<'de>>(table: D) -> Result<PartNames, D::Error
         return Err(D::Error::custom(example));
     };
     Ok(names)
+}
+
+fn events<'de, D: Deserializer<'de>>(table: D) -> Result<BTreeMap<String, Names>, D::Error> {
+    let Ok(events) = names(Value::deserialize(table)?) else {
+        let example = "`tells` has the fields of each event: { failed = { site = \"the name of the site\" } }";
+        return Err(D::Error::custom(example));
+    };
+    Ok(events)
 }
 
 fn known_icon<'de, D: Deserializer<'de>>(name: D) -> Result<Option<IconName>, D::Error> {
@@ -158,6 +169,11 @@ pub(crate) fn load_with_view(id: &str, source: &str) -> Result<(LuaApp, UiNode),
             icon: manifest.icon.unwrap_or(IconName::File),
             has_card: manifest.views.iter().any(|name| name == CARD),
             parts: manifest.parts,
+            tells: manifest
+                .tells
+                .into_iter()
+                .map(|(event, Names(fields))| (event, fields))
+                .collect(),
         },
         may: limit(source, may),
         source: source.into(),
@@ -298,6 +314,10 @@ impl App for LuaApp {
         fields.into_iter().map(|(message, Names(fields))| (message, fields)).collect()
     }
 
+    fn tells(&self) -> MessageFields {
+        self.info.tells.clone()
+    }
+
     fn update(&mut self, msg: Message) -> Vec<Command> {
         self.try_update(&msg)
             .unwrap_or_else(|error| vec![Command::ReportError { error: error.to_string() }])
@@ -418,6 +438,7 @@ impl App for LuaApp {
 pub(crate) fn error_window(title: &str, error: &OsError) -> UiNode {
     UiNode::Window {
         menus: Vec::new(),
+        takes: Vec::new(),
         id: String::new(),
         title: title.into(),
         x: 0,
@@ -441,6 +462,10 @@ pub fn collect_messages(node: &UiNode, messages: &mut BTreeSet<String>) {
         && let Some(name) = node.id().and_then(|id| id.split(':').next())
     {
         messages.insert(name.into());
+    }
+    if let UiNode::Window { takes, .. } = node {
+        let names = takes.iter().filter_map(|takes| takes.id.split(':').next());
+        messages.extend(names.map(String::from));
     }
     for item in node.menu_items().filter(|item| !item.id.is_empty()) {
         messages.insert(item.id.split(':').next().unwrap_or_default().into());

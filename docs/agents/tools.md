@@ -20,6 +20,7 @@ The large model does everything with these tools. Each call goes through the sam
 | `work_on_copy` | | Makes [a copy of your files](copies.md) and works there from then on |
 | `start_agents` | `agents`: a list of `name`, `goal` and `window_id?` | Starts [helpers](overview.md#helpers) that work at the same time, and waits for all of them |
 | `ask_people` | `people`, `question` | [Asks the agents of people that you know](../get-started/people.md#let-your-agent-ask-theirs), such as `@marta` or a group. An answer that comes later starts a new round of the same conversation |
+| `wait_for` | `waits`, `title`, `steps`, `note`, `needs?`, `window_id?` | Ends the request, and [goes on when something happens](long-work.md): a day, a changed file, or what an app tells. You agree the first time. `note` is all that it knows when it wakes up, and `needs` is what you have to do now |
 | `reply` | `text` | Says something to the person in the agent box, and ends the request |
 | `schedule_event` | `window_id`, `delay_ms`, `msg_type`, `payload?` | Sends a message later |
 

@@ -206,7 +206,7 @@ fn stays_in_window(Request { window_id, command, .. }: &Request) -> bool {
             target.as_ref().is_none_or(|target| target == window_id) && !msg_type.starts_with("os.")
         }
         Command::Schedule { msg_type, .. } => !msg_type.starts_with("os."),
-        Command::Notify { .. } | Command::ReportError { .. } => true,
+        Command::Notify { .. } | Command::Tell { .. } | Command::ReportError { .. } => true,
         _ => false,
     }
 }

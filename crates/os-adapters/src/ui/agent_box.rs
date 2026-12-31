@@ -15,11 +15,13 @@ use super::view_state::{DESKTOP, IdeasHere, ViewState};
 pub use answer::{Answer, MAKE_A_SKILL};
 use answer::{answer, growing_answer};
 use chips::{chip, chips, title_of};
+pub use going_on::offers_to_go_on;
 // The ids of the buttons, such as `ASK`, are in `ids.rs`.
 pub use ids::*;
 
 mod answer;
 mod chips;
+mod going_on;
 mod ids;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -73,12 +75,16 @@ pub fn ideas_here<'a>(
 }
 
 /// The id of the conversation that the next request belongs to. In the window in which the person
-/// tries an app, it is that of the agent who makes the app.
+/// tries an app, it is that of the agent who makes the app, and in the window of a work the one about that work.
 pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
     let window = about_window(desktop, view);
     let mut runs = desktop.agent.runs.iter();
     let build = runs.find(|run| trial_of(run, desktop) == Some(window));
-    build.map_or(window, |run| &run.conversation)
+    if let Some(run) = build {
+        return &run.conversation;
+    }
+    let mut known = desktop.agent.conversations.iter();
+    known.find(|it| it.window == window).map_or(window, |it| &it.id)
 }
 
 /// The id of the app that a request is about, when the agent makes it in the background.
@@ -177,6 +183,9 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
         }
     }
     content.hint = hint(desktop, view, title.as_deref(), about);
+    if offers_to_go_on(desktop, view) {
+        (content.rows, content.enter) = (vec![going_on::row()], tr("Go on"));
+    }
     if let Some((ideas, here)) = ideas_here(desktop, view) {
         show_ideas(&mut content, ideas, here);
     }

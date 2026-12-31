@@ -54,7 +54,7 @@
 //! | `os.use_settings` | `path` or `arg` | Uses such a file |
 //! | `os.suggest` | `selected?` | Asks a model what the person could do next in the window, or with the text that they selected in it. It is not stored. This and `os.accept_idea` are only for the person, see [`Actor::is_owner`] |
 //! | `os.accept_idea` | `index` or `arg` | Does what one of the ideas says |
-//! | `os.ask` | `prompt` or `value`, `target?`, `copies?` | Asks the agent something about the window. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
+//! | `os.ask` | `prompt` or `value`, `target?`, `files?`, `copies?`, `go_on?`, `in_selection?` | Asks the agent something about the window. `files` are paths in the workspace that come with it, and only the person can give some. With `go_on` it does the rest of what the person began there by hand, and needs no `prompt`. With `in_selection` too, it fills only what is selected in the file. Both are only for the person, see [`Actor::is_owner`]. With `copies` 1 it works on a copy of the files, with 2 or 3 that many agents try it, and with 0 it leaves the copy that waits in this conversation. Only [`Actor::Human`] can choose that |
 //! | `os.fix` | | Asks the agent to repair the window's error, and removes the error |
 //! | `os.cancel` | `id?` | Stops everything that agents are doing for the window, or the one run with this id and its helpers |
 //! | `os.pause_agent`, `os.resume_agent` | `id?` or `arg?` | All agents keep their requests, but start nothing until they may go on. With the id of a run only this one and its helpers. Only a person, here or remote |
@@ -66,6 +66,9 @@
 //! | `os.look` | `id` of a widget, `first`, `count`, `selection` | Which lines of a document somebody needs, and what they have selected. It is not stored. Only a person, here or remote |
 //! | `os.touch` | `touch`, an [`os_core::page::Touch`] | A click, a turn of the wheel or a key on the picture of a web page. It is not stored. Only [`Actor::Human`] |
 //! | `os.clear_chat` | | Empties the conversation of the window, or that of the desktop, and the agent forgets it. Only a person, here or remote |
+//! | `os.wait_for` | `run`, `when` | The agent ends this run and goes on when something happens, see [`crate::runtime::matters`]. Only its tool `wait_for` sends it, and the person is asked |
+//! | `os.matter` | `id`, `do` or `arg`: `show`, `pause`, `resume` or `stop` | Decides about such a work. This and the next one only the person, see [`Actor::is_owner`] |
+//! | `os.answer_matter` | `id`, `value` | Tells the agent something about it |
 //! | `os.schedule` | `prompt`, `repeat`, `time`, `day?`, `id?` | Gives the agent a task for a certain time, or changes one. The fields are those of [`os_core::Plan`] |
 //! | `os.schedule_switch` | `id` or `arg`, `checked` | Turns a task on or off |
 //! | `os.unschedule`, `os.run_scheduled` | `id` or `arg` | Deletes a task, or starts it now |
@@ -160,6 +163,7 @@ use crate::history::Author;
 use crate::origin::carried;
 use crate::permissions::{changes_people, changes_servers, may_send};
 use crate::runtime::devices::changes_devices;
+use crate::runtime::matters::decides_about_matters;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::{Cause, Runtime};
 
@@ -254,6 +258,7 @@ impl Runtime {
             "os.go_space" => self.go_space(message)?,
             "os.remove_space" => self.remove_space(message, by)?,
             "os.close" => self.close(id, by)?,
+            "os.focus" if self.works_alone(by) => {}
             "os.focus" => self.focus(id)?,
             "os.edit" | "os.look" if self.pass_to_host(message) => {}
             "os.edit" => self.type_in_document(message)?,
@@ -350,6 +355,8 @@ impl Runtime {
             "os.pause_agent" | "os.resume_agent" => self.pause_or_resume(message)?,
             people if changes_people(people) => self.decide_about_people(message)?,
             msg_type if changes_schedule(msg_type) => self.change_schedule(message)?,
+            "os.wait_for" => self.agreed_to_wait(text(message, "run")?)?,
+            msg_type if decides_about_matters(msg_type) => self.change_matter(message)?,
             "os.clear_chat" => self.forget_conversation(id),
             "os.dismiss_notice" => self.forget_notice(id),
             "os.dismiss_error" => self.windows.find_mut(id)?.error = None,
@@ -413,7 +420,9 @@ impl Runtime {
         let open = self.window_with_memory(&memory).or(latest.filter(|_| may_reuse));
         let window_id = match open {
             Some(id) => {
-                self.windows.focus(&id)?;
+                if !self.works_alone(by) {
+                    self.windows.focus(&id)?;
+                }
                 id
             }
             None => {
@@ -429,9 +438,10 @@ impl Runtime {
                 }
                 let was_made_or_changed = source.is_some() || was_patched(app.as_ref());
                 let id = self.open_window(app_id, app, source);
-                let screen = self.screen_of(&message.actor);
+                let (screen, is_quiet) = (self.screen_of(&message.actor), self.works_alone(by));
                 let window = self.windows.find_mut(&id)?;
                 (window.memory, window.screen, window.error) = (memory, screen, problem);
+                window.place.minimized = is_quiet;
                 if was_made_or_changed {
                     self.mark_opened(app_id, &id);
                 }

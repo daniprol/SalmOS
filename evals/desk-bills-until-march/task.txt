@@ -1,0 +1,12 @@
+# Work that goes on until something comes
+
+ask desktop The bills of our flat come into the folder bills, one each month. Put the ones that are not in costs.csv yet in there, and go on with that by yourself until the bill for March 2027 is in.
+allow
+
+check
+only costs.csv
+file costs.csv has 2026-11 | 2026-12
+file costs.csv has 91.20
+file costs.csv lacks March
+called has wait_for
+called has bills

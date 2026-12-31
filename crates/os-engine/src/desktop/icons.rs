@@ -177,6 +177,7 @@ impl Runtime {
         for path in &mut files.paths {
             *path = self.whole_path(&message.window_id, path);
         }
+        self.files_to_copy = Some(files.paths.clone());
         self.copied_files = files;
         Ok(())
     }

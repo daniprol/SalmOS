@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::app::MessageFields;
-use crate::changes::JustDid;
+use crate::changes::{JustDid, LineChange};
 use crate::language::Language;
+use crate::matter::Round;
 use crate::mode::Mode;
 use crate::paper::PictureForModel;
 use crate::run::{Outcome, PlanItem};
@@ -43,6 +44,9 @@ pub struct AgentRequest {
     /// The widget the person pointed at, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The files that the person gave along with the request, by their paths in the workspace.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<String>,
     /// What the person copied last, in any program. Only when they allowed the agent to see it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copied: Option<String>,
@@ -81,6 +85,12 @@ pub struct AgentRequest {
     /// Whose agents it can ask, one line for each contact or group: `@marta (Marta)`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub people: Vec<String>,
+    /// The work that this request is a round of, with what the agent noted for itself, see [`crate::Matter`].
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub work: Value,
+    /// What woke the agent for this round. Nothing when the person said something.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub happened: Value,
     /// The latest requests of the same conversation that are over, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
@@ -230,6 +240,12 @@ pub enum ToolCall {
         #[serde(default)]
         samples: Vec<String>,
     },
+    /// Changes some lines of a file that is open. Only SalmOS itself makes this call, from the answer to
+    /// [`crate::Quick::GoOn`], so no model learns about it.
+    ChangeLines { path: String, changes: Vec<LineChange> },
+    /// Ends a round of work that takes days or weeks, as the last call instead of [`ToolCall::Reply`], and says what
+    /// wakes the agent again. See [`crate::matter`].
+    WaitFor(Round),
     /// Only for the agent of a build: starts the app in an empty room and runs its tests.
     CheckApp {},
 }

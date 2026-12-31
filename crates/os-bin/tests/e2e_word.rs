@@ -6,6 +6,8 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
+const PICTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/images/water.png");
+
 /// Runs commands that must all work, and returns what they printed.
 fn run(folder: &TempDir, commands: &[&str]) -> String {
     let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps");
@@ -48,4 +50,26 @@ fn a_word_file_is_made_written_and_opened_again() {
     has(r#""align": "end""#);
     let text = run(&folder, &["wait", "tree"]);
     assert!(text.contains("Camping | 84"), "{text}");
+}
+
+#[test]
+fn pictures_that_are_dropped_go_into_the_text_without_a_question() {
+    let folder = tempfile::tempdir().unwrap();
+    let outer = folder.path().join("outer");
+    std::fs::create_dir(&outer).unwrap();
+    for name in ["sea.png", "sun.png"] {
+        std::fs::copy(PICTURE, outer.join(name)).unwrap();
+    }
+    let keys = ["open write", "wait", "click write new_word_file", "wait"];
+    let held = run(&folder, &[&keys[..], &["hold-files outer/sea.png to write"]].concat());
+    assert!(held.contains("Put it into the text\nsea.png · Untitled"), "{held}");
+
+    let drop = ["wait", "drop outer/sea.png, outer/sun.png to write", "wait", "tree"];
+    let text = run(&folder, &drop);
+    assert!(text.contains("[picture 1][picture 2]"), "{text}");
+    assert!(!text.contains("question"), "{text}");
+    // Nothing of a text file goes into a document, so that opens in its own app.
+    std::fs::write(outer.join("letter.txt"), "Dear Ana").unwrap();
+    let text = run(&folder, &["wait", "drop outer/letter.txt to write", "wait", "tree"]);
+    assert!(text.contains("Dear Ana") && text.contains("window #notes"), "{text}");
 }

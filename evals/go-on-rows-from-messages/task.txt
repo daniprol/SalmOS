@@ -1,0 +1,30 @@
+# Put three people into a table by hand, and let the agent do the rest
+#
+# The messages are open in the window beside it. One of them is from somebody who doesn't sing, and one person
+# leaves the voice open. The fee follows from the age, and nobody says how.
+
+open write
+send write open_file {"path": "notes/Signups.md"}
+open sheets
+send sheets open_file {"path": "choir.csv"}
+wait
+send sheets change {"changes": [{"change": "put", "at": "A2", "text": "Oliver Marta\tA\t34\t18"}]}
+send sheets change {"changes": [{"change": "put", "at": "A3", "text": "Rivas Jon\tT\t16\t10"}]}
+send sheets change {"changes": [{"change": "put", "at": "A4", "text": "Baumann Edith\tS\t71\t18"}]}
+wait
+send sheets os.ask {"go_on": true}
+allow
+
+check
+only choir.csv
+file choir.csv has Name,Voice,Age,Fee Oliver Marta,A,34,18 Rivas Jon,T,16,10 Baumann Edith,S,71,18
+file choir.csv has Serra Pau,B,45,18
+file choir.csv has Brandt Lena,S,12,10
+file choir.csv has Vidal Tomás,B,52,18
+file choir.csv has Cole Ivy,A,17,10
+file choir.csv has Pons Rosa,A,63,18
+file choir.csv has Pons Miquel,T,66,18
+file choir.csv has Haddad Nadia,S,29,18
+file choir.csv has Lind Oskar,B,18,18
+file choir.csv has Nuñez Clara,
+file choir.csv lacks Falk | Greta

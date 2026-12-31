@@ -15,6 +15,7 @@ use os_core::{
 use super::Runtime;
 use super::bus::KEPT_EVENTS;
 use super::devices::Devices;
+use super::matters::Matters;
 use super::schedule::Schedule;
 use crate::branches::Branches;
 use crate::builds::Projects;
@@ -220,7 +221,10 @@ impl Runtime {
             copied_files: Default::default(),
             copying: 0,
             to_copy: None,
+            files_to_copy: None,
+            for_agent: None,
             schedule: Schedule::default(),
+            matters: Matters::default(),
             spaces: Vec::new(),
             in_space: None,
             invites: Vec::new(),
@@ -271,6 +275,7 @@ impl Runtime {
         runtime.load_own_words()?;
         runtime.load_devices()?;
         runtime.load_schedule()?;
+        runtime.load_matters()?;
         runtime.load_marks()?;
         runtime.load_kept_changes()?;
         runtime.load_updates()?;

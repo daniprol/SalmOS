@@ -241,6 +241,10 @@ fn mistakes_are_explained() {
             "Steps \"s\" is wrong: `items` has a wrong item 1: it needs the field `stage`",
         ),
         ("Feed { id = 'f' }", "Feed \"f\" needs the field `rows`"),
+        (
+            "Window('T', { takes = { { id = 'add', label = 'Add' } } })",
+            "`takes` has a wrong item 1: it needs the field `endings`",
+        ),
         ("Feed('f', { { line = 'a' } })", "needs the field `title`"),
         ("Row { 'hi' }", "Row is wrong: its children must be widgets, not the text \"hi\""),
         ("Row { Separator }", "not a function (are the brackets missing?)"),
@@ -304,7 +308,8 @@ fn every_command_can_be_built() {
             cmd.rename('a', 'b'), cmd.delete('a'), cmd.shell('ls'), cmd.ask('help'), false,
             cmd.send { msg_type = 'os.open', payload = { app = 'notes' } },
             cmd.schedule { delay_ms = 1.5 * 1000, msg_type = 'tick' },
-            cmd.error('oops'), cmd.notify('Tea', 'It is ready'), cmd.make_folder('a'), cmd.copy('a', 'b'),
+            cmd.error('oops'), cmd.notify('Tea', 'It is ready'),
+            cmd.tell('ready', { cup = 1 }), cmd.make_folder('a'), cmd.copy('a', 'b'),
         }",
     );
     let path = || "a".to_string();
@@ -331,6 +336,7 @@ fn every_command_can_be_built() {
             Command::Schedule { delay_ms: 1500, msg_type: "tick".into(), payload: Value::Null },
             Command::ReportError { error: "oops".into() },
             Command::Notify { title: "Tea".into(), text: "It is ready".into() },
+            Command::Tell { event: "ready".into(), fields: [("cup".to_string(), json!(1))].into() },
             Command::MakeFolder { path: path() },
             Command::CopyPath { path: path(), new_path: "b".into() },
         ]

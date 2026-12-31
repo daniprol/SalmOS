@@ -159,6 +159,7 @@ impl Runtime {
             "ask_people" => tr("Writing a question").into(),
             "start_build" => tr("Describing an app").into(),
             "plan" => tr("Planning").into(),
+            "wait_for" => tr("Writing down how it goes on").into(),
             "start_agents" => tr("Writing down what helpers have to do").into(),
             _ => tr("Thinking").into(),
         }
@@ -188,6 +189,7 @@ fn input_of(call: &ToolCall) -> String {
             let line = |step: &PlanItem| format!("{} {}", sign(step), step.text);
             steps.iter().map(line).collect::<Vec<_>>().join("\n")
         }
+        ToolCall::WaitFor(round) => round.note.clone(),
         ToolCall::StartAgents { agents } => {
             let line = |helper: &Helper| format!("{}: {}", helper.name, helper.goal);
             agents.iter().map(line).collect::<Vec<_>>().join("\n")
@@ -198,6 +200,7 @@ fn input_of(call: &ToolCall) -> String {
         ToolCall::FindTools { query } => query.clone(),
         ToolCall::UseSkill { file, .. } => file.clone().unwrap_or_default(),
         ToolCall::InspectUi { .. }
+        | ToolCall::ChangeLines { .. }
         | ToolCall::CheckApp {}
         | ToolCall::WorkOnCopy { .. }
         | ToolCall::Reply { .. } => String::new(),
@@ -208,7 +211,7 @@ fn input_of(call: &ToolCall) -> String {
 fn output_of(call: &ToolCall, output: &Value) -> String {
     match (call, output) {
         // It is the answer of the run.
-        (ToolCall::Reply { .. } | ToolCall::Plan { .. }, _) => String::new(),
+        (ToolCall::Reply { .. } | ToolCall::Plan { .. } | ToolCall::WaitFor(_), _) => String::new(),
         (ToolCall::StartAgents { .. }, Value::Array(helpers)) => {
             let text = |it: &Value, name: &str| it[name].as_str().unwrap_or_default().to_string();
             let line = |it: &Value| {

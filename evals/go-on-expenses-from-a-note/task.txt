@@ -1,0 +1,29 @@
+# Put two expenses into an app that has never heard of the agent, and let it do the rest
+#
+# The app keeps the kind that was chosen last. Each one needs three messages and one press of the button.
+
+app evals/apps/expenses
+open write
+send write open_file {"path": "documents/Weekend.md"}
+open expenses
+pick expenses kind 1
+type expenses what Train there
+submit expenses amount 24.50
+pick expenses kind 0
+type expenses what Lunch at the harbour
+submit expenses amount 31
+send expenses os.ask {"go_on": true}
+allow
+assert Museum
+assert Pastries
+assert Concert
+assert Train home
+gone dinner |
+assert Total: 148.00
+undo
+assert Total: 55.50
+redo
+assert Total: 148.00
+
+check
+only

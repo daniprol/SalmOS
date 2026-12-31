@@ -30,7 +30,9 @@ impl Runtime {
         let runs: Vec<Run> = self.runs_now().map(shorten).collect();
         // The one of the desktop is always there, so that it can get a mode before the first request.
         let desktop = DESKTOP_ID.to_string();
+        let works = self.matters_in_windows();
         let mut ids = vec![&desktop];
+        ids.extend(works.iter().map(|(id, _)| id));
         ids.extend(self.harness.conversations.iter().map(|it| &it.id));
         ids.extend(runs.iter().filter(|run| run.parent.is_none()).map(|run| &run.conversation));
         let mut conversations: Vec<Conversation> = Vec::new();
@@ -39,12 +41,15 @@ impl Runtime {
             let is_open = *id == DESKTOP_ID || id.contains(':') || self.windows.get(id).is_some();
             if is_open && conversations.iter().all(|known| known.id != *id) {
                 let mut conversation = self.conversation(id);
+                let window = works.iter().find(|(work, _)| work == id);
+                conversation.window = window.map(|(_, window)| window.clone()).unwrap_or_default();
                 conversation.can_undo_yolo = self.can_undo_yolo(&conversation);
                 conversations.push(conversation);
             }
         }
         let paused = self.harness.paused.clone();
         let (connected, confined) = (self.has_agent(), self.confines);
+        let front = self.windows.front().map(|window| window.id.clone());
         AgentStatus {
             connected,
             confined,
@@ -53,6 +58,7 @@ impl Runtime {
             runs,
             branches: self.branches.all(),
             ideas: self.ideas_now(),
+            can_go_on: front.filter(|front| connected && self.can_go_on(front)),
         }
     }
 
@@ -61,6 +67,7 @@ impl Runtime {
         let known = self.harness.conversations.iter().find(|known| known.id == id).cloned();
         let request = self.harness.runs.iter().rfind(|run| run.conversation == id);
         let title = match (id.strip_prefix(SCHEDULED), request) {
+            _ if let Some(matter) = self.matter_of(id) => matter.title.clone(),
             (Some(_), Some(run)) => cut_line(&run.request, MAX_TITLE),
             _ => self.title_of(id),
         };
@@ -132,6 +139,7 @@ impl Runtime {
             shown_in_window: by_app && window.is_some_and(|window| window.wants(DONE)),
             mode: (!prompt.by_person).then_some(Mode::Ask),
             foreign: prompt.foreign.clone(),
+            goes_on: prompt.goes_on.is_some(),
             ..Run::default()
         }
     }
@@ -166,6 +174,7 @@ impl Runtime {
             answer = run.reply.clone();
         });
         self.store_run(id);
+        self.join_steps_of(id);
         // A helper gives its answer to the run that it helps.
         if let Some(parent) = self.harness.run(id).and_then(|run| run.parent.clone()) {
             let sources = self.harness.foreign_of(id);
@@ -173,6 +182,7 @@ impl Runtime {
         }
         self.leave_branch(id);
         self.scheduled_task_ended(scheduled, outcome.clone(), answer);
+        self.round_ended(id);
         let of_build = self.harness.run(id).and_then(|run| build_of(&run.conversation));
         if let Some(build) = of_build.map(String::from) {
             self.build_ended(&build, &outcome);

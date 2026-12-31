@@ -14,6 +14,7 @@ use crate::display::Display;
 use crate::event::{Actor, EventRecord};
 use crate::foreign::Source;
 use crate::language::Language;
+use crate::matter::{Matter, Tells};
 use crate::package::{Installed, May};
 use crate::review::Review;
 use crate::run::Run;
@@ -117,6 +118,9 @@ pub struct SystemInfo {
     pub adding: Adding,
     /// What the agent does at a certain time, in the order in which it was made.
     pub schedule: Vec<ScheduledTask>,
+    /// What the agent works on for days or weeks, in the order in which it began.
+    #[serde(default)]
+    pub matters: Vec<Matter>,
     /// What runs now.
     pub work: Work,
     /// What the agents did, with all details, oldest first. Only while the app `agents` is on the
@@ -159,6 +163,9 @@ pub struct AppInfo {
     /// See [`crate::App::parts`].
     #[serde(default, skip_serializing_if = "PartNames::is_empty")]
     pub parts: PartNames,
+    /// See [`crate::App::tells`].
+    #[serde(default, skip_serializing_if = "Tells::is_empty")]
+    pub tells: Tells,
 }
 
 /// An app in the drawer: an agent made it and the person kept it, or it is from somebody else.

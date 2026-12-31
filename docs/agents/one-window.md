@@ -53,6 +53,7 @@ The agent looks for the conversation, writes in one or two sentences what they w
 | **Letters** | One conversation of Mail, or what a search finds. See above |
 | **PDFs and photos** | The Viewer is a part of the window: you turn the pages there |
 | **Apps that offer a part** | Such as [Cloud Status](https://github.com/daniprol/salmos-apps/tree/main/cloud-status): how one of your Workers does, beside your notes. The app runs in there itself, so the window around it gets nothing of your account |
+| **How far the agent is** | When it goes on by itself, see [work that takes weeks](long-work.md) |
 | **What a web page says** | The few facts that you need, as they were when the agent read the page, and a button that opens the page beside. The window asks you before it opens an address for the first time |
 
 Until you save the window, a part that uses a website or a service asks you once, also when you agreed to that for the app before.

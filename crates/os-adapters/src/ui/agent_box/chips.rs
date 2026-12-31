@@ -2,13 +2,14 @@
 //! that the person points at, and the copy that the agent works on.
 
 use os_core::ui::window_button_id;
-use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr};
+use os_core::{ButtonKind, Desktop, IconName, UiNode, fill, tr, tr_with};
 
-use super::{WIDGET, WINDOW};
+use super::{FILE, FILES, WIDGET, WINDOW, numbered};
 use crate::ui::on_copy::{self, DROP_COPY};
 use crate::ui::view_state::{DESKTOP, ViewState};
 
 const MAX_NAME: usize = 24;
+const MAX_FILES: usize = 2;
 
 /// The window that the next request is about, or the whole desktop; then the widget that the person
 /// points at, and the copy of the files that the agent works on.
@@ -31,10 +32,22 @@ pub fn chips(
     if let Some(widget) = pointed {
         chips.push(chip(WIDGET, &name_of(widget), None));
     }
+    chips.extend(file_chips(&view.agent_box.files));
     if let Some((label, icon)) = on_copy::chip_label(desktop, view, about) {
         chips.push(chip(DROP_COPY, label, Some(icon)));
     }
     chips
+}
+
+/// Many files are one chip, because there is not much room.
+fn file_chips(files: &[String]) -> Vec<UiNode> {
+    if files.len() > MAX_FILES {
+        let label = tr_with("{count} files", &[("count", &files.len())]);
+        return vec![chip(FILES, &label, Some(IconName::Attach))];
+    }
+    let name = |path: &String| path.rsplit('/').next().unwrap_or(path).to_string();
+    let one = |(at, path)| chip(&numbered(FILE, at), &name(path), Some(IconName::Attach));
+    files.iter().enumerate().map(one).collect()
 }
 
 pub fn chip(id: &str, label: &str, icon: Option<IconName>) -> UiNode {

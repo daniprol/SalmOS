@@ -219,6 +219,7 @@ fn a_keystroke_is_much_smaller_than_the_desktop() {
         };
         let window = UiNode::Window {
             menus: Vec::new(),
+            takes: Vec::new(),
             id: "notes".into(),
             title: "Notes".into(),
             x: 40,

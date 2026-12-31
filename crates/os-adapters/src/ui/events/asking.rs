@@ -7,10 +7,10 @@ use serde_json::json;
 use super::news::{DONE_MS, is_worth_reading};
 use super::{Controller, Scene, find, os_message};
 use crate::ui::agent_box::{
-    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FOUND, GROW, IDEA, IDEAS, KEEP, LEAVE_FULL_SCREEN,
-    MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD, SETUP, SHOW_CHANGES,
-    SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window, build_of,
-    conversation_id, number_of, shown,
+    ANSWER, ASK, ASK_ROW, CLOSE_ANSWER, CONNECT, FILE, FILES, FOUND, GO_ON, GROW, IDEA, IDEAS,
+    KEEP, LEAVE_FULL_SCREEN, MAKE_APP, MAKE_SKILL, MAKING, POINT, RESUME, RETRY, SAVE, SEE_BUILD,
+    SETUP, SHOW_CHANGES, SIGN_IN, STEPS, STOP, UNDO, WIDGET, WINDOW, WORK_STEPS, about_window,
+    build_of, conversation_id, number_of, offers_to_go_on, shown,
 };
 use crate::ui::at_work::working;
 use crate::ui::card::{BOX_ALLOW, BOX_ALWAYS, BOX_DENY, BOX_STOP, BOX_TRUST, asking_run};
@@ -176,7 +176,7 @@ impl Controller {
     pub(super) fn send_request(&mut self, desktop: &Desktop) -> Option<Message> {
         let request = self.view.agent_box.draft.trim().to_string();
         if request.is_empty() {
-            return None;
+            return self.go_on(desktop);
         }
         if !desktop.agent.connected {
             return self.open_setup();
@@ -185,6 +185,10 @@ impl Controller {
         let mut payload = self.request(&request, conversation_id(desktop, &self.view));
         if let Some(target) = self.view.pointed.take().filter(|key| is_in(key, window)) {
             payload["target"] = target.widget.into();
+        }
+        let files = std::mem::take(&mut self.view.agent_box.files);
+        if !files.is_empty() {
+            payload["files"] = json!(files);
         }
         self.view.agent_box.draft.clear();
         (self.view.agent_box.choosing, self.view.agent_box.ideas) = (None, None);
@@ -196,6 +200,16 @@ impl Controller {
         self.view.caret = Caret::default();
         (self.talk.until_ms, self.talk.recalled, self.cleared_draft) = (None, 0, None);
         Some(os_message(window, "os.ask", payload))
+    }
+
+    /// The row "Go on with the rest", also with Enter in the empty box.
+    fn go_on(&mut self, desktop: &Desktop) -> Option<Message> {
+        if !offers_to_go_on(desktop, &self.view) {
+            return None;
+        }
+        self.talk.until_ms = None;
+        self.focus_on(WidgetKey::box_input());
+        Some(os_message(about_window(desktop, &self.view), "os.ask", json!({ "go_on": true })))
     }
 
     /// One of the buttons in the box, or the Ask button in the taskbar.
@@ -269,12 +283,20 @@ impl Controller {
             }
             SETUP => return self.open_setup(),
             ASK_ROW => return self.send_request(desktop),
+            GO_ON => return self.go_on(desktop),
             WINDOW => {
                 let about_desktop = !self.view.agent_box.about_desktop;
                 self.view.agent_box.about_desktop = about_desktop;
                 (self.view.pointed, self.view.agent_box.ideas) = (None, None);
             }
             WIDGET => self.view.pointed = None,
+            FILES => self.view.agent_box.files.clear(),
+            other if let Some(at) = number_of(FILE, other) => {
+                let files = &mut self.view.agent_box.files;
+                if at < files.len() {
+                    files.remove(at);
+                }
+            }
             POINT => {
                 self.view.agent_box.is_pointing = !self.view.agent_box.is_pointing;
                 (self.view.pointed, self.view.agent_box.ideas) = (None, None);

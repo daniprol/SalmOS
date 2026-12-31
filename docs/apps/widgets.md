@@ -56,6 +56,7 @@ The root of every view.
 | `w`, `h` | The size when it opens, in logical pixels. The desktop has about 1280 by 680 of them. Without `h`, a window is as high as its content, or 340 with a list or a page in it. It is never too small for its content, and grows with it until somebody resizes it |
 | `flush` | `true` for a window from edge to edge, without space around its content. See [below](#from-edge-to-edge) |
 | `menus` | What a right click offers. See [below](#right-click) |
+| `takes` | Which files the window takes when somebody drops or pastes some. See [below](#files-from-outside) |
 | `modal` | `true` for a dialog: it dims everything behind it. ++escape++ presses its button with the id `cancel`, or closes it |
 
 `id`, `x` and `y` exist as well, but SalmOS decides them.
@@ -489,6 +490,34 @@ Window { title = "Mail",
 - While somebody writes in a text, only keys with ++ctrl++ or ++alt++, ++f1++ to ++f12++ and ++escape++ reach the items.
 - Texts have **Cut**, **Copy** and **Paste** without your help, and SalmOS adds **Ask the agent about this**.
 - Not everybody tries a right click. Give what is important a button too.
+
+## Files from outside
+
+People drag files from their computer onto a window, or paste them with ++ctrl+v++. `takes` says what yours does with them:
+
+```lua
+Window { title = "Claims",
+  takes = {
+    { id = "add_receipts", label = "Add the receipts", endings = { "pdf", "jpg", "png" } },
+  },
+  List { id = "pick", items = m.receipts },
+}
+```
+
+```lua
+if msg.type == "add_receipts" then
+  for _, path in ipairs(msg.paths) do table.insert(m.receipts, path) end
+end
+```
+
+- SalmOS copies the files into the workspace first. `msg.paths` are the copies, so `cmd.read_file` and the others work with them. An
+  app with `folders` gets them in the first of these.
+- `label` is what the person reads while they hold the files.
+- `endings` says which files you want, and `{ "*" }` is every file. The first entry counts that **all** the files fit. Without one, SalmOS
+  opens them in another app.
+- `takes` is a part of the view, so it can change: leave it out while nothing in your window can use a file.
+- As in a button, `id` can have more behind a colon: `add_receipts:7` gives you `msg.arg == "7"`. Use this to know what was open when they
+  let go, because a large copy takes a moment.
 
 ## From edge to edge
 

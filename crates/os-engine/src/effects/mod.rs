@@ -65,11 +65,12 @@ pub use shell::NAME as SHELL_NAME;
 pub(crate) use touch::Hands;
 pub(crate) use web::PACKAGE_READ;
 use web::{PAGE_LOADED, PAGE_PICTURE};
-pub(crate) use workspace::Stamp;
+pub use workspace::Brought;
 pub use workspace::Workspace;
 pub(crate) use workspace::bin::{few_of, names_of};
 pub(crate) use workspace::making::next_name;
 pub(crate) use workspace::names::{are_ordinary, with_slashes};
+pub(crate) use workspace::{Destination, Stamp};
 pub(crate) use workspace::{TRASH, is_present};
 
 /// News for a window that is not stored with the events: whoever wants it can have it again, and it

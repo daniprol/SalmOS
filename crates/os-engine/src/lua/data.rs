@@ -18,6 +18,8 @@ use mlua::{Lua, LuaSerdeExt, Table, Value as LuaValue};
 use os_core::{Command, Message, OsError, UiNode};
 use serde_json::{Map, Value, json};
 
+use crate::taking::keep_folders;
+
 use super::sandbox::readable;
 
 const MAX_DEPTH: usize = 100;
@@ -55,6 +57,9 @@ pub fn message_to_lua(lua: &Lua, message: &Message) -> Result<LuaValue, OsError>
 }
 
 pub fn view_to_lua(lua: &Lua, view: &UiNode) -> Result<LuaValue, OsError> {
+    let mut view = view.clone();
+    // A script can't choose where files go.
+    keep_folders(&mut view, None);
     let mut tree = serde_json::to_value(view)?;
     shift_selections(&mut tree, 1);
     to_lua(lua, &tree)

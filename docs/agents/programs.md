@@ -159,6 +159,20 @@ waits for another.
 Only the person can ask for ideas and choose one. So a program that is only the model never causes these questions by itself. With `--allow-permit`,
 it can send `key ctrl+space`.
 
+## Go on with the rest
+
+A `changes` question comes when the person chooses [Go on with the rest](overview.md#go-on-with-the-rest). `state.did` has what they did, and the answer has changes for the others:
+
+```json
+{"id": 5, "cant": "", "note": "Greta does not sing, so she is not in the list.", "entries": [], "lines": [
+  {"line": 0, "old": "", "new": ["Serra Pau,B,45,18"], "unsure": ""}
+]}
+```
+
+- When the state has a `file`, the changes are in `lines`. `line` counts from 1 and `old` is this line exactly. Line 0 adds something at the end.
+- Otherwise they are in `entries`: messages for the window, each with `msg_type`, `payload` and `unsure`.
+- `unsure` says in a few words what the person should look at. `cant` says why this can't be done, and then the usual `architect` question follows.
+
 ## Who the program is
 
 The one who plays the model must not also give the permissions. So the commands of a `--brain stdio`

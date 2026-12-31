@@ -191,7 +191,7 @@ pub enum MailNews {
     Accounts,
     /// Lists and open conversations may have changed.
     Changed,
-    /// New letters came to the inbox. `rows` has a few of them.
+    /// New letters came to the inbox. `rows` has the latest of them.
     New {
         count: usize,
         rows: Vec<MailRow>,

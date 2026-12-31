@@ -155,6 +155,10 @@ impl Runtime {
                 let started = self.start_build_tool(id, call);
                 started.map(Ran::Now).map_err(|error| error.to_string())
             }
+            ToolCall::ChangeLines { path, changes } => {
+                let command = self.change_lines(id, &path, &changes)?;
+                self.start_command(id, window_id, command)
+            }
             ToolCall::CheckApp {} => {
                 Err("only the agent of a build can use this. Start one with `start_build`".into())
             }
@@ -173,6 +177,8 @@ impl Runtime {
                      same answer. Look at it, and then reply"
                     .into())
             }
+            ToolCall::Reply { .. } if let Some(warning) = self.warning_before_end(id) => Err(warning),
+            ToolCall::WaitFor(round) => self.wait_for_tool(id, round),
             ToolCall::Reply { .. } => Ok(Ran::Now(json!("the person can read it"))),
         }
     }
@@ -256,7 +262,7 @@ fn is_proposal(msg_type: &str, payload: &Value) -> bool {
 
 /// The type and the payload of a message, as an app expects them. A model that saw the button
 /// `remove:3` may well send `remove:3`.
-fn with_arg(msg_type: &str, mut payload: Value) -> Result<(String, Value), String> {
+pub(super) fn with_arg(msg_type: &str, mut payload: Value) -> Result<(String, Value), String> {
     if payload.is_null() {
         payload = json!({});
     }

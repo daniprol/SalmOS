@@ -29,6 +29,9 @@ pub const SETUP: &str = "box.setup";
 /// What the next request is about. A click drops it, or takes the window back.
 pub const WINDOW: &str = "box.window";
 pub const WIDGET: &str = "box.widget";
+/// The files that go along with the request: one with its number, such as `box.file:0`, or all of them.
+pub const FILE: &str = "box.file";
+pub const FILES: &str = "box.files";
 pub const POINT: &str = "box.point";
 /// Shows the conversation about the window, or puts it away.
 pub const GROW: &str = "box.grow";
@@ -36,6 +39,8 @@ pub const GROW: &str = "box.grow";
 pub const IDEAS: &str = "box.ideas";
 /// One of them, with its number, such as `box.idea:0`.
 pub const IDEA: &str = "box.idea";
+/// Lets the agent go on with what the person began by hand.
+pub const GO_ON: &str = "box.go_on";
 /// A result of the search, with its number, such as `box.found:0`. A click opens it.
 pub const FOUND: &str = "box.found";
 /// The row that asks the agent instead of opening a result.

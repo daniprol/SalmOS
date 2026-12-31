@@ -15,6 +15,8 @@
 | **Check your spelling everywhere** | [Write](../get-started/write.md#spelling) does it in seven languages. Notes, Mail and the other apps don't yet, and nothing checks grammar |
 | **Show long notes fast** | From about 500,000 letters, Notes needs a moment for each one. Code and Write don't |
 | **Draw freely** | No games, no photo editor, no video |
+| **Take a dropped file on Wayland** | Copy it and press ++ctrl+v++, which [does the same](../get-started/files.md#bring-files-in) |
+| **Give a file to another computer** by dropping it | A window that shows another computer takes no files from this one, and neither does the demo in a web page |
 | **Sort a table with a click** on its header | An app can offer a `Select` for the order |
 | **Undo what left the computer** | A sent letter, a comment on GitHub, an upload |
 | **Undo your own commands** | What you do in Terminal yourself isn't in the history. What a command of the agent does to your files is |
@@ -34,6 +36,7 @@ Automatic tests run on Linux and on Windows. The following needs people, and had
 - **macOS.** Parts of the code are written for it. There is no download, and nobody has tested it.
 - **Windows, used by hand** for more than a short time. The program isn't signed, so Windows may warn you about it.
 - **Two physical computers.** Sharing and devices were tried between two networks inside of one computer.
+- **Dropping files on Windows.** It was tried by hand on Linux with X11 only.
 - **Real monitors.** How fast SalmOS draws was measured on Linux, on a screen that exists only in memory.
 - **Letters in a window for a goal** with a real mailbox. We used a mail server of our own.
 - **Real models with everything.** Many requests and whole apps were made with a small model. Newer parts, such as three attempts at once, or agents
@@ -54,7 +57,7 @@ If you try one of these, a [note about what happened](https://github.com/danipro
 
 These are not forgotten. [The decisions](decisions.md) have the reasons.
 
-- Agents that start by themselves, without a request or a [scheduled task](../get-started/apps.md#scheduled) of yours.
+- Agents that start by themselves, without a request, a [scheduled task](../get-started/apps.md#scheduled) or [a work](../agents/long-work.md) of yours.
 - Agents that send mail, install apps or answer questions of SalmOS.
 - A free canvas for apps.
 - Merging two living desktops into one.

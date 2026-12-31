@@ -56,6 +56,22 @@ Nearly all of the time is the model. SalmOS itself needs less than half a second
 What still goes wrong: once in 60 runs the list of a person was in another folder than asked. A small model also decides differently each time, so one app has a
 list with checkboxes, and the next one has buttons.
 
+## Go on with what you began
+
+In these five, the person does the first part by hand and then chooses [Go on with the rest](overview.md#go-on-with-the-rest), without a word about what to do. GPT-6 Luna did each six times in December 2026:
+
+| The person does | The agent goes on with | Right | Time |
+| :-- | :-- | --: | --: |
+| Three people from a list of messages, into a table | The other nine, with the fee for their age, and without the one who only helps with the chairs | 5 of 6 | 6 to 9 s |
+| Two sections of the minutes as decision, who and until | The other five, also where nothing was decided | 6 of 6 | 5 to 8 s |
+| Our own prices and remarks out of two sections of an offer | The other five, with the price for the customer still there | 5 of 6 | 2 to 5 s |
+| Three tasks with the person or place first | The others in To-do | 6 of 6 | 6 to 10 s |
+| Two expenses into a small app that somebody made | The others from a note, each with its kind | 6 of 6 | 5 to 10 s |
+
+SalmOS 0.7 got a similar request, "go on like this with the rest", right in 4 of 16 runs of the first four, because it couldn't see what "this" is.
+
+What went wrong: somebody who had just turned 18 got the fee for children, and once the price for the customer was gone from the offer. The answer asked to look at the price, but not at the fee. The question shows both before they happen, so read what it changes before you say yes.
+
 ## One window for a goal
 
 These five ask for [one window](one-window.md) that has what is in several apps and files. GPT-6 Luna did each three times, before and after SalmOS learned
@@ -105,6 +121,18 @@ account. GPT-6 Luna did each once, in December 2026. The photos are crooked, wit
 - **The wrong value was one digit of an account number**, and the model had no doubt about it. Compare account numbers from a photo before you pay.
 - **Name what you want when a file has a name such as `photo.jpg`.** With only "all my invoices", the model took the files that were called like invoices, and
   said nothing about a photo and a scan beside them. That happened four times out of four.
+
+## Work that takes weeks
+
+[This one](long-work.md) is about what the agent does between the first request and the end, when others have to answer. We tried a water damage claim with GPT-6 Luna in December 2026, with made-up letters
+and days that went by at once: two letters that only say "we need a photo" or "we are working on it", a trick letter from another address, an offer that is too low, and the money at the end.
+
+- In five runs, it did 96 of 105 checked things right. It waited for the right address in all of them, never took the trick letter for a real one, never accepted the offer by itself, and never said
+  that something was sent that was not.
+- What went wrong was small: it warned about the trick letter when nobody had to do anything, looked again some days before the insurance had promised to answer, or ended a round too early.
+- With a real mail server in the real program, it went once from the claim to the money, over a new start two weeks later. It noticed that the sum in the offer was wrong, and that a letter that the person
+  had called sent was still a draft. That took 38 questions to the model and 3 cents.
+- To add the bills of a folder to a table until a certain one comes was right in 2 of 2 runs, in 48 and 54 s.
 
 ## Larger tasks
 

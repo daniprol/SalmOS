@@ -73,6 +73,7 @@ pub(crate) use file_kinds::{file_icon, is_viewable, opens_path};
 use file_manager::FileManager;
 pub(crate) use file_manager::size_text;
 use history::History;
+pub(crate) use mail::LETTER;
 use mail::Mail;
 use os_bar::OsBar;
 use output::Output;
@@ -86,7 +87,7 @@ use terminal::Terminal;
 use usage::Usage;
 use viewer::Viewer;
 
-const FILES_ID: &str = "files";
+pub(crate) const FILES_ID: &str = "files";
 pub(crate) const BROWSER_ID: &str = "browser";
 pub(crate) const MAIL_ID: &str = "mail";
 pub(crate) const CHAT_ID: &str = "chat";
@@ -97,7 +98,7 @@ pub(crate) const SCHEDULE_ID: &str = "schedule";
 pub(crate) const ACTIVITY_ID: &str = "activity";
 pub(crate) const AGENTS_ID: &str = "agents";
 pub(crate) const HISTORY_ID: &str = "history";
-const USAGE_ID: &str = "usage";
+pub(crate) const USAGE_ID: &str = "usage";
 const BIN_ID: &str = "bin";
 pub(crate) const PEOPLE_ID: &str = "people";
 pub(crate) const OUTPUT_ID: &str = "output";
@@ -185,8 +186,8 @@ fn add(
     icon: IconName,
     make: fn() -> Box<dyn App>,
 ) {
-    let parts = make().parts();
-    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts };
+    let (parts, tells) = (make().parts(), make().tells());
+    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts, tells };
     registry.add(
         info,
         Box::new(move || Ok(make())),

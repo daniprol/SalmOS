@@ -226,6 +226,12 @@ impl Runtime {
                 tr("Started to build {what}"),
                 name.clone(),
             ),
+            ToolCall::ChangeLines { path, .. } => Words::new(
+                StepKind::File,
+                tr("Changing {what}"),
+                tr("Changed {what}"),
+                path.clone(),
+            ),
             ToolCall::CheckApp {} => Words::new(
                 StepKind::Use,
                 tr("Testing the app"),
@@ -255,6 +261,12 @@ impl Runtime {
                 tr("Making {what} attempts"),
                 tr("Made {what} attempts"),
                 attempts.to_string(),
+            ),
+            ToolCall::WaitFor(_) => Words::new(
+                StepKind::Say,
+                tr("Waiting for what comes next"),
+                tr("Waits for what comes next"),
+                String::new(),
             ),
             ToolCall::Reply { .. } => {
                 Words::new(StepKind::Say, tr("Answering"), tr("Answered"), String::new())

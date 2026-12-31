@@ -25,6 +25,7 @@
 //! - [`scrolling`]: the wheel and scroll bars.
 //! - [`selecting`]: several rows of a list.
 //! - [`carrying`]: dragging rows and icons.
+//! - [`holding`]: files from the computer around SalmOS.
 //! - [`item_keys`]: the keys of a menu that is closed.
 //! - [`feed`]: the mouse and the keys on a feed, such as a mailbox.
 //! - [`document`]: the mouse and the keys in a document.
@@ -59,6 +60,7 @@ pub(in crate::ui) mod find;
 mod finding;
 mod focus;
 mod follow;
+mod holding;
 mod item_keys;
 mod key;
 mod keys;

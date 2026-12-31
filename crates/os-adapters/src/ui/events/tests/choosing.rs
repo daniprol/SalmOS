@@ -41,6 +41,17 @@ fn the_choice_is_about_the_conversation_with_the_window() {
 }
 
 #[test]
+fn the_box_in_the_window_of_a_work_is_about_that_work() {
+    let mut person = person_with_modes();
+    let work =
+        Conversation { id: "matter:3".into(), window: "notes".into(), ..Conversation::default() };
+    person.desktop.agent.conversations.push(work);
+    person.clicks(DESKTOP, MODE);
+    let sent = person.clicks(DESKTOP, AUTO);
+    assert_sent(&sent, &[r#"desktop os.mode {"id":"matter:3","mode":"auto"}"#]);
+}
+
+#[test]
 fn the_arrows_go_through_the_modes() {
     let mut person = person_with_modes();
     person.agent_says(run("1", "", Outcome::Done));

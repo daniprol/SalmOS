@@ -45,7 +45,9 @@
 //! 40. [`version`]: the number of a SalmOS.
 //! 41. [`marks`]: what an agent did in a window, and what the person should look at, and [`doubts`]:
 //!     what plain code finds odd in it.
-//! 42. [`paper`]: what an app or a model can read in PDFs, scans and photos.
+//! 42. [`taking`]: files that a person drops or pastes, and what a window does with them.
+//! 43. [`paper`]: what an app or a model can read in PDFs, scans and photos.
+//! 44. [`matter`]: work of the agent that takes days or weeks, and what it waits for.
 
 pub mod activity;
 pub mod agent;
@@ -70,6 +72,7 @@ pub mod idea;
 pub mod language;
 pub mod mail;
 pub mod marks;
+pub mod matter;
 pub mod memory_store;
 pub mod mode;
 pub mod online;
@@ -93,6 +96,7 @@ pub mod shortcut;
 pub mod skill;
 pub mod spelling;
 pub mod system;
+pub mod taking;
 pub mod terminal;
 pub mod typing;
 pub mod ui;
@@ -131,6 +135,7 @@ pub use idea::{Idea, Ideas, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use marks::{AgentMark, MarkKind, MarkPlace, MarkSource, Remark, WindowMarks};
+pub use matter::{Happened, MATTER, Matter, MatterEvent, MatterState, Round, Tells, Wait};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, yolo_warning};
 pub use online::{
@@ -167,6 +172,7 @@ pub use shortcut::{Keys, Shortcut, Shortcuts};
 pub use skill::{NearbySkill, SavedSkill, SkillFile, SkillHead};
 pub use spelling::{Dictionary, Speller, WordHere};
 pub use system::{AppInfo, ChangeInfo, CopiedFiles, SavedApp, SystemInfo, WindowInfo};
+pub use taking::{DOWNLOADS, Handed, Held, Takes, Taking, Target, what_happens};
 pub use terminal::ShellMode;
 pub use typing::{Edit, WAS, merged};
 pub use ui::{

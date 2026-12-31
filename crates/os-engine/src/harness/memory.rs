@@ -53,6 +53,7 @@ impl Runtime {
         for run in interrupted {
             self.store.put_run(&run)?;
             self.scheduled_task_ended(run.scheduled(), run.outcome, run.reply);
+            self.round_ended(&run.id);
         }
         Ok(())
     }

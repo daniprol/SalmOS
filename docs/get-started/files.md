@@ -25,7 +25,28 @@ A right click shows what you can do, and most of it has a key too:
 - **Several files are one step.** ++ctrl+z++ takes back a whole paste, move or delete. While
   a large copy is being made, undo waits for it.
 - **Delete** moves things to the bin at once, without a question. An agent has to ask you first.
-- What you copy in Files is for Files, in all its windows. Other programs on your computer don't get it.
+- **Copy works with your other programs too.** What you copy here can be pasted in the file manager of your computer. The other way round, use ++ctrl+v++.
+
+## Bring files in
+
+Drag files from your computer onto SalmOS. While you hold them, a label says what will happen where you are:
+
+| Let go over | What happens |
+| :-- | :-- |
+| Files | They go into the folder that you see. This works with whole folders too |
+| A letter that you write | They are attached |
+| A Word file in Write | Pictures go into the text |
+| The [agent box](../agents/overview.md) | They go along with your question |
+| The desktop | They become icons |
+| Any other window | One file opens in the app for it. Several show in Files |
+
+++ctrl+v++ does the same with files that you copied in another program, and with a screenshot. They go to the window in front.
+
+- **Only a copy comes in.** Your own files stay as they are, where they are. The copies are in the folder `Downloads`, if nothing else fits better.
+- **++ctrl+z++ takes all of it back:** the copies, and what the app did with them.
+- **An app never learns** where a file was on your computer. It gets the copy.
+- An app that you made can [take files](../apps/widgets.md#files-from-outside) too.
+- On Linux with Wayland, use ++ctrl+v++. Dropping doesn't work there yet.
 
 ## The bin
 

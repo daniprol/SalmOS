@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::HINT_NAME;
 use crate::runtime::devices::changes_devices;
+use crate::runtime::matters::decides_about_matters;
 use crate::runtime::schedule::changes_schedule;
 use crate::runtime::screens::moves_windows;
 
@@ -36,6 +37,9 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         _ if moves_windows(msg_type) => actor.is_owner(),
         // Everybody else sends it as a command, and then the person is asked.
         _ if changes_schedule(msg_type) => actor.is_owner(),
+        // The agent would give itself work, or say yes to itself.
+        "os.wait_for" => actor.is_owner(),
+        _ if decides_about_matters(msg_type) => actor.is_owner(),
         _ if changes_drawer(msg_type) || changes_builds(msg_type) || changes_desktop(msg_type) => {
             actor.is_owner()
         }

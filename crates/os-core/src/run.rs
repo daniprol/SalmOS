@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::foreign::Source;
 use crate::language::{Language, spoken, tr, tr_with};
+use crate::matter::MATTER;
 use crate::mode::Mode;
 use crate::usage::Used;
 
@@ -18,6 +19,10 @@ pub struct Conversation {
     pub id: String,
     /// For people. Empty for `desktop`.
     pub title: String,
+    /// The open window that shows the work of this conversation, see [`crate::matter`]. What the person says there is
+    /// said here.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub window: String,
     #[serde(default)]
     pub mode: Mode,
     /// What the person said is fine to read.
@@ -86,6 +91,9 @@ pub struct Run {
     /// A service that the agent wanted to use, when it didn't work. The person gets a button for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs: Option<NeededService>,
+    /// It goes on with what the person began by hand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub goes_on: bool,
     /// What it did and is not sure about, for the person to look at.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsure: Vec<Unsure>,
@@ -222,6 +230,12 @@ pub fn go_on_with(sentence: &str) -> String {
 }
 
 impl Run {
+    /// Whether this is a round of a work that nobody asked for just now, see [`crate::matter`]. Its window says what came of
+    /// it, and a notice when the person is needed.
+    pub fn is_round(&self) -> bool {
+        self.mode == Some(Mode::Ask) && self.conversation.starts_with(MATTER)
+    }
+
     /// What it did, in a few words each. What it only looked at is no news, and what failed it
     /// tried again.
     pub fn deeds(&self) -> Vec<&str> {

@@ -105,6 +105,10 @@ impl Headless {
             "right-click" => self.right_click(rest),
             "drag" => self.drag(rest),
 
+            "hold-files" => self.hold_files(rest),
+            "drop" => self.drop_files(rest),
+            "paste-files" => self.paste_files(rest),
+
             "ask" | "start" => {
                 self.beside_agent = command == "start";
                 let (window_id, prompt) = first_word(rest);

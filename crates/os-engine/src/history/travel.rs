@@ -3,7 +3,7 @@
 use os_core::{Actor, Change, ChangeKind, Command, Message, OsError, SavedWindow, Timer, tr};
 use serde_json::json;
 
-use super::{Author, file_label};
+use super::{Author, Step, file_label};
 use crate::drawer::read;
 use crate::effects::{Request, is_slow_change};
 use crate::permissions::is_from_person;
@@ -248,9 +248,11 @@ impl Runtime {
             _ => file_label(&kind),
         };
         self.touch(&kind);
-        // The person allowed it, but it is still the agent's work.
-        let agent = request.step.as_ref().filter(|_| request.ticket.is_some());
-        let actor = agent.map_or(request.acting_as(), |step| step.actor.clone());
+        // The person allowed it, but it is still the work of the agent or the guest.
+        let is_others =
+            |step: &&Step| request.ticket.is_some() || matches!(step.actor, Actor::Remote(_));
+        let others = request.step.as_ref().filter(is_others);
+        let actor = others.map_or(request.acting_as(), |step| step.actor.clone());
         let run = request.run().or_else(|| self.history.run_of_latest(seq)).map(String::from);
         self.file_work_goes_on(run.as_deref(), request, &kind);
         let by = Author { actor, run };

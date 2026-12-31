@@ -24,6 +24,8 @@ everybody else.
 | `conversation.rs`, `memory.rs`, `progress.rs`, `steps.rs` | What people see of it, and what is remembered |
 | `modes.rs`, `undo.rs`, `costs.rs` | Modes, taking back a run, limits for money |
 | `../skills/` | The [skills](../agents/skills.md) of the agent: the folder, the tool, updates |
+| `just_did.rs` | What the person changed last by hand in a window |
+| `going_on.rs`, `line_changes.rs`, `foreseen.rs` | "Go on with the rest": the question, new lines for a file, and what the messages for an app would do |
 | `ideas.rs` | Ideas for what to do next, when the person asks for some |
 
 `os-core/src/agent.rs` and `run.rs` have the types. The way to a real model is an adapter: see [Models](outside.md#models).
@@ -34,11 +36,22 @@ everybody else.
 | :-- | :-- | :-- |
 | Reflexes | The app's `update` | No model |
 | Quick questions | `os-core/src/quick.rs`, `ideas.rs` | One question to a model without tools, only when the person asks for something. The answer has a fixed form |
-| Architect | `task.rs` | A large model with tools, only when a person asks, chooses an idea, or has made a scheduled task |
+| Architect | `task.rs` | A large model with tools, only when a person asks, chooses an idea, has made a scheduled task, or agreed to a work that goes on |
 
 **There is one quick question for all.** `Brain::quick` takes what it is about (`Quick`) and a state, and the answer has one of two forms: up to three ideas,
 which do nothing by themselves, or a list of changes, which SalmOS checks and makes. No caller gets a free text. An app never brings its own call of a model, and
 a new use is one more `Quick` with its instructions, so costs, limits, errors and the choice of the model stay in one place.
+
+**"Go on with the rest" is a usual run with another first turn.** `going_on.rs` asks the quick question `Quick::GoOn` instead of the large one. The answer becomes calls: `ChangeLines` for an open
+file, `send_message` for every other app. So the mode, the gate, costs, marks and Undo are the usual ones, and no app knows about it. When the answer doesn't fit, the same run goes on with the
+architect, who gets `just_did` too.
+
+- **What the person did comes from the history**, not from the keys. `just_did.rs` reads the changes of the last hour that the person made in this window, puts what belongs together into one, and
+  leaves out what others did. It is only data in every prompt.
+- **The question shows the end, not each step.** An app such as To-do saves after each message. `foreseen.rs` sends the messages that are left to a copy of the app, which can't do anything, and collects the
+  texts that it would write. The question shows the last one, and the yes counts for exactly these texts, once. Another text is a new question.
+- **The same copy finds messages that miss.** When they change nothing, or take away a row that the person has just added, they aren't sent, and the architect does it.
+- **All of it is one step for Undo**: `History::join_run` gives the changes of the run one `seq` when it ends. After a no, what the app did already is taken back.
 
 **No model watches.** SalmOS once asked a small model after each action. The buttons came when nobody wanted one, cost money all day, and sent windows
 to a provider without a request. So ideas come only for a key. The one exception is a switch in Mail that is off at first.
@@ -50,7 +63,7 @@ selected goes to the model with `os.suggest`, which is not kept in the history, 
 
 ## A run
 
-**Every request is a run.** It belongs to a conversation: a window, the desktop, or a scheduled task. Everything that follows from a run
+**Every request is a run.** It belongs to a conversation: a window, the desktop, a scheduled task, or [a work](#work-that-takes-weeks). Everything that follows from a run
 carries its id, in `Step.run`, and nobody guesses which run is meant.
 
 `Runtime::drive_agent` takes every run as far as it can, and is called again after every message and every finished job. Nothing in it
@@ -90,6 +103,29 @@ run was. It isn't repeated: nobody knows how far it got, and doing it twice can 
 - **A mode belongs to a conversation or a run**, and only the agent itself has one. Code that it wrote keeps the rules of
   [everybody else](safety.md), also when it was written in YOLO.
 - **An agent never gives itself work.** Code that it wrote can ask the agent something only when a person just used it.
+
+## Work that takes weeks
+
+What it is for people: [the page for them](../agents/long-work.md). `os-core/src/matter.rs` has the types, `runtime/matters.rs` the life of a work, `matters/waking.rs` what wakes
+it, `matters/window.rs` its window, `matters/deciding.rs` what the person says about it, `harness/rounds.rs` the tool `wait_for`, and `apps/agents/works.rs` the page and the part `work`. The code says *matter*, because
+*work* is everywhere.
+
+- **The agent works in rounds, and each round is a normal run.** A run ends with `wait_for`, and SalmOS starts the next one in the conversation `matter:3`. Between them there is no
+  agent, only a record in the store.
+- **The record has all that the next round needs**: the goal in the person's words, the steps, a note of the agent, what it waits for, and whose words it has read. A
+  conversation keeps only 12 requests, and a work can have more.
+- **The person begins it.** `wait_for` is refused in a run that no person asked for, unless it is about a work that they agreed to. What they agreed to is in `Matter.agreed`, and only
+  something wider needs a new yes.
+- **A round that nobody asked for has the mode Ask and the marks of all earlier rounds**, so a note can't carry the words of a stranger past the gate.
+- **Plain code compares.** A wait is a day, a file, or an event that an app has in `tells`. A new kind of event needs nothing in the harness: the app tells it. The engine tells
+  the letters for Mail, so they count without a window.
+- **Nothing gets lost while an agent works or is paused.** What happens goes to `woken_by`. `given` says how much of that the running round has seen.
+- **What the window says about a work is a part of the app Agents.** The code around it is the agent's, and could say anything.
+- **A round that ends without a word about what is next is not trusted at once.** Small models say "I drafted an answer" and forget that somebody has to write back. While a step is open
+  the agent hears that once, and only then the work is over.
+
+Nothing in the record but `window` and `saved` belongs to one computer, so another device of the person could go on with it. For that, one device at a time would have to be the one that wakes
+the agent. The looks of files in `files` are times and sizes of this computer, so the first look at another one would wake it once for nothing.
 
 ## Skills
 

@@ -14,6 +14,7 @@ use crate::apps::AGENTS_ID;
 use crate::builds::trial::check_trial_view;
 use crate::permissions::{Access, Attempt, Limits, Reach, Verdict, check};
 use crate::runtime::Runtime;
+use crate::taking::check_takes;
 
 /// One or two lines in a window of the usual size.
 const MAX_ERROR: usize = 160;
@@ -64,7 +65,7 @@ impl Runtime {
     }
 
     /// A window with the lines of its documents, and its parts that are other apps.
-    fn window_view(&self, window: &Window, has_agent: bool, is_shared: bool) -> UiNode {
+    pub(crate) fn window_view(&self, window: &Window, has_agent: bool, is_shared: bool) -> UiNode {
         let mut view = window_view(window, has_agent);
         self.fill_parts(window, is_shared, &mut view);
         self.fill_documents(&window.id, &mut view);
@@ -143,6 +144,7 @@ impl Runtime {
             suggestion_problem: self.harness.suggestion_problem.clone(),
             secrets: self.secrets.as_ref().map(|it| it.names.clone()).unwrap_or_default(),
             schedule: self.schedule.tasks.clone(),
+            matters: self.matters.all.clone(),
             work: self.work(),
             runs: self.runs_in_detail(),
             services: self.service_infos(),
@@ -212,6 +214,7 @@ pub(crate) fn check_view(
     if view.contains_os_only() {
         return Err(OsError::Denied("only the OS can show this widget".into()));
     }
+    check_takes(view)?;
     check_secrets(view)?;
     check_parts(view, capabilities)?;
     let mut ids = Vec::new();
@@ -305,7 +308,13 @@ pub(super) fn window_view(window: &Window, has_agent: bool) -> UiNode {
         let text = tr_with("This app can't be shown. {problem}", &[("problem", &problem)]);
         view = UiNode::window(window.app.title(), vec![error_text(text)]);
     }
-    let UiNode::Window { id, title, x, y, w, h, children, .. } = &mut view else { return view };
+    let UiNode::Window { id, title, x, y, w, h, takes, children, .. } = &mut view else {
+        return view;
+    };
+    if window.trial.is_some() {
+        // It has no files of the person.
+        takes.clear();
+    }
     *id = window.id.clone();
     if let Some(name) = window.name_of_view() {
         *title = format!("{title} · {name}");

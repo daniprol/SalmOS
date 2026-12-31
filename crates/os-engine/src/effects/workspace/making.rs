@@ -65,7 +65,7 @@ impl Workspace {
 
     /// Makes an empty file or folder with this name or, when it is taken, with a similar one. So nobody
     /// else can take it before it gets its content.
-    fn take_free_name(&self, path: &str, is_dir: bool) -> Result<String, OsError> {
+    pub(super) fn take_free_name(&self, path: &str, is_dir: bool) -> Result<String, OsError> {
         let full = self.resolve(path)?;
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder).map_err(|error| cant_make(path, error))?;
@@ -127,7 +127,7 @@ pub fn next_name(path: &str, is_dir: bool) -> String {
 }
 
 /// Fills `target`, which is there and empty. A link stays a link: what it leads to can be anywhere.
-fn copy_all(source: &Path, target: &Path) -> io::Result<()> {
+pub(super) fn copy_all(source: &Path, target: &Path) -> io::Result<()> {
     let details = fs::symlink_metadata(source)?;
     if details.is_symlink() {
         fs::remove_file(target)?;

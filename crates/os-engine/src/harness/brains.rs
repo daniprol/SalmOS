@@ -271,6 +271,7 @@ mod tests {
             mode: Mode::default(),
             on_copy: None,
             target: None,
+            given: Vec::new(),
             small_model: false,
             just_did: Vec::new(),
             input: None,
@@ -285,6 +286,8 @@ mod tests {
             people: Vec::new(),
             messages: vec![],
             fields: Default::default(),
+            work: Value::Null,
+            happened: Value::Null,
             earlier: vec![],
             history: vec![],
         }

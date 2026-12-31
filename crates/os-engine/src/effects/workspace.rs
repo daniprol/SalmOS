@@ -4,6 +4,7 @@
 //! is an error. Deleted files move to a hidden trash folder, so a delete can be undone.
 //!
 //! - [`trash`]: where that folder is.
+//! - [`bringing`]: copies of what a person drops or pastes.
 //! - [`bin`]: what people see of it.
 //! - [`making`]: new folders and copies.
 //! - [`names`]: what else a path can mean on Windows.
@@ -12,6 +13,7 @@
 //! - [`whole_files`]: files that are not text.
 
 pub mod bin;
+mod bringing;
 pub(super) mod making;
 pub mod names;
 mod open_files;
@@ -31,6 +33,8 @@ use serde_json::{Value, json};
 use super::{safe_write, text_file};
 use crate::lua::local_times;
 
+pub use bringing::Brought;
+pub(crate) use bringing::Destination;
 pub(crate) use open_files::Stamp;
 pub(crate) use paths::is_present;
 pub(super) use paths::is_trash;

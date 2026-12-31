@@ -15,6 +15,7 @@ impl UiNode {
             modal: false,
             flush: false,
             menus: Vec::new(),
+            takes: Vec::new(),
             children,
         }
     }

@@ -12,7 +12,7 @@ use crate::{local, start};
 pub fn run(options: &Options, link: &str) -> Result<(), OsError> {
     let themes = start::load_themes(options)?;
     let link: Link = link.parse()?;
-    let window = local::new_window(format!("SalmOS at {}", link.address))?;
+    let window = local::new_window(format!("SalmOS at {}", link.address), false)?;
     let transport = NetworkTransport::connect(&link, &options.name)?;
     transport.on_wake(window.waker());
     let mut remote = RemoteDesktop::new(Box::new(transport))?;

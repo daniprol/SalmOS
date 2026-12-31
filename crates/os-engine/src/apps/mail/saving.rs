@@ -88,8 +88,8 @@ impl Model {
         (writing.on_way, writing.draft.id) = (None, id);
         writing.kept = Some(Draft { id, ..sent });
         let mut commands = writing.save();
-        let path = writing.waits.take();
-        commands.extend(path.map(|path| mail(MailAction::AttachFile { draft: id, path })));
+        let paths = std::mem::take(&mut writing.waits).into_iter();
+        commands.extend(paths.map(|path| mail(MailAction::AttachFile { draft: id, path })));
         if !has_left {
             self.page = Page::Write(Box::new(writing));
         } else if writing.on_way.is_some() {
@@ -107,8 +107,8 @@ impl Model {
         if writing.is_dropped {
             return false;
         }
-        // The file goes only with the save of whoever chose it, see `attach`.
-        (writing.on_way, writing.waits) = (None, None);
+        // The files go only with the save of whoever chose them, see `attach`.
+        (writing.on_way, writing.waits) = (None, Vec::new());
         if has_left && !matches!(self.page, Page::Letters) {
             self.leaving.push(writing)
         } else {

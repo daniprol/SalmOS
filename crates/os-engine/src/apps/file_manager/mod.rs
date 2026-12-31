@@ -21,7 +21,7 @@ use super::widgets::{dismiss_error, send, shorten};
 use super::{FILES_ID, patches_only};
 use crate::apps::file_kinds::opens_path;
 use crate::lua::LuaHooks;
-use changing::Naming;
+use changing::{Naming, name_of};
 pub use entry::{
     Entry, ROOT, day_text, folder_and_name, listed_entries, parent, size_text, within,
 };
@@ -132,7 +132,8 @@ impl App for FileManager {
 
     fn message_fields(&self) -> MessageFields {
         let path = ("path", "a file, which is selected in its folder, or a folder to open");
-        message_fields(&[("show", &[path, ("is_dir", "true for a folder")])])
+        let paths = ("paths", "several files of one folder, instead of `path`");
+        message_fields(&[("show", &[path, ("is_dir", "true for a folder"), paths])])
     }
 
     fn update(&mut self, msg: Message) -> Vec<Command> {
@@ -184,6 +185,13 @@ impl Model {
         }
         match msg.msg_type.as_str() {
             "show" => {
+                let paths: Vec<String> =
+                    serde_json::from_value(msg.payload["paths"].clone()).unwrap_or_default();
+                if let Some(path) = paths.first() {
+                    let commands = self.show(path, false);
+                    self.arrived = paths.iter().map(|path| name_of(path).into()).collect();
+                    return commands;
+                }
                 let is_dir = msg.payload["is_dir"] == true;
                 return msg.text("path").map(|path| self.show(path, is_dir)).unwrap_or_default();
             }

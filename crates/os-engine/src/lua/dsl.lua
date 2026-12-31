@@ -73,9 +73,9 @@
 --                                             cells such as "B2:C9", "B:B" or "Prices!B:B", also those that formulas
 --                                             give. Each of `rows` is a list, and a day in it is a text
 --                                             such as "2026-12-29". The file must be open
---     cmd.insert_picture(path, picture)    -> picture_inserted { path, selection }
+--     cmd.insert_picture(path, picture, more) -> picture_inserted { path, selection }
 --                                             puts the file `picture` into the open Word file `path`,
---                                             where the person is
+--                                             where the person is, and then those in the list `more`
 --     cmd.edit_document { path = p, take_back = { against = other } }
 --                                             makes the text the same as in this other open document,
 --                                             or only the lines that are selected in `take_back.at`
@@ -156,6 +156,8 @@
 --     cmd.notify(title, text)              tells the person something while they look at something else, such
 --                                             as that a timer is over. Two short lines, and a window has one
 --                                             notification at a time. A click on it leads to this window
+--     cmd.tell(event, fields)              says that something of `app.tells` happened, such as `cmd.tell("failed",
+--                                             { site = "shop" })`. The agent can wait for it. Nobody sees the fields
 --     cmd.error(text)                      shows an error with a [Fix] button
 --   Named fields work too: `cmd.write_file { path = "a.txt", content = m.body }`.
 --
@@ -243,6 +245,11 @@ define_widget("Window", "window", { "title" }, { title = text }, {
                 -- without it. An item sends its `id` like a button, and its `keys`, such as "f2",
                 -- "delete" or "ctrl+d", do the same. The label "-" is a line. A right click on a
                 -- row of a List or Table selects it first, so the items are about what is selected
+  takes = list_of(check.record({ id = text, label = text, endings = texts }, {})),
+                -- files that the person drops on the window or pastes, such as { id = "add_photos",
+                -- label = "Add the photos", endings = { "png", "jpg" } }, or { "*" } for every file. The
+                -- app gets the message `id` with `msg.paths`, which are copies that it can use. The first one
+                -- that all files fit counts, and without one SalmOS opens them in another app
   flush = flag, -- the content reaches the edges. A `Row` at the top is then a toolbar, a `Text`
                 -- at the bottom a status line, and a `List` at the left of a `SplitPane` a sidebar
 })
@@ -462,8 +469,8 @@ define_command("edit_document", "edit_document", { "path", "steps" }, { path = t
 define_command("outline_document", "outline_document", { "path" }, { path = text }, {})
 define_command("export_document", "export_document", { "path", "new_path" },
   { path = text, new_path = text }, {})
-define_command("insert_picture", "insert_picture", { "path", "picture" },
-  { path = text, picture = text }, {})
+define_command("insert_picture", "insert_picture", { "path", "picture", "more" },
+  { path = text, picture = text }, { more = texts })
 define_command("dictionary", "dictionary", { "language", "get" }, {},
   { language = one_of(languages), get = flag })
 define_command("find_in_document", "find_in_document", { "path", "words", "from", "back" },
@@ -491,6 +498,7 @@ define_command("schedule", "schedule", { "delay_ms", "msg_type", "payload" },
 define_command("use_service", "use_service", { "tool", "arguments" }, { tool = text },
   { arguments = fields })
 define_command("notify", "notify", { "title", "text" }, { title = text }, { text = text })
+define_command("tell", "tell", { "event", "fields" }, { event = text }, { fields = fields })
 define_command("error", "report_error", { "error" }, { error = text }, {})
 
 ---------------------------------------------------------------------------------------------------

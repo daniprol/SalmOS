@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
-use os_core::{Date, Found, Spot};
+use os_core::{Date, Found, Spot, Target};
 use os_look::widgets::Act;
 
 use super::context_menu::ContextMenu;
@@ -170,6 +170,8 @@ pub struct ViewState {
     pub outlined: BTreeMap<String, f32>,
     /// What the mouse carries now.
     pub carried: Option<Carried>,
+    /// Files that the person holds over SalmOS, from the computer around it.
+    pub held: Option<HeldFiles>,
     /// A window that is being dragged, and where it is for now.
     pub dragging: Option<(String, Rect)>,
 }
@@ -211,6 +213,17 @@ pub enum Cargo {
     },
 }
 
+/// Files from the computer around SalmOS, before the person lets go of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldFiles {
+    /// Where the mouse is. Not every computer says it meanwhile.
+    pub at: Option<(i32, i32)>,
+    /// What gets them. `None` when nothing can.
+    pub target: Option<Target>,
+    /// What will happen, in two lines.
+    pub words: [String; 2],
+}
+
 /// The windows that the person chooses from while they hold down Ctrl or Alt.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Switcher {
@@ -234,6 +247,8 @@ pub struct BoxState {
     pub open: bool,
     /// The request that is being written.
     pub draft: String,
+    /// The files that go along with it, by their paths in the workspace.
+    pub files: Vec<String>,
     /// The person dropped the window, so the request is about the whole desktop.
     pub about_desktop: bool,
     /// The next click points at a widget.

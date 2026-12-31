@@ -30,8 +30,8 @@ pub struct Writing {
     pub is_dropped: bool,
     pub finding: Finding,
     pub files: Option<FilePicker>,
-    /// A file that waits until the letter is on the disk.
-    pub waits: Option<String>,
+    /// Files that wait until the letter is on the disk.
+    pub waits: Vec<String>,
     pub doubt: Option<Doubt>,
     /// `to`, `cc`, `bcc` and [`TEXT`], as far as an agent wrote them and the person didn't since.
     pub by_agent: BTreeSet<&'static str>,

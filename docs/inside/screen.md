@@ -31,6 +31,9 @@ Drawing and the mouse use the same boxes, so what you see is what you click. One
   go over the network. The same goes for what a person types in the agent box and what it finds.
 - **What a person drags stays local too.** The line of a `SplitPane` moves without a message (`events/dividing.rs`), and so do the months of a calendar. An app
   hears only what it asked for, and once: the share when the line is let go, or the chosen day.
+- **Files from outside have one rule for all windows.** `os_core::what_happens` says what a drop or a paste does, from the `takes` of the window. The label
+  shows its answer (`events/holding.rs`, `draw/holding.rs`), and the engine acts by the same one. No app has code of its own for a drop. winit doesn't
+  say where files are held, so `window/pointer.rs` asks X11 or Windows, and elsewhere they go to the window in front.
 - **A tone is a meaning, not a color.** Each theme has three `tones`. `Ui::tone_ink` makes one as dark or as light as its ground needs, so a text in it can
   always be read. The tests check every theme.
 - **The OS draws what people must be able to trust.** The question before something dangerous, the signs below a title, the agent box and the

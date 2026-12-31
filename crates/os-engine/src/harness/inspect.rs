@@ -175,6 +175,7 @@ impl Runtime {
         });
         self.add_mail(&mut desktop);
         self.add_parts(&mut desktop);
+        self.add_tells(&mut desktop);
         desktop
     }
 }
@@ -250,6 +251,11 @@ pub(crate) fn shorten_texts(value: &Value, max: usize) -> Value {
 /// Whether the end of a text is missing in the result of a tool.
 pub(crate) fn is_cut(text: &str) -> bool {
     text.chars().count() > OUTPUT.text
+}
+
+/// The model of an app, as much as an agent sees of it.
+pub(super) fn shorten_state(state: &Value) -> Value {
+    shorten(state, STATE)
 }
 
 fn shorten(value: &Value, limits: Limits) -> Value {

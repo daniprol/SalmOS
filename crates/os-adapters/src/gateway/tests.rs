@@ -33,6 +33,8 @@ fn config(provider: Provider) -> GatewayConfig {
 
 fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
     AgentRequest {
+        work: Value::Null,
+        happened: Value::Null,
         people: Vec::new(),
         code: Vec::new(),
         desktop: json!(null),
@@ -46,6 +48,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         mode: Mode::default(),
         on_copy: None,
         target: None,
+        given: Vec::new(),
         small_model: false,
         just_did: Vec::new(),
         input: None,

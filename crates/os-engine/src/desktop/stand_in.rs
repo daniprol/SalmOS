@@ -47,6 +47,7 @@ impl App for StandIn {
                             repair the app, and then start SalmOS again.");
         UiNode::Window {
             menus: Vec::new(),
+            takes: Vec::new(),
             id: String::new(),
             title: self.app_id.clone(),
             x: 0,

@@ -22,7 +22,7 @@ pub fn run(options: &Options) -> Result<(), OsError> {
     // Only the stdio brain listens to these answers, and it needs --headless.
     let (_, answers) = std::sync::mpsc::channel();
     let agent = brains::connect(options, answers)?;
-    let window = new_window("SalmOS".into())?;
+    let window = new_window("SalmOS".into(), true)?;
     let _lock = start::lock_data(options)?;
     let mut runtime = start::start_runtime(options, &themes, agent)?;
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::from(window.waker());
@@ -53,12 +53,16 @@ pub fn run(options: &Options) -> Result<(), OsError> {
 }
 
 /// A window that is as large as the screen suggests.
-pub fn new_window(title: String) -> Result<DesktopWindow, OsError> {
+pub fn new_window(title: String, takes_files: bool) -> Result<DesktopWindow, OsError> {
     let (width, height) = start::DESKTOP_SIZE;
     let clock = || wall_clock(now_ms());
-    DesktopWindow::new(WindowOptions { title, width, height, clock }).map_err(|error| {
-        OsError::Screen(format!("can't open a window. Without a screen, use --headless. {error}"))
-    })
+    DesktopWindow::new(WindowOptions { title, width, height, clock, takes_files }).map_err(
+        |error| {
+            OsError::Screen(format!(
+                "can't open a window. Without a screen, use --headless. {error}"
+            ))
+        },
+    )
 }
 
 /// The OS behind the window.
@@ -88,6 +92,9 @@ impl Computer {
                     self.runtime.act(message);
                 }
             }
+            // The window says that they can't go to another computer.
+            UiEvent::Files { .. } if self.devices.is_away() => {}
+            UiEvent::Files { target, files } => self.runtime.take_in(target, files),
             // Nobody finds files on another computer from here.
             UiEvent::Search(_) if self.devices.is_away() => {}
             UiEvent::Search(words) => self.runtime.search(&words),
@@ -109,22 +116,26 @@ impl Computer {
         let people = self.sharing.people().clone();
         let now = Some((self.runtime.version(), self.devices.version(), self.display, people));
         let (found, scale) = (self.runtime.new_found(), self.runtime.scale());
+        let for_agent = self.runtime.files_for_agent();
         let next_tick = Some(self.runtime.time_to_tick());
         if self.shown == now {
-            return Ok(News { desktop: None, found, scale, next_tick });
+            return Ok(News { desktop: None, found, for_agent, scale, next_tick });
         }
         self.shown = now;
         self.sharing.publish(&mut self.runtime);
         let mut desktop = self.runtime.desktop();
         show_people(&mut desktop, self.sharing.people());
         let desktop = self.devices.shown(desktop, &self.runtime, &self.themes, self.display);
-        Ok(News { desktop: Some(desktop), found, scale, next_tick })
+        Ok(News { desktop: Some(desktop), found, for_agent, scale, next_tick })
     }
 
     /// Follows the setting, tells the OS what the person copied, and copies what they copied with a button.
     fn look_at_clipboard(&mut self) -> Result<(), OsError> {
         if let Some(text) = self.runtime.text_to_copy() {
             self.clipboard.write(text);
+        }
+        if let Some(paths) = self.runtime.files_to_copy() {
+            self.clipboard.write_files(paths);
         }
         match (self.runtime.watches_clipboard(), &self.copied) {
             (true, None) => self.copied = Some(self.clipboard.watch()),

@@ -5,14 +5,21 @@ use os_core::{Actor, Message, OsError, tr};
 
 use super::{FIX_PROMPT, missing};
 use crate::branches::MAX_ATTEMPTS;
-use crate::harness::{AgentPrompt, BY_PERSON};
+use crate::harness::{AgentPrompt, BY_PERSON, GoOn};
 use crate::origin::asked_by;
 use crate::runtime::Runtime;
+
+/// How many files can come with a request.
+const MAX_GIVEN: usize = 100;
 
 impl Runtime {
     /// `os.ask`: asks the agent something about the window, or the agent of a build in a trial window.
     pub(super) fn ask(&mut self, message: &Message) -> Result<(), OsError> {
+        let is_true = |name: &str| message.payload[name] == true && message.actor.is_owner();
+        let goes_on = is_true("go_on")
+            .then(|| if is_true("in_selection") { GoOn::Selected } else { GoOn::Rest });
         let prompt = message.text("prompt").or_else(|| message.text("value"));
+        let prompt = prompt.or(goes_on.map(|_| tr("Go on with the rest")));
         let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
         if self.ask_about_build(message, &prompt)? {
@@ -23,14 +30,21 @@ impl Runtime {
         let foreign = asked_by(&message.actor, &prompt);
         // Only the person decides about copies of their files.
         let copies = message.index("copies").filter(|_| message.actor.is_owner());
+        // They came in through the box of the person, see `taking`.
+        let given: Vec<String> =
+            serde_json::from_value(message.payload["files"].clone()).unwrap_or_default();
+        let is_there = |path: &String| message.actor.is_owner() && self.workspace.exists(path);
+        let given = given.into_iter().filter(is_there).take(MAX_GIVEN).collect();
         let prompt = AgentPrompt {
             window_id: message.window_id.clone(),
             prompt,
             target,
+            given,
             copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
             foreign,
+            goes_on,
             ..AgentPrompt::default()
         };
         self.ask_agent(prompt, false)?;

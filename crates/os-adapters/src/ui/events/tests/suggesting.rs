@@ -4,7 +4,7 @@ use os_core::{Ideas, IdeasState, OfferedIdea, Outcome};
 
 use super::asking::run;
 use super::*;
-use crate::ui::agent_box::{IDEA, IDEAS, numbered};
+use crate::ui::agent_box::{GO_ON, IDEA, IDEAS, numbered};
 use crate::ui::view_state::DESKTOP;
 
 const SUGGEST: &str = "ctrl+shift+space";
@@ -114,4 +114,40 @@ fn nobody_asks_a_model_when_there_is_none() {
     person.desktop.agent.connected = false;
     assert_sent(&person.wants_ideas(), &[]);
     assert!(person.box_is_open(), "it says how to get one");
+}
+
+#[test]
+fn enter_in_the_empty_box_goes_on_with_what_the_person_did() {
+    let mut person = notes_and_files();
+    person.controller.view.agent_box.can_search = true;
+    person.opens_the_box();
+    assert!(!person.has(GO_ON));
+    assert_sent(&person.presses(Key::Enter), &[]);
+
+    person.desktop.agent.can_go_on = Some("notes".into());
+    assert!(person.has(GO_ON));
+    assert_sent(&person.presses(Key::Enter), &[r#"notes os.ask {"go_on":true}"#]);
+    assert!(person.box_is_open());
+    assert_sent(&person.clicks(DESKTOP, GO_ON), &[r#"notes os.ask {"go_on":true}"#]);
+    person.agent_says(run("1", "", Outcome::Working));
+    assert!(!person.has(GO_ON), "one after the other");
+}
+
+#[test]
+fn nobody_is_asked_to_go_on_who_wants_something_else() {
+    let mut person = notes_and_files();
+    person.desktop.agent.can_go_on = Some("notes".into());
+    person.opens_the_box();
+    assert!(!person.has(GO_ON), "not on a guest's screen");
+    person.controller.view.agent_box.can_search = true;
+    assert!(person.has(GO_ON));
+    person.types("x");
+    assert!(!person.has(GO_ON));
+    person.presses(Key::Backspace);
+    person.wants_ideas();
+    assert!(!person.has(GO_ON));
+    person.presses(Key::Escape);
+    person.desktop.agent.can_go_on = Some("files".into());
+    person.opens_the_box();
+    assert!(!person.has(GO_ON), "it is another window");
 }

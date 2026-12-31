@@ -7,6 +7,7 @@
 //! mouse, keyboard ──► Controller ──► UiEvent::Message ─┐
 //! new window size ─────────────────► UiEvent::Resized ─┼──► step ──► News ──► draw
 //! words in the agent box ───────────► UiEvent::Search ──┤
+//! dropped or pasted files ──────────► UiEvent::Files ───┤
 //! timer, waker ────────────────────► UiEvent::Tick ────┘
 //! ```
 //!
@@ -14,21 +15,25 @@
 //! - [`input`]: from winit's events to our [`Input`].
 //! - [`clipboard`]: copy and paste with other programs.
 //! - `identity`: the icon and the name of the window for the computer around it.
+//! - [`dropping`]: files that the person drags here from another program.
+//! - [`pointer`]: where the mouse is meanwhile.
 //! - [`notify`]: tells the computer what an app says while SalmOS is not in front.
 //! - [`pace`]: when to draw, and when to tick.
 //! - [`pixels`]: how large a pixel is, and copying the picture to the screen.
 
 mod clipboard;
+mod dropping;
 mod identity;
 mod input;
 mod notify;
 mod pace;
 mod pixels;
+mod pointer;
 mod screen;
 
 use std::time::Duration;
 
-use os_core::{Date, Desktop, Display, Found, Message, OsError};
+use os_core::{Date, Desktop, Display, Found, Handed, Message, OsError, Target};
 use winit::event_loop::EventLoop;
 
 use crate::ui::Themes;
@@ -43,6 +48,8 @@ pub struct WindowOptions {
     pub height: u32,
     /// The time for the taskbar, such as `18:42`, and the day for calendars. Asked once a minute.
     pub clock: fn() -> (String, Option<Date>),
+    /// Whether files can get in here. Not when the desktop is on another computer.
+    pub takes_files: bool,
 }
 
 /// What the window tells the OS behind it.
@@ -52,6 +59,8 @@ pub enum UiEvent {
     Resized(Display),
     /// The person did something.
     Message(Message),
+    /// They dropped files here, or pasted them.
+    Files { target: Target, files: Vec<Handed> },
     /// The person looks for something with the agent box. Without words, it was only opened.
     Search(String),
     /// Some time went by, or somebody called the waker.
@@ -65,6 +74,8 @@ pub struct News {
     pub desktop: Option<Desktop>,
     /// What the last search found, when there is more of it.
     pub found: Option<Vec<Found>>,
+    /// The files that the person gave to the agent box. They are in the workspace now.
+    pub for_agent: Option<Vec<String>>,
     /// How large the person wants everything, in percent. `None` for what suits the screen.
     pub scale: Option<u16>,
     /// How long until the next [`UiEvent::Tick`], when it is needed soon.
