@@ -2869,7 +2869,7 @@
   "Then everything stays as it is.": "Entón todo queda como está.",
   "Went on in {what}: 1 change.": "Seguín en {what}: 1 cambio.",
   "Went on in {what}: {count} changes.": "Seguín en {what}: {count} cambios.",
-  "Please look at this:": "Mira isto, por favor:"
+  "Please look at this:": "Mira isto, por favor:",
   "A date is gone: {value}": "Falta unha data: {value}",
   "An account is gone: {value}": "Falta unha conta: {value}",
   "An amount is gone: {value}": "Falta un importe: {value}",

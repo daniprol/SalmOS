@@ -105,6 +105,9 @@ fn the_rest_of_a_table_is_one_question_and_one_step_of_undo() {
     assert!(run.reply.contains("- Falk,: No age in the letter"), "{}", run.reply);
     assert_eq!((run.unsure.len(), run.unsure[0].path.as_deref()), (1, Some("choir.csv")));
     assert!(seen.lock().unwrap().requests.is_empty(), "the usual agent has nothing to do");
+    let marks = desk.os.desktop().marks;
+    let doubts = marks.values().flat_map(|it| &it.marks).filter_map(|it| it.doubt.as_deref());
+    assert_eq!(doubts.collect::<Vec<_>>(), ["No age in the letter"]);
     desk.person("desktop", "os.undo", json!({}));
     assert_eq!(desk.read("choir.csv").unwrap(), "name,age\nOliver,34\n");
     desk.person("desktop", "os.redo", json!({}));
