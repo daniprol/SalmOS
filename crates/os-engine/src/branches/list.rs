@@ -4,9 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use os_core::{Branch, BranchChanges, BranchState, OsError, Source};
+use os_core::{Branch, BranchChanges, BranchState, OsError, Source, tr};
 
 use super::folder::{self, failed};
+use super::settling::is_settled;
 use crate::effects::Workspace;
 use crate::origin::add_all;
 
@@ -29,6 +30,8 @@ pub(crate) struct Entry {
     pub workspace: Option<Workspace>,
     /// What changed, for an agent that compares several attempts.
     pub brief: String,
+    /// A program of others works on it, or did when SalmOS ended.
+    pub is_with_program: bool,
 }
 
 impl Branches {
@@ -68,6 +71,21 @@ impl Branches {
         self.place.join(id)
     }
 
+    /// Fails while a program could put a link in the way of SalmOS, which would open the wrong file with all rights of the
+    /// person. A program of others does as it likes while SalmOS works, and our own agent waits.
+    pub fn out_of_reach(&self, id: &str) -> Result<(), OsError> {
+        let Some(entry) = self.get(id) else { return Ok(()) };
+        let is_working = entry.branch.state == BranchState::Working;
+        let why = match () {
+            () if is_working && entry.is_with_program => tr("an agent still works on this copy"),
+            () if !is_working && !is_settled(&self.folder(id)) => {
+                tr("SalmOS has to look at this copy once more. Try again in a moment")
+            }
+            () => return Ok(()),
+        };
+        Err(OsError::File(why.into()))
+    }
+
     /// Adds one that has no files yet, and returns its id. The ids are in the order of their time.
     pub fn add(&mut self, mut branch: Branch) -> String {
         let mut number = branch.at_ms;
@@ -76,7 +94,12 @@ impl Branches {
         }
         branch.id = format!("copy-{number}");
         let id = branch.id.clone();
-        self.entries.push(Entry { branch, workspace: None, brief: String::new() });
+        self.entries.push(Entry {
+            branch,
+            workspace: None,
+            brief: String::new(),
+            is_with_program: false,
+        });
         id
     }
 
@@ -140,5 +163,6 @@ fn load(folder: &Path) -> Option<Entry> {
     let branch: Branch = serde_json::from_slice(&fs::read(folder.join(ABOUT)).ok()?).ok()?;
     let is_itself = folder.file_name().is_some_and(|name| *name == *branch.id);
     let workspace = folder::open(folder).ok().filter(|_| is_itself)?;
-    Some(Entry { branch, workspace: Some(workspace), brief: String::new() })
+    let is_with_program = branch.state == BranchState::Working;
+    Some(Entry { branch, workspace: Some(workspace), brief: String::new(), is_with_program })
 }

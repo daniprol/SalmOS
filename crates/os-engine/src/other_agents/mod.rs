@@ -71,9 +71,11 @@ impl Runtime {
             return Ok(());
         }
         // Never in the person's own files, whatever went wrong before.
-        if !self.confines || self.branch_of(Some(id)).is_none() {
+        let branch = self.branch_of(Some(id)).map(String::from);
+        let Some(branch) = branch.filter(|_| self.confines) else {
             return Err(OsError::Brain(tr(NOT_HERE).into()));
-        }
+        };
+        self.branches.change(&branch, |it| it.is_with_program = true)?;
         let folder = self.workspace_of_run(Some(id))?.root().to_path_buf();
         let program = self.other_programs.iter().find(|program| (program.look)().id == with);
         let program = program.cloned().ok_or_else(|| OsError::Brain("it is gone".into()))?;

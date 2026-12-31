@@ -11,7 +11,7 @@ use os_core::{
 use serde_json::json;
 
 use super::compare::Comparison;
-use super::{keep, settling};
+use super::keep;
 use crate::effects::{Outcome, Request};
 use crate::harness::cut_line;
 use crate::history::Step;
@@ -68,6 +68,11 @@ impl Runtime {
             let list = message.payload[name].as_array().into_iter().flatten();
             list.filter_map(|it| it.as_str().map(String::from)).collect::<Vec<_>>()
         };
+        if let Err(error) = self.branches.out_of_reach(&branch.id) {
+            self.branches.set_state(&branch.id, BranchState::Working)?;
+            self.compare_branch(branch.id.clone());
+            return Err(error);
+        }
         let command = Command::KeepBranch {
             branch: branch.id.clone(),
             leave: paths("leave"),
@@ -99,6 +104,7 @@ impl Runtime {
         else {
             return Err(OsError::Invalid("this is not about a copy".into()));
         };
+        self.branches.out_of_reach(id)?;
         let branch = self.known_branch(id)?;
         let (state, id) = (branch.state, branch.id.clone());
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&id));
@@ -117,9 +123,6 @@ impl Runtime {
             }));
         }
         Ok(Box::new(move || {
-            if state == BranchState::Ready {
-                settling::settle(&folder)?;
-            }
             let comparison = Comparison::new(&workspace, &folder)?;
             let (files, more) = comparison.files(&workspace);
             let changed = comparison.changes(&files);

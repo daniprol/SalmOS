@@ -302,9 +302,19 @@ fn a_copy_that_was_being_moved_is_still_there() {
 #[test]
 fn a_new_setting_of_git_is_shown_because_it_can_start_programs() {
     let it = Copied::of(&[("a.txt", "a")]);
-    let names = [".git/HEAD", ".git/config", ".git/modules/lib/config", ".git/objects/1"];
-    names.iter().for_each(|name| write(&it.copy, &format!("p/{name}"), "[core]"));
+    let names = ["HEAD", "commondir", "config", "modules/lib/config", "objects/1"];
+    names.iter().for_each(|name| write(&it.copy, &format!("p/.git/{name}"), "[core]"));
     let shown: Vec<_> = it.files().into_iter().map(|it| (it.path, it.lines.len())).collect();
-    let expected = [("p/.git/config", 1), ("p/.git/modules/lib/config", 1), ("p/.git", 0)];
-    assert_eq!(shown, expected.map(|(path, lines)| (path.to_string(), lines)));
+    let expected = ["p/.git/commondir", "p/.git/config", "p/.git/modules/lib/config"];
+    let expected = expected.map(|path| (path.to_string(), 1)).into_iter();
+    assert_eq!(shown, expected.chain([("p/.git".to_string(), 0)]).collect::<Vec<_>>());
+}
+
+/// What Cargo built stays out, and nobody hears that it was deleted.
+#[test]
+fn a_folder_that_only_now_looks_built_loses_nothing() {
+    let it = Copied::of(&[("docs/target/mine.txt", "mine")]);
+    write(&it.copy, "docs/target/CACHEDIR.TAG", "");
+    settling::settle(&it.folder).unwrap();
+    assert_eq!(it.changes(), []);
 }

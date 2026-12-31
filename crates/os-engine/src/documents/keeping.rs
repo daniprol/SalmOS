@@ -49,6 +49,7 @@ impl Runtime {
     /// copy that an agent made and that waits for the person.
     pub(super) fn place_of<'p>(&self, path: &'p str) -> Result<(&Workspace, &'p str), OsError> {
         let Some((copy, inside)) = in_copy(path) else { return Ok((&self.workspace, path)) };
+        self.branches.out_of_reach(copy)?;
         let entry = self
             .branches
             .get(copy)

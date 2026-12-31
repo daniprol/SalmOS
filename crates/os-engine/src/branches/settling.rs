@@ -19,14 +19,14 @@ use crate::effects::copies::Look;
 const SETTLED: &str = "settled";
 const NEW: &str = "new-files";
 const OLD: &str = "old-files";
-/// Reading and keeping can want it at the same time.
+/// So that no agent begins to work on a copy while it is being moved.
 static ONE_BY_ONE: Mutex<()> = Mutex::new(());
 
-/// Moves the copy in the folder of a branch out of reach, unless that is done. This can take a while.
+/// Moves the copy in the folder of a branch out of reach, unless that is done. This can take a while. Only the end of
+/// the work may do it, because it takes the folder away under whoever works there.
 pub fn settle(folder: &Path) -> Result<(), OsError> {
     let _guard = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
-    // Elsewhere a command can change the person's own files too, so another folder would protect nothing.
-    if !confine::is_possible() || folder.join(SETTLED).exists() {
+    if is_settled(folder) {
         return Ok(());
     }
     let (files, new, old) = (folder.join(FILES), folder.join(NEW), folder.join(OLD));
@@ -43,8 +43,15 @@ pub fn settle(folder: &Path) -> Result<(), OsError> {
     fs::write(folder.join(SETTLED), "").map_err(failed)
 }
 
+/// Whether nothing that an agent started can reach the files. On systems that confine no command, such a command could
+/// change the person's own files too, so another folder would protect nothing.
+pub fn is_settled(folder: &Path) -> bool {
+    !confine::is_possible() || folder.join(SETTLED).exists()
+}
+
 /// An agent is about to work on the copy.
 pub fn unsettle(folder: &Path) -> Result<(), OsError> {
+    let _guard = ONE_BY_ONE.lock().unwrap_or_else(PoisonError::into_inner);
     match fs::remove_file(folder.join(SETTLED)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(failed(error)),
         _ => Ok(()),
@@ -60,10 +67,14 @@ fn copy_all(from: &Path, to: &Path) -> Result<(), OsError> {
         .ok_or_else(|| OsError::File(tr("the copy has too many files by now").into()))?;
     fs::create_dir_all(to).map_err(failed)?;
     let root = File::open(from).map_err(failed)?;
-    for path in look.folders.iter().filter(|path| !is_built(&look, path)) {
+    for path in &look.folders {
         fs::create_dir_all(to.join(path)).map_err(failed)?;
     }
-    for path in look.files.keys().filter(|path| !is_built(&look, path)) {
+    // What Cargo built is large, and Cargo makes it again. Its mark stays, or the files of such a folder would look as if
+    // they had been deleted.
+    let is_copied =
+        |path: &&String| !is_built(&look, path) || path.ends_with("target/CACHEDIR.TAG");
+    for path in look.files.keys().filter(is_copied) {
         let copied = open(&root, from, path).and_then(|file| copy_file(file, &to.join(path)));
         match copied {
             // It would look as if the agent had deleted it.
@@ -113,7 +124,7 @@ fn copy_file(mut from: File, to: &Path) -> io::Result<()> {
 /// As they are, for an agent that goes on here. Nobody follows them when the person keeps the files.
 #[cfg(unix)]
 fn copy_links(look: &Look, from: &Path, to: &Path) {
-    for path in look.links.iter().filter(|path| !is_built(look, path)) {
+    for path in &look.links {
         if let Ok(target) = fs::read_link(from.join(path)) {
             let _ = std::os::unix::fs::symlink(target, to.join(path));
         }

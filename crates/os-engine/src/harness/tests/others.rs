@@ -215,6 +215,24 @@ fn a_paper_that_it_reads_itself_is_foreign() {
     }
 }
 
+/// The same as below by another way: a window that shows a file of the copy, and saves it.
+#[test]
+fn no_window_opens_files_of_the_copy_while_it_works() {
+    let open =
+        || json!({ "commands": [{ "cmd": "open_document", "path": "copy-1000000:/a.txt" }] });
+    let answers = vec![vec![send("one", "run", open())], vec![reply("Done.")]];
+    let Some((mut desk, seen)) = toy_desk("echo new > a.txt", answers, Vec::new()) else { return };
+    desk.write("a.txt", "mine");
+    desk.open("one");
+    desk.person("desktop", "os.mode", json!({ "id": "pad", "mode": "auto" }));
+    desk.ask_toy();
+    let result = last_result(&seen).output.to_string();
+    assert!(result.contains("still works on this copy"), "{result}");
+    assert_eq!(desk.os.agent_status().branches[0].id, "copy-1000000");
+    desk.person("one", "run", open());
+    assert_eq!(desk.os.lines_now("copy-1000000:/a.txt").unwrap()[0].text, "new");
+}
+
 /// It could put a link in the way of SalmOS, which has all rights of the person.
 #[test]
 fn salmos_does_no_work_on_files_for_it() {

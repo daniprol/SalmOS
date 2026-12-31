@@ -102,7 +102,8 @@ Codex and Claude Code carry out their own steps, so our gate can't stop them. Wh
 - **The windows are offered on this computer only**, with a new secret for each request (`os-adapters/src/other_agents/offer.rs`).
 - **The account stays with SalmOS.** With a plan, Codex gets a copy of who the person is, without the part that gives new access. SalmOS has Codex renew it before a
   request, outside of any (`os-adapters/src/other_agents/account.rs`). A request that could change it could send all later ones to the account of somebody else.
-- **SalmOS opens no files for them.** They run while it would, and could put a link in its way. So `fs_ops` is not offered, and `check_on_copy` refuses it too.
+- **SalmOS opens no files for them.** They run while it would, and could put a link in its way. So `fs_ops` is not offered, `check_on_copy` refuses it too, and
+  `Branches::out_of_reach` closes the copy for windows, such as Code and Copies, until the work is done.
 - **What they started ends with them** (`effects/confine/family.rs`). One that hides on purpose can live on, but it can't reach anything anymore: the person
   looks at a new folder with the same files, and keeps files only out of that one (`branches/settling.rs`). This is so for every agent on a copy.
 - **What they read by themselves they tell us themselves.** Pages, papers and output of commands count as foreign as they do for our agent, but a program that lies about

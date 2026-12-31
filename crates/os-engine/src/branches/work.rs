@@ -9,6 +9,7 @@ use os_core::{
 use serde_json::json;
 
 use super::compare::Comparison;
+use super::list::Entry;
 use super::on_copy::brief;
 use super::{Made, folder, settling};
 use crate::builds::build_of;
@@ -179,13 +180,24 @@ impl Runtime {
 
     /// After a restart, for the copies on which an agent worked then.
     pub(crate) fn load_branches(&mut self) {
-        let left = self.branches.iter().filter(|it| it.branch.state == BranchState::Working);
+        let is_left = |it: &&Entry| {
+            let state = it.branch.state;
+            // The last one is from an older SalmOS, or its files could not be read.
+            state == BranchState::Working
+                || state == BranchState::Ready
+                    && !settling::is_settled(&self.branches.folder(&it.branch.id))
+        };
+        let left = self.branches.iter().filter(is_left);
         let left: Vec<String> = left.map(|it| it.branch.id.clone()).collect();
-        left.into_iter().for_each(|id| self.compare_branch(id));
+        for id in left {
+            let state = self.branches.set_state(&id, BranchState::Working);
+            self.show_problem(state);
+            self.compare_branch(id);
+        }
         self.forget_old_branches();
     }
 
-    fn compare_branch(&mut self, branch: String) {
+    pub(super) fn compare_branch(&mut self, branch: String) {
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&branch));
         let work = move || {
             settling::settle(&folder)?;
@@ -216,7 +228,7 @@ impl Runtime {
         }
         let changed = self.branches.change(id, |it| {
             (it.branch.changed, it.branch.state) = (compared.changed, BranchState::Ready);
-            it.brief = compared.brief;
+            (it.brief, it.is_with_program) = (compared.brief, false);
         });
         self.show_problem(changed);
         self.announce_copy();

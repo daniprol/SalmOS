@@ -150,14 +150,32 @@ fn folder_row(path: &str, all: &[&Difference]) -> BranchFile {
     }
 }
 
-/// `web/node_modules/left-pad/index.js` becomes `web/node_modules`. Most paths stay as they are, and so do
-/// the programs that git runs by itself, and its settings, which can name others. A project in a project has
-/// both too, such as in `.git/modules/lib/config`.
+/// What git writes for itself with every commit.
+const OF_GIT: [&str; 11] = [
+    "objects",
+    "refs",
+    "logs",
+    "modules",
+    "worktrees",
+    "index",
+    "HEAD",
+    "ORIG_HEAD",
+    "FETCH_HEAD",
+    "COMMIT_EDITMSG",
+    "packed-refs",
+];
+/// What can make git run a program, or tells it to look for these elsewhere. A project in a project has them too, such as
+/// in `.git/modules/lib/config`.
+const STARTS_PROGRAMS: [&str; 5] = ["hooks", "config", "config.worktree", "commondir", "gitdir"];
+
+/// `web/node_modules/left-pad/index.js` becomes `web/node_modules`. Most paths stay as they are, and so does what is
+/// special in the folder of git.
 fn folded_path(path: &str) -> &str {
     if let Some((_, inside)) = format!("/{path}").split_once("/.git/") {
-        let mut names = inside.split('/');
-        let is_run = |name: &str| ["hooks", "config", "config.worktree"].contains(&name);
-        if names.any(|name| is_run(&name.to_lowercase())) {
+        let is_usual = inside.split('/').next().is_some_and(|name| OF_GIT.contains(&name));
+        // Some disks don't tell large letters from small ones.
+        let starts = |name: &str| STARTS_PROGRAMS.contains(&&*name.to_lowercase());
+        if !is_usual || inside.split('/').any(starts) {
             return path;
         }
     }
