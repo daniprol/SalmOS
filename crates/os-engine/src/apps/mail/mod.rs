@@ -10,6 +10,7 @@
 //! - `folders`, `list`, `changes`, `offers`, `keys`: finding conversations, and putting them in order.
 //! - `reader`, `letter`, `invite`, `links`: reading.
 //! - `writing`, `saving`, `files`, `sending`, `people`, `editor`: writing.
+//! - `waiting`: letters that come back when nobody answers.
 //! - `part`: a conversation in the window of another app.
 //! - `setup`, `setup_page`, `accounts`: connecting accounts.
 //! - `agent`, `guests`: what others than the person see and can do.
@@ -42,6 +43,7 @@ mod setup;
 mod setup_page;
 mod times;
 mod view;
+mod waiting;
 mod writing;
 
 use os_core::{
@@ -221,6 +223,7 @@ impl Model {
             "part_open" => return self.open_whole(),
             "dismiss" => self.notice = None,
             "typed_time" => return self.type_time(msg),
+            "typed_day" => return self.type_day(msg),
             "no_time" => self.asks_time = None,
             _ => {}
         }

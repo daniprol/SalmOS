@@ -78,6 +78,7 @@ pub fn remove(db: &Connection, id: &str) -> Result<(), OsError> {
         "DELETE FROM words WHERE rowid IN (SELECT id FROM letters WHERE account = ?1)",
         "DELETE FROM raws WHERE letter IN (SELECT id FROM letters WHERE account = ?1)",
         "DELETE FROM places WHERE letter IN (SELECT id FROM letters WHERE account = ?1)",
+        "DELETE FROM reminders WHERE letter IN (SELECT id FROM letters WHERE account = ?1)",
         "DELETE FROM changes WHERE id IN (SELECT change FROM tasks WHERE account = ?1)",
         "DELETE FROM tasks WHERE account = ?1",
         "DELETE FROM known_ids WHERE account = ?1",

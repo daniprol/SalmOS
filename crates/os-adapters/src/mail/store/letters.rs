@@ -4,12 +4,12 @@
 use std::collections::BTreeSet;
 
 use os_core::OsError;
-use os_core::mail::{MailHint, Person, Reply};
+use os_core::mail::{FolderRole, MailHint, Person, Reply};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use super::threads::{Newcomer, thread_for, topic};
-use super::{integer, people, raws, row, rows, run, word};
+use super::{integer, people, raws, reminders, row, rows, run, word};
 use crate::mail::imap::flag;
 use crate::mail::letters::read::ReadLetter;
 
@@ -112,7 +112,16 @@ pub fn add(
     if new.is_whole {
         set_text(db, letter, new.bytes, read)?;
     }
+    // A machine that says "I am on holiday" has answered nothing.
+    if !is_own && !read.is_automatic && !is_spam(db, new.folder)? {
+        reminders::note_answer(db, letter)?;
+    }
     Ok(Added { letter, thread, is_new: true })
+}
+
+fn is_spam(db: &Connection, folder: i64) -> Result<bool, OsError> {
+    let sql = "SELECT 1 FROM folders WHERE id = ?1 AND role = ?2";
+    Ok(row(db, sql, params![folder, word(FolderRole::Spam)], |_| Ok(()))?.is_some())
 }
 
 /// Keeps the people in a letter, for the start of an address. Only for letters that nobody knew.
@@ -242,6 +251,7 @@ pub fn forget(db: &Connection, letter: i64) -> Result<(), OsError> {
         "DELETE FROM words WHERE rowid = ?1",
         "DELETE FROM raws WHERE letter = ?1",
         "DELETE FROM places WHERE letter = ?1",
+        "DELETE FROM reminders WHERE letter = ?1",
         "DELETE FROM letters WHERE id = ?1",
     ] {
         run(db, sql, [letter])?;

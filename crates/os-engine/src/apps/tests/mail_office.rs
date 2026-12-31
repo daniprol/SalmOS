@@ -128,7 +128,12 @@ impl Office {
                 MailChange::Move(folder) => *place = MailPlace::Folder(folder),
                 MailChange::Snooze(_) => *place = MailPlace::Snoozed,
                 MailChange::Delete => *place = MailPlace::All,
+                MailChange::StopWaiting => {}
             }
+        }
+        if change == MailChange::StopWaiting {
+            let letters = self.letters.iter_mut().filter(|it| threads.contains(&it.thread));
+            letters.for_each(|letter| letter.reminder = None);
         }
         if let MailChange::Read(is_read) = change {
             let letters = self.letters.iter_mut().filter(|it| threads.contains(&it.thread));

@@ -1,7 +1,7 @@
 //! What the threads of one account share: what somebody wants from them, how the account is, and how they
 //! end.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -46,6 +46,8 @@ pub struct Office {
     state: Mutex<MailState>,
     /// Another connection hears of changes in the inbox.
     pub is_watched: AtomicBool,
+    /// The clock when it began to look for new letters the last time that it could.
+    looked_ms: AtomicU64,
 }
 
 impl Office {
@@ -57,6 +59,7 @@ impl Office {
             bell: Condvar::new(),
             state: Mutex::new(MailState::Connecting),
             is_watched: AtomicBool::new(false),
+            looked_ms: AtomicU64::new(0),
         }
     }
 
@@ -118,6 +121,15 @@ impl Office {
         let has_changed = *known != state;
         *known = state;
         has_changed
+    }
+
+    /// All letters that came until then are here.
+    pub fn set_looked(&self, at_ms: u64) {
+        self.looked_ms.store(at_ms, Ordering::SeqCst);
+    }
+
+    pub fn has_looked_since(&self, at_ms: u64) -> bool {
+        self.looked_ms.load(Ordering::SeqCst) >= at_ms
     }
 
     pub fn set_watched(&self, is_watched: bool) -> bool {

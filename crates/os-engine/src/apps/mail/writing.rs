@@ -85,10 +85,15 @@ impl Model {
     /// Begins an answer to the letter that is open, or to the chosen conversation as soon as its letters
     /// are here.
     pub fn begin(&mut self, next: Next) -> Vec<Command> {
+        if next == Next::Remind {
+            self.reminds = self.unanswered().map(|letter| letter.id);
+            let answer = |letter| mail(MailAction::Answer { letter, all: true });
+            return self.reminds.map(answer).into_iter().collect();
+        }
         if let Some(letter) = self.last_letter().map(|letter| letter.id) {
             return vec![mail(match next {
                 Next::Reply => MailAction::Answer { letter, all: false },
-                Next::ReplyAll => MailAction::Answer { letter, all: true },
+                Next::ReplyAll | Next::Remind => MailAction::Answer { letter, all: true },
                 Next::Forward => MailAction::Forward { letter },
             })];
         }
