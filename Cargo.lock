@@ -3958,7 +3958,7 @@ dependencies = [
 
 [[package]]
 name = "os-adapters"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -4021,7 +4021,7 @@ dependencies = [
 
 [[package]]
 name = "os-bin"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -4036,7 +4036,7 @@ dependencies = [
 
 [[package]]
 name = "os-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4045,7 +4045,7 @@ dependencies = [
 
 [[package]]
 name = "os-docx"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "os-core",
  "os-office",
@@ -4055,7 +4055,7 @@ dependencies = [
 
 [[package]]
 name = "os-engine"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64 0.23.1",
  "ignore",
@@ -4082,7 +4082,7 @@ dependencies = [
 
 [[package]]
 name = "os-look"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "harfrust",
  "serde",
@@ -4093,7 +4093,7 @@ dependencies = [
 
 [[package]]
 name = "os-office"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "quick-xml 0.42.0",
  "thiserror 2.0.24",
@@ -4102,7 +4102,7 @@ dependencies = [
 
 [[package]]
 name = "os-sdk"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "os-core",
  "serde",
@@ -4111,7 +4111,7 @@ dependencies = [
 
 [[package]]
 name = "os-server"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "askama",
  "axum",
@@ -4130,7 +4130,7 @@ dependencies = [
 
 [[package]]
 name = "os-web"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "emscripten-functions",
  "os-adapters",
@@ -4143,7 +4143,7 @@ dependencies = [
 
 [[package]]
 name = "os-xlsx"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "ironcalc",
  "os-office",

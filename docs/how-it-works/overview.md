@@ -1,6 +1,6 @@
 # The big picture
 
-*Fifteen minutes. For people who want to know what it is made of, without reading the code. It describes version 0.7.0.*
+*Fifteen minutes. For people who want to know what it is made of, without reading the code. It describes version 0.8.0.*
 
 SalmOS is one program, written in Rust. It opens one window on the system that you have, and that window is a desktop. The
 apps on it are not programs of your computer. They are pieces of code that live inside of SalmOS, and that can do nothing

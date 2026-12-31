@@ -11,7 +11,7 @@ app = {
   -- `files_changed` is also sent when the app opens. `add` is for agents, who learn from `fields` what
   -- belongs into it.
   messages = { "files_changed", "add" },
-  fields = { add = { value = "the text of the new task" } },
+  fields = { add = { value = "the text of the new task. For a bill or a letter it is what to do about it, such as `Pay Ruiz 12.50 by 3 May`" } },
   -- For a second window on the same tasks, and for the talk of a workspace.
   views = { "Board", "Card" }, -- people read tr("Board") and tr("Card")
 }
