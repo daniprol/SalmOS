@@ -24,6 +24,8 @@ uvx zensical build --strict                      # the documentation
 CI runs the same ones. To see the documentation while you write, run `uvx zensical serve`. It is published at
 <https://daniprol.github.io/SalmOS/> when `main` changes.
 
+To try Mail with a real server, start [the one for tests](tools/mail-server/README.md). It needs Docker, and nothing leaves it.
+
 ## Rules for code
 
 - **Dependencies point inward.** `os-engine` and `os-adapters` depend on `os-core` and never on each other.

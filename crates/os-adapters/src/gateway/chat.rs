@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
 use super::provider::{Answer, Provider, Tokens, count, marked_text};
-use super::{GatewayConfig, Question, ideas, pictures};
+use super::{GatewayConfig, Question, pictures, quick};
 
 /// Google's word for calls that Gemini did not make in this conversation.
 const NO_SIGNATURE: &str = "skip_thought_signature_validator";
@@ -58,16 +58,16 @@ fn with_effort(mut body: Value, effort: Option<&str>) -> Value {
     body
 }
 
-pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
+pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
     let body = json!({
         "model": question.model,
         "max_tokens": question.room,
         "response_format": {
             "type": "json_schema",
-            "json_schema": { "name": "ideas", "strict": true, "schema": ideas::schema() }
+            "json_schema": { "name": "answer", "strict": true, "schema": quick::schema(question.form) }
         },
         "messages": [
-            { "role": "system", "content": config.ideas_prompt },
+            { "role": "system", "content": (config.quick_prompt)(question.about) },
             { "role": "user", "content": question.text }
         ]
     });

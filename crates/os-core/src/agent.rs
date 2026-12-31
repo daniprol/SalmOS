@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::app::MessageFields;
+use crate::changes::JustDid;
 use crate::language::Language;
 use crate::mode::Mode;
 use crate::paper::PictureForModel;
@@ -45,6 +46,10 @@ pub struct AgentRequest {
     /// What the person copied last, in any program. Only when they allowed the agent to see it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copied: Option<String>,
+    /// What the person changed by hand in the window lately, oldest first. Nothing of a private app, and nothing that
+    /// somebody else did.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub just_did: Vec<JustDid>,
     /// Let the small model do it, because the budget is almost used up.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub small_model: bool,

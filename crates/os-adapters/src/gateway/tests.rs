@@ -21,7 +21,7 @@ fn config(provider: Provider) -> GatewayConfig {
         architect_model: "large".into(),
         bouncer_model: "small".into(),
         system_prompt: "You are SalmOS.".into(),
-        ideas_prompt: "Suggest.".into(),
+        quick_prompt: |_| "Suggest.".into(),
         tools: json!([{
             "name": "inspect_ui",
             "description": "Look at a window",
@@ -47,6 +47,7 @@ fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
         on_copy: None,
         target: None,
         small_model: false,
+        just_did: Vec::new(),
         input: None,
         copied: None,
         state: json!({ "text": "hi" }),

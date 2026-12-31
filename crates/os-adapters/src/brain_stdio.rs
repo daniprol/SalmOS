@@ -5,6 +5,8 @@
 //! SalmOS                                             whoever plays the model
 //! {"id":1,"tier":"ideas","about":"window","state":{}} ──►
 //!                      ◄── {"id":1,"ideas":[{"label":"Sum","msg_type":"sum"}]}   the list can be empty
+//! {"id":5,"tier":"changes","about":"go_on","state":{}} ──►
+//!                      ◄── {"id":5,"lines":[{"line":2,"old":"a","new":["b"]}],"entries":[],"note":"","cant":""}
 //! {"id":2,"tier":"architect","request":{}}        ──►
 //!                      ◄── {"id":2,"tools":[{"tool":"inspect_ui"}]}   an empty list ends the task
 //!                          {"id":2,"error":"I give up"}
@@ -16,7 +18,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use os_core::agent::with_reply;
-use os_core::{AgentRequest, Brain, Idea, IdeasAbout, OsError, Progress, ToolCall};
+use os_core::{AgentRequest, Brain, Form, OsError, Progress, Quick, QuickAnswer, ToolCall};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -28,17 +30,17 @@ pub struct StdioBrain {
     questions: Box<dyn Write + Send>,
     answers: Receiver<String>,
     last_id: u64,
-    /// How long to wait for ideas.
-    pub ideas_timeout: Duration,
+    /// How long to wait for the answer to a question without tools.
+    pub quick_timeout: Duration,
     /// How long to wait for an architect answer. After that the task fails.
     pub architect_timeout: Duration,
 }
 
 #[derive(Serialize)]
-struct IdeasQuestion<'a> {
+struct QuickQuestion<'a> {
     id: u64,
     tier: &'static str,
-    about: IdeasAbout,
+    about: Quick,
     state: &'a Value,
 }
 
@@ -72,7 +74,7 @@ impl StdioBrain {
             questions,
             answers,
             last_id: 0,
-            ideas_timeout: Duration::from_secs(60),
+            quick_timeout: Duration::from_secs(60),
             architect_timeout: Duration::from_secs(10 * 60),
         }
     }
@@ -98,7 +100,7 @@ impl StdioBrain {
         &mut self,
         id: u64,
         timeout: Duration,
-        read: fn(&Value) -> Result<T, String>,
+        read: impl Fn(&Value) -> Result<T, String>,
     ) -> Result<T, OsError> {
         let deadline = Instant::now() + timeout;
         loop {
@@ -134,12 +136,16 @@ impl Brain for StdioBrain {
         "a program on this computer".into()
     }
 
-    fn suggest(&mut self, about: IdeasAbout, state: &Value) -> Result<Vec<Idea>, OsError> {
+    fn quick(&mut self, about: Quick, state: &Value) -> Result<QuickAnswer, OsError> {
         let id = self.next_id();
-        self.write(&IdeasQuestion { id, tier: "ideas", about, state })?;
-        self.wait_for(id, self.ideas_timeout, |answer| match read_error(answer) {
+        let tier = match about.form() {
+            Form::Ideas => "ideas",
+            Form::Changes => "changes",
+        };
+        self.write(&QuickQuestion { id, tier, about, state })?;
+        self.wait_for(id, self.quick_timeout, |answer| match read_error(answer) {
             Some(reason) => Ok(Err(reason)),
-            None => Idea::read_all(answer).map(Ok),
+            None => about.read(answer).map(Ok),
         })?
     }
 

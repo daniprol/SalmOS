@@ -1,0 +1,11 @@
+# Connects the mailbox of Ana on the test server, see README.md
+open mail
+type mail account_name Ana Lopez
+submit mail address ana@salmos.test
+type mail incoming_host localhost
+type mail incoming_port 3993
+type mail outgoing_host localhost
+type mail outgoing_port 3465
+submit mail os.secret:mail.ana-salmos-test salmos-test
+click mail connect
+wait
