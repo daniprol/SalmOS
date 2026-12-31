@@ -143,11 +143,6 @@ impl Documents {
         opened.map(|(_, path)| path.as_str())
     }
 
-    /// What the person at this computer has selected in a file that a window shows.
-    pub(crate) fn selected_in(&self, window_id: &str, path: &str) -> Option<Selection> {
-        self.look_at_path(window_id, path, &Actor::Human).map(|look| look.selection)
-    }
-
     /// Whether it is here, or on its way.
     fn can_show(&self, path: &str) -> bool {
         self.loaded.get(path).is_some_and(|it| it.is_reading || it.problem.is_empty())

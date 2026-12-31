@@ -21,13 +21,12 @@ use serde_json::Value;
 
 use self::cells::Question;
 use super::cut_line;
-use super::line_changes::{Area, command_for};
+use super::line_changes::command_for;
 use super::task::Wait;
 use crate::builds::build_of;
 use crate::documents::AskedRow;
 use crate::jobs::JobResult;
 use crate::people::answer_of;
-use crate::permissions::paths::is_private;
 use crate::reviews::review_of;
 use crate::runtime::Runtime;
 
@@ -38,8 +37,6 @@ const MAX_DOUBT: usize = 80;
 pub enum GoOn {
     /// All that is left to do in the window.
     Rest,
-    /// Only what is selected.
-    Selected,
     /// Some cells of a table, in a few columns.
     Cells(Fill),
 }
@@ -99,20 +96,6 @@ impl Runtime {
         Ok(true)
     }
 
-    /// The file in which the person has selected something, first the one that they changed.
-    fn file_selected_in(&self, window_id: &str) -> Option<String> {
-        let main = self.main_of(window_id).unwrap_or_else(|| window_id.into());
-        let opened = self.documents.opened_in(&main).map(String::from);
-        let mut paths = self.file_changed_in(window_id).into_iter().chain(opened);
-        paths
-            .find(|path| !is_private(path) && self.documents.selected_in(window_id, path).is_some())
-    }
-
-    fn area_of(&self, window_id: &str, path: &str, how: &GoOn) -> Option<Area> {
-        let selection = self.documents.selected_in(window_id, path)?;
-        (*how == GoOn::Selected).then(|| Area::of(selection, path))
-    }
-
     /// The answer to the quick question. When it is no use, the usual agent begins.
     pub(crate) fn take_quick_answer(
         &mut self,
@@ -152,10 +135,9 @@ impl Runtime {
         }
         let path = match how {
             GoOn::Rest => self.file_changed_in(window_id),
-            GoOn::Selected => self.file_selected_in(window_id),
             GoOn::Cells(_) => return None,
         };
-        let (mut calls, unsure) = self.calls_for(window_id, path, changes, how)?;
+        let (mut calls, unsure) = self.calls_for(window_id, path, changes)?;
         let what = unsure.iter().find_map(|it| it.path.clone());
         let what = what.or_else(|| match calls.first() {
             Some(ToolCall::ChangeLines { path, .. }) => Some(path.clone()),
@@ -173,7 +155,6 @@ impl Runtime {
         window_id: &str,
         path: Option<String>,
         changes: &Changes,
-        how: &GoOn,
     ) -> Option<(Vec<ToolCall>, Vec<Unsure>)> {
         let Some(path) = path else {
             let known = self.app(window_id)?.available_messages();
@@ -199,10 +180,9 @@ impl Runtime {
             });
             return Some((changes.entries.iter().map(send).collect(), doubts.collect()));
         };
-        let area = self.area_of(window_id, &path, how);
         let lines = self.lines_to_edit(&path)?;
         // Tried now, so that nobody is asked about changes that can't be made.
-        command_for(path.clone(), &lines, &changes.lines, area.as_ref()).ok()?;
+        command_for(path.clone(), &lines, &changes.lines).ok()?;
         let doubts = changes.lines.iter().filter(|it| !it.unsure.trim().is_empty());
         let doubts = doubts.map(|it| Unsure {
             path: Some(path.clone()),
@@ -256,14 +236,11 @@ impl Runtime {
         changes: &[LineChange],
     ) -> Result<os_core::Command, String> {
         let task = self.harness.tasks.iter().find(|task| task.id == id);
-        let prompt = task.map(|task| &task.prompt);
-        let Some((window_id, how)) =
-            prompt.and_then(|it| Some((&it.window_id, it.goes_on.as_ref()?)))
-        else {
+        if task.is_none_or(|task| task.prompt.goes_on != Some(GoOn::Rest)) {
             return Err("only SalmOS itself uses this. Use `fs_ops` with `edit`".into());
-        };
+        }
         let lines = self.lines_to_edit(path).ok_or_else(|| format!("`{path}` is no text"))?;
-        command_for(path.into(), &lines, changes, self.area_of(window_id, path, how).as_ref())
+        command_for(path.into(), &lines, changes)
     }
 }
 

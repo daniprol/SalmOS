@@ -56,7 +56,6 @@ impl Runtime {
         let path = match how {
             GoOn::Rest if did.is_empty() => return Ok(None),
             GoOn::Rest => self.file_changed_in(window_id),
-            GoOn::Selected => self.file_selected_in(window_id),
             GoOn::Cells(_) => return Ok(None),
         };
         let mut state = json!({ "window": self.title_of(window_id), "did": did });
@@ -67,16 +66,6 @@ impl Runtime {
             let lines: Vec<Value> =
                 (1..).zip(&words[..used]).map(|(number, line)| json!([number, line])).collect();
             state["file"] = json!({ "path": path, "lines": lines });
-            if let Some(area) = self.area_of(window_id, path, how) {
-                let (from, to) = (area.lines.start() + 1, area.lines.end() + 1);
-                state["area"] = json!({ "from_line": from, "to_line": to });
-                if let Some(columns) = area.columns {
-                    let (from, to) = (columns.start() + 1, columns.end() + 1);
-                    state["area"]["columns"] = json!({ "from": from, "to": to });
-                }
-            }
-        } else if *how == GoOn::Selected {
-            return Ok(None);
         } else {
             let look = self.look_at(window_id)?;
             (state["model"], state["widgets"]) = (look.state, look.widgets);
