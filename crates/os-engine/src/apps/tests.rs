@@ -33,6 +33,7 @@ mod mail_problems;
 mod mail_reading;
 mod mail_saving;
 mod mail_setup;
+mod mail_waiting;
 mod mail_writing;
 mod market;
 mod notes;

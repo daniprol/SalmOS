@@ -51,20 +51,25 @@ impl Model {
         if self.writing().map(|writing| writing.number) != number {
             return Vec::new();
         }
-        let paths: Vec<String> =
-            serde_json::from_value(msg.payload["paths"].clone()).unwrap_or_default();
-        self.attach(&paths)
+        self.attach(&paths_in(msg))
     }
 
-    /// Attaches a file for an agent. What follows from a save has the rights of whoever caused it, so the file of
-    /// an agent must not wait for a save of the person.
-    pub fn attach_for_agent(&mut self, path: &str) -> Result<Vec<Command>, String> {
+    /// The same for an agent, which may leave out the number of the letter. What follows from a save has the rights of
+    /// whoever caused it, so the file of an agent must not wait for a save of the person.
+    pub fn attach_for_agent(&mut self, msg: &Message) -> Result<Vec<Command>, String> {
+        let paths = paths_in(msg);
+        if paths.is_empty() {
+            return Err("the message needs `paths`, a list of files".into());
+        }
         let writing = self.writing().ok_or("no letter is open for writing")?;
+        if msg.text("arg").is_some_and(|number| number != writing.number.to_string()) {
+            return Err("another letter is open now".into());
+        }
         let is_ready = writing.on_way.is_none() && !writing.draft.account.is_empty();
         if writing.draft.id == 0 && !is_ready {
             return Err("the letter is being saved for the first time. Try again".into());
         }
-        Ok(self.attach(&[path.into()]))
+        Ok(self.attach(&paths))
     }
 
     /// Files whose names have these words.
@@ -93,4 +98,8 @@ impl Model {
         picker.paths = paths.take(MAX_FOUND).collect();
         picker.answered.clone_from(&picker.words);
     }
+}
+
+fn paths_in(msg: &Message) -> Vec<String> {
+    serde_json::from_value(msg.payload["paths"].clone()).unwrap_or_default()
 }

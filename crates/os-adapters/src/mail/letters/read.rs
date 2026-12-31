@@ -32,6 +32,8 @@ pub struct ReadLetter {
     pub hint: Option<MailHint>,
     /// It went to many people: a newsletter, or something that a machine sends.
     pub is_bulk: bool,
+    /// A machine wrote it on its own, such as that somebody is on holiday.
+    pub is_automatic: bool,
     /// The address for unsubscribing with one request (RFC 8058).
     pub unsubscribe_now: Option<String>,
     /// What a letter for unsubscribing has to be about, because some lists only know it by that.
@@ -76,6 +78,7 @@ pub fn read_letter(raw: &[u8]) -> ReadLetter {
         start: cut(&clean_line(cut(&any, START * 4)), START).trim_end().into(),
         hint: hints::find(&letter, &own),
         is_bulk: sender::is_bulk(&headers, &letter.from),
+        is_automatic: sender::is_automatic(&headers, &letter.from),
         unsubscribe_now: leaving.now,
         unsubscribe_subject: leaving.subject,
         text: own,

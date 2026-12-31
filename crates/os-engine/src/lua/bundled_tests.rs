@@ -149,6 +149,17 @@ fn todo_adds_tasks_with_enter_or_from_an_agent() {
 }
 
 #[test]
+fn an_agent_can_begin_a_poll_and_add_an_answer() {
+    let mut app = open("poll");
+    reply(&mut app, "new_poll", json!({ "question": "Lunch?", "answers": ["Pizza", " "] }));
+    reply(&mut app, "add_answer", json!({ "value": "Soup" }));
+    let state = app.state_json();
+    assert_eq!(state["question"], "Lunch?");
+    assert_eq!(state["answers"][0]["text"], "Pizza");
+    assert_eq!(state["answers"][1]["text"], "Soup", "an empty answer is not added");
+}
+
+#[test]
 fn showcase_shows_every_widget_and_reacts() {
     let mut app = open("showcase");
     let mut shown = String::new();

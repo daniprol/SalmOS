@@ -13,6 +13,7 @@ use super::{integer, row, rows, run};
 use crate::mail::imap::flag;
 
 mod folders;
+mod reminding;
 mod scope;
 
 pub use folders::{folder_for, made_here};
@@ -46,6 +47,11 @@ pub enum Step {
         thread: i64,
         before: Option<i64>,
         back: Option<i64>,
+    },
+    /// A letter that comes back when nobody answers.
+    Remind {
+        letter: i64,
+        before: (i64, bool),
     },
 }
 
@@ -123,6 +129,9 @@ impl Work<'_> {
         }
         items.retain(|item| !item.spots.is_empty());
         let scope = Scope::of(&mut items, place, self.has_labels);
+        if self.change_reminders(thread, change, &items)? {
+            return Ok(());
+        }
         match change {
             MailChange::Read(true) => items
                 .iter()
@@ -172,6 +181,7 @@ impl Work<'_> {
                 self.snooze(thread, Some(integer(*until)))
             }
             MailChange::Delete => self.delete(&items, &scope),
+            MailChange::StopWaiting => Ok(()),
         }
     }
 

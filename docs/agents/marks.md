@@ -50,5 +50,5 @@ restart. Guests don't see them.
 
 - A file that the agent made from nothing: all of it is new.
 - What only shows something else, such as another page or a search.
-- In [Mail](../get-started/mail.md), only the letter that you write has marks. SalmOS keeps nothing else of your mail.
+- In [Mail](../get-started/mail.md), only the letter that you write has marks. A new address among those who get it stays marked until you look at it. SalmOS keeps nothing else of your mail.
 - Changes in the [app itself](../apps/patches.md#see-what-changed) have outlines for a moment.

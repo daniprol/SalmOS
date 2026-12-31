@@ -9,6 +9,7 @@ mod lists;
 mod numbers;
 mod outbox;
 mod places;
+mod reminding;
 mod sending;
 mod signing_in;
 mod smtp_server;

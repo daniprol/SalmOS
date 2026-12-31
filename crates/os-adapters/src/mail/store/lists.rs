@@ -8,6 +8,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, params, params_from_iter};
 
 use super::letters::Receivers;
+use super::reminders::{self, Reminder};
 use super::search;
 use super::shelves::{SNOOZED, bit, shelf};
 use super::threads::ThreadInfo;
@@ -138,7 +139,11 @@ pub fn row_of(
     if letters.is_empty() {
         return Ok(None);
     }
-    Ok(Some(make_row(thread, place, &letters, info, now_ms)))
+    let mut row = make_row(thread, place, &letters, info, now_ms);
+    if let Some(reminder) = reminders::of_thread(db, thread)?.into_iter().next() {
+        remind(&mut row, reminder, place, &letters);
+    }
+    Ok(Some(row))
 }
 
 /// All the letters of a conversation, the oldest first.
@@ -221,6 +226,26 @@ fn make_row(
         has_files: letters.iter().any(|letter| letter.has_files),
         due_ms: info.snoozed_ms.and_then(|at| u64::try_from(at).ok()),
         hint: hint(last, suggested.as_deref(), now_ms),
+    }
+}
+
+/// What is different in the row of a conversation with a letter that waits for an answer.
+fn remind(row: &mut MailRow, reminder: Reminder, place: MailPlace, letters: &[LetterRow]) {
+    let due_ms = u64::try_from(reminder.due_ms).unwrap_or(0);
+    if reminder.is_back {
+        row.hint = Some(MailHint::Remind { letter: reminder.letter });
+        if place == MailPlace::Inbox {
+            row.at_ms = row.at_ms.max(due_ms);
+        }
+    } else if place == MailPlace::Snoozed {
+        row.due_ms = Some(row.due_ms.map_or(due_ms, |at| at.min(due_ms)));
+    }
+    // Nobody else has written there yet, so it says who should.
+    let letter = letters.iter().find(|letter| letter.id == reminder.letter);
+    if letters.iter().all(|letter| letter.is_own)
+        && let Some(letter) = letter
+    {
+        row.people = receivers(letter);
     }
 }
 
