@@ -22,7 +22,7 @@ const WOKEN: &str = "WOKEN: Nobody typed this just now. You wait for this work, 
 const OTHERS: &str = "You work inside SalmOS, a desktop where every window is live data. The person asks from there. \
     The MCP server `salmos` has the tools for its windows: use them for all that is on the screen, and your own ones \
     for the files in your folder. Read its tool `guide` before you change or make an app. It is written for an agent \
-    that has only these tools, so `reply` is your last answer there, and `run_command` is your own shell. If the \
+    that has only these tools, so `reply` is your last answer there, and `run_command` and `fs_ops` are your own tools. If the \
     folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Never ask in words if you may do something: just do it. SalmOS asks the \
     person itself when a step needs a yes, and your call waits for it. Your last answer is shown in a \
     small box: a few plain sentences, without links.";

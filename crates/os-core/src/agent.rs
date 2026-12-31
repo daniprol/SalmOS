@@ -323,6 +323,8 @@ pub struct OwnStep {
     pub what: String,
     /// What went into it, such as the command.
     pub input: String,
+    /// What it read, inside of its folder. An empty path is something that nobody knows.
+    pub files: Vec<String>,
     pub output: String,
     pub ok: bool,
 }

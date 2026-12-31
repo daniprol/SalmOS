@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::compare::Comparison;
 use super::on_copy::brief;
-use super::{Made, folder};
+use super::{Made, folder, settling};
 use crate::builds::build_of;
 use crate::effects::{Request, Workspace};
 use crate::harness::Ran;
@@ -65,6 +65,10 @@ impl Runtime {
         match (task.prompt.copies, open) {
             (Some(0), _) | (None, None) => {}
             (None | Some(1), Some(branch)) if task.prompt.attempt.is_none() => {
+                // Or the person could keep something later that they didn't see.
+                if let Err(error) = settling::unsettle(&self.branches.folder(&branch)) {
+                    return self.fail_task(id, error.to_string());
+                }
                 let learned = self.branches.get(&branch).map(|it| it.branch.foreign.clone());
                 self.learn(id, learned.unwrap_or_default());
                 self.work_on(id, &branch);
@@ -184,6 +188,7 @@ impl Runtime {
     fn compare_branch(&mut self, branch: String) {
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&branch));
         let work = move || {
+            settling::settle(&folder)?;
             let comparison = Comparison::new(&workspace, &folder)?;
             let (files, more) = comparison.files(&workspace);
             Ok(Compared { changed: comparison.changes(&files), brief: brief(&files, more) })

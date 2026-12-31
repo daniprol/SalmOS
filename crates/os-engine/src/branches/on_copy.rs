@@ -24,6 +24,12 @@ impl Runtime {
                         them now, with `reply`"
                 .into());
         }
+        // What it started still runs, and could put a link in the way while SalmOS opens a file for it, with all rights of
+        // the person. Its own tools can do the same, and only in the copy.
+        let is_other = self.harness.run(id).is_some_and(|run| !run.program.is_empty());
+        if is_other && self.edits_in_copy(id, call) {
+            return Err("use your own tools for files and commands".into());
+        }
         let only_reads = match call {
             ToolCall::UseService { name, .. } => {
                 self.links.words(name).is_some_and(|(_, only_reads)| only_reads)
@@ -36,7 +42,6 @@ impl Runtime {
         };
         // The copy is there because of what a program of others does by itself. What it does to a window goes
         // through the gate like all else, and Undo takes it back.
-        let is_other = self.harness.run(id).is_some_and(|run| !run.program.is_empty());
         if only_reads || is_other || self.branch_of(Some(id)).is_none() {
             return Ok(());
         }

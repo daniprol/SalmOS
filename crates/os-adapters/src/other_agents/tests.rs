@@ -16,6 +16,7 @@ use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use serde_json::{Value, json};
 
+use super::account;
 use super::brain::{Manner, ProgramBrain, Teach};
 use super::lines::Event;
 use super::offer::Offer;
@@ -92,7 +93,7 @@ fn play(plays: impl FnOnce(Program) + Send + 'static) -> (ProgramBrain, JoinHand
         session: json!({ "_meta": { "own": 1 } }),
         teach: teach(),
     };
-    let brain = ProgramBrain::new(manner, started, Arc::new(()));
+    let brain = ProgramBrain::new(manner, started);
     let program = Program { heard: BufReader::new(heard), says };
     (brain, thread::spawn(move || plays(program)))
 }
@@ -101,7 +102,7 @@ fn teach() -> Teach {
     let schema = json!({ "type": "object", "properties": { "window_id": {}, "reply": {} } });
     let tool = |name: &str| json!({ "name": name, "description": "About", "input_schema": schema });
     Teach {
-        tools: json!([tool("inspect_ui"), tool("run_command")]),
+        tools: json!([tool("inspect_ui"), tool("fs_ops"), tool("run_command")]),
         guide: "How it works".into(),
         render: |request| request.prompt.clone(),
     }
@@ -232,6 +233,62 @@ fn a_command_waits_for_the_person_and_a_change_of_the_copy_does_not() {
 }
 
 #[test]
+fn what_it_read_is_told_with_its_place_in_the_copy() {
+    let (mut brain, program) = play(|mut program| {
+        let (prompt, _) = program.open();
+        let places = ["/copy/b/letter.pdf", "c.txt", "/home/page.txt", "/copy/../a.txt"];
+        let places = places.map(|path| json!({ "path": path }));
+        let step =
+            json!({ "toolCallId": "1", "kind": "read", "title": "Read", "locations": places });
+        for (state, status) in [("tool_call", "pending"), ("tool_call_update", "completed")] {
+            let mut update = step.clone();
+            (update["sessionUpdate"], update["status"]) = (state.into(), status.into());
+            program.update(update);
+        }
+        program.end(&prompt);
+    });
+    let (told, _) = next(&mut brain, Vec::new());
+    program.join().unwrap();
+    let did = told.iter().find_map(|it| if let Progress::Did(did) = it { Some(did) } else { None });
+    assert_eq!(did.unwrap().files, ["b/letter.pdf", "c.txt", "", ""], "nobody knows the others");
+}
+
+#[test]
+fn a_request_gets_an_account_that_it_cannot_renew() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(account::FILE);
+    let write = |access: &str| {
+        let tokens = json!({ "access_token": access, "refresh_token": "secret" });
+        std::fs::write(&file, json!({ "tokens": tokens }).to_string()).unwrap();
+    };
+    let codex = || ["no-such-node", "codex.js"].map(PathBuf::from);
+    write("old");
+    let given: Value =
+        serde_json::from_str(&account::for_request(folder.path(), codex()).unwrap()).unwrap();
+    assert_eq!(given["tokens"], json!({ "access_token": "old", "refresh_token": "" }));
+    assert!(std::fs::read_to_string(&file).unwrap().contains("secret"), "it stays with SalmOS");
+}
+
+/// Codex is played by a shell.
+#[cfg(unix)]
+#[test]
+fn an_old_account_is_renewed_before_a_request() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(account::FILE);
+    std::fs::write(&file, "{}").unwrap();
+    let days = std::time::Duration::from_secs(6 * 24 * 60 * 60);
+    let old = std::time::SystemTime::now() - days;
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(old).unwrap();
+    let script = folder.path().join("codex.sh");
+    let plays = r#"read a; read b; read c
+        case "$1 $c" in "app-server "*'"refreshToken":true'*) echo '{"new":1}' > "$CODEX_HOME/auth.json";; esac
+        echo '{"id":2}'; read end"#;
+    std::fs::write(&script, plays).unwrap();
+    let given = account::for_request(folder.path(), ["/bin/sh".into(), script]).unwrap();
+    assert_eq!(given, r#"{"new":1}"#);
+}
+
+#[test]
 fn an_answer_that_was_not_taken_goes_back_to_the_same_session() {
     let (mut brain, program) = play(|mut program| {
         let (prompt, _) = program.open();
@@ -287,7 +344,7 @@ fn the_windows_are_offered_only_to_the_program() {
         let client = connect(&key).await.unwrap();
         let tools = client.list_all_tools().await.unwrap();
         let names: Vec<_> = tools.iter().map(|tool| &*tool.name).collect();
-        assert_eq!(names, ["guide", "inspect_ui"], "it has its own shell");
+        assert_eq!(names, ["guide", "inspect_ui"], "it has its own tools for files and commands");
         assert!(tools[1].input_schema["properties"].get("reply").is_none());
 
         let call = async |name: &'static str| {
@@ -298,7 +355,7 @@ fn the_windows_are_offered_only_to_the_program() {
         };
         assert_eq!(call("guide").await, (false, json!("How it works")));
         assert_eq!(call("inspect_ui").await, (false, json!("A window")));
-        assert!(call("run_command").await.0);
+        assert!(call("run_command").await.0 && call("fs_ops").await.0);
     };
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(client);
     let call = harness.join().unwrap();

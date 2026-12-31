@@ -25,7 +25,10 @@ impl Running {
     /// Starts it in `folder`. There is no way to start one without limits.
     #[cfg_attr(not(target_os = "linux"), allow(unreachable_code, unused_variables))]
     pub fn start(how: &HowToStart, folder: &Path) -> io::Result<(Running, Started)> {
-        let limits = Confinement::new(folder, folder, true)?.with(&how.reads, &how.changes);
+        let limits = Confinement::new(folder, folder, true)?.with(&how.reads);
+        for (name, content) in &how.files {
+            limits.put(name, content)?;
+        }
         let mut program = Command::new(&how.program);
         program
             .args(&how.arguments)
@@ -56,7 +59,8 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
-        // First the ones that it started, because nobody knows them anymore when it is gone.
+        // First the ones that it started, because nobody knows them anymore when it is gone. One that hides on purpose
+        // can stay, but by then nothing is left for it to change, see `branches/settling.rs`.
         self.limits.end_family(self.child.id());
         let _ = self.child.kill();
         let _ = self.child.wait();

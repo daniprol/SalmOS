@@ -74,18 +74,16 @@ pub struct ProgramBrain {
     turn: Option<u64>,
     waiting: Option<Waiting>,
     news: News,
-    _in_use: Arc<()>,
 }
 
 impl ProgramBrain {
-    /// `in_use` is held for as long as it works.
-    pub fn new(manner: Manner, started: Started, in_use: Arc<()>) -> ProgramBrain {
+    pub fn new(manner: Manner, started: Started) -> ProgramBrain {
         let (sender, events) = channel();
+        let folder = started.folder.to_string_lossy().to_string();
         let Teach { tools, guide, .. } = &manner.teach;
         ProgramBrain {
             offer: Offer::start(tools, guide.clone(), sender.clone()),
             lines: Lines::open(started.input, started.output, sender),
-            folder: started.folder.to_string_lossy().into(),
             last_words: started.last_words,
             manner,
             events,
@@ -93,8 +91,8 @@ impl ProgramBrain {
             session: None,
             turn: None,
             waiting: None,
-            news: News::default(),
-            _in_use: in_use,
+            news: News::new(folder.clone()),
+            folder,
         }
     }
 

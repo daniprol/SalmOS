@@ -15,8 +15,12 @@ impl Confinement {
         Err(io::ErrorKind::Unsupported.into())
     }
 
-    pub fn with(self, _: &[PathBuf], _: &[PathBuf]) -> Self {
+    pub fn with(self, _: &[PathBuf]) -> Self {
         self
+    }
+
+    pub fn put(&self, _: &str, _: &str) -> io::Result<()> {
+        match *self {}
     }
 
     pub fn end_family(&self, _: u32) {

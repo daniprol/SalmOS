@@ -151,10 +151,15 @@ fn folder_row(path: &str, all: &[&Difference]) -> BranchFile {
 }
 
 /// `web/node_modules/left-pad/index.js` becomes `web/node_modules`. Most paths stay as they are, and so do
-/// the programs that git runs by itself.
+/// the programs that git runs by itself, and its settings, which can name others. A project in a project has
+/// both too, such as in `.git/modules/lib/config`.
 fn folded_path(path: &str) -> &str {
-    if format!("/{path}").contains("/.git/hooks/") {
-        return path;
+    if let Some((_, inside)) = format!("/{path}").split_once("/.git/") {
+        let mut names = inside.split('/');
+        let is_run = |name: &str| ["hooks", "config", "config.worktree"].contains(&name);
+        if names.any(|name| is_run(&name.to_lowercase())) {
+            return path;
+        }
     }
     let mut end = 0;
     for name in path.split('/') {

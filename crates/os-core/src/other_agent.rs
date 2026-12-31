@@ -2,7 +2,7 @@
 //! agent of SalmOS, on a copy of the person's files.
 //!
 //! Such a program carries out its own steps, and asking first is only its politeness. So SalmOS starts it with
-//! limits that the system enforces: it can change the copy and its own few files, and nothing else. All that it
+//! limits that the system enforces: it can change the copy and a home that is gone with it, and nothing else. All that it
 //! does to windows goes through SalmOS like the calls of any [`Brain`].
 
 use std::io::{Read, Write};
@@ -68,8 +68,9 @@ pub struct HowToStart {
     pub variables: Vec<(String, String)>,
     /// Folders and files that it can read, such as its own.
     pub reads: Vec<PathBuf>,
-    /// Folders that it can change, such as the one where it keeps who the person is.
-    pub changes: Vec<PathBuf>,
+    /// Files for its own home, by their paths there. The home is new for each request and gone after it, so that
+    /// nothing that it changes there lasts.
+    pub files: Vec<(String, String)>,
 }
 
 /// A program that runs, with its streams.

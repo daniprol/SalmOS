@@ -11,7 +11,7 @@ use os_core::{
 use serde_json::json;
 
 use super::compare::Comparison;
-use super::keep;
+use super::{keep, settling};
 use crate::effects::{Outcome, Request};
 use crate::harness::cut_line;
 use crate::history::Step;
@@ -117,6 +117,9 @@ impl Runtime {
             }));
         }
         Ok(Box::new(move || {
+            if state == BranchState::Ready {
+                settling::settle(&folder)?;
+            }
             let comparison = Comparison::new(&workspace, &folder)?;
             let (files, more) = comparison.files(&workspace);
             let changed = comparison.changes(&files);

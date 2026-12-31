@@ -93,8 +93,8 @@ impl Runtime {
             Progress::Doing(what) => {
                 self.change_step(id, |step| step.label = cut_line(&what, MAX_LABEL));
             }
-            Progress::Did(OwnStep { kind, what, input, output, ok }) => {
-                self.learn_from_own_step(id, kind, &input);
+            Progress::Did(OwnStep { kind, what, input, files, output, ok }) => {
+                self.learn_from_own_step(id, kind, &input, &files);
                 self.end_thinking(id);
                 self.begin_step(id, kind, cut_line(&what, MAX_LABEL), input);
                 self.change_step(id, |step| {
@@ -119,14 +119,19 @@ impl Runtime {
     }
 
     /// A page or the output of a command can have the words of somebody else, who may want to give orders.
-    fn learn_from_own_step(&mut self, id: &str, kind: StepKind, input: &str) {
+    fn learn_from_own_step(&mut self, id: &str, kind: StepKind, input: &str, files: &[String]) {
+        let name = self.harness.run(id).map(|run| run.program.clone()).unwrap_or_default();
+        let unknown = || vec![Source::Program { name: name.clone() }];
         let sources = match kind {
-            StepKind::Look | StepKind::File | StepKind::Think | StepKind::Plan => return,
-            StepKind::Command => self.foreign_output(input),
-            _ => {
-                let name = self.harness.run(id).map(|run| run.program.clone()).unwrap_or_default();
-                vec![Source::Program { name }]
+            StepKind::File | StepKind::Think | StepKind::Plan => return,
+            StepKind::Look => {
+                let words = |file: &String| {
+                    if file.is_empty() { unknown() } else { self.foreign_words(file) }
+                };
+                files.iter().flat_map(words).collect()
             }
+            StepKind::Command => self.foreign_output(input),
+            _ => unknown(),
         };
         self.learn(id, sources);
     }

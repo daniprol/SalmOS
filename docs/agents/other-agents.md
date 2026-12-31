@@ -49,5 +49,5 @@ It doesn't see the settings, extensions and connected servers that you have in y
 - What it reads goes to the company that makes it, as with the model that you choose for SalmOS. It can read your whole copy, but
   [private files](copies.md#what-is-not-in-a-copy) aren't in it.
 - **It has the network**, because it can't work without it, and so do its commands. That is why it asks before a command although your files are safe.
-- **Its commands can read its key**, or for Codex who you are when you signed in. So look at a command before you allow it.
+- **Its commands can read its key**, or for Codex an access to your account that ends after some days. So look at a command before you allow it.
 - The other way isn't there yet: a Codex or Claude Code that you start yourself, outside of SalmOS, can't reach your windows.

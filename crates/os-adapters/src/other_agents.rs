@@ -2,6 +2,7 @@
 //! (ACP, <https://agentclientprotocol.com>), and use the windows through one MCP server.
 //!
 //! - [`known`]: which programs there are, how a person gets them, and how they start.
+//! - [`account`]: who the person is for Codex, without the part that lasts.
 //! - [`brain`]: speaks with a program that runs, and is a [`os_core::Brain`] for the harness.
 //! - [`lines`]: the messages of the protocol.
 //! - [`news`]: what a program tells about its own steps.
@@ -9,6 +10,7 @@
 //!
 //! The engine starts and stops the programs, because it keeps them in a copy of the files.
 
+mod account;
 mod brain;
 mod known;
 mod lines;

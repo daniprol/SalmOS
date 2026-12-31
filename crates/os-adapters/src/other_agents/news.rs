@@ -2,6 +2,7 @@
 //! each call to its model used.
 
 use std::collections::HashMap;
+use std::path::{Component, Path};
 
 use os_core::agent::OwnStep;
 use os_core::{CallStatus, PlanItem, Progress, StepKind, Tier, Usage};
@@ -17,6 +18,8 @@ pub struct News {
     steps: HashMap<String, Step>,
     /// What it said since its last step. At the end, this is the answer.
     pub words: String,
+    /// Where it works.
+    folder: String,
     /// The model, for programs that don't name it with each call.
     pub model: String,
 }
@@ -31,6 +34,8 @@ pub struct Step {
     /// The changed lines of a file, or what a terminal showed. Codex sends that in parts.
     shown: String,
     has_failed: bool,
+    /// The files that it is about.
+    files: Vec<String>,
     /// It uses the tools of SalmOS, which show and check it themselves.
     pub is_ours: bool,
 }
@@ -53,6 +58,10 @@ impl Step {
             }
             _ => {}
         }
+        if let Some(places) = update["locations"].as_array() {
+            let path = |place: &Value| place["path"].as_str().map(String::from);
+            self.files = places.iter().filter_map(path).collect();
+        }
         let parts = update["content"].as_array().into_iter().flatten();
         let changes: String = parts.filter(|part| part["type"] == "diff").map(change_of).collect();
         if !changes.is_empty() {
@@ -73,7 +82,8 @@ impl Step {
 
     /// Whether it can only touch what the computer lets it touch, which is its copy, and brings nothing in.
     pub fn stays_in_copy(&self) -> bool {
-        matches!(&*self.kind, "read" | "edit" | "delete" | "move" | "search" | "think")
+        self.command.is_empty()
+            && matches!(&*self.kind, "read" | "edit" | "delete" | "move" | "search" | "think")
     }
 
     /// What it is, for the person.
@@ -97,6 +107,10 @@ impl Step {
 }
 
 impl News {
+    pub fn new(folder: String) -> News {
+        News { folder, ..News::default() }
+    }
+
     /// The step with everything that is known about it, for a question about it.
     pub fn step(&mut self, update: &Value) -> Step {
         let id = update["toolCallId"].as_str().unwrap_or_default();
@@ -145,13 +159,14 @@ impl News {
         }
         let status = update["status"].as_str().unwrap_or_default();
         if !matches!(status, "completed" | "failed") {
-            return tell(Progress::Doing(step.what()));
+            return tell(Progress::Doing(step.what().replace(&format!("{}/", self.folder), "")));
         }
         let Some(step) = self.steps.remove(&id) else { return };
         tell(Progress::Did(OwnStep {
             kind: step.step_kind(),
-            what: step.what(),
+            what: step.what().replace(&format!("{}/", self.folder), ""),
             input: step.command.clone(),
+            files: step.files.iter().map(|file| inside(file, &self.folder)).collect(),
             output: if step.shown.is_empty() { output_of(update) } else { step.shown },
             ok: status == "completed" && !step.has_failed,
         }));
@@ -190,6 +205,15 @@ fn without_shell(command: &str, title: &str) -> String {
     let inner = command.split_once("sh -lc ").filter(|(shell, _)| !shell.contains(' '));
     let is_same = inner.is_some_and(|(_, inner)| plain(inner) == plain(title));
     if is_same { title.into() } else { command.into() }
+}
+
+/// The path inside of the copy, and nothing for a file that is somewhere else, such as a page that it stored in its
+/// home.
+fn inside(path: &str, folder: &str) -> String {
+    let path = Path::new(path);
+    let path = if path.is_absolute() { path.strip_prefix(folder).ok() } else { Some(path) };
+    let is_plain = |it: &&Path| it.components().all(|part| matches!(part, Component::Normal(_)));
+    path.filter(is_plain).map(|it| it.to_string_lossy().into()).unwrap_or_default()
 }
 
 /// The lines that go out of a file and come in.

@@ -8,6 +8,7 @@ use os_core::{BranchChange, ChangeKind, FileSwap, OsError, tr, tr_with};
 
 use super::compare::{Comparison, Difference};
 use super::folder::{failed, file_at};
+use super::settling;
 use crate::effects::copies::{Look, copy, free_folder, modified, version_of};
 use crate::effects::{TRASH, Workspace, is_present, with_slashes};
 
@@ -22,6 +23,7 @@ pub fn keep(
     leave: &[String],
     replace: &[String],
 ) -> Result<(ChangeKind, usize), OsError> {
+    settling::settle(folder)?;
     let comparison = Comparison::new(workspace, folder)?;
     let is_in = |path: &str, all: &[String]| all.iter().any(|it| Path::new(path).starts_with(it));
     let is_left = |it: &Difference| {
@@ -112,7 +114,7 @@ fn take_over(
     })
 }
 
-/// Copies one file out of the copy. Something that the agent left running could still change it.
+/// Copies one file out of the copy. Another program of the person could change it just then.
 fn copy_out(
     workspace: &Workspace,
     from: &Workspace,

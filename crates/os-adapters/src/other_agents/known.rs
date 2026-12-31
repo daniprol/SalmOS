@@ -12,7 +12,7 @@ use os_core::{AgentProgram, HowToStart, OsError, OtherAgent, OtherState, tr};
 use serde_json::{Value, json};
 
 use super::brain::{Manner, ProgramBrain, Teach};
-use super::offer;
+use super::{account, offer};
 use crate::gateway::Provider;
 use crate::secrets::Keys;
 
@@ -47,8 +47,11 @@ const CODEX: Known = Known {
     company: "OpenAI",
     packages: "@agentclientprotocol/codex-acp@2.18.0 @openai/codex@0.180.0",
     script: "@agentclientprotocol/codex-acp/dist/index.js",
-    sign_in: Some("@openai/codex/bin/codex.js"),
+    sign_in: Some(CODEX_ITSELF),
 };
+
+/// The script that starts Codex without the protocol.
+const CODEX_ITSELF: &str = "@openai/codex/bin/codex.js";
 
 /// One of the programs on this computer.
 #[derive(Clone)]
@@ -60,8 +63,6 @@ struct Place {
     variable: Option<String>,
     /// Where it is, or would be.
     folder: PathBuf,
-    /// Held by each request that it works on.
-    in_use: Arc<()>,
 }
 
 /// All of them. `folder` is where SalmOS keeps its settings, and `variable` reads the environment.
@@ -79,7 +80,6 @@ pub fn programs(
             keys: keys.clone(),
             variable: variable(provider),
             folder: folder.join("programs").join(known.id),
-            in_use: Arc::default(),
         };
         let (look, start, talk, teach) = (place.clone(), place.clone(), place, teach.clone());
         AgentProgram {
@@ -87,7 +87,7 @@ pub fn programs(
             start: Arc::new(move || start.start()),
             talk: Arc::new(move |started| {
                 let manner = talk.manner(teach.clone());
-                Box::new(ProgramBrain::new(manner, started, talk.in_use.clone()))
+                Box::new(ProgramBrain::new(manner, started))
             }),
         }
     };
@@ -104,13 +104,13 @@ impl Place {
         self.folder.join("node_modules").join(script)
     }
 
-    /// Where Codex keeps who the person is.
+    /// Where the person signs in to Codex. No request reaches it.
     fn home(&self) -> PathBuf {
         self.folder.join("home")
     }
 
     fn is_signed_in(&self) -> bool {
-        self.known.sign_in.is_some() && self.home().join(ACCOUNT).is_file()
+        self.known.sign_in.is_some() && self.home().join(account::FILE).is_file()
     }
 
     fn look(&self) -> OtherAgent {
@@ -169,9 +169,9 @@ impl Place {
             }
         }
         if self.is_signed_in() {
-            self.tidy_home()?;
-            how.variables.push(("CODEX_HOME".into(), self.home().to_string_lossy().into()));
-            how.changes.push(self.home());
+            let codex = [how.program.clone(), self.script(CODEX_ITSELF)];
+            let account = account::for_request(&self.home(), codex)?;
+            how.files.push((format!(".codex/{}", account::FILE), account));
         } else {
             let key = self.keys.read(self.provider.id())?.or_else(|| self.variable.clone());
             let name =
@@ -182,26 +182,6 @@ impl Place {
             if self.known.id == CLAUDE.id { for_claude().into() } else { for_codex().into() };
         how.variables.extend(own.into_iter().map(|(name, value)| (name.into(), value)));
         Ok(how)
-    }
-
-    /// Only who the person is stays from one request to the next. A request that read something bad must not leave
-    /// orders for the next one there.
-    fn tidy_home(&self) -> Result<(), OsError> {
-        if Arc::strong_count(&self.in_use) > OWN_COPIES {
-            return Ok(());
-        }
-        let failed = |error: std::io::Error| OsError::Brain(error.to_string());
-        for entry in fs::read_dir(self.home()).map_err(failed)? {
-            let entry = entry.map_err(failed)?;
-            let is_folder = entry.file_type().map_err(failed)?.is_dir();
-            if entry.file_name() == ACCOUNT {
-                continue;
-            }
-            let path = entry.path();
-            if is_folder { fs::remove_dir_all(path) } else { fs::remove_file(path) }
-                .map_err(failed)?;
-        }
-        Ok(())
     }
 
     fn manner(&self, teach: Teach) -> Manner {
@@ -225,12 +205,8 @@ impl Place {
     }
 }
 
-/// The file of Codex with who the person is.
-const ACCOUNT: &str = "auth.json";
 /// The mode of Codex for when somebody else limits it: it asks before commands that are not known to be harmless.
 const SANDBOXED: &str = "external-sandbox";
-/// `look`, `start` and `talk` hold one each.
-const OWN_COPIES: usize = 3;
 
 /// Its commands can read the key: `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` needs a sandbox of its own, which can't start
 /// inside of ours.

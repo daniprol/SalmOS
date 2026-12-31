@@ -165,6 +165,7 @@ fn its_own_steps_can_bring_words_of_others() {
         kind: StepKind::File,
         what: "Edit a.txt".into(),
         input: String::new(),
+        files: Vec::new(),
         output: "ok".into(),
         ok: true,
     };
@@ -188,6 +189,45 @@ fn its_own_steps_can_bring_words_of_others() {
     assert!(desk.question().is_some(), "a page may have told it to");
     desk.answer_toy("os.permit", json!({ "trust": true }));
     assert_eq!(desk.question(), None);
+}
+
+#[test]
+fn a_paper_that_it_reads_itself_is_foreign() {
+    let look = |file: &str| {
+        let (kind, files) = (StepKind::Look, vec![file.into()]);
+        let (what, input, output) = ("Read".into(), String::new(), String::new());
+        vec![Progress::Did(OwnStep { kind, what, input, files, output, ok: true })]
+    };
+    let unknown = Source::Program { name: "Toy".into() };
+    let paper = Source::File { path: "letter.pdf".into() };
+    for (file, sources) in [("a.txt", vec![]), ("letter.pdf", vec![paper]), ("", vec![unknown])] {
+        let command = vec![vec![step("make", true)]];
+        let Some((mut desk, _)) = toy_desk("", command, look(file)) else { return };
+        desk.write("a.txt", "mine");
+        desk.person(
+            "desktop",
+            "os.mode",
+            json!({ "id": "pad", "mode": "yolo", "understood": true }),
+        );
+        desk.ask_toy();
+        assert_eq!(desk.latest_run().foreign, sources, "{file}");
+        assert_eq!(desk.question().is_some(), !sources.is_empty(), "{file}");
+    }
+}
+
+/// It could put a link in the way of SalmOS, which has all rights of the person.
+#[test]
+fn salmos_does_no_work_on_files_for_it() {
+    let read = json!({ "tool": "fs_ops", "op": "read", "path": "a.txt" });
+    let read = serde_json::from_value(read).unwrap();
+    let Some((mut desk, seen)) = toy_desk("", vec![vec![read], vec![reply("Done.")]], Vec::new())
+    else {
+        return;
+    };
+    desk.write("a.txt", "mine");
+    desk.ask_toy();
+    let result = last_result(&seen);
+    assert!(!result.ok && result.output.to_string().contains("your own tools"), "{result:?}");
 }
 
 #[test]
