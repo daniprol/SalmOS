@@ -159,6 +159,7 @@ impl Runtime {
     pub(super) fn end_run(&mut self, id: &str, scheduled: Option<u64>, outcome: Outcome) {
         self.forget_grants(id);
         self.end_thinking(id);
+        self.mark_work_of(id);
         self.close_page(&page_of_run(id));
         let now = (self.clock)();
         let mut answer = String::new();

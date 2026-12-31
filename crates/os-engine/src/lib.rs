@@ -7,6 +7,7 @@
 //! - [`history`]: undo, redo and time travel.
 //! - [`permissions`]: who may do what.
 //! - `origin`: which content is not from the person, and where it went.
+//! - `marking`: marks what an agent did in a window or a file.
 //! - `question`: what a person is asked before something destructive.
 //! - [`effects`]: carries out the commands that apps return.
 //! - [`jobs`]: slow work on background threads.
@@ -37,6 +38,7 @@ pub mod history;
 pub mod jobs;
 mod kept_view;
 pub mod lua;
+mod marking;
 mod origin;
 mod people;
 pub mod permissions;

@@ -25,6 +25,8 @@ pub struct Form {
     /// The servers of this address were found, or guessed.
     pub is_found: bool,
     pub shows_servers: bool,
+    /// The person wanted to connect before the password was there.
+    pub waits_for_password: bool,
     /// What the engine does now, in words.
     pub busy: String,
     pub problem: String,
@@ -149,11 +151,20 @@ impl Model {
             form.busy = tr("Waiting for you in your web browser…").into();
             return vec![mail(MailAction::SignIn { account })];
         }
+        form.waits_for_password = !has_password;
         if !has_password {
             form.problem = tr("Type your password in its field and press Enter first").into();
             return Vec::new();
         }
         self.add_account()
+    }
+
+    /// The password is in its safe place now. When there is nothing else to fill in, Enter there was the last step.
+    pub fn take_password(&mut self, key: &str) -> Vec<Command> {
+        let Page::Setup(form) = &self.page else { return Vec::new() };
+        let is_last = form.waits_for_password || !form.shows_servers;
+        let is_for_it = form.is_found && mail_key(&form.account.id) == key;
+        if is_last && is_for_it { self.connect() } else { Vec::new() }
     }
 
     /// Tries both servers. The account is there when both let the person in.

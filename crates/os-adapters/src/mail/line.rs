@@ -21,10 +21,14 @@ use super::trouble::Trouble;
 use crate::lock::lock;
 
 mod own_certificate;
+#[cfg(test)]
+mod tests;
 
 const CONNECT_PATIENCE: Duration = Duration::from_secs(10);
 /// How long a server may say nothing in the middle of an answer.
 const PATIENCE: Duration = Duration::from_secs(60);
+/// How long a server may take to say hello. One that expects TLS from the start waits for us instead.
+const GREETING_PATIENCE: Duration = Duration::from_secs(20);
 /// No honest answer has more in one piece: letters end at about 50 MB.
 const MOST_BYTES: usize = 160 * 1024 * 1024;
 
@@ -124,7 +128,7 @@ impl Line {
         let id = stopper.add(&stream)?;
         // Only makes small commands faster.
         let _ = stream.set_nodelay(true);
-        let line = Line {
+        let mut line = Line {
             stream: Stream::Open(stream),
             buffer: Vec::new(),
             host,
@@ -132,7 +136,11 @@ impl Line {
             stopper: stopper.clone(),
         };
         line.wait_up_to(PATIENCE)?;
-        if server.security == MailSecurity::Tls { line.with_tls() } else { Ok(line) }
+        if server.security == MailSecurity::Tls {
+            return line.with_tls();
+        }
+        line.wait_for_greeting(GREETING_PATIENCE)?;
+        Ok(line)
     }
 
     pub fn host(&self) -> &str {
@@ -141,6 +149,17 @@ impl Line {
 
     pub fn has_tls(&self) -> bool {
         matches!(self.stream, Stream::Tls(_))
+    }
+
+    fn wait_for_greeting(&mut self, time: Duration) -> Result<(), Trouble> {
+        self.wait_up_to(time)?;
+        if self.read_more()? {
+            return Ok(());
+        }
+        Err(Trouble::Offline(self.words(to_translate(
+            "{server} says nothing at this port. Most likely it wants another kind of encryption: try \
+             Encrypted (TLS)",
+        ))))
     }
 
     /// Goes on with TLS on the same connection.
@@ -271,6 +290,12 @@ impl Line {
 
     fn no_tls(&self, error: &std::io::Error) -> Trouble {
         let inner = error.get_ref().and_then(|error| error.downcast_ref::<rustls::Error>());
+        if matches!(inner, Some(rustls::Error::InvalidMessage(_))) {
+            return Trouble::Offline(self.words(to_translate(
+                "{server} doesn't begin with encryption at this port. Most likely it wants another kind: try \
+                 Encrypted (STARTTLS)",
+            )));
+        }
         if !matches!(inner, Some(rustls::Error::InvalidCertificate(_))) {
             return self.lost(error);
         }

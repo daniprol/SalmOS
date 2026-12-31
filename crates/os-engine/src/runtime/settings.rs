@@ -1,13 +1,13 @@
 //! Changes the settings, and passes keys on to where they are kept.
 
 use os_core::language::speak;
-use os_core::{Message, OsError, Settings, tr, tr_with};
+use os_core::{Actor, Message, OsError, Settings, tr, tr_with};
 use serde_json::{Value, json};
 
-use super::Runtime;
 use super::shortcuts::KeyChange;
 use super::sizes::check_sizes;
-use crate::desktop::text;
+use super::{Cause, Runtime};
+use crate::desktop::{Window, text};
 use crate::jobs::JobResult;
 use crate::permissions::may_send;
 
@@ -120,6 +120,26 @@ impl Runtime {
         self.service_key_kept(&name, is_there);
         if self.is_key_of_agent(&name) {
             self.try_agent();
+        }
+        self.tell_secret_kept(&name, is_there);
+    }
+
+    /// Goes to the private apps that understand `secret_kept`, so that one that waits for a password can go on. They hear
+    /// its name, never what it is.
+    fn tell_secret_kept(&mut self, name: &str, is_there: bool) {
+        let is_told = |window: &&Window| window.app.is_private() && window.wants("secret_kept");
+        let windows = self.windows.iter().filter(is_told);
+        let ids: Vec<String> = windows.map(|window| window.id.clone()).collect();
+        if !ids.is_empty() {
+            // They look at the names of all keys then.
+            self.observe();
+        }
+        for id in ids {
+            let payload = json!({ "name": name, "is_there": is_there });
+            self.enqueue(
+                Message::new(Actor::System, &id, "secret_kept", payload),
+                Cause::PartOf(None),
+            );
         }
     }
 }

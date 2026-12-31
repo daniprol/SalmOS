@@ -3,7 +3,7 @@
 use os_core::{Interaction, Message};
 use serde_json::json;
 
-use super::mouse::Grab;
+use super::mouse::{Grab, Press};
 use super::{Controller, Scene, find, message, os_message};
 use crate::ui::hit::{Hit, hit};
 use crate::ui::layout::CHANGED_MARK;
@@ -12,6 +12,18 @@ impl Controller {
     pub(super) fn mouse_up(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
         self.mouse = (x, y);
         self.view.pressed = None;
+        let is_moved = self.press.as_ref().is_some_and(|press| press.moved);
+        // The second click of a fast pair forgets the first one.
+        let is_click = !is_moved && self.last_click.as_ref().is_some_and(|it| it.is_at(x, y));
+        let is_on_title = matches!(&self.press, Some(Press { grab: Grab::Window { .. }, .. }));
+        let sent = self.let_go(x, y, scene);
+        if is_click && !is_on_title {
+            self.open_card((x, y), scene);
+        }
+        sent
+    }
+
+    fn let_go(&mut self, x: i32, y: i32, scene: Scene) -> Vec<Message> {
         let Some(press) = self.press.take() else { return Vec::new() };
         if press.moved {
             // A click after a drag is a first one.
@@ -38,6 +50,10 @@ impl Controller {
             Grab::Window { id, resize: false, .. }
                 if !press.moved && is_on_mark(&id, x, y, scene) =>
             {
+                if scene.desktop.marks.contains_key(&id) {
+                    self.go_to_next_mark(&id, scene);
+                    return Vec::new();
+                }
                 Some(os_message(&id, "os.show_changes", json!({})))
             }
             Grab::Window { id, from, resize } => self.drop_window(&id, from, resize, scene),
@@ -90,8 +106,10 @@ impl Controller {
     }
 }
 
-/// Whether the mouse is on the star in the title of a window whose app an agent changed.
+/// Whether the mouse is on the star in the title of a window in which an agent changed something.
 fn is_on_mark(window: &str, x: i32, y: i32, scene: Scene) -> bool {
     let mark = scene.layout.find(window, CHANGED_MARK);
-    scene.desktop.changed.contains_key(window) && mark.is_some_and(|it| it.rect.contains(x, y))
+    let is_known =
+        scene.desktop.changed.contains_key(window) || scene.desktop.marks.contains_key(window);
+    is_known && mark.is_some_and(|it| it.rect.contains(x, y))
 }

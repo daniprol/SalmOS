@@ -9,7 +9,7 @@ use os_core::{Desktop, UiNode};
 use super::typing::caret_at_end;
 use super::{Controller, PATIENCE_MS, find};
 use crate::ui::card::covering;
-use crate::ui::context_menu::About;
+use crate::ui::context_menu::{About, ContextMenu, mark_with};
 use crate::ui::view_state::{BoxState, Caret, DESKTOP, ViewState, WidgetKey};
 
 /// The permission question on the screen.
@@ -179,7 +179,7 @@ impl Controller {
         view.documents.retain(|key, _| is_open(&key.window));
         self.seen_feeds.retain(|key, _| view.feeds.contains_key(key));
         view.dragging.take_if(|(window, _)| !is_open(window));
-        view.context.take_if(|menu| !is_there(&menu.about, desktop, view.agent_box.open));
+        view.context.take_if(|menu| !is_there(menu, desktop, view.agent_box.open));
     }
 
     /// The window stays where it was let go until the desktop moves it there.
@@ -196,8 +196,9 @@ impl Controller {
 }
 
 /// Whether there is still something that a menu can be about.
-fn is_there(about: &About, desktop: &Desktop, has_box: bool) -> bool {
-    match about {
+fn is_there(menu: &ContextMenu, desktop: &Desktop, has_box: bool) -> bool {
+    match &menu.about {
+        About::Mark { .. } => menu.mark.is_some_and(|id| mark_with(desktop, id).is_some()),
         About::Widget(key) | About::Place(key) if key.window == DESKTOP => has_box,
         About::Widget(key) => find::node(desktop, key).is_some(),
         About::Place(key) => {

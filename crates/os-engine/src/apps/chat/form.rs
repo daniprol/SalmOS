@@ -18,6 +18,8 @@ pub struct Form {
     pub starts: bool,
     pub shows_all: bool,
     pub problem: Option<String>,
+    /// The person wanted to connect before the password was there.
+    pub waits_for_password: bool,
 }
 
 impl Form {
@@ -32,6 +34,7 @@ impl Form {
             starts: true,
             shows_all: false,
             problem: None,
+            waits_for_password: false,
         }
     }
 

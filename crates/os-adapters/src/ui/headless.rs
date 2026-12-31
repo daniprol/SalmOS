@@ -72,7 +72,7 @@ impl HeadlessRenderer {
         (rect.w > 0 && rect.h > 0).then_some((rect.x + rect.w / 2, rect.y + rect.h / 2))
     }
 
-    /// The middle of a row of a list or table, or of a tab or option. A row that doesn't show is
+    /// The middle of a row of a list, table or feed, or of a tab or option. A row that doesn't show is
     /// scrolled into view.
     pub fn place_of_entry(&mut self, window: &str, widget: &str, n: usize) -> Option<(i32, i32)> {
         for _ in 0..2 {
@@ -90,6 +90,21 @@ impl HeadlessRenderer {
                             self.controller.view.scroll.insert(key, offset);
                             continue;
                         }
+                    }
+                }
+                Parts::Feed(part) => {
+                    let line = part.lines.iter().find(|line| line.index == n);
+                    match line.map(|line| line.words) {
+                        Some(row) if row.y >= part.view.y && row.bottom() <= part.view.bottom() => {
+                            row
+                        }
+                        _ if n < part.total => {
+                            let key = WidgetKey::new(window, widget);
+                            let place = self.controller.view.feeds.entry(key).or_default();
+                            place.show = Some(n);
+                            continue;
+                        }
+                        _ => return None,
                     }
                 }
                 Parts::Options(options) => *options.get(n)?,

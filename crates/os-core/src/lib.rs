@@ -43,7 +43,8 @@
 //! 38. [`skill`]: how to do one kind of work, written down for an agent.
 //! 39. [`memory_store`]: an event store in memory, for tests and demos.
 //! 40. [`version`]: the number of a SalmOS.
-//! 41. [`marks`]: what an agent did in a window, and what the person should look at.
+//! 41. [`marks`]: what an agent did in a window, and what the person should look at, and [`doubts`]:
+//!     what plain code finds odd in it.
 
 pub mod activity;
 pub mod agent;
@@ -58,6 +59,7 @@ pub mod circle;
 pub mod diff;
 pub mod display;
 pub mod document;
+pub mod doubts;
 pub mod error;
 pub mod event;
 pub mod foreign;

@@ -50,3 +50,27 @@ fn a_key_cannot_be_copied_and_is_gone_when_the_focus_moves() {
     person.clicks("settings", "os.secret:anthropic");
     assert_eq!(shown(&mut person), "");
 }
+
+#[test]
+fn the_main_button_takes_the_key_along_and_others_forget_it() {
+    let button =
+        |id: &str, kind: &str| json!({ "type": "button", "id": id, "label": id, "kind": kind });
+    let mut person = person(vec![window(
+        "settings",
+        [60, 40, 300, 240],
+        json!([
+            { "type": "input", "id": "os.secret:anthropic", "secret": true, "placeholder": "Key" },
+            button("connect", "primary"),
+            button("cancel", "normal")
+        ]),
+    )]);
+    let mut types_and_clicks = |button| {
+        person.clicks("settings", "os.secret:anthropic");
+        person.does(Input::Text("sk-123".into()));
+        let sent = person.clicks("settings", button);
+        sent.into_iter().map(|it| (it.msg_type, it.payload["value"].clone())).collect::<Vec<_>>()
+    };
+    let key = ("os.secret".to_string(), json!("sk-123"));
+    assert_eq!(types_and_clicks("connect"), [key, ("connect".into(), json!(null))]);
+    assert_eq!(types_and_clicks("cancel"), [("cancel".into(), json!(null))]);
+}

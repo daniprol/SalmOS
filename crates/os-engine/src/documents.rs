@@ -66,6 +66,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use os_core::{Actor, Line, OsError, Selection, tr};
 
 pub(crate) use calculating::is_table;
+pub(crate) use comparing::{Change, changes};
 use document::Document;
 #[cfg(test)]
 pub(crate) use format_tests::toy_format;

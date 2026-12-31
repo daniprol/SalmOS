@@ -96,6 +96,7 @@ tasks. [One window for a goal](one-window.md) has examples, and what can't be in
 
 The answer appears in the box, also when you had closed it. It never takes the keyboard away from you.
 
+- What the agent wrote has [marks](marks.md) in the window, and what you should look at stands out.
 - An answer in words stays until you close it. **Save as note** keeps a long one.
 - "Done" goes away after a few seconds. Until then, **Undo** takes back everything that the request changed,
   not only the last step. What you or another agent did since then stays. If something of the request has to

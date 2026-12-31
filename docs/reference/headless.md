@@ -99,7 +99,7 @@ box, open menus and tips. `screenshot` and `ascii` show it.
 A place is one of these:
 
 - `<window> <widget>`: the middle of a widget. `desktop <id>` is an icon.
-- `<window> <widget> <n>`: an entry of a list, table, radio or tabs. The first is 0. A list scrolls to it.
+- `<window> <widget> <n>`: an entry of a list, table, feed, radio or tabs. The first is 0. A list scrolls to it.
 - `<x> <y>`: two numbers are always a point of the screen.
 
 ```text
