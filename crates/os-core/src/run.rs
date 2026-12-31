@@ -86,11 +86,25 @@ pub struct Run {
     /// A service that the agent wanted to use, when it didn't work. The person gets a button for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub needs: Option<NeededService>,
+    /// What it did and is not sure about, for the person to look at.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsure: Vec<Unsure>,
     /// The id of the [`crate::Build`] that was made from it.
     pub build: Option<String>,
     /// The id of the [`crate::Branch`] that it works on instead of the person's files.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+}
+
+/// See [`Run::unsure`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unsure {
+    /// The file that it is in. `None` when it is in the window itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// The line or the value that the agent put there. It can have moved since then.
+    pub text: String,
+    pub why: String,
 }
 
 /// See [`Run::needs`].

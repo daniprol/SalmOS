@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::conversation::Call;
 use super::provider::{Answer, Tokens, count, result_text};
-use super::{GatewayConfig, Question, ideas};
+use super::{GatewayConfig, Question, quick};
 
 const API_VERSION: &str = "2026-10-21";
 
@@ -62,17 +62,17 @@ pub(super) fn stream_inputs(body: &mut Value) {
 }
 
 /// Thinking stays on, because the model can skip it for easy questions by itself.
-pub(super) fn ideas_body(config: &GatewayConfig, question: &Question) -> Value {
+pub(super) fn quick_body(config: &GatewayConfig, question: &Question) -> Value {
     json!({
         "model": question.model,
         "max_tokens": question.room,
         "output_config": {
             "effort": question.effort,
-            "format": { "type": "json_schema", "schema": ideas::schema() }
+            "format": { "type": "json_schema", "schema": quick::schema(question.form) }
         },
         "system": [{
             "type": "text",
-            "text": config.ideas_prompt,
+            "text": (config.quick_prompt)(question.about),
             "cache_control": { "type": "ephemeral" }
         }],
         "messages": [{ "role": "user", "content": question.text }]

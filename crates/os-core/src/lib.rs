@@ -4,7 +4,8 @@
 //! 1. [`ui`]: what a window can contain (the widget tree).
 //! 2. [`event`]: what can happen (messages) and what an app can ask for (commands).
 //! 3. [`app`]: what an app is, and [`system`]: what system apps see of the OS.
-//! 4. [`agent`]: what an AI agent sees and the tools it has, and [`idea`]: what a model suggests.
+//! 4. [`agent`]: what an AI agent sees and the tools it has, [`quick`]: a question without tools,
+//!    [`changes`]: what it answers with and what the person just did, and [`idea`]: what a model suggests.
 //! 5. [`history`]: what is remembered, so that anything can be undone.
 //! 6. [`page`]: a web page as data.
 //! 7. [`picture`]: pictures, and the files that are shown as one.
@@ -42,7 +43,8 @@
 //! 38. [`skill`]: how to do one kind of work, written down for an agent.
 //! 39. [`memory_store`]: an event store in memory, for tests and demos.
 //! 40. [`version`]: the number of a SalmOS.
-//! 41. [`taking`]: files that a person drops or pastes, and what a window does with them.
+//! 41. [`marks`]: what an agent did in a window, and what the person should look at.
+//! 42. [`taking`]: files that a person drops or pastes, and what a window does with them.
 
 pub mod activity;
 pub mod agent;
@@ -50,6 +52,7 @@ pub mod app;
 pub mod branch;
 pub mod build;
 pub mod calendar;
+pub mod changes;
 pub mod chat;
 pub mod checks;
 pub mod circle;
@@ -64,6 +67,7 @@ pub mod history;
 pub mod idea;
 pub mod language;
 pub mod mail;
+pub mod marks;
 pub mod memory_store;
 pub mod mode;
 pub mod online;
@@ -73,6 +77,7 @@ pub mod people;
 pub mod picture;
 pub mod ports;
 pub mod program;
+pub mod quick;
 pub mod remote;
 pub mod review;
 pub mod run;
@@ -98,6 +103,7 @@ pub use app::{App, AppState, CARD, Capability, MessageFields, PartNames, message
 pub use branch::{Attempt, Branch, BranchChange, BranchChanges, BranchFile, BranchState};
 pub use build::{Build, BuildPart, BuildState, Checks, FitCheck};
 pub use calendar::{Date, weekday_names};
+pub use changes::{Changes, Entry, JustDid, LineChange};
 pub use chat::{
     ChatAction, ChatConnect, ChatLink, ChatNews, ChatOrder, ChatSignIn, HearChat, IrcLine, Network,
     SayKind,
@@ -119,9 +125,10 @@ pub use history::{
     Change, ChangeKind, FileSwap, FileVersion, JournalStep, Place, Rect, SavedWindow, Side, Timer,
     ViewOf,
 };
-pub use idea::{Idea, Ideas, IdeasAbout, IdeasState, OfferedIdea};
+pub use idea::{Idea, Ideas, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
+pub use marks::{AgentMark, MarkKind, MarkPlace, MarkSource, Remark, WindowMarks};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, yolo_warning};
 pub use online::{
@@ -133,10 +140,12 @@ pub use people::{AnswerRule, Card, Contact, PeerMessage, Person};
 pub use picture::{OpenedPicture, Picture, PictureInText, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
 pub use program::{Around, Computer, Job, ProgramAsk, ProgramCall, ProgramStart, ProgramUpdate};
+pub use quick::{Form, Quick, QuickAnswer};
 pub use remote::{Heard, JoinDesktop, People, RemoteDesktop, Welcome, clean_name};
 pub use review::{Odd, Review, ReviewState};
 pub use run::{
     Conversation, NeededService, NeededState, Outcome, PlanItem, Run, RunStep, StepKind, StepState,
+    Unsure,
 };
 pub use schedule::{Day, LastRun, Plan, Repeat, ScheduledTask};
 pub use server::{Added, Adding, FoundServer, Said, ServerValue, Servers};

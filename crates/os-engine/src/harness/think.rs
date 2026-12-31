@@ -85,6 +85,7 @@ impl Runtime {
             given,
             small_model: background && self.must_save(),
             copied,
+            just_did: Vec::new(),
             state: look.state,
             ui_tree: look.widgets,
             messages: look.messages,

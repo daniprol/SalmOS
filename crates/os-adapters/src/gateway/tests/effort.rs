@@ -1,6 +1,6 @@
 //! How much each model thinks, and Azure, which has the models of OpenAI at an address of its own.
 
-use super::ideas::Question;
+use super::quick::Question;
 use super::server::{brain, serve};
 use super::*;
 
@@ -15,8 +15,8 @@ fn asked(config: &GatewayConfig) -> [(Value, Value); 3] {
     let (model, chosen) = config.worker(false);
     let large = config.provider.architect_body(config, model, chosen, &[]);
     let ideas =
-        |about| config.provider.ideas_body(config, &Question::new(config, about, &json!({})));
-    [large, ideas(IdeasAbout::Window), ideas(IdeasAbout::Letter)].map(|body| {
+        |about| config.provider.quick_body(config, &Question::new(config, about, &json!({})));
+    [large, ideas(Quick::Window), ideas(Quick::Letter)].map(|body| {
         let field = |place: &str| body.pointer(place).cloned().unwrap_or_default();
         (field(effort), field(room))
     })

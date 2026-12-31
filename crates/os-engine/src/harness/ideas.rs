@@ -6,7 +6,7 @@
 
 use os_core::language::spoken;
 use os_core::{
-    Actor, Idea, Ideas, IdeasAbout, IdeasState, Message, OfferedIdea, OsError, Usage, tr,
+    Actor, Idea, Ideas, IdeasState, Message, OfferedIdea, OsError, Quick, QuickAnswer, Usage, tr,
 };
 use serde_json::json;
 
@@ -118,7 +118,7 @@ impl Runtime {
         self.jobs.spawn(
             move || {
                 let ask = |brain: &mut dyn os_core::Brain| {
-                    (brain.suggest(IdeasAbout::Window, &state), brain.take_usage())
+                    (brain.quick(Quick::Window, &state).map(QuickAnswer::ideas), brain.take_usage())
                 };
                 brain.call(ask)
             },
