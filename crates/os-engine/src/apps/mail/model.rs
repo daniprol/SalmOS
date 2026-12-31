@@ -42,6 +42,8 @@ pub struct Model {
     pub typed_time: String,
     /// What the person begins as soon as the letters of this conversation are here.
     pub begins: Option<(i64, Next)>,
+    /// The letter that nobody answered, while the engine makes the draft for a reminder.
+    pub reminds: Option<i64>,
     /// The file of a letter that the person wants to see as soon as it is saved.
     pub opens_file: Option<(i64, usize)>,
     /// What an agent wants to write, until the engine has made the drafts for it.
@@ -87,6 +89,8 @@ pub enum Next {
     Reply,
     ReplyAll,
     Forward,
+    /// To everybody who got a letter and did not answer.
+    Remind,
 }
 
 /// The conversation that the person reads.
@@ -157,6 +161,8 @@ pub enum Offer {
 pub enum TimeFor {
     Snooze,
     Send,
+    /// When a letter comes back without an answer. Only a day.
+    Answer,
 }
 
 impl Notice {

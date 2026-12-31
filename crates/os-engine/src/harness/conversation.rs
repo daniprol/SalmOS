@@ -8,7 +8,7 @@ use os_core::{
 use serde_json::json;
 
 use super::pages::page_of_run;
-use super::{AgentPrompt, cut_middle};
+use super::{AgentPrompt, GoOn, cut_middle};
 use crate::apps::AGENTS_ID;
 use crate::builds::build_of;
 use crate::desktop::DESKTOP_ID;
@@ -140,6 +140,10 @@ impl Runtime {
             mode: (!prompt.by_person).then_some(Mode::Ask),
             foreign: prompt.foreign.clone(),
             goes_on: prompt.goes_on.is_some(),
+            fill: match &prompt.goes_on {
+                Some(GoOn::Cells(fill)) => Some(fill.clone()),
+                _ => None,
+            },
             ..Run::default()
         }
     }

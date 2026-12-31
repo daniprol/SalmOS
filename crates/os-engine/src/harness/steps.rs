@@ -1,7 +1,7 @@
 //! Tool calls in the words of people: `Reading a.txt` while it happens, `Read a.txt` afterwards.
 
 use os_core::agent::FsOp;
-use os_core::{StepKind, ToolCall, fill, to_translate, tr};
+use os_core::{Fill, StepKind, ToolCall, fill, to_translate, tr};
 
 use super::cut_line;
 use crate::builds::build_of;
@@ -226,7 +226,8 @@ impl Runtime {
                 tr("Started to build {what}"),
                 name.clone(),
             ),
-            ToolCall::ChangeLines { path, .. } => Words::new(
+            ToolCall::ChangeLines { path, .. }
+            | ToolCall::FillCells { fill: Fill { path, .. }, .. } => Words::new(
                 StepKind::File,
                 tr("Changing {what}"),
                 tr("Changed {what}"),

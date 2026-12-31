@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::changes::Changes;
 use crate::error::OsError;
+use crate::filling::Cells;
 use crate::idea::Idea;
 
 /// What the question is about.
@@ -22,6 +23,8 @@ pub enum Quick {
     Letter,
     /// The person did the first few by hand, and wants the rest done in the same way.
     GoOn,
+    /// The person filled the first cells of a column in a table, and wants the others filled in the same way.
+    Fill,
 }
 
 /// What an answer has to be.
@@ -31,14 +34,18 @@ pub enum Form {
     Ideas,
     /// See [`Changes::read`].
     Changes,
+    /// See [`Cells::read`].
+    Cells,
 }
 
-/// In JSON, ideas are a list and changes are an object.
+/// In JSON, ideas are a list, and the others are objects. Only one of them has `cells`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum QuickAnswer {
     /// Best first. Nothing at all is a good answer too.
     Ideas(Vec<Idea>),
+    /// Before the changes, because those need no field at all.
+    Cells(Cells),
     Changes(Changes),
 }
 
@@ -47,6 +54,7 @@ impl Quick {
         match self {
             Quick::Window | Quick::Letter => Form::Ideas,
             Quick::GoOn => Form::Changes,
+            Quick::Fill => Form::Cells,
         }
     }
 
@@ -55,6 +63,7 @@ impl Quick {
         match self.form() {
             Form::Ideas => Idea::read_all(answer).map(QuickAnswer::Ideas),
             Form::Changes => Changes::read(answer).map(QuickAnswer::Changes),
+            Form::Cells => Cells::read(answer).map(QuickAnswer::Cells),
         }
     }
 }
@@ -64,14 +73,21 @@ impl QuickAnswer {
     pub fn ideas(self) -> Vec<Idea> {
         match self {
             QuickAnswer::Ideas(ideas) => ideas,
-            QuickAnswer::Changes(_) => Vec::new(),
+            _ => Vec::new(),
         }
     }
 
     pub fn changes(self) -> Result<Changes, OsError> {
         match self {
             QuickAnswer::Changes(changes) => Ok(changes),
-            QuickAnswer::Ideas(_) => Err(OsError::Brain("it has no changes".into())),
+            _ => Err(OsError::Brain("it has no changes".into())),
+        }
+    }
+
+    pub fn cells(self) -> Result<Cells, OsError> {
+        match self {
+            QuickAnswer::Cells(cells) => Ok(cells),
+            _ => Err(OsError::Brain("it has no cells".into())),
         }
     }
 }

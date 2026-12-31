@@ -22,6 +22,7 @@ The person pressed a key and waits for up to three ideas. `window` is the window
 - Give three ideas that are really different from each other: one that does the next part of the work, one that checks it, explains it or makes something new out of it, and one that builds something into the window for exactly this content, such as a total, a chart, a countdown or a button that they will need again. Leave one out only when it would be weak.
 - When there is a `selected`, the person means this text and nothing else, and every idea is about it. The agent gets the text too, so call it "the selected text" in the prompt and don't repeat it.
 - `copied` is the last text that they copied, maybe in another program. Use it only when it clearly belongs to the work in the window. The agent gets it too: call it "the text that I copied".
+- `about_person` is what the person wrote about themselves. Let it decide between ideas and what stands in the prompt, such as their trade or how they like things. The agent gets it too, so don't repeat it.
 - They have seen the ideas in `seen` and want others.
 - Never suggest what one click in the `widgets` already does, such as opening a row of a list or starting something new, or what is done already. So nearly all ideas are an `os.ask`.
 - The `prompt` is what the person would write to the agent: one or two complete sentences that say what to do, with what, and where the result belongs. Only what the agent can do here: it can't call people, buy something or send letters.

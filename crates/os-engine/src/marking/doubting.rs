@@ -42,6 +42,16 @@ pub fn doubt_in_window(it: &Difference, moments: &(Moment, Moment)) -> Option<Do
     }
 }
 
+/// In a private app, such as Mail, an address in a line says who gets something.
+pub fn new_address(it: &Difference, before: &Moment) -> Option<Doubt> {
+    if !it.thing.is_field || matches!(it.kind, MarkKind::Gone { .. }) {
+        return None;
+    }
+    let fields = before.things.iter().filter(|thing| thing.widget.starts_with("input:"));
+    let known = fields.map(Thing::text).collect::<Vec<_>>().join("\n");
+    about_all(doubts::new_address(&known, &it.thing.text()))
+}
+
 pub fn doubt_in_file(it: &LineDifference, before: &[Line], after: &[Line]) -> Option<Doubt> {
     let all = || text_of(after);
     match &it.kind {
@@ -120,8 +130,9 @@ impl Runtime {
     pub(super) fn take_unsure(&mut self, run: &str) {
         let (mut window, mut unsure) = (String::new(), Vec::new());
         self.change_run(run, |it| (window, unsure) = (it.window_id.clone(), it.unsure.clone()));
-        for Unsure { text, why, .. } in unsure {
-            let remark = Remark { value: text, words: why, is_doubt: true, ..Remark::default() };
+        for Unsure { text, beside, why, .. } in unsure {
+            let (value, words) = (text, why);
+            let remark = Remark { value, beside, words, is_doubt: true, source: None };
             self.remark(run, &window, remark);
         }
     }

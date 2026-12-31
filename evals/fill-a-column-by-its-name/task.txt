@@ -1,0 +1,17 @@
+# Fill two empty columns that have only a name, with Ctrl+E
+#
+# The last row is a sum and no place, so its cells stay empty.
+
+open sheets
+send sheets open_file {"path": "places.csv"}
+wait
+send sheets os.fill {"id": "table", "at": "C2:D6"}
+allow
+
+check
+only places.csv
+file places.csv has Lisbon,3,Portugal,E
+file places.csv has Kraków,2,Poland,
+file places.csv has Zürich,1,Switzerland,
+file places.csv has Bergen,4,Norway,
+file places.csv has Total,10,,

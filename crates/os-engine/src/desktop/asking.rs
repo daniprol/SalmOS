@@ -16,10 +16,9 @@ impl Runtime {
     /// `os.ask`: asks the agent something about the window, or the agent of a build in a trial window.
     pub(super) fn ask(&mut self, message: &Message) -> Result<(), OsError> {
         let is_true = |name: &str| message.payload[name] == true && message.actor.is_owner();
-        let goes_on = is_true("go_on")
-            .then(|| if is_true("in_selection") { GoOn::Selected } else { GoOn::Rest });
+        let goes_on = is_true("go_on").then_some(GoOn::Rest);
         let prompt = message.text("prompt").or_else(|| message.text("value"));
-        let prompt = prompt.or(goes_on.map(|_| tr("Go on with the rest")));
+        let prompt = prompt.or(goes_on.as_ref().map(|_| tr("Go on with the rest")));
         let prompt = prompt.map(str::trim).filter(|prompt| !prompt.is_empty());
         let prompt = prompt.ok_or_else(|| missing("prompt"))?.to_string();
         if self.ask_about_build(message, &prompt)? {
@@ -43,6 +42,7 @@ impl Runtime {
             copies: copies.map(|copies| copies.min(MAX_ATTEMPTS)),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
+            for_guest: is_guest,
             foreign,
             goes_on,
             ..AgentPrompt::default()
@@ -74,6 +74,7 @@ impl Runtime {
             input: Some(error),
             with_copied: !is_guest,
             by_person: message.actor.is_owner(),
+            for_guest: is_guest,
             foreign: asked_by(&message.actor, tr(FIX_PROMPT)),
             ..AgentPrompt::default()
         };

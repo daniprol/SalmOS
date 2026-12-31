@@ -9,6 +9,7 @@
 //! - [`marks`]: flags and folders of a single letter.
 //! - [`tasks`]: what the server has to do yet because of that.
 //! - [`drafts`]: letters that the person writes, and [`parcels`] those in the outbox.
+//! - [`reminders`]: letters that come back when nobody answers.
 //! - [`people`]: whom the person writes to.
 
 pub mod accounts;
@@ -20,6 +21,7 @@ pub mod marks;
 pub mod parcels;
 pub mod people;
 pub mod raws;
+pub mod reminders;
 mod schema;
 pub mod search;
 pub mod shelves;

@@ -5,8 +5,8 @@
 //! person sees.
 
 use os_core::{
-    AgentMark, Desktop, IconName, Keys, MarkKind, MenuItem, TITLE_MENU, UiNode, WidgetMenu,
-    WordHere, tr, tr_with,
+    AgentMark, Desktop, DocumentLook, IconName, Keys, MarkKind, MenuItem, TITLE_MENU, UiNode,
+    WidgetMenu, WordHere, tr, tr_with,
 };
 use os_look::widgets::Act;
 
@@ -61,6 +61,8 @@ pub enum Does {
     Copy,
     Paste,
     SelectAll,
+    /// The empty cells of a column, like the others in it.
+    FillRest,
     /// Takes the place of a word that is spelled wrong.
     Spell(String),
     /// From now on this word is right, or with `forget` not any more.
@@ -315,6 +317,10 @@ fn text_entries(
     }
     let with = if is_input { "ctrl+a" } else { "" };
     all.push(entry(tr("Select everything"), None, with, Does::SelectAll).enabled(!text.is_empty));
+    if matches!(node, Some(UiNode::Document { look: DocumentLook::Table, .. })) {
+        let label = tr("Fill the rest of the column");
+        all.push(entry(label, None, "ctrl+e", Does::FillRest).enabled(text.can_type));
+    }
     all
 }
 

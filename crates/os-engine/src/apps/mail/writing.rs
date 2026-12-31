@@ -1,17 +1,12 @@
 //! A letter that the person writes: opening one, putting it away, and bringing it back. How it gets to
 //! the disk is in `saving`.
 
-use std::collections::BTreeSet;
-
 use os_core::mail::Draft;
 use os_core::{Command, MailAction, tr};
 
 use super::files::FilePicker;
 use super::model::{Model, Next, Notice, Offer, Open, Page, mail};
 use super::people::Finding;
-
-/// Stands for the subject and the body among the lines that an agent wrote.
-pub const TEXT: &str = "text";
 
 #[derive(Default)]
 pub struct Writing {
@@ -33,8 +28,6 @@ pub struct Writing {
     /// Files that wait until the letter is on the disk.
     pub waits: Vec<String>,
     pub doubt: Option<Doubt>,
-    /// `to`, `cc`, `bcc` and [`TEXT`], as far as an agent wrote them and the person didn't since.
-    pub by_agent: BTreeSet<&'static str>,
 }
 
 /// Why the person may not want to send it yet. The next press on Send does it.
@@ -46,11 +39,7 @@ pub struct Doubt {
 
 impl Writing {
     pub fn new(draft: Draft) -> Self {
-        // Nobody knows anymore which lines the agent wrote, so it can be all.
-        let lines = [("to", &draft.to), ("cc", &draft.cc), ("bcc", &draft.bcc)];
-        let lines = lines.into_iter().filter(|(_, text)| !text.is_empty()).map(|(name, _)| name);
-        let by_agent = lines.chain([TEXT]).filter(|_| draft.by_agent).collect();
-        Writing { draft, by_agent, ..Writing::default() }
+        Writing { draft, ..Writing::default() }
     }
 
     /// One that comes from the disk.
@@ -69,12 +58,6 @@ impl Writing {
         let Draft { to, cc, bcc, subject, body, files, .. } = &self.draft;
         let is_blank = [to, cc, bcc, subject, body].iter().all(|text| text.trim().is_empty());
         files.is_empty() && (is_blank || self.is_untouched)
-    }
-
-    /// The person has written this line, so they know what is in it.
-    pub fn is_read(&mut self, line: &str) {
-        self.by_agent.remove(line);
-        self.draft.by_agent = !self.by_agent.is_empty();
     }
 }
 
@@ -102,10 +85,15 @@ impl Model {
     /// Begins an answer to the letter that is open, or to the chosen conversation as soon as its letters
     /// are here.
     pub fn begin(&mut self, next: Next) -> Vec<Command> {
+        if next == Next::Remind {
+            self.reminds = self.unanswered().map(|letter| letter.id);
+            let answer = |letter| mail(MailAction::Answer { letter, all: true });
+            return self.reminds.map(answer).into_iter().collect();
+        }
         if let Some(letter) = self.last_letter().map(|letter| letter.id) {
             return vec![mail(match next {
                 Next::Reply => MailAction::Answer { letter, all: false },
-                Next::ReplyAll => MailAction::Answer { letter, all: true },
+                Next::ReplyAll | Next::Remind => MailAction::Answer { letter, all: true },
                 Next::Forward => MailAction::Forward { letter },
             })];
         }
@@ -182,8 +170,7 @@ impl Model {
         }
         if let Some(writing) = self.writing() {
             let Draft { id, files, .. } = std::mem::take(&mut writing.draft);
-            let Writing { draft, by_agent, .. } = Writing::new(Draft { id, files, ..old });
-            (writing.draft, writing.by_agent, writing.doubt) = (draft, by_agent, None);
+            (writing.draft, writing.doubt) = (Draft { id, files, ..old }, None);
             commands.extend(writing.save());
         }
         commands

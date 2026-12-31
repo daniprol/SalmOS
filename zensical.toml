@@ -56,6 +56,7 @@ nav = [
     { "Work that takes weeks" = "agents/long-work.md" },
     { "Ask, Auto and YOLO" = "agents/modes.md" },
     { "See what the agent did" = "agents/marks.md" },
+    { "The page about you" = "agents/about-you.md" },
     { "Skills" = "agents/skills.md" },
     { "Work on a copy" = "agents/copies.md" },
     { "The tools of the agent" = "agents/tools.md" },

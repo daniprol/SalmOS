@@ -40,6 +40,8 @@ const FILES: &str = "files/";
 struct Along {
     theme: Option<String>,
     settings: Map<String, Value>,
+    /// The page of the person about themselves. Only from device to device.
+    about_you: Option<String>,
     /// What is not from the person, by its path in the package. See [`crate::origin`].
     foreign: BTreeMap<String, Vec<Source>>,
     /// How many files were too large.
@@ -55,6 +57,7 @@ impl Runtime {
             let kept = SETTINGS.map(|key| (key.to_string(), all[key].clone()));
             along.settings = kept.into_iter().collect();
             along.theme = Some(self.theme().into());
+            along.about_you = Some(self.settings.about_you.clone());
         }
         if what.apps {
             let ids: Vec<String> = self.drawer.apps().map(|app| app.info.id.clone()).collect();
@@ -136,6 +139,13 @@ impl Runtime {
         let along = package.data.clone().unwrap_or_default();
         let along: Along = serde_json::from_value(along).unwrap_or_default();
         let mut words = Vec::new();
+        // In a file, somebody else could speak to the agent as the person.
+        let about = along.about_you.as_ref().filter(|_| source.is_none());
+        if let Some(about) = about.filter(|text| !Settings::is_too_much_about_you(text))
+            && self.settings.about_you.is_empty()
+        {
+            self.settings.about_you.clone_from(about);
+        }
         if !along.settings.is_empty() {
             self.bring_look(&along)?;
             words.push(tr("the look and the settings").to_string());
@@ -235,7 +245,11 @@ impl Runtime {
 
     /// `os.save_settings`: writes the look and the apps to the workspace, as if the window had done it.
     pub(crate) fn save_settings_file(&mut self, message: &Message) -> Result<(), OsError> {
-        let package = self.pack(Baggage { look: true, apps: true, files: false });
+        let mut package = self.pack(Baggage { look: true, apps: true, files: false });
+        // People give such a file to others.
+        if let Some(along) = &mut package.data {
+            along["about_you"] = Value::Null;
+        }
         let content = package.to_file()?;
         let command = Command::WriteFile { path: SETTINGS_FILE.into(), content };
         self.submit(

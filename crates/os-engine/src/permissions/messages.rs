@@ -56,8 +56,8 @@ pub fn may_send(actor: &Actor, msg_type: &str) -> bool {
         "os.put_back" | "os.is_right" => actor.is_owner(),
         // Nobody else says which words are right.
         "os.learn_word" => actor.is_owner(),
-        "os.edit" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo" | "os.undo_run"
-        | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
+        "os.edit" | "os.fill" | "os.look" | "os.show_changes" | "os.open_path" | "os.undo"
+        | "os.undo_run" | "os.redo" | "os.travel" | "os.pause_agent" | "os.resume_agent" => {
             matches!(actor, Actor::Human | Actor::Device(_) | Actor::Remote(_))
         }
         "os.ask" | "os.build" | "os.fix" | "os.cancel" | "os.clear_chat" | "os.stop" => {
@@ -123,6 +123,13 @@ pub(super) fn switches_tools(payload: &Value) -> bool {
     key.is_some_and(|key| key.starts_with("tools") || key.starts_with("skills"))
 }
 
+/// Whether an `os.setting` is about the page that the agent reads with each request. Whatever stands there counts as the
+/// person's own words from then on, so only they write it.
+pub(super) fn writes_about_person(payload: &Value) -> bool {
+    let key = payload["key"].as_str().or_else(|| payload["arg"].as_str());
+    key.is_some_and(|key| key.starts_with("about_you"))
+}
+
 /// An agent changes a copy, but whether that gets into the person's files is up to them.
 pub(super) fn decides_about_copies(msg_type: &str) -> bool {
     matches!(msg_type, "os.keep_branch" | "os.discard_branch" | "os.reopen_branch")
@@ -174,6 +181,7 @@ pub fn is_personal(msg_type: &str) -> bool {
             | "os.type"
             | "os.touch"
             | "os.edit"
+            | "os.fill"
             | "os.look"
             | "os.copy_lines"
             | "os.learn_word"

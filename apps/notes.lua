@@ -16,7 +16,7 @@ app = {
   title = "Notes",
   icon = "notes",
   -- The most this app may ever do. Patches can't add to it.
-  capabilities = { "fs_read", "fs_write", "fs_delete", "ask_agent" },
+  capabilities = { "fs_read", "fs_write", "fs_delete" },
   -- Messages that no widget sends. An app that lists `files_changed` gets it when it opens and
   -- whenever anybody changes a file. One that lists `closing` gets it before its window closes.
   -- `write` makes a new note, and `save` saves at once.

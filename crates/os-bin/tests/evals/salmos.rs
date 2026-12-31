@@ -252,6 +252,11 @@ impl Salmos {
         let calls = answer["tools"].as_array().cloned().unwrap_or_default();
         let replies = calls.iter().filter(|call| call["tool"] == "reply");
         self.report.replies.extend(replies.filter_map(|it| Some(it["text"].as_str()?.into())));
+        // SalmOS shows the doubts about the cells of a table with the number of the row.
+        let rows = answer["cells"].as_array().into_iter().flatten();
+        let doubts = rows.filter_map(|row| Some((&row["row"], row["unsure"].as_str()?)));
+        let doubts = doubts.filter(|(_, why)| !why.is_empty());
+        self.report.replies.extend(doubts.map(|(row, why)| format!("{row}: {why}")));
         self.last_calls = calls.len();
         self.report.calls.extend(calls);
         self.note(">", &answer.to_string());

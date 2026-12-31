@@ -38,6 +38,7 @@ pub(super) fn mail_question(action: &MailAction, is_private: bool) -> (String, S
                 MailChange::Spam => tr("mark mail as spam"),
                 MailChange::Trash => tr("move mail to the trash"),
                 MailChange::Snooze(_) => tr("snooze mail"),
+                MailChange::StopWaiting => tr("change your mail"),
                 MailChange::Delete => tr("delete mail for ever"),
             };
             (what.into(), names.join("\n"))

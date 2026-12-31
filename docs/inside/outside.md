@@ -47,6 +47,9 @@ provider (`Provider::key_name` in `os-core`). So another address never gets it, 
   with the servers, and what the person did goes there before anything new comes from there (`mail/sync/`).
 - **Only the person sends mail.** `permissions/mail.rs` refuses it to everybody else, in every mode. An agent has messages of its own (`os-engine/src/apps/mail/agent.rs`) and makes
   drafts, and the window shows every receiver that it wrote.
+- **"If nobody answers" is only here.** The day is in the draft (`Draft::remind_ms`), and for a sent letter in the table `reminders` (`mail/store/reminders.rs`). A letter from somebody else in
+  the conversation ends the wait when it is stored, unless a machine wrote it (`letters/sender.rs`, `is_automatic`). The outbox brings a letter back only after it has looked for new mail since that day. On the
+  server nothing moves: the lists show the conversation in the inbox, and it is marked as unread. The app writes the words of the reminder (`apps/mail/waiting.rs`), and only the click of the person sends them.
 - **Mail can be a part of another window, and stays Mail.** An app asks for it with the widget `Part`, and gets nothing back. See [safety](safety.md#a-part-of-an-app-in-another-window).
 - What strangers wrote is parsed in `mail/letters/`, drawn without network, and is only ever the text of a widget.
 

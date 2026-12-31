@@ -24,6 +24,8 @@ Everything that somebody does in a table becomes such steps: a new column is a s
 same steps. `TableChange` has the words for it, the same for the keyboard, for apps and for agents, and `table/changes.rs` makes the steps before the
 gate, so a question shows the rows before and after.
 
+`os.fill` is for the small square and ++ctrl+e++. Lists, formulas and copies become the same steps at once. For different words beside other cells, the agent gets [one quick question](agents.md#three-tiers), and its cells become the steps.
+
 The results of formulas are never in the document. They are derived, like colors, by the port `Calculator`: a second `salmos` program gets the lines and
 answers with what the cells show (`os-adapters/src/table/`). It has ten seconds and a limit for memory, because one formula can take minutes. Until it has
 answered, the old results stay on the screen beside their rows, and one that comes too late moves along with what was changed since then.

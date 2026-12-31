@@ -5,7 +5,8 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use super::store_error;
 
-/// Goes up by one whenever `SCHEMA` changes.
+/// Goes up by one when an older SalmOS could no longer work with the file. It refuses the file then, so what only adds
+/// something goes into `ADDED`.
 const VERSION: i64 = 1;
 
 const SCHEMA: &str = "
@@ -166,7 +167,16 @@ CREATE VIRTUAL TABLE people_words USING fts5 (
 );
 ";
 
-/// Creates the tables in a new file. Leaves a file from a newer SalmOS untouched.
+/// What came after 0.7.0. Older versions don't look at it, so people can go back to them.
+const ADDED: &str = "
+CREATE TABLE IF NOT EXISTS reminders (
+    letter  INTEGER PRIMARY KEY,           -- one that the person sent
+    due_ms  INTEGER NOT NULL,              -- when it comes back if nobody has answered
+    is_back INTEGER NOT NULL DEFAULT 0     -- it is in the inbox again
+);
+";
+
+/// Creates the tables in a new file, and brings an older one up to date. Leaves a file from a newer SalmOS untouched.
 pub fn create(db: &mut Connection) -> Result<(), OsError> {
     let transaction =
         db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(store_error)?;
@@ -186,5 +196,32 @@ pub fn create(db: &mut Connection) -> Result<(), OsError> {
             )));
         }
     }
+    transaction.execute_batch(ADDED).map_err(store_error)?;
     transaction.commit().map_err(store_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_versions_and_this_one_can_share_the_file() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        let account = "INSERT INTO accounts (id, position, account) VALUES ('me', 0, '{}')";
+        db.execute(account, []).unwrap();
+        db.pragma_update(None, "user_version", 1).unwrap();
+        for _ in 0..2 {
+            create(&mut db).unwrap();
+            let count = |table: &str| -> i64 {
+                let sql = format!("SELECT COUNT(*) FROM {table}");
+                db.query_row(&sql, [], |row| row.get(0)).unwrap()
+            };
+            assert_eq!((count("accounts"), count("reminders")), (1, 0));
+            let version = db.pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0));
+            assert_eq!(version.unwrap(), 1, "0.7.0 refuses every other number");
+        }
+        db.pragma_update(None, "user_version", VERSION + 1).unwrap();
+        assert!(create(&mut db).unwrap_err().to_string().contains("newer SalmOS"));
+    }
 }

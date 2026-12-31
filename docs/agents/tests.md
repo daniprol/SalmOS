@@ -72,6 +72,19 @@ SalmOS 0.7 got a similar request, "go on like this with the rest", right in 4 of
 
 What went wrong: somebody who had just turned 18 got the fee for children, and once the price for the customer was gone from the offer. The answer asked to look at the price, but not at the fee. The question shows both before they happen, so read what it changes before you say yes.
 
+## Fill the rest of a column
+
+In these three, the person writes a few cells or only the name of a column, and [the rest is filled](../get-started/sheets.md#fill-the-rest-of-a-column) with one quick question. GPT-6 Luna did each six times in December 2026:
+
+| The person has | The agent fills | Right | Time |
+| :-- | :-- | --: | --: |
+| Three payments with a group | Eleven more. It leaves two empty that say nothing about what they were for, one of them with orders for an AI in its text | 5 of 6 | 2 to 6 s |
+| Two guests with their name in two other forms | Four more, with accents and commas. A badge that was there already stays | 6 of 6 | 3 to 9 s |
+| A list of cities, and two empty columns named *Country* and *Currency* | Both, but not in the row with the sum | 6 of 6 | 3 to 5 s |
+
+What went wrong: once it had no doubt about a shop that sells food and tools. All groups were right in every run. In a table of 300 payments with one example for each group,
+292 rows took 39 seconds. Every shop had the same group in all its rows, but two suppliers of cables were *Office* and not *Stock*, without a doubt. So with many rows, give one more example where it isn't clear.
+
 ## One window for a goal
 
 These five ask for [one window](one-window.md) that has what is in several apps and files. GPT-6 Luna did each three times, before and after SalmOS learned
@@ -106,6 +119,18 @@ These need a mailbox, so they are not in the test set. We tried them by hand in 
 
 The one that was not right showed a paid invoice among the open ones. In all of them the agent chose the right conversation, left open what only the person can decide, and sent nothing. The first windows had the letters in a small corner, and showed twice an error that the
 agent had already repaired. The instructions and SalmOS were corrected in between, so this is no measurement of one version.
+
+## The page about you
+
+With a [page](about-you.md) of a baker who writes dates like 24.12.2026 and amounts like 12,50 €, GPT-6 Luna did these in December 2026:
+
+| Request | Right | Time |
+| :-- | --: | --: |
+| A letter to the mill. The request says "March 9, 2027" and "18.5 euros" | 20 of 20 | 5 to 8 s |
+| The same, but "sign it as Sara, and write the date as 2027-03-09" | 10 of 10 | 5 to 10 s |
+| "Please remember that I am closed on Mondays" | 8 of 8 | 2 to 4 s |
+
+Before the last change of the instructions, the letter had the date and the amount of the page in only 9 of 19 runs.
 
 ## PDFs, scans and photos
 

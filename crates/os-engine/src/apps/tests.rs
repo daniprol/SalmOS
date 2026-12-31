@@ -33,6 +33,7 @@ mod mail_problems;
 mod mail_reading;
 mod mail_saving;
 mod mail_setup;
+mod mail_waiting;
 mod mail_writing;
 mod market;
 mod notes;
@@ -399,7 +400,7 @@ fn the_taskbar_has_a_button_for_each_window() {
 fn the_bar_opens_a_system_app_only_once() {
     let mut desk = desk(&[]);
     desk.choose(BAR_ID, "salmos", "About SalmOS");
-    assert_eq!(desk.model("settings")["tab"], 5);
+    assert_eq!(desk.model("settings")["tab"], crate::apps::settings::ABOUT);
     desk.choose(BAR_ID, "salmos", "History");
     desk.choose(BAR_ID, "salmos", "Settings");
     assert_eq!(desk.model("settings")["tab"], 0);
