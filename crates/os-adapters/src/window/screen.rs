@@ -323,7 +323,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
         let layout = layout_desktop(&desktop, theme, &self.controller.view, w, h);
         self.controller.hold_files(held, at, &desktop, &layout);
         let files = self.dropping.take();
-        let target = if files.is_empty() { None } else { self.controller.let_go() };
+        let target = if files.is_empty() { None } else { self.controller.let_go_of_files() };
         if self.controller.view.held != before {
             self.pace.needs_picture();
         }
@@ -391,7 +391,7 @@ impl<F: FnMut(UiEvent) -> Result<News, OsError>> Screen<F> {
             }
             WindowEvent::HoveredFileCancelled => {
                 self.dropping.leave();
-                self.controller.let_go();
+                self.controller.let_go_of_files();
                 self.pace.needs_picture();
                 return Ok(());
             }

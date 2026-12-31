@@ -39,8 +39,8 @@ fn the_label_says_what_happens_where_the_files_are_held() {
     let rect = person.see(|_, _, layout| layout.windows[0][0].rect);
     let at = (rect.x + 5, rect.y + 5);
     assert_eq!(person.holds_files(Some(at)), ["Add it".to_string(), format!("a.pdf · {title}")]);
-    assert_eq!(person.controller.let_go(), Some(Target::Window(id)));
-    assert_eq!(person.controller.let_go(), None, "only once");
+    assert_eq!(person.controller.let_go_of_files(), Some(Target::Window(id)));
+    assert_eq!(person.controller.let_go_of_files(), None, "only once");
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn files_from_here_do_not_go_to_another_computer() {
     person.desktop.device = "Laptop".into();
     let [words, _] = person.holds_files(None);
     assert!(words.contains("other computer"), "{words}");
-    assert_eq!(person.controller.let_go(), None);
+    assert_eq!(person.controller.let_go_of_files(), None);
     assert_eq!(person.would_paste(), None);
 }
 

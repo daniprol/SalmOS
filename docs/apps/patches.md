@@ -24,7 +24,7 @@ the rest, such as `2 new, 1 removed`. They go away earlier when you click or typ
 - A short line at the edge of the window means that the change is further up or down.
 - **Works differently now** means that everything looks as before, for example because the agent changed what a button does.
 
-Only what the agent changed in the app itself is outlined, and not what it writes into your documents and tables.
+This is about the app itself. What the agent writes into your documents and tables has [marks](../agents/marks.md).
 
 ## Keep a change
 

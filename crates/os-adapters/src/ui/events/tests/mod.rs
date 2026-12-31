@@ -15,6 +15,7 @@ mod follow;
 mod holding;
 mod keys;
 mod making;
+mod marking;
 mod mouse;
 mod news;
 mod outlining;

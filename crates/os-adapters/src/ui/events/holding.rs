@@ -37,7 +37,7 @@ impl Controller {
     }
 
     /// They let go of the files, or took them away again. Returns where they go.
-    pub fn let_go(&mut self) -> Option<Target> {
+    pub fn let_go_of_files(&mut self) -> Option<Target> {
         self.view.held.take()?.target
     }
 

@@ -58,6 +58,12 @@ fn write_node(out: &mut String, node: &UiNode, depth: usize, desktop: &Desktop) 
                 let _ = writeln!(out, "{indent}  sign \"{}\"", one_line(&sign.text));
                 sign.links.iter().for_each(|link| write_node(out, link, depth + 2, desktop));
             }
+            if let Some(marks) = desktop.marks.get(id) {
+                let _ = writeln!(out, "{indent}  marks {}", quote(&marks.words.join(", ")));
+                for doubt in marks.marks.iter().filter_map(|mark| mark.doubt.as_ref()) {
+                    let _ = writeln!(out, "{indent}    look at: {}", one_line(doubt));
+                }
+            }
             if let Some(mark) = desktop.changed.get(id) {
                 let _ = writeln!(out, "{indent}  changed \"{}\"", one_line(mark));
             }

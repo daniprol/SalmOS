@@ -4,17 +4,22 @@
 //! The items are made from the latest desktop for each picture, so a choice is always about what the
 //! person sees.
 
-use os_core::{Desktop, IconName, Keys, MenuItem, TITLE_MENU, UiNode, WidgetMenu, WordHere, tr};
+use os_core::{
+    AgentMark, Desktop, IconName, Keys, MarkKind, MenuItem, TITLE_MENU, UiNode, WidgetMenu,
+    WordHere, tr, tr_with,
+};
 use os_look::widgets::Act;
 
 use super::events::find;
-use super::layout::{Parts, Placed, ScreenLayout, WindowPart};
+use super::layout::{Parts, Placed, ScreenLayout, WindowPart, file_name};
 use super::view_state::{DESKTOP, ViewState, WidgetKey};
 
 /// The open menu. Which items it has is not a part of it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContextMenu {
     pub about: About,
+    /// The mark there, by its id. What can be done with it comes first.
+    pub mark: Option<u64>,
     /// Where it opens.
     pub at: (i32, i32),
     /// What is highlighted.
@@ -33,6 +38,8 @@ pub enum About {
     /// The title bar of a window, or its button in the taskbar. In a dock, the icon of an app is there
     /// together with its window.
     Window { id: String, icon: Option<String> },
+    /// Only the mark of the menu, after a usual click on it.
+    Mark { window: String },
 }
 
 /// What an item of a menu does.
@@ -69,6 +76,12 @@ pub enum Does {
     RightHalf,
     Close,
     Ask,
+    /// Only this change of an agent, by the id of its mark.
+    PutBack(u64),
+    /// A mark that isn't needed any more, or all of the window.
+    IsRight(Option<u64>),
+    /// The file that something is from.
+    OpenSource(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,13 +105,16 @@ impl Entry {
 
 /// The items of the open menu, from top to bottom. None when there is nothing to offer.
 pub fn entries(
-    about: &About,
+    menu: &ContextMenu,
     desktop: &Desktop,
     view: &ViewState,
     layout: &ScreenLayout,
 ) -> Vec<Entry> {
-    let mut parts = Vec::new();
+    let about = &menu.about;
+    let mark = menu.mark.and_then(|id| mark_with(desktop, id));
+    let mut parts = vec![mark.map(mark_entries).unwrap_or_default()];
     match about {
+        About::Mark { .. } => {}
         About::Widget(key) => {
             parts.push(spelling_entries(key, desktop, view));
             parts.push(app_entries(desktop, &key.window, &key.widget));
@@ -111,6 +127,11 @@ pub fn entries(
             }
             parts.push(window_entries(id, desktop, layout));
             parts.push(title_entries(id, desktop));
+            if desktop.marks.contains_key(id) {
+                let does = Does::IsRight(None);
+                let words = tr("Remove the marks");
+                parts.push(vec![Entry::new(words, Some(IconName::Agent), String::new(), does)]);
+            }
         }
     }
     if can_ask(about, desktop) {
@@ -124,6 +145,32 @@ pub fn entries(
             all.push(line.clone());
         }
         all.extend(part);
+    }
+    all
+}
+
+/// The mark with this id, in any window.
+pub fn mark_with(desktop: &Desktop, id: u64) -> Option<&AgentMark> {
+    desktop.marks.values().flat_map(|it| &it.marks).find(|mark| mark.id == id)
+}
+
+fn mark_entries(mark: &AgentMark) -> Vec<Entry> {
+    let entry = |label: &str, icon, does| Entry::new(label, Some(icon), String::new(), does);
+    let mut all = Vec::new();
+    if let Some(source) = &mark.source {
+        let words = tr_with("Open {file}", &[("file", &file_name(&source.path))]);
+        all.push(entry(&words, IconName::File, Does::OpenSource(source.path.clone())));
+    }
+    if mark.can_put_back {
+        let is_new = mark.kind == MarkKind::New;
+        let words = if is_new { tr("Take it out again") } else { tr("Put it back") };
+        all.push(entry(words, IconName::Undo, Does::PutBack(mark.id)));
+    }
+    let is_right = Does::IsRight(Some(mark.id));
+    match mark.kind {
+        _ if mark.doubt.is_some() => all.push(entry(tr("It is right"), IconName::Check, is_right)),
+        MarkKind::Note { .. } => all.push(entry(tr("Remove the note"), IconName::Check, is_right)),
+        _ => {}
     }
     all
 }
@@ -332,6 +379,7 @@ fn can_ask(about: &About, desktop: &Desktop) -> bool {
         About::Widget(key) => key.window != DESKTOP && !is_secret(desktop, key),
         About::Place(key) => !key.window.is_empty() && !is_secret(desktop, key),
         About::Window { .. } => true,
+        About::Mark { .. } => false,
     };
     desktop.agent.connected && is_something
 }

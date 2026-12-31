@@ -3,6 +3,7 @@
 //!
 //! - [`window`], [`containers`]: frames, grounds, and what holds other widgets.
 //! - [`outlines`]: the outlines around what an agent changed.
+//! - [`marks`]: what an agent did.
 //! - [`words`]: texts and links.
 //! - [`controls`], [`inputs`], [`rows`], [`feed`], [`terminal`], [`chat_log`]: what a person uses.
 //! - [`composing`]: the letters that an input method, such as one for Japanese, has not finished.
@@ -22,6 +23,7 @@ mod document;
 mod feed;
 mod holding;
 mod inputs;
+mod marks;
 mod notices;
 mod outlines;
 mod overlay;
@@ -41,7 +43,9 @@ use std::sync::Arc;
 
 pub use containers::status_letters;
 pub use controls::progress_share;
-use os_core::{Desktop, IconName, OsError, Outlined, PictureFit, TextAlign, TextStyle, UiNode, tr};
+use os_core::{
+    Desktop, IconName, OsError, Outlined, PictureFit, TextAlign, TextStyle, UiNode, WindowMarks, tr,
+};
 use os_look::skin::{BLACK, Rgba};
 use os_look::theme::{State, Wall};
 use os_look::widgets::preview;
@@ -51,8 +55,8 @@ pub use photo::picture_place;
 use vello_cpu::Pixmap;
 
 use super::layout::{
-    ALLOW, ALWAYS, CarriedPart, DENY, Parts, Placed, ScreenLayout, Strip, Surface, layout_desktop,
-    tone_look,
+    ALLOW, ALWAYS, CarriedPart, DENY, MarkBox, Parts, Placed, ScreenLayout, Strip, Surface,
+    layout_desktop, tone_look,
 };
 use super::rect::Rect;
 use super::themes::Themes;
@@ -162,7 +166,9 @@ pub fn paint(desktop: &Desktop, themes: &Themes, view: &ViewState, sheet: &mut S
         canvas.stamp(screen, &wallpaper, false);
         let ui = Ui { canvas, theme, front: true };
         let (news, outlined) = (&desktop.news, &desktop.outlined);
-        let mut painter = Painter { ui, view, previews, photos, news, outlined, caret: None };
+        let marks = Marked { words: &desktop.marks, boxes: &layout.marks };
+        let mut painter =
+            Painter { ui, view, previews, photos, news, outlined, marks, caret: None };
         painter.layout(&layout);
         painter.composing(&layout);
         *caret = painter.caret;
@@ -179,8 +185,17 @@ struct Painter<'a> {
     news: &'a BTreeMap<String, usize>,
     /// See [`Desktop::outlined`].
     outlined: &'a BTreeMap<String, Outlined>,
+    marks: Marked<'a>,
     /// Where the person types.
     caret: Option<Rect>,
+}
+
+/// What agents did in the windows.
+#[derive(Clone, Copy)]
+struct Marked<'a> {
+    /// See [`Desktop::marks`].
+    words: &'a BTreeMap<String, WindowMarks>,
+    boxes: &'a [MarkBox<'a>],
 }
 
 impl Painter<'_> {
@@ -203,10 +218,10 @@ impl Painter<'_> {
         if !layout.permission.is_empty() {
             self.dim(layout);
             let view = with_answer_focused(self.view, layout);
-            let Painter { ui, previews, news, outlined, .. } = self;
+            let Painter { ui, previews, news, outlined, marks, .. } = self;
             let ui = Ui { canvas: &mut *ui.canvas, theme: ui.theme, front: true };
-            let mut painter =
-                Painter { ui, view: &view, previews, photos: &[], news, outlined, caret: None };
+            let (view, photos, marks, caret) = (&view, &[], *marks, None);
+            let mut painter = Painter { ui, view, previews, photos, news, outlined, marks, caret };
             painter.window(&layout.permission, IconName::Agent);
             painter.hazard_band(&layout.permission);
             self.caret = None;
@@ -271,7 +286,7 @@ impl Painter<'_> {
         match (&*placed.node, &placed.parts) {
             (_, Parts::MenuBar) => self.bar_ground(placed),
             // It is drawn together with the title.
-            (_, Parts::TitleMark) => {}
+            (_, Parts::TitleMark(_)) => {}
             (_, Parts::Page) => self.ui.page(placed.rect.into()),
             (_, Parts::Around) => self.ui.around_picture(placed.rect.into()),
             (UiNode::Row { .. }, Parts::Strip(Strip::Tools)) => self.ui.toolbar(placed.rect.into()),

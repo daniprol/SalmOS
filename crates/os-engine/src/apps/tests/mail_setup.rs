@@ -68,8 +68,6 @@ fn a_known_address_needs_only_the_password() {
     assert_eq!(post.tried(), []);
 
     post.type_password();
-    post.sees("Your password is saved in");
-    post.click("connect");
     let tried = post.tried();
     assert_eq!((tried.len(), tried[0].name.as_str()), (1, "Dani"));
     assert_eq!(tried[0].incoming.host, "imap.home.example");
@@ -127,9 +125,8 @@ fn servers_that_nobody_knows_are_on_the_page() {
 fn a_server_that_says_no_leaves_the_person_on_the_page() {
     let mut post = new_start();
     post.type_address(ADDRESS);
-    post.type_password();
     post.office().fails.push("add_account");
-    post.click("connect");
+    post.type_password();
     post.sees("The disk is full");
     assert!(post.has(KEY_LINE), "they can try another one");
     post.click("connect");
@@ -201,7 +198,6 @@ fn the_page_says_when_an_account_needs_the_person() {
     post.click("sign_in_again");
     post.sees("Sign in to me@home.example");
     post.type_password();
-    post.click("connect");
     assert_eq!(post.tried().len(), 1);
 }
 
@@ -234,4 +230,20 @@ fn a_guest_can_not_connect_or_change_an_account() {
         );
     }
     assert!(post.office().keys.is_empty());
+}
+
+#[test]
+fn with_servers_to_fill_in_the_password_is_only_the_last_step_after_connect() {
+    let mut post = new_start();
+    post.type_address(ADDRESS);
+    post.click("servers");
+    post.asked();
+    post.type_password();
+    post.sees("Your password is saved in");
+    assert_eq!(post.tried(), [], "the servers may still be wrong");
+    post.act(KEY_LINE, Interaction::Submit(String::new()));
+    post.click("connect");
+    assert_eq!(post.tried(), []);
+    post.type_password();
+    assert_eq!(post.tried().len(), 1, "they wanted to connect before");
 }

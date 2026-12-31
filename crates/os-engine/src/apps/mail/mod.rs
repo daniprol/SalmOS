@@ -71,9 +71,9 @@ impl App for Mail {
         self.model.for_agent()
     }
 
-    /// `opened`, `closing` and `news` come from the OS. What the widgets send is only for the person, so it isn't here.
+    /// `opened`, `closing`, `news` and `secret_kept` come from the OS. What the widgets send is only for the person, so it isn't here.
     fn available_messages(&self) -> Vec<String> {
-        ["opened", "closing", "news"]
+        ["opened", "closing", "news", "secret_kept"]
             .iter()
             .chain(&agent::FOR_AGENTS)
             .map(ToString::to_string)
@@ -171,6 +171,9 @@ impl Model {
             "opened" => [self.load_accounts(), self.load_list()].concat(),
             "part" => self.show_part(msg.text("show").unwrap_or_default()),
             "news" => self.take_news(&msg.payload),
+            "secret_kept" if msg.payload["is_there"] == true => {
+                self.take_password(msg.text("name").unwrap_or_default())
+            }
             "mail_answered" => self.take_answer(&msg.payload),
             "files_found" => {
                 self.show_found_files(&msg.payload);

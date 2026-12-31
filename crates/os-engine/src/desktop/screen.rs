@@ -36,7 +36,7 @@ impl Runtime {
             signs: self.signs(),
             changed: self.changed_windows(),
             outlined: self.outlined(),
-            marks: Default::default(),
+            marks: self.all_marks(),
             news: self.all_news(),
             notices: self.notices.clone(),
             focused: self.windows.front().map(|window| window.id.clone()),

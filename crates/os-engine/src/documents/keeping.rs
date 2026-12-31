@@ -65,7 +65,7 @@ impl Runtime {
     }
 
     /// The lines of a document, or of a file that is not open.
-    pub(super) fn lines_now(&self, path: &str) -> Option<Vec<Line>> {
+    pub(crate) fn lines_now(&self, path: &str) -> Option<Vec<Line>> {
         match self.documents.loaded.get(path).filter(|it| it.problem.is_empty()) {
             Some(document) => Some(document.lines().to_vec()),
             None if self.has_format(path) => Some(self.read_work(path).ok()?().result.ok()?.1),
@@ -253,11 +253,15 @@ impl Runtime {
     /// A window has closed. Undo can bring it back, so what it had open is not forgotten.
     pub(crate) fn put_documents_away(&mut self, window_id: &str) {
         self.documents.looks.retain(|place, _| place.window != window_id);
+        let shown = self.documents.opened.iter().filter(|(window, _)| window == window_id);
+        for path in shown.map(|(_, path)| path.clone()).collect::<Vec<_>>() {
+            self.forget_seen_file(&path);
+        }
         self.drop_unused_documents();
     }
 
     /// Undo and agents change files that no window shows.
-    pub(super) fn drop_unused_documents(&mut self) {
+    pub(crate) fn drop_unused_documents(&mut self) {
         let Documents { opened, loaded, .. } = &mut self.documents;
         loaded.retain(|path, document| {
             // It is still being saved.

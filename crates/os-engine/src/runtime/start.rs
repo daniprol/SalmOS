@@ -27,6 +27,7 @@ use crate::harness::Harness;
 use crate::history::History;
 use crate::jobs::Jobs;
 use crate::lua::load;
+use crate::marking::Marking;
 use crate::origin::Marks;
 use crate::people::Post;
 use crate::registry::Registry;
@@ -245,6 +246,7 @@ impl Runtime {
             search: Search::default(),
             kept_changes: BTreeMap::new(),
             shown: Default::default(),
+            marking: Marking::default(),
             memory: Memory::open(&config.drawer),
             drawer: Shelf::open(config.drawer, config.from_source),
             builds: Projects::open(config.builds),

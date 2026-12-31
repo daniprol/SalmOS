@@ -42,7 +42,7 @@ use view::Act;
 const TITLE: &str = "SalmIRC";
 
 /// What the widgets of the window send.
-const MESSAGES: [&str; 15] = [
+const MESSAGES: [&str; 16] = [
     "pick",
     "log",
     "say",
@@ -58,6 +58,7 @@ const MESSAGES: [&str; 15] = [
     "list",
     "agent",
     "opened",
+    "secret_kept",
 ];
 
 pub struct Chat {
@@ -159,6 +160,7 @@ impl Model {
                 let starts: Vec<usize> = all.filter(|at| self.places[*at].starts).collect();
                 starts.into_iter().flat_map(|at| self.connect(at)).collect()
             }
+            "secret_kept" if msg.payload["is_there"] == true => self.take_password(),
             "news" => self.take_news(&msg.payload),
             "chat_said" => {
                 self.take_said(&msg.payload);

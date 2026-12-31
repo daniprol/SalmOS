@@ -191,8 +191,17 @@ impl Model {
         if msg.payload["submit"] == true { self.save_network() } else { Vec::new() }
     }
 
+    /// A password is in its safe place now. Whoever clicked on the button before that is done.
+    pub fn take_password(&mut self) -> Vec<Command> {
+        match &self.page {
+            Page::Setup(form) if form.waits_for_password => self.save_network(),
+            _ => Vec::new(),
+        }
+    }
+
     fn save_network(&mut self) -> Vec<Command> {
         let Page::Setup(form) = &mut self.page else { return Vec::new() };
+        form.waits_for_password = false;
         let network = match form.finished(&self.places) {
             Ok(network) => network,
             Err(problem) => {
@@ -203,6 +212,7 @@ impl Model {
         if network.sign_in != ChatSignIn::None
             && !self.from_os.secrets.contains(&network.key_name())
         {
+            form.waits_for_password = true;
             form.problem = Some(tr("Type your password in its field and press Enter first").into());
             return Vec::new();
         }

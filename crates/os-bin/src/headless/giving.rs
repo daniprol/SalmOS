@@ -19,7 +19,7 @@ impl Headless {
 
     pub(super) fn drop_files(&mut self, rest: &str) -> Answer {
         let files = self.hold_there(rest)?;
-        let target = self.look()?.controller.let_go();
+        let target = self.look()?.controller.let_go_of_files();
         self.take_in(target.ok_or("nothing takes files there now")?, files)
     }
 

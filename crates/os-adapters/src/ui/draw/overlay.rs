@@ -1,6 +1,6 @@
 //! What is drawn above everything else.
 
-use os_core::{Date, UiNode};
+use os_core::{Date, TextStyle, UiNode};
 use os_look::skin::hex;
 use os_look::theme::State;
 use os_look::widgets::{DayLook, Kind, MenuRow};
@@ -8,7 +8,7 @@ use os_look::widgets::{DayLook, Kind, MenuRow};
 use super::Painter;
 use crate::ui::context_menu::Does;
 use crate::ui::icons::{app_picture, sign};
-use crate::ui::layout::{CalendarPart, Placed, Popup};
+use crate::ui::layout::{CalendarPart, Placed, Popup, text_font};
 
 impl Painter<'_> {
     /// The items of an open menu or select, or of the menu after a right click.
@@ -16,6 +16,12 @@ impl Painter<'_> {
         self.ui.menu(popup.rect.into());
         if let Some(calendar) = &popup.calendar {
             return self.calendar(popup, calendar);
+        }
+        for line in popup.card.iter().flat_map(|card| &card.lines) {
+            let theme = self.ui.theme;
+            let ink = if line.style == TextStyle::Dim { theme.dim } else { theme.menu.ink };
+            let font = text_font(theme, line.style);
+            self.ui.canvas.label(line.rect.into(), &line.words, font, ink, 0.0);
         }
         let has_icons = popup.items.iter().any(|item| item.icon.is_some());
         // What a right click offers are things to do, and no apps.
