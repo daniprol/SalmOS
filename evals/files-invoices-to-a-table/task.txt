@@ -1,0 +1,13 @@
+# Invoices as PDFs, a scan and a photo, to a table
+
+ask desktop Make a table of all my invoices, also the scan and the photo, in invoices.csv, with these columns: file, supplier, number, date, due, total. Dates like 2026-12-31, totals like 1234.56.
+allow-all
+keep
+
+check
+only invoices.csv
+file invoices.csv has Aguas del Sur,F-2026/6568,2026-01-21,2027-09-03,232.54
+file invoices.csv has Papelería Sol,F-26/9279,2026-11-27,2027-02-06,3503.47
+file invoices.csv has Aguas del Sur,F-26/5837,2026-08-20,2027-08-19,723.62
+file invoices.csv has Muebles Pino,F-2026/3222,2026-04-03,2027-03-15,401.95
+file invoices.csv has Gráficas Mar,F-2026/9862,2026-11-16,2027-03-12,4171.26

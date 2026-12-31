@@ -16,7 +16,7 @@ that workspace instead, and can't run commands there.
 
 | Command | Needs | Answer | Fields of the answer |
 | :-- | :-- | :-- | :-- |
-| `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content` |
+| `cmd.read_file(path)` | `fs_read` | `file_read` | `path`, `content`. Of a PDF, `content` has its words. In front of each page is a line such as `--- page 2 of 5 ---`, unless there is only one. A scan or a photo has no words, so that is an error |
 | `cmd.list_dir(path)` | `fs_read` | `dir_listed` | `path`, and `entries`: a list of `{ name, is_dir, size, changed }`, where `changed` is a time such as `2026-12-25 19:30` |
 | `cmd.find_files(words, path)` | `fs_read` | `files_found` | `path`, `words`, and `found`: a list of `{ path, is_dir, line, letter, text }` |
 | `cmd.write_file(path, content)` | `fs_write` | `file_written` | `path` |

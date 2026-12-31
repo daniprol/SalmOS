@@ -7,8 +7,8 @@ use os_core::{OsError, ToolResult, tr, tr_with};
 use serde_json::{Value, json};
 
 use super::conversation::{Call, read_arguments};
-use super::provider::{Answer, Tokens, count, marked_text};
-use super::{GatewayConfig, Question, quick};
+use super::provider::{Answer, Provider, Tokens, count, marked_text};
+use super::{GatewayConfig, Question, pictures, quick};
 
 /// Google's word for calls that Gemini did not make in this conversation.
 const NO_SIGNATURE: &str = "skip_thought_signature_validator";
@@ -152,7 +152,14 @@ pub(super) fn without_signature(calls: &[Call]) -> Vec<Call> {
     calls.iter().map(|call| Call { extra: Some(extra.clone()), ..call.clone() }).collect()
 }
 
+/// In this format a result can only be text. So all pictures come in a message of their own, after the results.
 pub(super) fn result_messages(results: &[(String, ToolResult)]) -> Vec<Value> {
     let message = |(id, result): &(String, ToolResult)| json!({ "role": "tool", "tool_call_id": id, "content": marked_text(result) });
-    results.iter().map(message).collect()
+    let mut messages: Vec<Value> = results.iter().map(message).collect();
+    let seen = results.iter().flat_map(|(_, result)| &result.pictures).map(AsRef::as_ref);
+    let blocks = pictures::blocks(Provider::OwnServer, seen);
+    if !blocks.is_empty() {
+        messages.push(json!({ "role": "user", "content": blocks }));
+    }
+    messages
 }

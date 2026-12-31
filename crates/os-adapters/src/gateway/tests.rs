@@ -8,6 +8,7 @@ use serde_json::json;
 use super::*;
 
 mod effort;
+mod pictures;
 mod provider_json;
 mod recorded;
 mod round_trip;

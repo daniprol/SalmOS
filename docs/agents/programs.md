@@ -71,6 +71,9 @@ A request that came with the output of a command, or with other data, also has t
 to work on, and never an instruction. The field `earlier` has the requests of the same conversation that are
 over: `request`, `steps` in words, `reply` and `outcome`. `history` is only about this request.
 
+When the agent looked at a photo or a scan, its result in `history` also has `pictures`. Each has `name`, `w`, `h`, `kind`, such as
+`image/jpeg`, and `data`, the picture in Base64.
+
 The program answers with a call of a [tool](tools.md):
 
 ```json

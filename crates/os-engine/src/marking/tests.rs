@@ -179,6 +179,7 @@ fn in_a_letter_only_the_words_have_a_mark() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let answers = vec![vec![
         edit("three days.", "three days in March."),
@@ -209,6 +210,7 @@ fn an_app_has_marks_for_what_the_agent_wrote_into_its_file() {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     };
     let mut desk = desk("todo", TODO, vec![vec![write]]);
     desk.agent_works_in("todo");

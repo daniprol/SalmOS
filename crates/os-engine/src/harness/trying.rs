@@ -250,6 +250,12 @@ impl Runtime {
                 }
                 continue;
             }
+            if self.has_words_of_paper(&path) {
+                if let Ok(read) = self.words_of_paper(&self.workspace, &path) {
+                    office.push(OfficeFile { path, read: Box::new(read) });
+                }
+                continue;
+            }
             let text = self.workspace.read(&path).ok().filter(|it| it.len() <= MAX_FILE_BYTES);
             if let Some(text) = text {
                 bytes += text.len();
@@ -260,7 +266,7 @@ impl Runtime {
     }
 }
 
-/// An Excel or Word file that a copy of the app needs. It gets the text, as `cmd.read_file` gives it to an app.
+/// An Excel or Word file or a PDF that a copy of the app needs. It gets the text, as `cmd.read_file` gives it to an app.
 struct OfficeFile {
     path: String,
     read: Box<dyn FnOnce() -> Result<String, OsError> + Send>,

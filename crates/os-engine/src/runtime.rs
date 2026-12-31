@@ -38,8 +38,8 @@ use std::time::{Duration, Instant};
 use os_core::{
     App, Browser, Calculator, Circle, CopiedFiles, Display, EventRecord, EventStore, Fetcher,
     FileFormat, FitCheck, Gauge, Invite, JoinDesktop, Language, Mail, Message, Notice, Online,
-    OsError, PackageReader, People, PictureReader, Printer, Reading, Secrets, Settings, Space,
-    ThemeShelf, ToolResult,
+    OsError, PackageReader, PaperReader, People, PictureReader, Printer, Reading, Secrets,
+    Settings, Space, ThemeShelf, ToolResult,
 };
 
 use crate::branches::Branches;
@@ -107,6 +107,7 @@ pub struct Runtime {
     pub(crate) checks: Checks,
     pub(crate) reviews: Reviews,
     pub(crate) pictures: Option<PictureReader>,
+    pub(crate) papers: Option<PaperReader>,
     pub(crate) calculator: Option<Calculator>,
     pub(crate) printer: Option<Printer>,
     pub(crate) formats: Vec<FileFormat>,

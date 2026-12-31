@@ -1,5 +1,7 @@
 //! What an AI agent receives and what it can do.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -7,6 +9,7 @@ use crate::app::MessageFields;
 use crate::changes::JustDid;
 use crate::language::Language;
 use crate::mode::Mode;
+use crate::paper::PictureForModel;
 use crate::run::{Outcome, PlanItem};
 
 /// Tier 3, architect: one question to a large model.
@@ -144,6 +147,9 @@ pub enum ToolCall {
         /// What to look for, for [`FsOp::Find`].
         #[serde(default, skip_serializing_if = "String::is_empty")]
         words: String,
+        /// The page of a PDF, from 1, for [`FsOp::Look`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        page: Option<usize>,
     },
     RunCommand {
         command: String,
@@ -257,6 +263,8 @@ pub enum FsOp {
     Copy,
     /// Looks for words in the names and texts of all files in a folder and below.
     Find,
+    /// Shows the model a photo, or a page of a PDF as a picture.
+    Look,
 }
 
 /// What a model does while it answers. Each text is only what is new since the last one.
@@ -275,6 +283,29 @@ pub enum Progress {
 pub struct ToolResult {
     pub ok: bool,
     pub output: Value,
+    /// What it shows a model that can see. No history keeps them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "pictures")]
+    pub pictures: Vec<Arc<PictureForModel>>,
+}
+
+/// One picture for every copy of a conversation.
+mod pictures {
+    use std::sync::Arc;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use super::PictureForModel;
+
+    type Pictures = Vec<Arc<PictureForModel>>;
+
+    pub fn serialize<S: Serializer>(it: &Pictures, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(it.iter().map(AsRef::as_ref))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(it: D) -> Result<Pictures, D::Error> {
+        let pictures = Vec::<PictureForModel>::deserialize(it)?;
+        Ok(pictures.into_iter().map(Arc::new).collect())
+    }
 }
 
 /// The calls of an answer whose `inputs` are the JSON of each. A model can put the words for the person into the
@@ -293,11 +324,11 @@ pub fn with_reply(mut calls: Vec<ToolCall>, inputs: &[Value]) -> Vec<ToolCall> {
 
 impl ToolResult {
     pub fn ok(output: impl Into<Value>) -> Self {
-        ToolResult { ok: true, output: output.into() }
+        ToolResult { ok: true, output: output.into(), pictures: Vec::new() }
     }
 
     pub fn error(message: impl ToString) -> Self {
-        ToolResult { ok: false, output: Value::from(message.to_string()) }
+        ToolResult { ok: false, output: message.to_string().into(), pictures: Vec::new() }
     }
 }
 

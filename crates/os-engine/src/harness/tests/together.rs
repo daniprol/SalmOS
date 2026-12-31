@@ -17,6 +17,7 @@ pub(super) fn write(path: &str, content: &str) -> ToolCall {
         lines: None,
         to: String::new(),
         words: String::new(),
+        page: None,
     }
 }
 

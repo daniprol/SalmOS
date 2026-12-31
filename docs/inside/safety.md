@@ -104,7 +104,11 @@ workspace, with an empty home that is gone afterwards, and without the network u
 ## Files that could be dangerous
 
 **A photo or PDF is never trusted.** `salmos read-picture` reads it in a process of its own with limits (`os-adapters/src/apart.rs`), so that a bad file ends
-that process and not the desktop.
+that process and not the desktop. `salmos read-paper` is the same for the words and the pictures that an agent gets.
+
+**What a PDF or a photo says counts as foreign.** Others made most of them, and a page can have words that no person sees, such as white ones on
+white paper. So whoever reads one has read something foreign (`foreign_words` in `origin/files.rs`), wherever the file is from. Texts and office
+files without a mark still count as the person's own.
 
 ## Where the tests are
 

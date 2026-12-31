@@ -45,6 +45,7 @@
 //! 40. [`version`]: the number of a SalmOS.
 //! 41. [`marks`]: what an agent did in a window, and what the person should look at, and [`doubts`]:
 //!     what plain code finds odd in it.
+//! 42. [`paper`]: what an app or a model can read in PDFs, scans and photos.
 
 pub mod activity;
 pub mod agent;
@@ -74,6 +75,7 @@ pub mod mode;
 pub mod online;
 pub mod package;
 pub mod page;
+pub mod paper;
 pub mod people;
 pub mod picture;
 pub mod ports;
@@ -136,6 +138,7 @@ pub use online::{
 };
 pub use package::{Installed, May, Package, PackageKind, PackageReader, PackageSource, PackedFile};
 pub use page::{Browsed, Browser, Fetched, Fetcher, Page, PageAction, PagePart};
+pub use paper::{Paper, PaperReader, PictureForModel, Want};
 pub use people::{AnswerRule, Card, Contact, PeerMessage, Person};
 pub use picture::{OpenedPicture, Picture, PictureInText, PictureReader};
 pub use ports::{Brain, EventStore, NetPacket, PatchOp, Renderer, ThemeShelf, Transport};
