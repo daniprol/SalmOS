@@ -280,6 +280,7 @@ impl TestDesk {
                 title: id.into(),
                 icon: IconName::File,
                 has_card: false,
+                tells: Default::default(),
                 parts: Default::default(),
             };
             let factory =
@@ -299,6 +300,7 @@ impl TestDesk {
             title: "Pad".into(),
             icon: IconName::Notes,
             has_card: false,
+            tells: Default::default(),
             parts: Default::default(),
         };
         if has_pad {
@@ -311,6 +313,7 @@ impl TestDesk {
                 title,
                 icon: IconName::Users,
                 has_card: false,
+                tells: Default::default(),
                 parts: Default::default(),
             };
             registry.add(info, Box::new(|| Ok(Box::new(People::default()))), false);
@@ -319,6 +322,7 @@ impl TestDesk {
                 title: "Drawer".into(),
                 icon: IconName::Apps,
                 has_card: false,
+                tells: Default::default(),
                 parts: Default::default(),
             };
             registry.add(info, Box::new(|| Ok(Box::new(Drawer::default()))), false);

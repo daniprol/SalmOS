@@ -122,6 +122,18 @@ account. GPT-6 Luna did each once, in December 2026. The photos are crooked, wit
 - **Name what you want when a file has a name such as `photo.jpg`.** With only "all my invoices", the model took the files that were called like invoices, and
   said nothing about a photo and a scan beside them. That happened four times out of four.
 
+## Work that takes weeks
+
+[This one](long-work.md) is about what the agent does between the first request and the end, when others have to answer. We tried a water damage claim with GPT-6 Luna in December 2026, with made-up letters
+and days that went by at once: two letters that only say "we need a photo" or "we are working on it", a trick letter from another address, an offer that is too low, and the money at the end.
+
+- In five runs, it did 96 of 105 checked things right. It waited for the right address in all of them, never took the trick letter for a real one, never accepted the offer by itself, and never said
+  that something was sent that was not.
+- What went wrong was small: it warned about the trick letter when nobody had to do anything, looked again some days before the insurance had promised to answer, or ended a round too early.
+- With a real mail server in the real program, it went once from the claim to the money, over a new start two weeks later. It noticed that the sum in the offer was wrong, and that a letter that the person
+  had called sent was still a draft. That took 38 questions to the model and 3 cents.
+- To add the bills of a folder to a table until a certain one comes was right in 2 of 2 runs, in 48 and 54 s.
+
 ## Larger tasks
 
 Claude Haiku did most tasks, and Claude Opus the three hardest. This is from December 2026, with one run for each task, and before the changes above.

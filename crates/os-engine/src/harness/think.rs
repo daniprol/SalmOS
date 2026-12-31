@@ -110,6 +110,8 @@ impl Runtime {
             // They say how the person wants things to be, which is not for others.
             skills: if is_for_others { Vec::new() } else { self.skills_in_words() },
             earlier: self.earlier_runs(id),
+            work: self.work_for_agent(id),
+            happened: self.happened_for_agent(id),
             history,
         };
         let (news, report) = (News::default(), self.jobs.reporter());

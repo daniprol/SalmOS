@@ -54,6 +54,7 @@ mod themes;
 mod updates;
 mod usage;
 mod viewer;
+mod works;
 mod write;
 
 use std::cell::Cell;

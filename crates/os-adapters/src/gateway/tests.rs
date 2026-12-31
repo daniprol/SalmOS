@@ -33,6 +33,8 @@ fn config(provider: Provider) -> GatewayConfig {
 
 fn request(history: Vec<(ToolCall, ToolResult)>) -> AgentRequest {
     AgentRequest {
+        work: Value::Null,
+        happened: Value::Null,
         people: Vec::new(),
         code: Vec::new(),
         desktop: json!(null),

@@ -232,6 +232,54 @@ pub fn tool_schemas() -> Value {
             &["text"],
         ),
         tool(
+            "wait_for",
+            "Ends this round of a work that takes days or weeks, and says what wakes you again. It is the last call, \
+             instead of `reply`. The person allows it the first time, and again when you want to wait for somebody or \
+             something new.",
+            json!({
+                "waits": {
+                    "type": "array",
+                    "description": "The first of them that happens wakes you",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "what": { "type": "string", "enum": ["day", "told", "file"] },
+                            "at": text("For a day: `2027-01-14 09:00`"),
+                            "app": text("For what an app tells: its id. `tells` in DESKTOP says which apps tell \
+                                         something, and what"),
+                            "event": text("What it tells, such as `letter`"),
+                            "where": {
+                                "type": "object",
+                                "description": "Fields of it that must be the same, such as { \"from\": \
+                                                \"claims@bank.example\" }",
+                            },
+                            "path": text("For a file: its path, or a folder for anything new in it"),
+                        },
+                        "required": ["what"],
+                    },
+                },
+                "title": text("What the work is called for the person, such as `Water damage claim`. Only the first \
+                               time"),
+                "steps": {
+                    "type": "array",
+                    "description": "The whole work as a person sees it: what is done and what is still to come",
+                    "items": {
+                        "type": "object",
+                        "properties": { "text": text("A few words"), "done": { "type": "boolean" } },
+                        "required": ["text", "done"],
+                        "additionalProperties": false,
+                    },
+                },
+                "note": text("For yourself: what you have to know when you wake up, because you will remember nothing \
+                              else. Facts, amounts, dates, numbers, what was sent and what is open"),
+                "needs": text("What the person has to do or decide now, in one or two sentences, such as `Read the \
+                               claim and send it`. They get a notification. Empty when there is nothing: then they \
+                               are not disturbed"),
+                "window_id": text("The window that you made for this work, if there is one"),
+            }),
+            &["waits", "steps", "note", "needs"],
+        ),
+        tool(
             "use_skill",
             "Reads one of the skills under SKILLS: how to do a certain kind of work here. Use it before you \
              begin with such work. Returns the instructions, the names of its other files, and the folder \
@@ -310,6 +358,8 @@ mod tests {
             json!({ "agents": [{ "name": "Tests", "goal": "Test it", "window_id": "notes" }] }),
             json!({}),
             json!({ "text": "Done." }),
+            json!({ "waits": [{ "what": "day", "at": "2027-01-14" }], "title": "Claim", "steps": [],
+                    "note": "a", "needs": "", "window_id": "claim" }),
             json!({ "name": "pdf", "file": "forms.md", "part": 2 }),
             json!({ "name": "Trips", "goal": "Plan trips", "app": "trips", "samples": ["a.txt"] }),
             json!({}),

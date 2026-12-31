@@ -184,6 +184,10 @@ impl App for Walled {
         self.ask(|app| app.card())
     }
 
+    fn tells(&self) -> MessageFields {
+        self.ask(|app| app.tells())
+    }
+
     fn parts(&self) -> PartNames {
         self.ask(|app| app.parts())
     }

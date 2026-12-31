@@ -52,6 +52,7 @@ nav = [
   { "Agents" = [
     { "Working with the agent" = "agents/overview.md" },
     { "One window for a goal" = "agents/one-window.md" },
+    { "Work that takes weeks" = "agents/long-work.md" },
     { "Ask, Auto and YOLO" = "agents/modes.md" },
     { "See what the agent did" = "agents/marks.md" },
     { "Skills" = "agents/skills.md" },

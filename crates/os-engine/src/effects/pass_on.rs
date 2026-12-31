@@ -1,8 +1,10 @@
 //! The commands that only hand something to another part of the OS: messages, timers, requests for the
 //! agent, notices for the person, and errors.
 
-use os_core::{Command, Message, OsError, Source};
-use serde_json::json;
+use std::collections::BTreeMap;
+
+use os_core::{Command, Message, OsError, Source, Tells};
+use serde_json::{Value, json};
 
 use super::{Outcome, Request};
 use crate::apps::BROWSER_ID;
@@ -18,6 +20,21 @@ const MAX_INPUT: usize = 20_000;
 /// Whether `cmd.open` is about a web page and not about a file.
 pub(crate) fn is_page(path: &str) -> bool {
     path.starts_with("https://") || path.starts_with("http://")
+}
+
+/// An app can only tell what it says in `tells`, because nobody could wait for anything else.
+pub(crate) fn check_told(
+    tells: &Tells,
+    event: &str,
+    fields: &BTreeMap<String, Value>,
+) -> Result<(), OsError> {
+    let Some(known) = tells.get(event) else {
+        return Err(OsError::Invalid(format!("`{event}` is not in `app.tells`")));
+    };
+    match fields.keys().find(|name| !known.contains_key(*name)) {
+        Some(name) => Err(OsError::Invalid(format!("`app.tells.{event}` has no field `{name}`"))),
+        None => Ok(()),
+    }
 }
 
 impl Runtime {
@@ -99,6 +116,14 @@ impl Runtime {
                 self.ask_agent(prompt, true)?;
             }
             Command::Notify { title, text } => self.notify(window_id, &title, &text)?,
+            Command::Tell { event, fields } => {
+                let tells = self.app(window_id).map(|app| app.tells()).unwrap_or_default();
+                check_told(&tells, &event, &fields)?;
+                let window = self.windows.get(window_id).filter(|it| it.trial.is_none());
+                if let Some(app) = window.map(|window| window.app_id.clone()) {
+                    self.hear(&app, &event, &fields);
+                }
+            }
             Command::ReportError { error } => self.set_error(window_id, Some(error)),
             _ => {}
         }

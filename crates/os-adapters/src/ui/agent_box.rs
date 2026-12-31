@@ -75,12 +75,16 @@ pub fn ideas_here<'a>(
 }
 
 /// The id of the conversation that the next request belongs to. In the window in which the person
-/// tries an app, it is that of the agent who makes the app.
+/// tries an app, it is that of the agent who makes the app, and in the window of a work the one about that work.
 pub fn conversation_id<'d>(desktop: &'d Desktop, view: &ViewState) -> &'d str {
     let window = about_window(desktop, view);
     let mut runs = desktop.agent.runs.iter();
     let build = runs.find(|run| trial_of(run, desktop) == Some(window));
-    build.map_or(window, |run| &run.conversation)
+    if let Some(run) = build {
+        return &run.conversation;
+    }
+    let mut known = desktop.agent.conversations.iter();
+    known.find(|it| it.window == window).map_or(window, |it| &it.id)
 }
 
 /// The id of the app that a request is about, when the agent makes it in the background.

@@ -26,8 +26,8 @@ const LATEST: usize = 500;
 /// How long a letter may be in a folder without a UID from the server.
 const LOST_MS: u64 = 60 * 60 * 1000;
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-/// The news about new letters have a few of them.
-const MOST_ROWS: usize = 5;
+/// The news about new letters have at most so many of them. The agent may wait for any, so a night without SalmOS fits in.
+const MOST_ROWS: usize = 200;
 
 impl Visit {
     /// Looks into a folder only if its numbers are not the same as last time.

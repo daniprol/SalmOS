@@ -53,6 +53,7 @@ pub fn look(id: &str, bytes: &[u8]) -> Result<WasmApp, OsError> {
             title,
             icon: start.icon.unwrap_or(IconName::File),
             has_card: false,
+            tells: Default::default(),
             parts: Default::default(),
         },
         may: start.may,

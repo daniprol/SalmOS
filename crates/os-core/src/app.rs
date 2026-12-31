@@ -94,6 +94,12 @@ pub trait App {
         PartNames::new()
     }
 
+    /// What it tells others when it happens, see [`Command::Tell`]: the name of each event with its fields, such as
+    /// `{ "letter": { "from": "the address of the sender" } }`. The agent can wait for it, see [`crate::Wait::Told`].
+    fn tells(&self) -> MessageFields {
+        MessageFields::new()
+    }
+
     /// Shows one of its views or parts from now on.
     fn view_as(&mut self, name: &str) -> Result<(), OsError> {
         Err(OsError::Invalid(format!("the app has no view `{name}`")))

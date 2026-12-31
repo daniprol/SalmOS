@@ -5,7 +5,7 @@ use os_core::{Actor, Capability, Command, KNOWN_SERVICES, Message, Notice, OsErr
 use serde_json::{Value, json};
 
 use super::running::{Running, Trouble};
-use crate::effects::pass_on::is_page;
+use crate::effects::pass_on::{check_told, is_page};
 use crate::effects::{OPENED, Outcome, command_name, files_changed};
 use crate::permissions::Access;
 use crate::runtime::MAX_TIMERS;
@@ -99,6 +99,11 @@ impl Running {
                     return Err(OsError::Invalid("a notification needs a title".into()));
                 }
                 self.notified = Some((title, text));
+                Ok(Outcome::default())
+            }
+            Command::Tell { event, fields } => {
+                check_told(&self.app.app().tells(), event, fields)?;
+                self.told = Some((event.clone(), json!(fields)));
                 Ok(Outcome::default())
             }
             // Nothing else opens here. The test sees what the app wanted, and also when it isn't there.

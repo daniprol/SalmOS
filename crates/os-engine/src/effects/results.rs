@@ -1,10 +1,11 @@
 //! What happens after a command: the window or the agent that waits hears of it, and the history gets
 //! what changed. Also takes in what the background jobs bring back.
 
-use os_core::{Actor, ChangeKind, Command, MarketAction, Message, OsError, ToolResult};
+use os_core::{Actor, ChangeKind, Command, MailNews, MarketAction, Message, OsError, ToolResult};
 use serde_json::{Value, json};
 
 use super::{NEWS, Outcome, Request, command_name, copies, is_slow_change};
+use crate::apps::{LETTER, MAIL_ID};
 use crate::harness::brief;
 use crate::jobs::JobResult;
 use crate::runtime::{Cause, Runtime};
@@ -110,6 +111,7 @@ impl Runtime {
     pub(crate) fn announce_changed_files(&mut self) {
         self.renew_documents();
         self.forget_files();
+        self.look_at_awaited_files();
         let windows = self.windows.iter().chain(self.windows.parts());
         let windows =
             windows.filter(|window| window.trial.is_none() && window.wants_files_changed());
@@ -169,7 +171,10 @@ impl Runtime {
             }
             JobResult::ServersAdded { result, connect } => self.servers_added(result, connect),
             JobResult::ServersFound { words, result } => self.servers_found(&words, result),
-            JobResult::News { app, payload } => self.spread_news(app, payload),
+            JobResult::News { app, payload } => {
+                self.hear_news(app, &payload);
+                self.spread_news(app, payload);
+            }
             JobResult::People(news) => self.take_people_news(news),
             JobResult::Checks { server, list } => self.keep_checks(server, list),
             JobResult::Versions(found) => {
@@ -231,6 +236,22 @@ impl Runtime {
         for id in ids {
             let news = Message::new(Actor::System, id, NEWS, payload.clone());
             self.enqueue(news, Cause::PartOf(None));
+        }
+    }
+
+    /// Whoever waits for a letter hears of it, also while no window of Mail is open. In a conversation the latest letter
+    /// is from the last person.
+    fn hear_news(&mut self, app: &str, payload: &Value) {
+        if app != MAIL_ID {
+            return;
+        }
+        let Ok(MailNews::New { rows, .. }) = serde_json::from_value(payload.clone()) else {
+            return;
+        };
+        for row in rows {
+            let from = row.people.last().map(|it| it.address.clone()).unwrap_or_default();
+            let fields = [("from", json!(from)), ("thread", json!(row.thread))];
+            self.hear(app, LETTER, &fields.map(|(name, it)| (name.to_string(), it)).into());
         }
     }
 

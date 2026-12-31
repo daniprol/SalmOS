@@ -157,6 +157,7 @@ impl Runtime {
             | Command::Schedule { .. }
             | Command::AskAgent { .. }
             | Command::Notify { .. }
+            | Command::Tell { .. }
             | Command::OpenPath { .. }
             | Command::ReportError { .. } => self.pass_on(request),
             Command::OpenDocument { .. }

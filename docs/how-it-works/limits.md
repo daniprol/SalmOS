@@ -57,7 +57,7 @@ If you try one of these, a [note about what happened](https://github.com/danipro
 
 These are not forgotten. [The decisions](decisions.md) have the reasons.
 
-- Agents that start by themselves, without a request or a [scheduled task](../get-started/apps.md#scheduled) of yours.
+- Agents that start by themselves, without a request, a [scheduled task](../get-started/apps.md#scheduled) or [a work](../agents/long-work.md) of yours.
 - Agents that send mail, install apps or answer questions of SalmOS.
 - A free canvas for apps.
 - Merging two living desktops into one.

@@ -73,6 +73,7 @@ pub(crate) use file_kinds::{file_icon, is_viewable, opens_path};
 use file_manager::FileManager;
 pub(crate) use file_manager::size_text;
 use history::History;
+pub(crate) use mail::LETTER;
 use mail::Mail;
 use os_bar::OsBar;
 use output::Output;
@@ -185,8 +186,8 @@ fn add(
     icon: IconName,
     make: fn() -> Box<dyn App>,
 ) {
-    let parts = make().parts();
-    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts };
+    let (parts, tells) = (make().parts(), make().tells());
+    let info = AppInfo { id: id.into(), title: title.into(), icon, has_card: false, parts, tells };
     registry.add(
         info,
         Box::new(move || Ok(make())),

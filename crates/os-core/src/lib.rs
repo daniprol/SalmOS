@@ -47,6 +47,7 @@
 //!     what plain code finds odd in it.
 //! 42. [`taking`]: files that a person drops or pastes, and what a window does with them.
 //! 43. [`paper`]: what an app or a model can read in PDFs, scans and photos.
+//! 44. [`matter`]: work of the agent that takes days or weeks, and what it waits for.
 
 pub mod activity;
 pub mod agent;
@@ -71,6 +72,7 @@ pub mod idea;
 pub mod language;
 pub mod mail;
 pub mod marks;
+pub mod matter;
 pub mod memory_store;
 pub mod mode;
 pub mod online;
@@ -133,6 +135,7 @@ pub use idea::{Idea, Ideas, IdeasState, OfferedIdea};
 pub use language::{Language, fill, to_translate, tr, tr_with, translation};
 pub use mail::{Mail, MailAction, MailAnswer, MailFile, MailNews, mail_key};
 pub use marks::{AgentMark, MarkKind, MarkPlace, MarkSource, Remark, WindowMarks};
+pub use matter::{Happened, MATTER, Matter, MatterEvent, MatterState, Round, Tells, Wait};
 pub use memory_store::InMemoryEventStore;
 pub use mode::{Mode, yolo_warning};
 pub use online::{

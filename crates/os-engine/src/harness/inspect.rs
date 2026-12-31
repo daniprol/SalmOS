@@ -175,6 +175,7 @@ impl Runtime {
         });
         self.add_mail(&mut desktop);
         self.add_parts(&mut desktop);
+        self.add_tells(&mut desktop);
         desktop
     }
 }

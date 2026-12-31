@@ -62,6 +62,7 @@ impl Stage<'_> {
             service_answers: BTreeMap::new(),
             fetch_answers: BTreeMap::new(),
             notified: None,
+            told: None,
             opened: None,
             documents: BTreeSet::new(),
             part: None,
