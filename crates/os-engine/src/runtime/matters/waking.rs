@@ -37,7 +37,7 @@ impl Runtime {
     pub(crate) fn check_wait(&self, wait: &Wait) -> Result<(), OsError> {
         match wait {
             Wait::Day { .. } => Ok(()),
-            Wait::File { path } => self.workspace.resolve(path).map(|_| ()),
+            Wait::File { path } => self.workspace.find_file(path).map(|_| ()),
             Wait::Told { app, event, fields } => {
                 let tells = self.all_tells();
                 let known = tells.get(app).and_then(|tells| tells.get(event));
@@ -94,7 +94,7 @@ impl Runtime {
             _ => None,
         });
         let look = |path: &String| {
-            let full = self.workspace.resolve(path).ok()?;
+            let full = self.workspace.find_file(path).ok()?;
             Some((path.clone(), look_of(&full)))
         };
         paths.filter_map(look).collect()

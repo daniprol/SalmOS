@@ -44,7 +44,7 @@ impl Runtime {
     /// what they cut, there are none.
     pub fn files_to_copy(&mut self) -> Option<Vec<PathBuf>> {
         let paths = self.files_to_copy.take()?;
-        let full = |path: &String| self.workspace.resolve(path).ok();
+        let full = |path: &String| self.workspace.find_file(path).ok();
         Some(paths.iter().filter_map(full).collect()).filter(|paths: &Vec<_>| !paths.is_empty())
     }
 

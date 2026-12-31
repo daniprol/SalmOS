@@ -4,7 +4,7 @@ use std::fs;
 
 use os_core::{ChangeKind, FileSwap, FileVersion, OsError, tr, tr_with};
 
-use super::{RUNNING, modified, no_copies, number_of};
+use super::{RUNNING, modified, no_copies};
 use crate::effects::workspace::{Workspace, is_present};
 
 impl Workspace {
@@ -51,8 +51,7 @@ impl Workspace {
             let _ = fs::remove_dir(self.inside(folder)?);
         }
         for folder in old {
-            let full = self.inside(folder)?;
-            fs::create_dir_all(full).map_err(|error| {
+            self.make_folder_again(folder).map_err(|error| {
                 OsError::File(tr_with(
                     "can't make `{folder}`: {error}",
                     &[("folder", &folder), ("error", &error)],
@@ -89,7 +88,7 @@ impl Workspace {
         let (Some(details), Some(version)) = (&details, version) else {
             return Ok(details.is_none() && version.is_none());
         };
-        let is_same = || version.content.is_some() && version.content == number_of(&full);
+        let is_same = || version.content.is_some() && version.content == self.number_of(path);
         Ok(details.len() == version.size && (modified(details) == version.modified || is_same()))
     }
 

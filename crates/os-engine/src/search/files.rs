@@ -2,7 +2,7 @@
 //! `.gitignore` is left out. Links are not followed, so that nothing outside is found.
 
 use std::cmp::Reverse;
-use std::fs;
+use std::io::Read;
 use std::path::Path;
 
 use ignore::WalkBuilder;
@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::words::Words;
+use crate::effects::beneath;
 use crate::permissions::paths::is_private;
 
 /// Larger folders are found in part.
@@ -71,6 +72,8 @@ pub fn list(root: &Path) -> Vec<FileName> {
         let kind = entry.file_type().filter(|kind| kind.is_file() || kind.is_dir())?;
         let path = entry.path().strip_prefix(root).ok()?;
         let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+        // The walk goes by names, and somebody could have put a link in its way.
+        beneath::file(root, path).ok()?;
         Some(FileName { path: parts.join("/"), is_dir: kind.is_dir() })
     });
     names.take(MAX_FILES).collect()
@@ -119,13 +122,14 @@ fn texts<'f>(
         .filter(|file| !file.is_dir && !is_private(&file.path))
         .take_while(move |_| !is_over());
     texts.filter_map(move |file| {
-        let full = root.join(&file.path);
-        let size = fs::symlink_metadata(&full).ok().filter(|it| it.is_file())?.len();
+        let mut opened = beneath::open(root, Path::new(&file.path)).ok()?;
+        let size = opened.metadata().ok()?.len();
         if size > MAX_FILE_BYTES || size > bytes_left {
             return None;
         }
         bytes_left -= size;
-        let text = String::from_utf8(fs::read(&full).ok()?).ok()?;
+        let mut text = String::new();
+        opened.read_to_string(&mut text).ok()?;
         // A zero is never in a text.
         (!text.contains('\0')).then_some((file, text))
     })
@@ -186,6 +190,8 @@ pub fn by_name<'f>(files: &'f [FileName], words: &mut Words) -> Vec<(&'f FileNam
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::effects::links::{link_file, link_folder};
 

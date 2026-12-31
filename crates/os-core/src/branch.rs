@@ -79,7 +79,7 @@ impl BranchChanges {
 /// A file that is different in a branch, compared with the person's file of now.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BranchFile {
-    /// Also a folder that nobody reads file by file, such as `node_modules`.
+    /// Also a folder that nobody reads file by file, such as `node_modules`, or one with very many files.
     pub path: String,
     pub change: BranchChange,
     /// The path that it had before, when it only got another one.
@@ -87,6 +87,9 @@ pub struct BranchFile {
     pub was: Option<String>,
     /// How many files it stands for: more than one for such a folder, and 0 for a folder without files.
     pub files: usize,
+    /// It stands for what changed in this folder. Then `lines` has the names, if there are any.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_folder: bool,
     /// The person changed it too, since the copy was made.
     #[serde(default)]
     pub is_conflict: bool,

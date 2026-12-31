@@ -114,7 +114,10 @@ impl Copies {
         children.push(spaced(6, rows.collect()));
         if looked_at.more > 0 {
             let more = [("count", &looked_at.more as &dyn std::fmt::Display)];
-            children.push(dim(tr_with("And {count} more files, too many to show", &more)));
+            children.push(dim(tr_with(
+                "And {count} more files, too many to show. Keep takes them too",
+                &more,
+            )));
         }
         children.extend(left_out(branch).map(dim));
         let lines: Vec<DiffLine> = looked_at.files.iter().flat_map(diff).collect();
@@ -188,7 +191,7 @@ impl Copies {
         let label = shorten(&visible(&file.path), MAX_PATH);
         let checkbox = checkbox(&format!("choose:{}", file.path), &label, self.is_kept(file));
         let mut cells = vec![checkbox, note(what_changed(file))];
-        if !file.lines.is_empty() && file.change != BranchChange::Removed {
+        if !file.is_folder && !file.lines.is_empty() && file.change != BranchChange::Removed {
             cells.push(button(&format!("review:{}", file.path), tr("Open in Code"), true));
         }
         row(cells)

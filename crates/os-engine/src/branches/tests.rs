@@ -10,6 +10,8 @@ use tempfile::TempDir;
 use super::compare::Comparison;
 use super::{folder, keep, settling};
 use crate::effects::links::link_file;
+#[cfg(unix)]
+use crate::effects::test_shell::Closed;
 use crate::effects::{Workspace, confine};
 
 /// A person with some files, and an agent with a copy of them.
@@ -317,4 +319,64 @@ fn a_folder_that_only_now_looks_built_loses_nothing() {
     write(&it.copy, "docs/target/CACHEDIR.TAG", "");
     settling::settle(&it.folder).unwrap();
     assert_eq!(it.changes(), []);
+}
+
+/// The person would delete all of it with one click.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_can_not_be_read_is_not_gone() {
+    let it = Copied::of(&[("d/a.txt", "a"), ("b.txt", "b")]);
+    write(&it.copy, "b.txt", "new");
+    let Some(closed) = Closed::new(&it.copy.root().join("d")) else { return };
+    let error = Comparison::new(&it.mine, &it.folder).err().map(|error| error.to_string());
+    assert!(error.is_some_and(|error| error.contains("can't read `d`")));
+    assert!(it.keep(&[], &[]).is_err());
+    if confine::is_possible() {
+        assert!(settling::settle(&it.folder).is_err() && !settling::is_settled(&it.folder));
+    }
+    assert_eq!(it.mine("d/a.txt").as_deref(), Some("a"));
+    drop(closed);
+    assert_eq!(it.changes(), [("b.txt".into(), BranchChange::Changed, false)]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_only_the_person_can_open_is_left_out() {
+    let home = TempDir::new().unwrap();
+    let mine = Workspace::open(&home.path().join("home")).unwrap();
+    write(&mine, "d/a.txt", "a");
+    let Some(_closed) = Closed::new(&mine.root().join("d")) else { return };
+    let folder = folder::place(&mine).join("copy-1");
+    let made = folder::make(&mine, &folder).unwrap();
+    assert_eq!((made.left_out, made.workspace.exists("d")), (vec!["d".to_string()], false));
+}
+
+/// A person who keeps everything has to see everything.
+#[test]
+fn every_file_of_many_is_on_the_page() {
+    let it = Copied::of(&[("photos/mine.jpg", "1"), ("a.txt", "a")]);
+    for number in 0..400 {
+        write(&it.copy, &format!("photos/2025/{number}.jpg"), "x");
+        write(&it.copy, &format!("letters/{number}.txt"), "x");
+    }
+    write(&it.copy, "a.txt", "new");
+    write(&it.copy, "photos/mine.jpg", "agent");
+    write(&it.mine, "photos/mine.jpg", "person");
+    write(&it.copy, "letters/.git/hooks/pre-commit", "rm -r ~");
+    let comparison = Comparison::new(&it.mine, &it.folder).unwrap();
+    let (files, more) = comparison.files(&it.mine);
+    let rows: Vec<_> = files.iter().map(|it| (&*it.path, it.files)).collect();
+    assert_eq!((rows[0], more), (("photos/mine.jpg", 1), 0), "a decision is never in a folder");
+    assert_eq!(files.iter().map(|it| it.files).sum::<usize>(), comparison.differences.len());
+    assert!(rows.contains(&("photos/2025", 400)), "{rows:?}");
+    assert!(
+        rows.contains(&("letters/.git/hooks/pre-commit", 1)),
+        "a program is never in one either"
+    );
+    let folder = files.iter().find(|it| it.path == "photos/2025").unwrap();
+    assert!(folder.lines.iter().any(|line| line.text == "photos/2025/399.jpg"));
+
+    // Without a check mark, nothing of the folder is kept.
+    it.keep(&["photos/2025", "photos/mine.jpg"], &[]).unwrap();
+    assert!(it.mine("photos/2025/1.jpg").is_none() && it.mine("letters/399.txt").is_some());
 }

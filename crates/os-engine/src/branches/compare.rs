@@ -3,16 +3,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use os_core::{BranchChange, BranchChanges, BranchFile, DiffKind, OsError, tr};
+use os_core::{BranchChange, BranchChanges, BranchFile, DiffKind, OsError};
 
 use super::folder::{self, Base, file_at};
+use super::rows::{folder_row, rows_of, too_much};
 use crate::compare;
-use crate::effects::copies::{Look, number_of};
+use crate::effects::copies::number_of;
 use crate::effects::{Workspace, is_present};
-use crate::origin::PACKAGES;
 
-/// Nobody looks at more files than this one by one.
-const MAX_FILES: usize = 500;
+/// The most rows, when there is no folder for them.
+const MAX_ROWS: usize = 2000;
 /// After this many lines, the other files only have their numbers.
 const MAX_LINES: usize = 5000;
 
@@ -39,8 +39,7 @@ impl Comparison {
     pub fn new(workspace: &Workspace, folder: &Path) -> Result<Comparison, OsError> {
         let base = Base::load(folder)?;
         let copy = folder::open(folder)?;
-        let look = Look::at(copy.root())
-            .ok_or_else(|| OsError::File(tr("the copy has too many files by now").into()))?;
+        let look = folder::look_at(copy.root())?;
         let paths: BTreeSet<&String> = base.files.keys().chain(look.files.keys()).collect();
         // A link that the agent made is not kept, and it does not mean that something was deleted.
         let is_hidden = |path: &str| {
@@ -73,21 +72,17 @@ impl Comparison {
     }
 
     /// For the person: what needs a decision comes first, and folders that nobody reads come last. Also
-    /// tells how many more there are.
+    /// tells how many files are in none of the rows.
     pub fn files(&self, workspace: &Workspace) -> (Vec<BranchFile>, usize) {
-        let mut folded: BTreeMap<&str, Vec<&Difference>> = BTreeMap::new();
-        for it in &self.differences {
-            folded.entry(folded_path(&it.path)).or_default().push(it);
-        }
-        let mut rows: Vec<_> = folded.into_iter().collect();
+        let mut rows: Vec<_> = rows_of(&self.differences).into_iter().collect();
         rows.sort_by_key(|(path, all)| {
             (!all.iter().any(|it| it.is_conflict), *path != all[0].path)
         });
-        let more = rows.len().saturating_sub(MAX_FILES);
+        let more = rows.iter().skip(MAX_ROWS).map(|(_, all)| all.len()).sum();
         let mut room = MAX_LINES;
-        let files = rows.iter().take(MAX_FILES).map(|(path, all)| match all[..] {
+        let files = rows.iter().take(MAX_ROWS).map(|(path, all)| match all[..] {
             [it] if it.path == **path => self.file(it, workspace, &mut room),
-            _ => folder_row(path, all),
+            _ => folder_row(path, all, &mut room),
         });
         (files.collect(), more)
     }
@@ -118,8 +113,7 @@ impl Comparison {
         let (lines_added, lines_removed) = (count(DiffKind::Added), count(DiffKind::Removed));
         lines = compare::shorten(lines);
         if lines.len() > *room {
-            let text = tr("There is too much to show it all here");
-            lines = vec![compare::line(DiffKind::Skipped, text.into())];
+            lines = vec![too_much()];
         }
         *room -= lines.len().min(*room);
         BranchFile {
@@ -127,67 +121,13 @@ impl Comparison {
             change: it.change,
             was: it.was.clone(),
             files: usize::from(!it.is_folder),
+            is_folder: false,
             is_conflict: it.is_conflict,
             lines_added,
             lines_removed,
             lines,
         }
     }
-}
-
-fn folder_row(path: &str, all: &[&Difference]) -> BranchFile {
-    let first = all[0].change;
-    let is_one_kind = all.iter().all(|it| it.change == first);
-    BranchFile {
-        path: path.into(),
-        change: if is_one_kind { first } else { BranchChange::Changed },
-        was: None,
-        files: all.iter().filter(|it| !it.is_folder).count(),
-        is_conflict: all.iter().any(|it| it.is_conflict),
-        lines_added: 0,
-        lines_removed: 0,
-        lines: Vec::new(),
-    }
-}
-
-/// What git writes for itself with every commit.
-const OF_GIT: [&str; 11] = [
-    "objects",
-    "refs",
-    "logs",
-    "modules",
-    "worktrees",
-    "index",
-    "HEAD",
-    "ORIG_HEAD",
-    "FETCH_HEAD",
-    "COMMIT_EDITMSG",
-    "packed-refs",
-];
-/// What can make git run a program, or tells it to look for these elsewhere. A project in a project has them too, such as
-/// in `.git/modules/lib/config`.
-const STARTS_PROGRAMS: [&str; 5] = ["hooks", "config", "config.worktree", "commondir", "gitdir"];
-
-/// `web/node_modules/left-pad/index.js` becomes `web/node_modules`. Most paths stay as they are, and so does what is
-/// special in the folder of git.
-fn folded_path(path: &str) -> &str {
-    if let Some((_, inside)) = format!("/{path}").split_once("/.git/") {
-        let is_usual = inside.split('/').next().is_some_and(|name| OF_GIT.contains(&name));
-        // Some disks don't tell large letters from small ones.
-        let starts = |name: &str| STARTS_PROGRAMS.contains(&&*name.to_lowercase());
-        if !is_usual || inside.split('/').any(starts) {
-            return path;
-        }
-    }
-    let mut end = 0;
-    for name in path.split('/') {
-        end += name.len();
-        if name == ".git" || PACKAGES.contains(&name) {
-            return &path[..end];
-        }
-        end += 1;
-    }
-    path
 }
 
 /// `None` when the agent did not change it, or when the person has the same by now.
@@ -217,7 +157,7 @@ fn difference(
 
 fn has_same_content(path: &str, copy: &Workspace, other: &str, workspace: &Workspace) -> bool {
     let size = |workspace, path| file_at(workspace, path).map(|details| details.len());
-    let number = |workspace: &Workspace, path| number_of(&workspace.root().join(path));
+    let number = |workspace: &Workspace, path| number_of(workspace.root(), path);
     let known = size(copy, path);
     known.is_some()
         && known == size(workspace, other)

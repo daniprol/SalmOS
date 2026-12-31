@@ -5,7 +5,6 @@
 //! file that is there already is left out.
 
 use std::collections::BTreeMap;
-use std::fs;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use os_core::{
@@ -100,13 +99,16 @@ impl Runtime {
         let root = self.workspace.root().join(folder);
         let (mut left, mut left_out) = (MAX_FILES_BYTES, 0);
         for file in list(&root).into_iter().filter(|file| !file.is_dir) {
-            let full = root.join(&file.path);
-            let size = fs::metadata(&full).map_or(u64::MAX, |details| details.len());
             if is_private(&file.path) || file.path == SETTINGS_FILE {
                 continue;
             }
-            let bytes = Some(size).filter(|size| *size <= left && are_ordinary(&file.path));
-            let Some(bytes) = bytes.and_then(|_| fs::read(&full).ok()) else {
+            let whole = if folder.is_empty() {
+                file.path.clone()
+            } else {
+                format!("{folder}/{}", file.path)
+            };
+            let bytes = self.workspace.bytes_up_to(&whole, left).ok().flatten();
+            let Some(bytes) = bytes.filter(|_| are_ordinary(&file.path)) else {
                 left_out += 1;
                 continue;
             };
@@ -115,8 +117,6 @@ impl Runtime {
                 PackedFile::Bytes { base64: STANDARD.encode(error.as_bytes()) }
             });
             let path = format!("{prefix}{}", file.path);
-            let whole =
-                if folder.is_empty() { file.path } else { format!("{folder}/{}", file.path) };
             foreign.insert(path.clone(), self.marks.of_file(&whole));
             files.insert(path, packed);
         }

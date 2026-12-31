@@ -21,8 +21,8 @@ mod paths;
 mod trash;
 mod whole_files;
 
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -30,6 +30,7 @@ use os_core::package::{ENDING, MANIFEST, MAX_BYTES};
 use os_core::{ChangeKind, Command, OsError, fill, tr, tr_with};
 use serde_json::{Value, json};
 
+use super::beneath::{self, Place};
 use super::{safe_write, text_file};
 use crate::lua::local_times;
 
@@ -99,12 +100,12 @@ impl Workspace {
     }
 
     pub fn exists(&self, path: &str) -> bool {
-        self.resolve(path).is_ok_and(|full| is_present(&full))
+        self.find_file(path).is_ok_and(|full| is_present(&full))
     }
 
     /// Fails when there is no such folder.
     pub fn folder(&self, path: &str) -> Result<(), OsError> {
-        if self.resolve(path)?.is_dir() {
+        if self.find_file(path)?.is_dir() {
             return Ok(());
         }
         Err(OsError::File(tr_with("there is no folder `{path}`", &[("path", &path)])))
@@ -128,13 +129,15 @@ impl Workspace {
 
     /// Folders first, then by name.
     pub fn list(&self, path: &str) -> Result<Value, OsError> {
-        let folder = self.resolve(path)?;
+        let full = self.find_file(path)?;
         let failed = |error| file_error(tr("can't list `{path}`: {error}"), &path, error);
         let mut entries = Vec::new();
+        let (root, inner) = self.real_spot(&full).map_err(failed)?;
+        let folder = beneath::folder(root, &inner).map_err(failed)?;
         for entry in fs::read_dir(&folder).map_err(failed)? {
             let entry = entry.map_err(failed)?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            if folder == self.root && is_trash(&name) {
+            if inner.as_os_str().is_empty() && is_trash(&name) {
                 continue;
             }
             let details = fs::metadata(entry.path()).or_else(|_| entry.metadata());
@@ -184,20 +187,28 @@ impl Workspace {
 
     /// The full path for a new file. Fails when there is something already.
     pub fn new_file(&self, path: &str) -> Result<PathBuf, OsError> {
-        let full = self.resolve(path)?;
+        let full = self.find_file(path)?;
         if is_present(&full) {
             return Err(OsError::File(tr_with("`{path}` already exists", &[("path", &path)])));
         }
         Ok(full)
     }
 
-    /// The full path of something that another part of the OS reads by itself.
-    pub fn existing(&self, path: &str) -> Result<PathBuf, OsError> {
-        let full = self.resolve(path)?;
+    /// A file that another part of the OS reads by itself, while it is held.
+    pub(crate) fn existing(&self, path: &str) -> Result<Place, OsError> {
+        let full = self.find_file(path)?;
         if !full.is_file() {
             return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
         }
-        Ok(full)
+        let failed = |error| file_error(tr("can't open `{path}`: {error}"), &path, error);
+        let (folder, inner) = self.real_spot(&full).map_err(failed)?;
+        beneath::file(folder, &inner).map_err(failed)
+    }
+
+    /// The same for whoever wants an open file.
+    pub(crate) fn existing_file(&self, path: &str) -> Result<File, OsError> {
+        self.find_file(path)?;
+        self.open_file(path)?.ok_or_else(|| making::missing(path))
     }
 
     /// Moves a file or a folder to the trash.
@@ -215,7 +226,7 @@ impl Workspace {
 
     fn renamable(&self, path: &str, new_path: &str) -> Result<(), OsError> {
         self.deletable(path)?;
-        self.resolve(new_path).map(drop)
+        self.find_file(new_path).map(drop)
     }
 
     /// Takes a file change back, or does it again. Refuses when the file has changed since, so
@@ -253,17 +264,22 @@ impl Workspace {
 
     /// Returns the outermost folder that it had to make.
     fn save(&self, path: &str, content: &str) -> Result<Option<String>, OsError> {
-        let full = self.resolve(path)?;
+        self.find_file(path)?;
         let made_folder = self.missing_folder(path);
-        if let Some(folder) = full.parent() {
-            fs::create_dir_all(folder)
-                .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
+        let mut old = Vec::new();
+        // One that can't be read has no style.
+        if let Ok(Some(mut file)) = self.open_file(path) {
+            let _ = file.read_to_end(&mut old);
         }
-        let old = fs::read(&full).unwrap_or_default();
-        let content = text_file::in_the_style_of(&old, content);
-        safe_write::write(&full, &content)
-            .map_err(|error| file_error(tr("can't write `{path}`: {error}"), &path, error))?;
+        self.write_bytes(path, text_file::in_the_style_of(&old, content).as_bytes())?;
         Ok(made_folder)
+    }
+
+    /// Writes over a file, or makes it with its folders.
+    fn write_bytes(&self, path: &str, bytes: &[u8]) -> Result<(), OsError> {
+        let failed = |error| file_error(tr("can't write `{path}`: {error}"), &path, error);
+        self.make_around(path).map_err(failed)?;
+        safe_write::replace(&self.target(path)?, bytes).map_err(failed)
     }
 
     /// The outermost folder that has to be made for a file or folder with this path.
@@ -301,12 +317,9 @@ impl Workspace {
         if is_present(&target) && !is_same {
             return Err(OsError::File(tr_with("`{to}` already exists", &[("to", &to)])));
         }
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder)
-                .map_err(|error| file_error(tr("can't move `{path}`: {error}"), &from, error))?;
-        }
-        fs::rename(source, target)
-            .map_err(|error| file_error(tr("can't move `{path}`: {error}"), &from, error))
+        let failed = |error| file_error(tr("can't move `{path}`: {error}"), &from, error);
+        self.make_around(to).map_err(failed)?;
+        fs::rename(source, self.inside(to)?).map_err(failed)
     }
 
     // Four ways to read a text. They differ only in the trash and the limit of the size:
@@ -326,7 +339,7 @@ impl Workspace {
 
     /// The same with another limit, in bytes.
     fn text_within(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
-        self.resolve(path)?;
+        self.find_file(path)?;
         self.text_up_to(path, most)
     }
 
@@ -337,28 +350,27 @@ impl Workspace {
 
     /// The reader behind the other three: the trash may be read, and `most` is the limit in bytes.
     fn text_up_to(&self, path: &str, most: u64) -> Result<Option<String>, OsError> {
-        let full = self.inside(path)?;
-        if !is_present(&full) {
-            return Ok(None);
-        }
-        let details = fs::metadata(&full)
-            .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;
-        if !details.is_file() {
-            return Err(OsError::File(tr_with("`{path}` is not a file", &[("path", &path)])));
-        }
-        if details.len() > most {
-            return Err(too_large(tr("`{path}` is larger than {size} MB"), path, most));
-        }
-        let bytes = fs::read(&full)
-            .map_err(|error| file_error(tr("can't read `{path}`: {error}"), &path, error))?;
+        let Some(bytes) = self.bytes_up_to(path, most)? else { return Ok(None) };
         let text = text_file::read(bytes);
         text.map(Some).ok_or_else(|| {
             OsError::File(tr_with("`{path}` is not a text file", &[("path", &path)]))
         })
     }
 
+    /// What is in a file. The trash may be read too.
+    pub(crate) fn bytes_up_to(&self, path: &str, most: u64) -> Result<Option<Vec<u8>>, OsError> {
+        let failed = |error| file_error(tr("can't read `{path}`: {error}"), &path, error);
+        let Some(mut file) = self.open_file(path)? else { return Ok(None) };
+        if file.metadata().map_err(failed)?.len() > most {
+            return Err(too_large(tr("`{path}` is larger than {size} MB"), path, most));
+        }
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(failed)?;
+        Ok(Some(bytes))
+    }
+
     fn deletable(&self, path: &str) -> Result<PathBuf, OsError> {
-        let full = self.resolve(path)?;
+        let full = self.find_file(path)?;
         if full == self.root {
             return Err(OsError::File(tr("the workspace itself can't be deleted").into()));
         }

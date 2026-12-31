@@ -1,4 +1,8 @@
+use std::fs::File;
+
 use super::*;
+#[cfg(unix)]
+use crate::effects::test_shell::Closed;
 use crate::effects::workspace::Workspace;
 
 fn workspace() -> (tempfile::TempDir, Workspace) {
@@ -158,4 +162,21 @@ fn what_others_changed_meanwhile_is_not_part_of_the_command() {
     let rest = without(change.clone(), &["notes".into()]).unwrap();
     assert_eq!(swaps(&rest).0, ["a.txt"]);
     assert_eq!(without(change, &["notes".into(), "a.txt".into()]), None);
+}
+
+/// Its files are not gone, and not new when it can be read again.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_can_not_be_read_loses_nothing() {
+    let (_folder, workspace) = workspace();
+    workspace.write("d/a.txt", "a").unwrap();
+    workspace.write("b.txt", "b").unwrap();
+    let copies = Copies::new(&workspace).unwrap();
+    workspace.write("b.txt", "new").unwrap();
+    let Some(closed) = Closed::new(&workspace.root().join("d")) else { return };
+    let change = copies.finish().unwrap();
+    assert_eq!(swaps(&change), (vec!["b.txt"], vec!["d/a.txt"]));
+    let copies = Copies::new(&workspace).unwrap();
+    drop(closed);
+    assert_eq!(copies.finish(), None);
 }

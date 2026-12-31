@@ -21,12 +21,15 @@ use rustix::thread::{CapabilitySet, CapabilitySets, set_capabilities};
 use seccompiler::apply_filter;
 use tempfile::TempDir;
 
-use super::{calls, family, places};
+use super::family::{self, Family};
+use super::{calls, places};
 
 /// Linux 5.19. In older ones no file can move from one folder to another, which breaks many tools.
 const OLDEST: ABI = ABI::V2;
 /// Linux 6.2. In older ones Landlock has no rule for emptying a file.
 const KNOWS_EMPTYING: ABI = ABI::V3;
+/// Linux 6.12. In older ones a confined program can also end others of the person.
+const HAS_BORDERS: ABI = ABI::V6;
 /// The newest rules that the library knows. A Linux that is older leaves out what it doesn't know, such
 /// as the one that a command can only stop its own programs (6.12).
 const NEWEST: ABI = ABI::V10;
@@ -52,6 +55,7 @@ pub struct Confinement {
     pub(super) newest: ABI,
     /// Its home and the place for its temporary files.
     private: TempDir,
+    family: Family,
 }
 
 impl Confinement {
@@ -68,7 +72,8 @@ impl Confinement {
         }
         let (workspace, skills) = (workspace.into(), skills.into());
         let more = Vec::new();
-        Ok(Confinement { workspace, skills, network, more, newest: NEWEST, private })
+        let family = Family::new(private.path());
+        Ok(Confinement { workspace, skills, network, more, newest: NEWEST, private, family })
     }
 
     /// Lets it read these places too.
@@ -84,9 +89,14 @@ impl Confinement {
         fs::write(path, content)
     }
 
+    /// Everything that runs with these limits, for whoever has to end it.
+    pub fn family(&self) -> Family {
+        self.family.clone()
+    }
+
     /// Ends the program with this number, which has these limits, and everything that it started.
-    pub fn end_family(&self, id: u32) {
-        family::end(id, self.private.path());
+    pub fn end(&self, first: u32) {
+        self.family.end(first);
     }
 
     /// The variables that are different for this command.
@@ -97,6 +107,7 @@ impl Confinement {
     /// Whatever `start` starts is confined for ever. It fails when that is not possible.
     pub fn start<T: Send>(&self, start: impl FnOnce() -> io::Result<T> + Send) -> io::Result<T> {
         let confined = || {
+            let since = family::now()?;
             let known = self.limit_files().map_err(io::Error::other)?;
             let calls = calls::forbidden(self.network, known < KNOWS_EMPTYING);
             let calls = calls.map_err(io::Error::other)?;
@@ -108,6 +119,7 @@ impl Confinement {
                 None,
                 CapabilitySets { effective: none, permitted: none, inheritable: none },
             )?;
+            self.family.begin(since, known >= HAS_BORDERS)?;
             start()
         };
         let failed = |_| Err(io::Error::other("the thread that confines it failed"));

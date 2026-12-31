@@ -241,3 +241,31 @@ fn the_bin_shows_only_what_was_deleted() {
     assert!(workspace.empty_bin(&[item.to_string()]).is_ok(), "it is gone, as wanted");
     assert!(workspace.exists("a.txt"));
 }
+
+/// A program that a command left behind could put a link there, just after SalmOS looked where the path leads.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_link_that_somebody_puts_there_just_now_is_not_followed() {
+    if !crate::effects::confine::is_possible() {
+        return;
+    }
+    let (folder, workspace) = workspace();
+    let outside = folder.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("a.txt"), "secret").unwrap();
+    workspace.write("d/a.txt", "mine").unwrap();
+    let old = workspace.inside("d/a.txt").unwrap();
+    let new = workspace.inside("d/new.txt").unwrap();
+    let later = workspace.inside("e/new.txt").unwrap();
+    fs::rename(workspace.root().join("d"), workspace.root().join("moved")).unwrap();
+    for name in ["d", "e"] {
+        link_folder(&outside, workspace.root().join(name)).unwrap();
+    }
+
+    assert_eq!(fs::read_to_string(&old).unwrap(), "mine");
+    fs::write(&new, "x").unwrap();
+    fs::remove_file(&old).unwrap();
+    assert!(fs::write(&later, "x").is_err(), "its folder was not there yet");
+    assert_eq!(fs::read_to_string(outside.join("a.txt")).unwrap(), "secret");
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 1);
+}

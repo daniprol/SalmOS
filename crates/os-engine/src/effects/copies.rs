@@ -7,13 +7,15 @@
 mod swap;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, File, Metadata};
-use std::io::{BufRead, BufReader};
+use std::fs::{self, Metadata};
+use std::io::{BufRead, BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use os_core::{ChangeKind, FileSwap, FileVersion};
 
+use super::beneath;
+use super::with_slashes;
 use super::workspace::{TRASH, Workspace, is_trash};
 
 /// With more files than this in the workspace, nothing is copied.
@@ -32,6 +34,8 @@ pub(crate) struct Look {
     pub files: BTreeMap<String, Metadata>,
     pub folders: BTreeSet<String>,
     pub links: BTreeSet<String>,
+    /// Folders that can't be read. Nobody knows what is in them, so nothing in them is new or gone.
+    pub unreadable: BTreeSet<String>,
 }
 
 /// The workspace as it was before a command.
@@ -67,7 +71,7 @@ impl Copies {
                 break;
             }
             // A file that can't be copied is told to the person if it changes.
-            if copy(&root.join(path), &copies.folder.join(path)).is_ok() {
+            if copy(root, path, &copies.folder.join(path)).is_ok() {
                 copies.copied.insert(path.clone());
             }
         }
@@ -86,13 +90,18 @@ impl Copies {
         let Some(now) = Look::at(&self.root) else { return Some(no_copies()) };
         let before = &self.before;
         let paths: BTreeSet<&String> = before.files.keys().chain(now.files.keys()).collect();
+        let (unknown, known): (Vec<_>, Vec<_>) =
+            paths.into_iter().partition(|path| before.is_unknown(path) || now.is_unknown(path));
         let changed: Vec<&String> =
-            paths.into_iter().filter(|path| self.has_changed(path, &now)).collect();
-        if changed.is_empty() {
+            known.into_iter().filter(|path| self.has_changed(path, &now)).collect();
+        // Only what a command closed is worth a word.
+        let mut missed: Vec<String> =
+            unknown.into_iter().filter(|path| !before.is_unknown(path)).cloned().collect();
+        if changed.is_empty() && missed.is_empty() {
             return None;
         }
         let Some(kept) = free_folder(&self.trash, "command") else { return Some(no_copies()) };
-        let (mut files, mut missed) = (Vec::new(), Vec::new());
+        let mut files = Vec::new();
         for path in changed {
             let old = self.trash.join(&kept).join("before").join(path);
             let is_kept = self.copied.contains(path) && move_file(&self.folder.join(path), &old);
@@ -101,16 +110,20 @@ impl Copies {
                 continue;
             }
             let before = is_kept.then(|| fs::metadata(&old).ok()).flatten();
-            let version = |details: &Metadata, is_at: &Path, side: &str| {
-                version_of(details, is_at, format!("{TRASH}/{kept}/{side}/{path}"))
+            let version = |details: &Metadata, root: &Path, is_at: &str, side: &str| {
+                version_of(details, root, is_at, format!("{TRASH}/{kept}/{side}/{path}"))
             };
-            let before = before.map(|details| version(&details, &old, "before"));
+            let is_at = format!("{kept}/before/{path}");
+            let before = before.map(|details| version(&details, &self.trash, &is_at, "before"));
             let after = now.files.get(path);
-            let after = after.map(|details| version(details, &self.root.join(path), "after"));
+            let after = after.map(|details| version(details, &self.root, path, "after"));
             files.push(FileSwap { path: path.clone(), before, after });
         }
-        let made_folders = now.folders.difference(&before.folders).cloned().collect();
-        let gone_folders = before.folders.difference(&now.folders).cloned().collect();
+        let is_known = |it: &&String| !before.is_unknown(it) && !now.is_unknown(it);
+        let made_folders = now.folders.difference(&before.folders).filter(is_known);
+        let gone_folders = before.folders.difference(&now.folders).filter(is_known);
+        let (made_folders, gone_folders) =
+            (made_folders.cloned().collect(), gone_folders.cloned().collect());
         Some(ChangeKind::FilesChanged { files, missed, made_folders, gone_folders })
     }
 
@@ -122,10 +135,9 @@ impl Copies {
             return true;
         }
         let recently = old.modified().is_ok_and(|at| at + SAME_MOMENT > self.began);
-        let copy = self.folder.join(path);
         recently
             && self.copied.contains(path)
-            && fs::read(copy).ok() != fs::read(self.root.join(path)).ok()
+            && number_of(&self.folder, path) != number_of(&self.root, path)
     }
 }
 
@@ -135,10 +147,10 @@ pub fn no_copies() -> ChangeKind {
     ChangeKind::FilesChanged { files: Vec::new(), missed: Vec::new(), made_folders, gone_folders }
 }
 
-/// A file as it is now, for the history. `kept` is its place in the trash.
-pub(crate) fn version_of(details: &Metadata, is_at: &Path, kept: String) -> FileVersion {
+/// A file as it is now at `path` in the folder `root`, for the history. `kept` is its place in the trash.
+pub(crate) fn version_of(details: &Metadata, root: &Path, path: &str, kept: String) -> FileVersion {
     let (size, modified) = (details.len(), modified(details));
-    FileVersion { size, modified, content: number_of(is_at), kept }
+    FileVersion { size, modified, content: number_of(root, path), kept }
 }
 
 impl Look {
@@ -151,12 +163,17 @@ impl Look {
 
     /// Adds what is in a folder, without following links.
     fn add_folder(&mut self, root: &Path, folder: &str) -> Option<()> {
-        // What can't be read can't be brought back either.
-        for entry in fs::read_dir(root.join(folder)).into_iter().flatten().flatten() {
-            let (Ok(name), Ok(details)) = (entry.file_name().into_string(), entry.metadata())
-            else {
-                continue;
-            };
+        let entries = match beneath::entries(root, Path::new(folder)) {
+            Ok(entries) => entries,
+            // Something else took it away just now.
+            Err(error) if error.kind() == ErrorKind::NotFound => return Some(()),
+            Err(_) => {
+                self.unreadable.insert(folder.into());
+                return Some(());
+            }
+        };
+        for (name, details) in entries {
+            let Ok(name) = name.into_string() else { continue };
             if folder.is_empty() && is_trash(&name) {
                 continue;
             }
@@ -171,6 +188,12 @@ impl Look {
             }
         }
         (self.files.len() + self.folders.len() <= MAX_FILES).then_some(())
+    }
+
+    /// Whether something is in a folder that can't be read, or would be. The folder itself is known.
+    pub fn is_unknown(&self, path: &str) -> bool {
+        let mut around = Path::new(path).ancestors().skip(1);
+        around.any(|it| self.unreadable.contains(&*with_slashes(it)))
     }
 }
 
@@ -219,17 +242,13 @@ pub(crate) fn free_folder(trash: &Path, name: &str) -> Option<String> {
     })?
 }
 
-/// The copy keeps the time, so that a file that comes back has its old one.
-pub(crate) fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+/// Copies the file at `path` in the folder `root` to a place that no command can reach. The copy keeps the time, so that a
+/// file that comes back has its old one.
+pub(crate) fn copy(root: &Path, path: &str, to: &Path) -> std::io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }
-    fs::copy(from, to)?;
-    // A file that is read-only gets the time of the copy.
-    if let Ok(file) = File::options().write(true).open(to) {
-        let _ = file.set_modified(fs::metadata(from)?.modified()?);
-    }
-    Ok(())
+    beneath::copy(root, Path::new(path), to)
 }
 
 fn move_file(from: &Path, to: &Path) -> bool {
@@ -249,8 +268,8 @@ pub(crate) fn nanoseconds(at: SystemTime) -> u64 {
 
 /// A number for what is in a file (FNV-1a). It stays the same in every version of SalmOS, because
 /// the history stores it. `None` for a file that can't be read.
-pub(crate) fn number_of(path: &Path) -> Option<u64> {
-    let mut file = BufReader::new(File::open(path).ok()?);
+pub(crate) fn number_of(root: &Path, path: &str) -> Option<u64> {
+    let mut file = BufReader::new(beneath::open(root, Path::new(path)).ok()?);
     let mut number = 0xcbf2_9ce4_8422_2325_u64;
     loop {
         let bytes = file.fill_buf().ok()?;

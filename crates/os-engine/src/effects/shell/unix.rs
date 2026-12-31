@@ -38,11 +38,15 @@ pub fn exit_code(status: ExitStatus) -> i32 {
 /// The shell and every program it started: a process group, which has the number of its first
 /// process. The standard library can only stop one process.
 #[derive(Clone)]
-pub struct Family(u32);
+pub struct Family {
+    group: u32,
+    /// Those of a confined command, also in other groups.
+    confined: Option<confine::Family>,
+}
 
 impl Family {
-    pub fn of(child: &Child) -> io::Result<Self> {
-        Ok(Family(child.id()))
+    pub fn of(child: &Child, limits: Option<&Confinement>) -> io::Result<Self> {
+        Ok(Family { group: child.id(), confined: limits.map(Confinement::family) })
     }
 
     /// Lets the programs clean up behind themselves.
@@ -52,13 +56,19 @@ impl Family {
 
     pub fn kill(&self) {
         self.signal("KILL");
+        self.let_go();
     }
 
-    /// The command has ended. What it left in the background goes on.
-    pub fn let_go(&self) {}
+    /// The command has ended. What it left in the background goes on, unless it is confined: it could wait for SalmOS to
+    /// open a file, and put a link in its way.
+    pub fn let_go(&self) {
+        if let Some(confined) = &self.confined {
+            confined.end(self.group);
+        }
+    }
 
     fn signal(&self, signal: &str) {
-        let group = self.0;
+        let group = self.group;
         let _ = Command::new("sh")
             .args(["-c", &format!("kill -s {signal} -- -{group}")])
             .stderr(Stdio::null())
@@ -130,7 +140,7 @@ impl Terminal {
         let child = confine::start(limits, spawn)?;
         let pty = Arc::new(pty);
         Ok(Terminal {
-            family: Family::of(&child)?,
+            family: Family::of(&child, limits)?,
             output: End(pty.clone()),
             keyboard: End(pty.clone()),
             size: Resizer(pty),

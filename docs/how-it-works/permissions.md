@@ -202,8 +202,8 @@ minutes, or as soon as its window closes.
 - **A confined command can still do harm in the workspace.** It can delete everything there. Undo brings back
   [what it has copies of](history.md#files-that-a-command-changed). It can also write a script or a hook of git that
   *you* run later.
-- **It can leave a program in the background**, which stays confined. While SalmOS opens a file for the agent, such a
-  program could put a link in its place at just the right moment, and so show the agent a file outside.
+- **What it starts ends with it.** On a Linux before 6.12, a program that hides on purpose can go on in the background. It stays confined,
+  and SalmOS follows no link that it puts in the way of a file.
 - **What it can send, it can send anywhere.** With the network, a command can upload any file of the workspace and
   reach programs that listen on this computer or in your home network.
 - **It can see that a file exists** outside of the workspace, how large it is, and which programs run. If a file is

@@ -240,7 +240,7 @@
   "An app couldn't do this again": "Une app ne pourrait pas refaire cela",
   "An empty file": "Un fichier vide",
   "An error": "Une erreur",
-  "And {count} more files, too many to show": "Et {count} autres fichiers, trop pour les afficher",
+  "And {count} more files, too many to show. Keep takes them too": "Et {count} autres fichiers, trop pour les afficher. Garder les inclut aussi",
   "Anime, games and more": "Anime, jeux et plus encore",
   "Another agent": "Un autre agent",
   "Another folder, such as trips/lisbon": "Un autre dossier, comme voyages/lisbonne",

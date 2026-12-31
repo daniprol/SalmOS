@@ -1,13 +1,14 @@
 //! New folders, and copies of files and folders. Both never replace anything.
 
 use std::fs::{self, File};
-use std::io;
-use std::path::Path;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use os_core::{ChangeKind, OsError, tr, tr_with};
+use serde_json::json;
 
 use super::{TRASH, Workspace, file_error, is_present, names};
-use crate::effects::copies;
+use crate::effects::beneath::{self, hold, to_write};
 
 impl Workspace {
     /// Makes a folder, and the folders around it. Undo takes all of them away.
@@ -16,14 +17,14 @@ impl Workspace {
         let outermost =
             Path::new(path).ancestors().take_while(|it| !is_present(&self.root.join(it)));
         let made = outermost.last().map_or(path.into(), names::with_slashes);
-        fs::create_dir_all(full).map_err(|error| cant_make(path, error))?;
+        self.make_folders(&full).map_err(|error| cant_make(path, error))?;
         Ok(ChangeKind::PathMade { path: made, kept: None })
     }
 
     /// Finds the mistakes in a copy before anything happens.
     pub(super) fn copyable(&self, path: &str, new_path: &str) -> Result<(), OsError> {
         self.deletable(path)?;
-        self.resolve(new_path)?;
+        self.find_file(new_path)?;
         // Links can lead back into the folder.
         let (from, to) = (self.real(path), self.real(new_path));
         let is_inside = from.zip(to).is_some_and(|(from, to)| to.starts_with(&format!("{from}/")));
@@ -43,10 +44,10 @@ impl Workspace {
         let source = self.deletable(path)?;
         let details = fs::symlink_metadata(&source).map_err(|error| cant_copy(path, error))?;
         let copy = self.take_free_name(new_path, details.is_dir())?;
-        let target = self.resolve(&copy)?;
-        if let Err(error) = copy_all(&source, &target) {
+        let done = self.spot(&source).and_then(|(root, inner)| self.fill(&copy, root, &inner));
+        if let Err(error) = done {
             // Half a copy is of no use, and nobody has seen it yet.
-            let _ = remove(&target);
+            let _ = remove(&self.resolve(&copy)?);
             return Err(cant_copy(path, error));
         }
         Ok((copy.clone(), ChangeKind::PathMade { path: copy, kept: None }))
@@ -56,7 +57,8 @@ impl Workspace {
     pub fn make_file(&self, path: &str, bytes: &[u8]) -> Result<(String, ChangeKind), OsError> {
         let path = self.take_free_name(path, false)?;
         let full = self.resolve(&path)?;
-        if let Err(error) = fs::write(&full, bytes) {
+        let written = to_write().open(&full).and_then(|mut file| file.write_all(bytes));
+        if let Err(error) = written {
             let _ = remove(&full);
             return Err(cant_make(&path, error));
         }
@@ -66,10 +68,8 @@ impl Workspace {
     /// Makes an empty file or folder with this name or, when it is taken, with a similar one. So nobody
     /// else can take it before it gets its content.
     pub(super) fn take_free_name(&self, path: &str, is_dir: bool) -> Result<String, OsError> {
-        let full = self.resolve(path)?;
-        if let Some(folder) = full.parent() {
-            fs::create_dir_all(folder).map_err(|error| cant_make(path, error))?;
-        }
+        self.find_file(path)?;
+        self.make_around(path).map_err(|error| cant_make(path, error))?;
         let mut path = path.to_string();
         loop {
             let full = self.resolve(&path)?;
@@ -84,10 +84,16 @@ impl Workspace {
         }
     }
 
+    /// Copies everything in `from`, a path in the folder `root`, to what [`Workspace::take_free_name`] made.
+    pub(super) fn fill(&self, path: &str, root: &Path, from: &Path) -> io::Result<()> {
+        let full = self.find_file(path).map_err(io::Error::other)?;
+        copy_all((root, from), self.spot(&full)?)
+    }
+
     /// A path like this one where nothing is yet.
     pub(super) fn free_name(&self, path: &str, is_dir: bool) -> Result<String, OsError> {
         let mut path = path.to_string();
-        while is_present(&self.resolve(&path)?) {
+        while self.exists(&path) {
             path = next_name(&path, is_dir);
         }
         Ok(path)
@@ -97,8 +103,7 @@ impl Workspace {
     /// is lost. `kept` is where it is there.
     pub fn unmake(&self, path: &str, kept: &mut Option<String>, back: bool) -> Result<(), OsError> {
         if back {
-            let full = self.resolve(path)?;
-            let is_empty = fs::read_dir(full).is_ok_and(|mut entries| entries.next().is_none());
+            let is_empty = self.list(path).is_ok_and(|it| it["entries"] == json!([]));
             *kept = Some(self.throw_away(path, if is_empty { "undone" } else { super::DELETED })?);
             return Ok(());
         }
@@ -126,28 +131,30 @@ pub fn next_name(path: &str, is_dir: bool) -> String {
     if folder.is_empty() { name } else { format!("{folder}/{name}") }
 }
 
-/// Fills `target`, which is there and empty. A link stays a link: what it leads to can be anywhere.
-pub(super) fn copy_all(source: &Path, target: &Path) -> io::Result<()> {
-    let details = fs::symlink_metadata(source)?;
+/// Fills `to`, which is there and empty. Both are a folder and a path in it. A link stays a link: what it leads to can be
+/// anywhere.
+fn copy_all(from: (&Path, &Path), to: (&Path, PathBuf)) -> io::Result<()> {
+    let (source, target) = (hold(from.0, from.1)?, hold(to.0, &to.1)?);
+    let details = fs::symlink_metadata(&source)?;
     if details.is_symlink() {
-        fs::remove_file(target)?;
-        return copy_link(source, target);
+        fs::remove_file(&target)?;
+        return copy_link(&source, &target);
     }
     if details.is_file() {
-        return copies::copy(source, target);
+        return beneath::copy(from.0, from.1, &target);
     }
     if !details.is_dir() {
         return Err(io::Error::other(tr("it is no file and no folder")));
     }
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let target = target.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
+    for (name, details) in beneath::entries(from.0, from.1)? {
+        let inner = to.1.join(&name);
+        let target = hold(to.0, &inner)?;
+        if details.is_dir() {
             fs::create_dir(&target)?
         } else {
             File::create_new(&target).map(drop)?
         }
-        copy_all(&entry.path(), &target)?;
+        copy_all((from.0, &from.1.join(name)), (to.0, inner))?;
     }
     Ok(())
 }
