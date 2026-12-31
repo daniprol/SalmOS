@@ -6,6 +6,7 @@ use os_core::{Desktop, Found, Message};
 use super::typing::caret_at_end;
 use super::{Controller, Key};
 use crate::ui::view_state::MAX_FOUND;
+use crate::ui::with_other::can_ask;
 
 /// What the controller remembers about the search.
 #[derive(Default)]
@@ -45,8 +46,8 @@ impl Controller {
     /// an agent there is nobody to ask by mistake, so there the first one is always highlighted.
     pub fn show_found(&mut self, mut found: Vec<Found>, desktop: &Desktop) {
         found.truncate(MAX_FOUND);
+        let is_alone = !can_ask(desktop, &self.view);
         let it = &mut self.view.agent_box;
-        let is_alone = !desktop.agent.connected;
         let is_first = std::mem::take(&mut self.finder.is_fresh);
         it.picked = if is_first || (is_alone && it.found.is_empty()) {
             let is_meant = |first: &Found| first.by_name || is_alone;

@@ -21,7 +21,7 @@ use rustix::thread::{CapabilitySet, CapabilitySets, set_capabilities};
 use seccompiler::apply_filter;
 use tempfile::TempDir;
 
-use super::{calls, places};
+use super::{calls, family, places};
 
 /// Linux 5.19. In older ones no file can move from one folder to another, which breaks many tools.
 const OLDEST: ABI = ABI::V2;
@@ -46,6 +46,8 @@ pub struct Confinement {
     /// A folder that it can only read.
     skills: PathBuf,
     network: bool,
+    /// More places that it can read, for a program that the person chose.
+    more: Vec<PathBuf>,
     /// The newest rules for files to use. Only the tests have others than `NEWEST`.
     pub(super) newest: ABI,
     /// Its home and the place for its temporary files.
@@ -65,7 +67,26 @@ impl Confinement {
             }
         }
         let (workspace, skills) = (workspace.into(), skills.into());
-        Ok(Confinement { workspace, skills, network, newest: NEWEST, private })
+        let more = Vec::new();
+        Ok(Confinement { workspace, skills, network, more, newest: NEWEST, private })
+    }
+
+    /// Lets it read these places too.
+    pub fn with(mut self, reads: &[PathBuf]) -> Self {
+        self.more = reads.into();
+        self
+    }
+
+    /// Puts a file into its home, which nobody else can open and which is gone with it.
+    pub fn put(&self, name: &str, content: &str) -> io::Result<()> {
+        let path = self.private.path().join(name);
+        path.parent().map_or(Ok(()), fs::create_dir_all)?;
+        fs::write(path, content)
+    }
+
+    /// Ends the program with this number, which has these limits, and everything that it started.
+    pub fn end_family(&self, id: u32) {
+        family::end(id, self.private.path());
     }
 
     /// The variables that are different for this command.
@@ -102,6 +123,7 @@ impl Confinement {
             readable.extend(places::in_home(self.network).map(|folder| home.join(folder)));
         }
         readable.push(self.skills.clone());
+        readable.extend(self.more.iter().cloned());
         let writable = [self.workspace.as_path(), self.private.path()];
         let (read, all) = (AccessFs::from_read(self.newest), AccessFs::from_all(self.newest));
         let status = Ruleset::default()

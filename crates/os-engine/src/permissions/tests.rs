@@ -657,3 +657,32 @@ fn an_agent_asks_other_people_s_agents_only_when_the_person_meant_it() {
     }
     assert!(may_send(&Actor::Human, "os.say"));
 }
+
+/// It has the network, so a yes for its step is a yes to send something away.
+#[test]
+fn a_program_of_others_asks_for_its_steps_and_nobody_else_can() {
+    let step =
+        |is_command| Command::LetProgram { name: "Codex".into(), what: "ls".into(), is_command };
+    let (command, page) = (step(true), step(false));
+    let agent = agent();
+    let only_reads = Reach { only_reads: true, ..Reach::default() };
+    for (command, mode, reach, has_foreign, expected) in [
+        (&command, Mode::Ask, only_reads, false, Verdict::Ask),
+        (&command, Mode::Auto, only_reads, false, Verdict::Allow),
+        (&command, Mode::Auto, only_reads, true, Verdict::Allow),
+        (&command, Mode::Auto, Reach::default(), false, Verdict::Ask),
+        (&page, Mode::Auto, Reach::default(), false, Verdict::Ask),
+        (&command, Mode::Yolo, Reach::default(), false, Verdict::Allow),
+        (&command, Mode::Yolo, Reach::default(), true, Verdict::Ask),
+        (&page, Mode::Yolo, Reach::default(), true, Verdict::Ask),
+    ] {
+        let tried = Attempt { mode, reach, has_foreign, ..attempt(&agent, command) };
+        assert_eq!(check(&tried), expected, "{command:?} in {mode:?}, foreign: {has_foreign}");
+        let patched = Attempt { code_was_patched: true, ..tried };
+        assert!(matches!(check(&patched), Verdict::Deny(_)), "code of an agent");
+    }
+    for actor in [Actor::Human, Actor::System, Actor::Remote("ana".into())] {
+        let tried = Attempt { mode: Mode::Yolo, ..attempt(&actor, &command) };
+        assert!(matches!(check(&tried), Verdict::Deny(_)), "{actor:?}");
+    }
+}

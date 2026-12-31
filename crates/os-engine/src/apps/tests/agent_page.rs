@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use os_core::{
-    AgentRequest, AgentSettings, OsError, PictureForModel, Progress, Provider, Quick, QuickAnswer,
-    Secrets, ToolCall,
+    AgentRequest, AgentSettings, OsError, OtherAgent, OtherState, PictureForModel, Progress,
+    Provider, Quick, QuickAnswer, Secrets, ToolCall,
 };
 
 use super::*;
@@ -255,6 +255,36 @@ fn limits_are_saved_together_and_must_be_numbers() {
     let budget = desk.os.system_info().settings.budget;
     assert_eq!((budget.daily_usd, budget.monthly_usd), (2.5, 0.0));
     assert!(desk.window("settings").find("save").is_none(), "everything is saved");
+}
+
+#[test]
+fn the_page_helps_to_get_another_agent_and_to_sign_in() {
+    let mut desk = desk(&[]);
+    let other = |state| OtherAgent {
+        id: "codex".into(),
+        name: "Codex".into(),
+        state,
+        get: "npm install it".into(),
+        sign_in: "codex login".into(),
+        key: "openai".into(),
+        key_from: "OpenAI".into(),
+    };
+    desk.os.other_agents = vec![other(OtherState::Missing)];
+    open_agent_page(&mut desk);
+    desk.click("settings", "get_other:codex");
+    // The person starts it.
+    assert_eq!(desk.model("terminal")["draft"], "npm install it");
+
+    desk.os.other_agents = vec![other(OtherState::SignedOut)];
+    open_agent_page(&mut desk);
+    assert!(desk.window("settings").find("os.secret:openai").is_some());
+    desk.click("settings", "sign_in_other:codex");
+    assert_eq!(desk.model("terminal")["draft"], "codex login");
+
+    desk.os.other_agents = vec![other(OtherState::NotHere)];
+    open_agent_page(&mut desk);
+    shows(&mut desk, "They need Linux");
+    assert!(desk.window("settings").find("get_other:codex").is_none());
 }
 
 #[test]

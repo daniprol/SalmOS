@@ -7,7 +7,7 @@ mod tests;
 
 use std::iter::zip;
 
-use os_core::{CallStatus, LlmCall, OsError, Tier, Usage, UsageReport, tr, tr_with};
+use os_core::{CallStatus, LlmCall, OsError, Run, Tier, Usage, UsageReport, tr, tr_with};
 
 use crate::lua::local_times;
 use crate::runtime::Runtime;
@@ -156,6 +156,12 @@ impl Runtime {
         let request = self.harness.request_of(id).map_or(id, |run| run.id.as_str());
         let family = self.harness.family(request);
         let runs = self.harness.runs.iter().filter(|run| family.contains(&run.id));
-        runs.map(|run| run.used.input_tokens + run.used.output_tokens).sum()
+        let count = |run: &Run| {
+            // A program of others asks its model about the same long text again and again, as it was made to do.
+            // Its provider still knows that text, so it hardly costs anything.
+            let known = if run.program.is_empty() { 0 } else { run.used.cached_tokens };
+            (run.used.input_tokens + run.used.output_tokens).saturating_sub(known)
+        };
+        runs.map(count).sum()
     }
 }

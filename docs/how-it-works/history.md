@@ -19,6 +19,7 @@ in whichever window.
 Changes with the same cause are one step. A task in To-do changes the app and writes a file, and one undo
 takes both back. What an app does by itself right after a change is part of it too: Notes saves a second
 after the last key, and undo takes back the words and the file together. Typing without a pause of 1.5 seconds is one step too.
+The same goes for all that [Codex or Claude Code](../agents/other-agents.md) did to your windows for one request.
 
 The history keeps the last 1000 changes, more or less.
 

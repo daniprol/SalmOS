@@ -6,7 +6,8 @@ use os_core::{Desktop, Held, Target, UiNode, tr, what_happens};
 use super::{Controller, find};
 use crate::ui::card::covering;
 use crate::ui::layout::{Placed, ScreenLayout};
-use crate::ui::view_state::HeldFiles;
+use crate::ui::view_state::{HeldFiles, ViewState};
+use crate::ui::with_other::can_ask;
 
 impl Controller {
     /// The person holds files over the screen, here if anybody knows where.
@@ -27,7 +28,7 @@ impl Controller {
             (None, [words, String::new()])
         } else {
             let target = match at {
-                Some((x, y)) => target_at(desktop, layout, x, y),
+                Some((x, y)) => target_at(desktop, &self.view, layout, x, y),
                 None => self.target_of_keyboard(desktop),
             };
             let words = what_happens(&target, desktop, &files).words(&files);
@@ -53,7 +54,7 @@ impl Controller {
 
     fn target_of_keyboard(&self, desktop: &Desktop) -> Target {
         match &desktop.focused {
-            _ if self.view.is_asking() && desktop.agent.connected => Target::Agent,
+            _ if self.view.is_asking() && can_ask(desktop, &self.view) => Target::Agent,
             Some(front) => Target::Window(front.clone()),
             None => Target::Desktop,
         }
@@ -73,9 +74,15 @@ impl Controller {
     }
 }
 
-pub(super) fn target_at(desktop: &Desktop, layout: &ScreenLayout, x: i32, y: i32) -> Target {
+pub(super) fn target_at(
+    desktop: &Desktop,
+    view: &ViewState,
+    layout: &ScreenLayout,
+    x: i32,
+    y: i32,
+) -> Target {
     let is_at = |boxes: &[Placed]| boxes.first().is_some_and(|it| it.rect.contains(x, y));
-    if desktop.agent.connected && is_at(&layout.agent_box) {
+    if can_ask(desktop, view) && is_at(&layout.agent_box) {
         return Target::Agent;
     }
     // Nothing else can be used while a dialog is open.

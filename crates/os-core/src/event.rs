@@ -435,6 +435,9 @@ pub enum Command {
     /// Answers the question of somebody else's agent, see [`crate::Talk`]. Without a text the person writes
     /// the answer. Lua has no word for it.
     AnswerPerson { talk: String, text: String, sources: Vec<String> },
+    /// Lets a program of others take a step of its own, see [`crate::ToolCall::LetProgram`]. The program does it, so
+    /// nothing happens here. Lua has no word for it.
+    LetProgram { name: String, what: String, is_command: bool },
     /// Puts a text on the person's clipboard, such as the code in a letter. Lua has no word for it: only
     /// the Mail app uses it.
     Copy { text: String },

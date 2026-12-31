@@ -9,13 +9,17 @@ use os_core::{
 use serde_json::json;
 
 use super::compare::Comparison;
+use super::list::Entry;
 use super::on_copy::brief;
-use super::{Made, folder};
+use super::{Made, folder, settling};
 use crate::builds::build_of;
 use crate::effects::{Request, Workspace};
 use crate::harness::Ran;
 use crate::jobs::JobResult;
 use crate::runtime::Runtime;
+
+/// How often SalmOS tries to move a copy away.
+const TRIES: usize = 3;
 
 /// What a comparison at the end of a run says.
 pub struct Compared {
@@ -65,6 +69,13 @@ impl Runtime {
         match (task.prompt.copies, open) {
             (Some(0), _) | (None, None) => {}
             (None | Some(1), Some(branch)) if task.prompt.attempt.is_none() => {
+                // What an earlier agent left there could still put links in the way of this one. And without the
+                // second step the person could keep something later that they didn't see.
+                let folder = self.branches.folder(&branch);
+                let is_free = self.check_reach(&branch).and_then(|()| settling::unsettle(&folder));
+                if let Err(error) = is_free {
+                    return self.fail_task(id, error.to_string());
+                }
                 let learned = self.branches.get(&branch).map(|it| it.branch.foreign.clone());
                 self.learn(id, learned.unwrap_or_default());
                 self.work_on(id, &branch);
@@ -175,15 +186,41 @@ impl Runtime {
 
     /// After a restart, for the copies on which an agent worked then.
     pub(crate) fn load_branches(&mut self) {
-        let left = self.branches.iter().filter(|it| it.branch.state == BranchState::Working);
+        let is_left = |it: &&Entry| {
+            let state = it.branch.state;
+            // The last one is from an older SalmOS, or its files could not be read.
+            state == BranchState::Working
+                || state == BranchState::Ready
+                    && !settling::is_settled(&self.branches.folder(&it.branch.id))
+        };
+        let left = self.branches.iter().filter(is_left);
         let left: Vec<String> = left.map(|it| it.branch.id.clone()).collect();
-        left.into_iter().for_each(|id| self.compare_branch(id));
+        for id in left {
+            let state = self.branches.set_state(&id, BranchState::Working);
+            self.show_problem(state);
+            self.compare_branch(id);
+        }
         self.forget_old_branches();
+    }
+
+    /// Fails when something can still reach a copy that waits for the person, and tries again to move it away.
+    pub(super) fn check_reach(&mut self, branch: &str) -> Result<(), OsError> {
+        let reach = self.branches.out_of_reach(branch);
+        let state = self.branches.get(branch).map(|it| it.branch.state);
+        if reach.is_err() && state == Some(BranchState::Ready) {
+            self.branches.set_state(branch, BranchState::Working)?;
+            self.compare_branch(branch.into());
+        }
+        reach
     }
 
     fn compare_branch(&mut self, branch: String) {
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&branch));
         let work = move || {
+            // A file can change just then.
+            (1..TRIES)
+                .find_map(|_| settling::settle(&folder).ok())
+                .map_or_else(|| settling::settle(&folder), Ok)?;
             let comparison = Comparison::new(&workspace, &folder)?;
             let (files, more) = comparison.files(&workspace);
             Ok(Compared { changed: comparison.changes(&files), brief: brief(&files, more) })
@@ -211,7 +248,7 @@ impl Runtime {
         }
         let changed = self.branches.change(id, |it| {
             (it.branch.changed, it.branch.state) = (compared.changed, BranchState::Ready);
-            it.brief = compared.brief;
+            (it.brief, it.is_with_program) = (compared.brief, false);
         });
         self.show_problem(changed);
         self.announce_copy();

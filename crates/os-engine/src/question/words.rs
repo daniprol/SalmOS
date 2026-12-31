@@ -57,6 +57,10 @@ impl Question {
         if let Command::RunShell { network, .. } = &self.request.command {
             because = format!("{because} {}", confine::in_words(confines, *network)).trim().into();
         }
+        if let Command::LetProgram { .. } = &self.request.command {
+            let words = tr("It is confined to a copy of your files, but it can use the network.");
+            because = format!("{because} {words}").trim().into();
+        }
         if let Command::UseService { tool, .. } = &self.request.command
             && let Some((service, tool)) = links.find(tool)
             && let Some(said) = tool.said.as_ref().filter(|_| !tool.only_reads)
@@ -83,7 +87,11 @@ impl Question {
 
     /// The whole question. `what` goes after `wants to`.
     pub(super) fn sentence(&self, what: &str, windows: &Windows) -> String {
-        match self.who(&self.request.acting_as(), windows) {
+        let who = match &self.request.command {
+            Command::LetProgram { name, .. } => Some(name.clone()),
+            _ => self.who(&self.request.acting_as(), windows),
+        };
+        match who {
             Some(who) => tr_with("{who} wants to {what}", &[("who", &who), ("what", &what)]),
             None => tr_with("{what}?", &[("what", &capitalized(what))]),
         }
@@ -255,6 +263,10 @@ impl Question {
             Command::RunShell { command, .. } => {
                 (tr("run a shell command").into(), command.clone())
             }
+            Command::LetProgram { what, is_command: true, .. } => {
+                (tr("run a shell command").into(), what.clone())
+            }
+            Command::LetProgram { what, .. } => (tr("take this step").into(), what.clone()),
             Command::Browse { action, .. } => web_question(action),
             Command::Mail { action } => mail_question(action, self.is_private),
             // Nobody can ask for the others.

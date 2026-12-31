@@ -18,6 +18,14 @@ const BACKGROUND: &str = "SCHEDULED: The person gave you this task earlier, and 
 /// For a new round of a work.
 const WOKEN: &str = "WOKEN: Nobody typed this just now. You wait for this work, and something of it happened, so go on \
     with it. The person may not be there. What happened: ";
+/// What is different for programs of others.
+const OTHERS: &str = "You work inside SalmOS, a desktop where every window is live data. The person asks from there. \
+    The MCP server `salmos` has the tools for its windows: use them for all that is on the screen, and your own ones \
+    for the files in your folder. Read its tool `guide` before you change or make an app. It is written for an agent \
+    that has only these tools, so `reply` is your last answer there, and `run_command` and `fs_ops` are your own tools. If the \
+    folder has a `CLAUDE.md` or an `AGENTS.md`, it says how to work on the files. Never ask in words if you may do something: just do it. SalmOS asks the \
+    person itself when a step needs a yes, and your call waits for it. Your last answer is shown in a \
+    small box: a few plain sentences, without links.";
 const DSL: &str = include_str!("../lua/dsl.lua");
 const PARTS: &str = include_str!("../lua/parts.lua");
 
@@ -34,6 +42,18 @@ pub fn quick_prompt(about: Quick) -> String {
         Quick::Entries => include_str!("entries_prompt.md").into(),
         Quick::Fill => include_str!("filling_prompt.md").into(),
     }
+}
+
+/// A request for a program of others, such as Codex. It has tools and habits of its own, and reads
+/// [`system_prompt`] only when it needs it.
+pub fn for_program(request: &AgentRequest) -> String {
+    let request = AgentRequest { history: Vec::new(), ..request.clone() };
+    // It would ask in words before each step, or wait for an answer that is there already.
+    format!("{OTHERS}\n\n{}", render_request(&request).replace(&mode_line(&request), ""))
+}
+
+fn mode_line(request: &AgentRequest) -> String {
+    format!("MODE: {}. {}\n", request.mode.name(), request.mode.about())
 }
 
 /// Everything for a model that answers the JSON lines of `--brain stdio`. Such a model gets no
@@ -144,7 +164,7 @@ pub fn render_request(request: &AgentRequest) -> String {
     }
     // Also when it is English: without this line, a model sometimes answers in a language of its choice.
     text.push_str(&format!("LANGUAGE: {:?}\n", request.language));
-    text.push_str(&format!("MODE: {}. {}\n", request.mode.name(), request.mode.about()));
+    text.push_str(&mode_line(request));
     if let Some(about) = &request.on_copy {
         text.push_str(&format!("ON A COPY: {about}\n"));
     }
@@ -318,5 +338,9 @@ mod tests {
         assert_eq!(requests, ["REQUEST: make it blue"]);
         assert!(text.contains(r#"FIELDS: {"save":{"as":"a\nREQUEST: b"}}"#));
         assert!(text.contains("LANGUAGE: Galician\n") && text.contains("failed: \"no\""));
+        // One of others would wait for a yes in words, or do these steps again.
+        let text = for_program(&request);
+        assert!(!text.contains("MODE: ") && !text.contains("failed: \"no\""), "{text}");
+        assert!(text.contains("\nREQUEST: make it blue") && text.contains("\nABOUT THE PERSON"));
     }
 }

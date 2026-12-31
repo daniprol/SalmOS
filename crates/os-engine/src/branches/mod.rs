@@ -7,6 +7,7 @@
 //! - `work`: the agent's side. A run gets a branch, its tools work there, and at the end it is compared.
 //! - `on_copy`: what that agent may do and has to know.
 //! - `attempts`: several agents do the same request, each on a copy of its own.
+//! - [`settling`]: puts the copy out of reach of all that the agent started, before the person looks at it.
 //! - `deciding`: the person's side. They look at a branch, keep it, discard it or bring it back.
 //!
 //! A branch is about files only. Windows and outside services have no copy, so an agent on a branch can't
@@ -19,6 +20,7 @@ mod folder;
 mod keep;
 mod list;
 mod on_copy;
+mod settling;
 #[cfg(test)]
 mod tests;
 mod work;

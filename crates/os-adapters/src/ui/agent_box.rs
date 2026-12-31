@@ -12,9 +12,11 @@ use super::mode::{mode, mode_button, mode_rows, warning};
 use super::on_copy;
 use super::talk::{Said, talk};
 use super::view_state::{DESKTOP, IdeasHere, ViewState};
+use super::with_other::can_ask;
 pub use answer::{Answer, MAKE_A_SKILL};
 use answer::{answer, growing_answer};
-use chips::{chip, chips, title_of};
+pub use chips::chip;
+use chips::{chips, title_of};
 pub use going_on::offers_to_go_on;
 // The ids of the buttons, such as `ASK`, are in `ids.rs`.
 pub use ids::*;
@@ -151,7 +153,7 @@ pub fn content(desktop: &Desktop, view: &ViewState) -> BoxContent {
     if content.answer.is_none() && !is_asked_here && !is_grown {
         content.answer = conversation(desktop, view).find_map(growing_answer);
     }
-    if !desktop.agent.connected {
+    if !can_ask(desktop, view) {
         return without_agent(content, view);
     }
     if let Some(run) = making(desktop, view) {

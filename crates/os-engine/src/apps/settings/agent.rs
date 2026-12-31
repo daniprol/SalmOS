@@ -9,6 +9,7 @@ use os_core::{
 use serde_json::json;
 
 use super::agent_key::key;
+use super::other_agents;
 use crate::apps::DRAWER_ID;
 use crate::apps::widgets::{
     button, change_setting, checkbox, dim, forget_secret, input, open_app, press_to_ask, row,
@@ -46,6 +47,7 @@ pub fn update(drafts: &mut Drafts, system: &SystemInfo, msg: &Message) -> Vec<Co
             }
             return vec![change_setting("agent", json!(agent))];
         }
+        "get_other" | "sign_in_other" => return other_agents::update(system, msg),
         "open_connections" => return vec![open_app(DRAWER_ID, "connection", json!({}), true)],
         "try_again" => return vec![change_setting("agent", json!(now))],
         "forget_key" => {
@@ -159,6 +161,7 @@ pub fn view(drafts: &Drafts, system: &SystemInfo) -> Vec<UiNode> {
             button("open_connections", tr("Open"), true),
         ]));
     }
+    parts.extend(other_agents::view(system));
     parts.push(limits(drafts, &system.settings.budget));
     if !drafts.is_empty() {
         let problem = with_limits(&system.settings.budget, drafts).err();

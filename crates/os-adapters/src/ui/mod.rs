@@ -28,6 +28,7 @@ pub mod rect;
 pub mod shared_themes;
 mod themes;
 pub mod view_state;
+mod with_other;
 
 mod ascii;
 mod at_work;

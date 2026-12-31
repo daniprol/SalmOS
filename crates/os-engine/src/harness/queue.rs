@@ -75,11 +75,11 @@ impl Runtime {
             !run.is_some_and(|run| ids.iter().any(|id| id == run))
         });
         for id in ids {
-            let Some(index) = self.harness.tasks.iter().position(|task| task.id == id) else {
+            if self.harness.task(&id).is_none() {
                 continue;
-            };
+            }
             self.stop_programs_of_run(&id);
-            let task = self.harness.tasks.remove(index);
+            let Some(task) = self.harness.take_task(&id) else { continue };
             if let Wait::Result { step, .. } | Wait::Followed(step) | Wait::Helpers { step, .. } =
                 task.waiting_for
             {

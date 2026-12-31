@@ -16,7 +16,9 @@ const OPENED: &str = "opened_private";
 
 impl Workspace {
     pub fn reach(&self, command: &Command) -> Reach {
-        if let Command::RunShell { command, .. } = command {
+        if let Command::RunShell { command, .. }
+        | Command::LetProgram { what: command, is_command: true, .. } = command
+        {
             return Reach {
                 is_private: names_private(command),
                 is_hidden: false,

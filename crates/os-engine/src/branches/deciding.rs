@@ -68,6 +68,7 @@ impl Runtime {
             let list = message.payload[name].as_array().into_iter().flatten();
             list.filter_map(|it| it.as_str().map(String::from)).collect::<Vec<_>>()
         };
+        self.check_reach(&branch.id)?;
         let command = Command::KeepBranch {
             branch: branch.id.clone(),
             leave: paths("leave"),
@@ -99,6 +100,7 @@ impl Runtime {
         else {
             return Err(OsError::Invalid("this is not about a copy".into()));
         };
+        self.branches.out_of_reach(id)?;
         let branch = self.known_branch(id)?;
         let (state, id) = (branch.state, branch.id.clone());
         let (workspace, folder) = (self.workspace.clone(), self.branches.folder(&id));

@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use os_core::{AgentSetup, Brain, Connection, OsError, tr};
 
-use super::Harness;
+use super::{Harness, Task};
 use crate::jobs::JobResult;
+use crate::other_agents::Running;
 use crate::runtime::Runtime;
 
 /// A brain as background jobs use it. A call waits until the one before it has returned.
@@ -38,6 +39,10 @@ impl Harness {
     /// The brain of a task. It keeps it for all of its questions, because a brain may remember what
     /// it said, but a newly chosen one takes its place.
     pub(super) fn brain_of(&mut self, id: &str) -> Option<SharedBrain> {
+        // A program of others is its own brain. No other one takes its place, because only that one is confined.
+        if self.task(id)?.prompt.with.is_some() {
+            return self.task(id)?.brain.clone().map(|(_, brain)| brain);
+        }
         let number = self.brain_number;
         let known = self.task(id)?.brain.clone().filter(|(known, _)| *known == number);
         if let Some((_, brain)) = known {
@@ -47,6 +52,32 @@ impl Harness {
         let brain = own.map(SharedBrain::new).or_else(|| self.brain.clone())?;
         self.task(id)?.brain = Some((number, brain.clone()));
         Some(brain)
+    }
+
+    /// Whether the program of others that does this task has started.
+    pub(crate) fn has_program(&mut self, id: &str) -> bool {
+        self.task(id).is_some_and(|task| task.program.is_some())
+    }
+
+    pub(crate) fn give_program(&mut self, id: &str, brain: Box<dyn Brain>, program: Running) {
+        let number = self.brain_number;
+        if let Some(task) = self.task(id) {
+            (task.brain, task.program) = (Some((number, SharedBrain::new(brain))), Some(program));
+        }
+    }
+
+    /// SalmOS ends, and so do they.
+    pub(crate) fn end_programs(&mut self) {
+        self.tasks.iter_mut().for_each(|task| task.program = None);
+    }
+
+    /// Takes a task away because it is over. A program that did it ends now, so that nothing changes in its copy
+    /// while that is compared.
+    pub(super) fn take_task(&mut self, id: &str) -> Option<Task> {
+        let index = self.tasks.iter().position(|task| task.id == id)?;
+        let mut task = self.tasks.remove(index);
+        task.program = None;
+        Some(task)
     }
 
     /// One more brain, when it can be there more than once.

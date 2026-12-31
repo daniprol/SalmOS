@@ -1,7 +1,8 @@
 # Connect a model
 
 SalmOS starts without a model. Open **Settings**, go to the page **Agent**, and choose who the agent is.
-It is ready at once, without a restart, and SalmOS remembers it.
+It is ready at once, without a restart, and SalmOS remembers it. On the same page you can set up
+[Codex and Claude Code](../agents/other-agents.md), which work on a request instead of it.
 
 ## With a key
 

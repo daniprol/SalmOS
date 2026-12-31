@@ -59,7 +59,11 @@ spake2 = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 url = "2.5"
 # The protocol of the servers that people add. It is made by those who make the protocol.
-rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "auth", "reqwest"] }
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "auth", "reqwest", "transport-streamable-http-server"] }
+# Carries the server for agents of others. `rmcp` answers, and this only listens.
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["http1", "server", "server-auto", "tokio"] }
+http-body-util = "0.1"
 # The web client of `rmcp`, with the certificates of the computer.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
 async-trait = "0.1"

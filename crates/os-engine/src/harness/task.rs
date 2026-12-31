@@ -14,7 +14,8 @@
 use std::collections::VecDeque;
 
 use os_core::{
-    JournalStep, OsError, Outcome, Page, Round, ToolCall, ToolResult, to_translate, tr, tr_with,
+    JournalStep, OsError, Outcome, Page, Round, Run, ToolCall, ToolResult, to_translate, tr,
+    tr_with,
 };
 
 use super::AgentPrompt;
@@ -26,6 +27,7 @@ use super::seen_rows::SeenRows;
 use super::trying::AppChange;
 use crate::builds::build_of;
 use crate::desktop::{BAR_ID, DESKTOP_ID};
+use crate::other_agents::Running;
 use crate::people::answer_of;
 use crate::reviews::review_of;
 use crate::runtime::Runtime;
@@ -50,6 +52,8 @@ pub(crate) struct Task {
     pub(super) is_prepared: bool,
     /// Its brain, and the number of that brain.
     pub(super) brain: Option<(u64, SharedBrain)>,
+    /// The program of others that is its brain. It runs as long as this is here.
+    pub(super) program: Option<Running>,
     /// The calls of the latest answer that did not run yet.
     pub(crate) calls: VecDeque<ToolCall>,
     /// Whether that answer only reads files and already has words for the person, which can't know what is in them.
@@ -123,7 +127,10 @@ impl Runtime {
         }
         // The person may have added a server with the `salmos` command in the meantime.
         self.read_servers();
-        let run = self.new_run(&prompt, by_app);
+        let is_with_other = prompt.with.is_some();
+        let ready = self.prepare_for_other(&mut prompt);
+        let program = ready.clone().unwrap_or_default();
+        let run = Run { program, ..self.new_run(&prompt, by_app) };
         let id = run.id.clone();
         self.add_run(run);
         if prompt.by_person
@@ -131,8 +138,9 @@ impl Runtime {
         {
             self.person_joined(conversation);
         }
-        if self.harness.brain.is_none() {
-            self.end_run(&id, prompt.scheduled, Outcome::Failed(tr(NO_BRAIN).into()));
+        let is_missing = !is_with_other && self.harness.brain.is_none();
+        if let Err(problem) = if is_missing { Err(tr(NO_BRAIN).into()) } else { ready } {
+            self.end_run(&id, prompt.scheduled, Outcome::Failed(problem));
             return Ok(id);
         }
         // The person who asks for something new gives up what they could still redo. Nobody else can do
@@ -155,6 +163,7 @@ impl Runtime {
             turns: 0,
             is_prepared: false,
             brain: None,
+            program: None,
             calls: skill.into_iter().collect(),
             waiting_for: Wait::Nothing,
             followed: None,
@@ -244,8 +253,7 @@ impl Runtime {
 
     /// Ends a task while it waits for the result of a step, because it can't go on without it.
     pub(crate) fn fail_task(&mut self, id: &str, problem: String) {
-        let Some(index) = self.harness.tasks.iter().position(|task| task.id == id) else { return };
-        let task = self.harness.tasks.remove(index);
+        let Some(task) = self.harness.take_task(id) else { return };
         if let Wait::Result { step, .. } = task.waiting_for {
             self.finish_step(step, ToolResult::error(&problem));
         }
@@ -254,8 +262,7 @@ impl Runtime {
 
     /// Ends a task on its own.
     pub(super) fn end_task(&mut self, id: &str, failure: Option<String>) {
-        let Some(index) = self.harness.tasks.iter().position(|task| task.id == id) else { return };
-        let task = self.harness.tasks.remove(index);
+        let Some(task) = self.harness.take_task(id) else { return };
         let outcome = failure.map_or(Outcome::Done, Outcome::Failed);
         self.end_run(id, task.prompt.scheduled, outcome);
     }

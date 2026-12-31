@@ -7,6 +7,7 @@
 //! - [`browser`]: web pages, read by a Chromium that nobody sees.
 //! - [`chat`]: connections to IRC networks.
 //! - [`online`]: the small server of SalmOS, for Agora and letters between people.
+//! - [`other_agents`]: agents of others, such as Codex, that work on a request over the Agent Client Protocol.
 //! - [`package`]: apps and other things that somebody shares, from GitHub or behind a link.
 //! - [`mail`]: letters, from and to the servers of the person.
 //! - [`apart`]: reads files from anywhere in a program of its own.
@@ -46,6 +47,8 @@ pub mod net;
 pub mod office;
 #[cfg(not(target_family = "wasm"))]
 pub mod online;
+#[cfg(not(target_family = "wasm"))]
+pub mod other_agents;
 #[cfg(not(target_family = "wasm"))]
 pub mod package;
 #[cfg(not(target_family = "wasm"))]

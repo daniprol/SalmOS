@@ -262,6 +262,7 @@ impl Runtime {
 impl Drop for Runtime {
     fn drop(&mut self) {
         self.save_all_documents();
+        self.harness.end_programs();
         self.programs.iter().for_each(|program| program.handle.kill());
         let windows: Vec<String> = self.windows.iter().map(|window| window.id.clone()).collect();
         windows.iter().for_each(|id| self.stop_computing(id));

@@ -143,6 +143,9 @@ impl Runtime {
             ToolCall::UseService { name, arguments } => {
                 self.start_command(id, window_id, Command::UseService { tool: name, arguments })
             }
+            ToolCall::LetProgram { name, what, is_command } => {
+                self.start_command(id, window_id, Command::LetProgram { name, what, is_command })
+            }
             ToolCall::FindTools { query } => self.find_tools(id, &query).map(Ran::Now),
             ToolCall::AskPeople { people, question } => {
                 self.people_named(&people).map_err(|error| error.to_string())?;

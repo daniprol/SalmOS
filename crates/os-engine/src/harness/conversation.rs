@@ -57,6 +57,7 @@ impl Runtime {
             conversations,
             runs,
             branches: self.branches.all(),
+            others: self.ready_agents(),
             ideas: self.ideas_now(),
             can_go_on: front.filter(|front| connected && self.can_go_on(front)),
         }

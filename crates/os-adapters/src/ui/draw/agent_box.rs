@@ -13,6 +13,7 @@ use crate::ui::icons::{app_picture, sign};
 use crate::ui::layout::{BoxPart, Placed, TalkPart};
 use crate::ui::mode::mode_of_row;
 use crate::ui::rect::Rect;
+use crate::ui::with_other::WITH;
 
 impl Painter<'_> {
     pub(super) fn agent_box(&mut self, placed: &Placed, part: &BoxPart) {
@@ -127,7 +128,7 @@ impl Painter<'_> {
 
     /// A mode that can be chosen, with what it means.
     pub(super) fn mode_row(&mut self, placed: &Placed) {
-        let UiNode::Button { id, label, icon, active, .. } = &*placed.node else { return };
+        let UiNode::Button { id, label, icon, active, tip, .. } = &*placed.node else { return };
         let theme = self.ui.theme;
         let (mut ink, mut dim) = (theme.agent_box.ink, theme.dim);
         if *active {
@@ -152,6 +153,10 @@ impl Painter<'_> {
             let left = left + widest.into_iter().max().unwrap_or(0) + 12;
             let rest = Rect::new(left, y, x + w - 6 - left, h);
             self.ui.canvas.label_cut(rest.into(), mode.about(), theme.small, dim, 0.0);
+        } else if id.starts_with(WITH) {
+            let left = left + text_width(theme.strong, label) + 12;
+            let rest = Rect::new(left, y, x + w - 6 - left, h);
+            self.ui.canvas.label_cut(rest.into(), tip, theme.small, dim, 0.0);
         }
     }
 

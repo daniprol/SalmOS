@@ -109,6 +109,9 @@ pub struct Run {
     /// The id of the [`crate::Branch`] that it works on instead of the person's files.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// The name of the program of others that does it, such as `Codex`. Empty for the agent of SalmOS.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub program: String,
 }
 
 /// See [`Run::unsure`].

@@ -1,15 +1,16 @@
 //! Copies of a folder: what is in them, what counts as a change, and what keeping does.
 
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 
 use os_core::{BranchChange, BranchFile, DiffKind};
 use tempfile::TempDir;
 
 use super::compare::Comparison;
-use super::{folder, keep};
-use crate::effects::Workspace;
+use super::{folder, keep, settling};
 use crate::effects::links::link_file;
+use crate::effects::{Workspace, confine};
 
 /// A person with some files, and an agent with a copy of them.
 struct Copied {
@@ -257,4 +258,63 @@ fn links_inside_of_the_workspace_are_copied() {
     let made = folder::make(&mine, &home.path().join("copy")).unwrap();
     assert_eq!(read(&made.workspace, "b").as_deref(), Some("1"));
     assert!(!made.workspace.root().join("c").is_symlink());
+}
+
+/// What an agent left running still has the old files open.
+#[test]
+fn after_the_work_nothing_reaches_what_the_person_keeps() {
+    if !confine::is_possible() {
+        return;
+    }
+    let it = Copied::of(&[("a.txt", "a"), ("b/c.txt", "c"), ("d.txt", "d")]);
+    write(&it.copy, "a.txt", "new");
+    let old =
+        |path: &str| fs::File::options().append(true).open(it.copy.root().join(path)).unwrap();
+    let mut left = [old("a.txt"), old("d.txt")];
+    settling::settle(&it.folder).unwrap();
+    left.iter_mut().for_each(|file| file.write_all(b" swapped").unwrap());
+    assert_eq!(it.changes(), [("a.txt".into(), BranchChange::Changed, false)]);
+    it.keep(&[], &[]).unwrap();
+    assert_eq!(
+        (it.mine("a.txt").as_deref(), it.mine("d.txt").as_deref()),
+        (Some("new"), Some("d"))
+    );
+
+    // The next agent there works on it, and then it is done again.
+    settling::unsettle(&it.folder).unwrap();
+    write(&it.copy, "b/c.txt", "more");
+    settling::settle(&it.folder).unwrap();
+    assert_eq!(read(&it.copy, "b/c.txt").as_deref(), Some("more"));
+}
+
+/// SalmOS ended just when the folders changed their names.
+#[test]
+fn a_copy_that_was_being_moved_is_still_there() {
+    if !confine::is_possible() {
+        return;
+    }
+    let it = Copied::of(&[("a.txt", "a")]);
+    fs::rename(it.copy.root(), it.folder.join("old-files")).unwrap();
+    settling::settle(&it.folder).unwrap();
+    assert_eq!(it.changes(), []);
+}
+
+#[test]
+fn a_new_setting_of_git_is_shown_because_it_can_start_programs() {
+    let it = Copied::of(&[("a.txt", "a")]);
+    let names = ["HEAD", "commondir", "config", "modules/lib/config", "objects/1"];
+    names.iter().for_each(|name| write(&it.copy, &format!("p/.git/{name}"), "[core]"));
+    let shown: Vec<_> = it.files().into_iter().map(|it| (it.path, it.lines.len())).collect();
+    let expected = ["p/.git/commondir", "p/.git/config", "p/.git/modules/lib/config"];
+    let expected = expected.map(|path| (path.to_string(), 1)).into_iter();
+    assert_eq!(shown, expected.chain([("p/.git".to_string(), 0)]).collect::<Vec<_>>());
+}
+
+/// What Cargo built stays out, and nobody hears that it was deleted.
+#[test]
+fn a_folder_that_only_now_looks_built_loses_nothing() {
+    let it = Copied::of(&[("docs/target/mine.txt", "mine")]);
+    write(&it.copy, "docs/target/CACHEDIR.TAG", "");
+    settling::settle(&it.folder).unwrap();
+    assert_eq!(it.changes(), []);
 }
