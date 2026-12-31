@@ -18,7 +18,7 @@ assert Museum
 assert Pastries
 assert Concert
 assert Train home
-gone dinner | 
+gone dinner |
 assert Total: 148.00
 undo
 assert Total: 55.50
