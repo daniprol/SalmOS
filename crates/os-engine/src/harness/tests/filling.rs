@@ -129,7 +129,9 @@ fn without_an_agent_the_corner_copies_and_ctrl_e_says_why_not() {
 #[test]
 fn rows_without_an_answer_stay_empty() {
     let answer = cells(&[(5, "Vehicle", ""), (6, "", "it could be food or tools")]);
-    let (mut desk, _) = desk(Some(MockBrain::new(vec![]).with_cells(answer)));
+    let again = cells(&[(6, "", "still unclear"), (7, "Stock", "")]);
+    let brain = MockBrain::new(vec![]).with_cells(answer).with_cells(again);
+    let (mut desk, _) = desk(Some(brain));
     fills(&mut desk, json!({ "at": "B5" }));
     says(&mut desk, "os.permit");
     assert!(table(&mut desk).contains("CEPSA,Vehicle\nMAKRO,\nREXEL,"));
@@ -138,6 +140,17 @@ fn rows_without_an_answer_stay_empty() {
     assert!(reply.ends_with("- 6: it could be food or tools"), "{reply}");
     let marks = desk.os.desktop().marks.remove("one").unwrap().marks;
     assert!(marks.iter().any(|it| it.doubt.is_some()), "the row that stays empty: {marks:?}");
+
+    // Asked again, it has one note and not two. After Undo, nothing is left of it.
+    fills(&mut desk, json!({ "at": "B7" }));
+    says(&mut desk, "os.permit");
+    let doubts = |desk: &mut TestDesk| {
+        let marks = desk.os.desktop().marks.remove("one").unwrap_or_default().marks;
+        marks.iter().filter(|it| it.doubt.is_some()).count()
+    };
+    assert_eq!(doubts(&mut desk), 1);
+    desk.person("desktop", "os.undo", json!({}));
+    assert_eq!(doubts(&mut desk), 0);
 }
 
 #[test]
