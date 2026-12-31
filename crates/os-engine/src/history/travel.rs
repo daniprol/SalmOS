@@ -112,7 +112,10 @@ impl Runtime {
         self.history.goes_on = false;
         self.history.version += 1;
 
-        let Change { window_id, mut kind, .. } = self.history.changes[index].clone();
+        let Change { window_id, mut kind, run, .. } = self.history.changes[index].clone();
+        if let Some(run) = run.filter(|_| back) {
+            self.forget_notes_of(&run);
+        }
         let result = self.apply_change(&window_id, &mut kind, back);
         if self.history.changes[index].kind != kind {
             self.history.changes[index].kind = kind;

@@ -172,6 +172,9 @@ impl Runtime {
             }
             stayed.push(change);
         }
+        if done > 0 {
+            runs.iter().for_each(|run| self.forget_notes_of(run));
+        }
         self.take_back_kept(seq, &actor.clone().into(), &as_kept)?;
         self.tell_what_came_back(id, done > 0, &missed)
     }

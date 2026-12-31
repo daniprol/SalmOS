@@ -193,6 +193,12 @@ impl Runtime {
             cells,
             around: [None, None],
         };
+        // The same place can be unclear again, and one note about it is enough.
+        let is_old = |it: &FileMark| {
+            matches!(it.difference.kind, MarkKind::Note { .. })
+                && (&it.difference.new, it.difference.part) == (&difference.new, part)
+        };
+        marks.retain(|it| !is_old(it));
         marks.push(FileMark { window: String::new(), about, difference });
         true
     }

@@ -30,7 +30,7 @@ mod windows;
 
 use std::collections::BTreeMap;
 
-use os_core::{MarkSource, Message, OsError, Remark};
+use os_core::{MarkKind, MarkSource, Message, OsError, Remark};
 
 use crate::runtime::Runtime;
 use comparing::Difference;
@@ -127,6 +127,22 @@ impl Runtime {
         self.forget_marks(|about| ids.contains(&about.id));
         self.version += 1;
         Ok(())
+    }
+
+    /// The work of a run is taken back. What it changed isn't found any more, but a note can be about a place that it
+    /// never changed, such as a row for which it had no answer.
+    pub(crate) fn forget_notes_of(&mut self, run: &str) {
+        let is_note = |about: &About, kind: &MarkKind| {
+            about.run == run && matches!(kind, MarkKind::Note { .. })
+        };
+        let Marking { in_windows, in_files, .. } = &mut self.marking;
+        for marks in in_windows.values_mut() {
+            marks.retain(|it| !is_note(&it.about, &it.difference.kind));
+        }
+        for marks in in_files.values_mut() {
+            marks.retain(|it| !is_note(&it.about, &it.difference.kind));
+        }
+        self.version += 1;
     }
 
     fn forget_marks(&mut self, is_over: impl Fn(&About) -> bool) {
