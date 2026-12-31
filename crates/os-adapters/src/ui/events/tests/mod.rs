@@ -90,6 +90,7 @@ fn person(windows: Vec<UiNode>) -> Person {
         shortcuts: Default::default(),
         changed: Default::default(),
         outlined: Default::default(),
+        marks: Default::default(),
     };
     Person { controller: Controller::default(), desktop, now_ms: 0 }
 }

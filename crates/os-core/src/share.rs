@@ -184,6 +184,8 @@ impl Scope {
             // It says what the person here can do about it.
             changed: _,
             outlined,
+            // What was there before, and the files that something is from, are only for the person here.
+            marks: _,
             news,
             // They call the person here back to a window.
             notices: _,
